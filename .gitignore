@@ -15,3 +15,5 @@ vendor-eval/
 # Intermediate bakes and renders, reproducible from pipeline/
 build/
 .lock/
+# Renderer test world, rebuilt by pipeline/bake/run.sh
+public/assets/block/
