@@ -55,7 +55,7 @@ const rim = float(1).sub(cameraPosition.sub(positionWorld).normalize().dot(norma
 const tell = (name: 'flowLayered' | 'flowKind' | 'flowThin' | 'flowShut', value: Parameters<ReturnType<typeof property<'float'>>['assign']>[0]): void => void property('float', name).assign(value);
 
 async function skin(look: Look, load: TextureSource): Promise<THREE.Material> {
-  const [colour, detail] = await Promise.all([load(look.textures.skin!), load('skin-detail.ktx2')]);
+  const [colour, detail] = await Promise.all([load(look.textures.skin!), load('skin-detail.avif')]);
   colour.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
   const open = vertexColour.y;

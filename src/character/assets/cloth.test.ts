@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { prepareCloth, type ClothSource } from './cloth';
+import { prepareCloth, type ClothSource } from './cloth-data';
 
 const SPAN = 1.15;
 /** A sleeve: rings of 12 around a vertical axis, held along its top ring, 2 cm of room at the bottom. */

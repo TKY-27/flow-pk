@@ -8,17 +8,28 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import transcoderScript from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
 import transcoderWasm from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
-import { Cloth, ClothSolver } from './cloth';
+import { Cloth, type ClothModel, ClothSolver } from './cloth';
 import skeleton from './skeleton.json';
 import { CLOTH, characterMaterial, type Look, type TextureSource } from './materials';
 
-const files = import.meta.glob<string>('./*.{glb,ktx2}', { query: '?url', import: 'default', eager: true });
+const files = import.meta.glob<string>(['./*.{glb,ktx2,avif}', '!./skin-detail.ktx2'], { query: '?url', import: 'default', eager: true });
 
 /** URL of a shipped character file by bare name, such as `skin-olive.ktx2`. */
 function fileUrl(name: string): string {
   const url = files[`./${name}`];
   if (!url) throw new Error(`Character file "${name}" is missing from src/character/assets`);
   return url;
+}
+
+/** A picture whose numbers are data. It ships as AVIF, a quarter of the size of KTX2, and stays uncompressed on the GPU. */
+async function image(url: string): Promise<THREE.Texture> {
+  const file = await fetch(url);
+  if (!file.ok) throw new Error(`${url}: ${file.status}`);
+  const texture = new THREE.Texture(await createImageBitmap(await file.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
+  texture.flipY = false;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 export interface JointAxes {
@@ -71,9 +82,9 @@ export class Character {
       for (const old of lod.children.filter((c) => c.name === 'cloth loose')) old.removeFromParent();
       for (const mesh of lod.children as THREE.SkinnedMesh[]) {
         const wear = mesh.geometry.userData.wear as Wear | undefined;
-        const model = wear?.solver.model(mesh.geometry, wear.ease);
-        if (!model) continue;
-        this.clothes[i] = new Cloth(wear!.solver, model, mesh, wear!.material);
+        const model = mesh.geometry.userData.cloth as ClothModel | undefined;
+        if (!wear || !model) continue;
+        this.clothes[i] = new Cloth(wear.solver, model, mesh, wear.material);
         mesh.visible = mesh.geometry.index!.count > 0;
       }
       if (this.clothes[i]) lod.add(this.clothes[i]!.mesh);
@@ -172,7 +183,6 @@ export class Character {
 interface Wear {
   solver: ClothSolver;
   material: THREE.Material;
-  ease: number[];
 }
 const HANDS = ['leftHand', 'rightHand'] as const;
 /** Levels of detail on which clothes move. */
@@ -195,7 +205,7 @@ export class CastLoader {
   private readonly texture: TextureSource = (name) => {
     let t = this.textures.get(name);
     if (!t) {
-      t = this.ktx2.loadAsync(fileUrl(name)).then((texture) => {
+      t = (name.endsWith('.avif') ? image(fileUrl(name)) : this.ktx2.loadAsync(fileUrl(name))).then((texture) => {
         texture.anisotropy = 8;
         return texture as THREE.Texture;
       });
@@ -218,7 +228,8 @@ export class CastLoader {
       o.frustumCulled = false; // the rest-pose bounds say nothing about a posed body
       jobs.push(material.then((m) => void (o.material = m)));
       if (name === 'cloth' && MOVING_LEVELS.test(o.parent?.name ?? '')) {
-        jobs.push(characterMaterial('loose', extras, this.texture).then((m) => void (o.geometry.userData.wear = { solver: this.solver, material: m, ease: extras.cloths.map((c) => CLOTH[c.kind].ease) } satisfies Wear)));
+        jobs.push(characterMaterial('loose', extras, this.texture).then((m) => void (o.geometry.userData.wear = { solver: this.solver, material: m } satisfies Wear)));
+        jobs.push(this.solver.prepare(o.geometry, extras.cloths.map((c) => CLOTH[c.kind].ease)));
       }
     });
     await Promise.all(jobs);

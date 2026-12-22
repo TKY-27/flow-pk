@@ -26,14 +26,14 @@ fn through(p: vec3f, n: vec3f, turn: f32) -> vec3f {
     let q = lightSpace(&S, p - n * .0006, F.sunDir);
     if (!covers(&S, i, q)) { continue; }
     let dims = vec2f(textureDimensions(movingMap));
-    var sum = vec3f(0.);
+    // The deepest of five: one texel at the rim of a shadow must not make thick flesh look thin.
+    var deep = 0.;
     for (var k = 0; k < 5; k++) {
       let o = vogel(f32(k), 5., turn) * max(.002, c.texel * .7);
       let uv = (q.xy + o - c.center) / (2. * c.half) * vec2f(1., -1.) + .5;
-      let deep = max((textureLoad(movingMap, vec2i(uv * dims), i - STATIC_CASCADES, 0) * c.zRange + c.zMin) - q.z, 0.);
-      sum += vec3f(.34, .055, .025) * exp(-deep / vec3f(.0042, .0013, .0009)) + vec3f(.07, .004, .001) * exp(-deep / .0095);
+      deep = max(deep, textureLoad(movingMap, vec2i(uv * dims), i - STATIC_CASCADES, 0) * c.zRange + c.zMin - q.z);
     }
-    return sum / 5.;
+    return vec3f(.34, .055, .025) * exp(-deep / vec3f(.0042, .0013, .0009)) + vec3f(.07, .004, .001) * exp(-deep / .0095);
   }
   return vec3f(0.);
 }
