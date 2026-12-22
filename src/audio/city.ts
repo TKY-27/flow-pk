@@ -3,7 +3,7 @@ import { surfaceProps, type SurfaceClass } from '../sim/surfaces';
 import type { V3 } from '../sim/vec';
 import { airCutoff, echoes, SPACES, SPEED_OF_SOUND, trace, type AcousticWorld, type Space, type Surroundings } from './acoustics';
 import type { MachineKind } from './dsp/kernels';
-import { dbToGain, type Mixer } from './mixer';
+import { dbToGain, perBlock, type Mixer } from './mixer';
 import type { Voice, Voices } from './voices';
 
 interface Machine {
@@ -68,6 +68,7 @@ class Emitter {
       panningModel: mixer.output === 'headphones' ? 'HRTF' : 'equalpower', distanceModel: 'exponential', refDistance: reference, rolloffFactor: rolloff, maxDistance: 10000,
       positionX: at.x, positionY: at.y, positionZ: at.z,
     });
+    perBlock(this.tone.frequency, this.panner.positionX, this.panner.positionY, this.panner.positionZ);
     this.wet = new GainNode(context, { gain: 0 });
     node.connect(this.tone).connect(this.gain).connect(this.panner).connect(mixer.inputs.world);
     this.gain.connect(this.wet).connect(mixer.reverb);

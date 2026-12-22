@@ -1,6 +1,14 @@
 import type { Bank } from './bank';
 import { SPACES, SPEED_OF_SOUND, type Reflector, type Surroundings } from './acoustics';
 
+/**
+ * Marks parameters as changing once per block. Filters, panners and the listener otherwise recompute coefficients and
+ * head geometry for every sample while any automation is pending, and here some always is.
+ */
+export function perBlock(...params: AudioParam[]): void {
+  for (const p of params) p.automationRate = 'k-rate';
+}
+
 export const dbToGain = (db: number): number => Math.pow(10, db / 20);
 
 /** Everything a player can set. Levels are 0..1 and perceptually even. */
@@ -124,6 +132,7 @@ export class Mixer {
       this.early.connect(tap.delay).connect(tap.filter).connect(tap.gain).connect(tap.pan).connect(this.wet);
       return tap;
     });
+    perBlock(this.tone.frequency, ...this.taps.flatMap((t) => [t.filter.frequency, t.pan.pan]));
     this.apply(settings);
   }
 
@@ -178,12 +187,12 @@ export class Mixer {
   /** Crossfades the convolution spaces and moves the early taps to the walls around the listener. */
   setSurroundings(around: Surroundings, yaw: number): void {
     if (this.spaces.length) {
-      // Three spaces at most: the ear hears the blend, the processor hears three convolutions.
-      const third = Array.from(around.weights).sort((a, b) => b - a)[2]!;
+      // Two spaces at most: convolution is what this engine spends most of its time on.
+      const second = Array.from(around.weights).sort((a, b) => b - a)[1]!;
       const live = dbToGain(around.liveness * around.indoors);
       around.weights.forEach((w, i) => {
         const space = this.spaces[i]!;
-        const heard = w >= third && w > 0.04;
+        const heard = w >= second && w > 0.06;
         this.to(space.send.gain, heard ? Math.sqrt(w) * live : 0, 0.05);
         // A convolver only sleeps when nothing at all arrives. A gain fading towards zero never gets there, so unplug it.
         space.quiet = heard ? 0 : space.quiet + 1;

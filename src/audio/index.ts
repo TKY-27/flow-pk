@@ -3,7 +3,7 @@ import type { V3 } from '../sim/vec';
 import { SPACES, Surroundings, type AcousticWorld } from './acoustics';
 import { Bank } from './bank';
 import { City, type CitySources } from './city';
-import { DEFAULT_SETTINGS, Mixer, type AudioSettings, type MixName } from './mixer';
+import { DEFAULT_SETTINGS, Mixer, perBlock, type AudioSettings, type MixName } from './mixer';
 import { Runner } from './runner';
 import { Score, type ScoreDrive } from './score';
 import { Voices } from './voices';
@@ -80,11 +80,13 @@ export class AudioEngine {
     this.city = new City(this.mixer, this.voices);
     this.runner = new Runner(this.mixer, this.voices);
     this.score = new Score(this.mixer, bank);
+    const { listener: l } = context;
+    if (l.positionX) perBlock(l.positionX, l.positionY, l.positionZ, l.forwardX, l.forwardY, l.forwardZ, l.upX, l.upY, l.upZ);
   }
 
   /** Resolves when the body and the room can sound. The score, the city and the weapons follow in `complete`. */
   static async create(options: AudioOptions = {}): Promise<AudioEngine> {
-    const context = options.context ?? new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 });
+    const context = options.context ?? new AudioContext({ latencyHint: 0.012, sampleRate: 48000 });
     const base = options.base ?? `${import.meta.env.BASE_URL}assets/audio/`;
     await context.audioWorklet.addModule(workletUrl);
     const bank = await Bank.open(context, base, options.codec);

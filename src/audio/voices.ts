@@ -2,7 +2,7 @@ import { Rng } from '../core/rng';
 import type { V3 } from '../sim/vec';
 import { airCutoff, trace, type AcousticWorld } from './acoustics';
 import type { Bank } from './bank';
-import { dbToGain, type Bus, type Mixer } from './mixer';
+import { dbToGain, perBlock, type Bus, type Mixer } from './mixer';
 
 export interface PlayOptions {
   bus?: Bus;
@@ -117,6 +117,7 @@ export class Voices {
       nodes.push(node);
     };
     const tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: 20000, Q: 0.5 });
+    perBlock(tone.frequency);
     const level = new GainNode(context, { gain: 0 });
     if (o.floor) chain(new BiquadFilterNode(context, { type: 'highpass', frequency: o.floor, Q: 0.5 }));
     if (o.at || o.cutoff) chain(tone);
@@ -150,6 +151,7 @@ export class Voices {
     if (o.at) {
       hrtf = this.mixer.output === 'headphones' && this.active.filter((v) => v.hrtf).length < HRTF_LIMIT;
       panner = new PannerNode(context, { panningModel: hrtf ? 'HRTF' : 'equalpower', distanceModel: 'inverse', refDistance: o.reference ?? 1, rolloffFactor: 1, maxDistance: 10000 });
+      perBlock(panner.positionX, panner.positionY, panner.positionZ);
       head.connect(panner).connect(bus);
       nodes.push(panner);
       if (send > 0) {

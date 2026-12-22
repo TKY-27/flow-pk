@@ -32,20 +32,20 @@ const BAR = 8;
 const AHEAD = 0.28;
 const SLICE = 0.5;
 
-/** Seat of each player: pan, and how much of the dry room and the long stairwell they get. */
-const SEATS: Record<string, { pan: number; room: number; stair: number; release: number }> = {
-  piano: { pan: -0.12, room: 0.35, stair: 0.1, release: 0.16 },
-  bolt: { pan: -0.3, room: 0.4, stair: 0.05, release: 0.1 },
-  rubber: { pan: -0.24, room: 0.45, stair: 0, release: 0.05 },
-  reed: { pan: 0.28, room: 0.3, stair: 0.16, release: 0.18 },
-  bowed: { pan: 0.5, room: 0.1, stair: 0.3, release: 0.5 },
-  sub: { pan: 0, room: 0, stair: 0, release: 0.08 },
-  chest: { pan: 0.05, room: 0.3, stair: 0, release: 0.1 },
-  stomp: { pan: 0.02, room: 0.4, stair: 0.03, release: 0.1 },
-  thigh: { pan: 0.22, room: 0.4, stair: 0, release: 0.1 },
-  clap: { pan: 0.12, room: 0.5, stair: 0.06, release: 0.1 },
-  finger: { pan: 0.36, room: 0.4, stair: 0, release: 0.05 },
-  hah: { pan: 0.1, room: 0.3, stair: 0, release: 0.1 },
+/** Seat of each player: pan, how much of the room they get, and how fast they are damped. */
+const SEATS: Record<string, { pan: number; room: number; release: number }> = {
+  piano: { pan: -0.12, room: 0.47, release: 0.16 },
+  bolt: { pan: -0.3, room: 0.46, release: 0.1 },
+  rubber: { pan: -0.24, room: 0.45, release: 0.05 },
+  reed: { pan: 0.28, room: 0.49, release: 0.18 },
+  bowed: { pan: 0.5, room: 0.46, release: 0.5 },
+  sub: { pan: 0, room: 0.0, release: 0.08 },
+  chest: { pan: 0.05, room: 0.3, release: 0.1 },
+  stomp: { pan: 0.02, room: 0.44, release: 0.1 },
+  thigh: { pan: 0.22, room: 0.4, release: 0.1 },
+  clap: { pan: 0.12, room: 0.57, release: 0.1 },
+  finger: { pan: 0.36, room: 0.4, release: 0.05 },
+  hah: { pan: 0.1, room: 0.3, release: 0.1 },
 };
 
 /**
@@ -57,7 +57,6 @@ export class Score {
   private readonly rng = new Rng(4112);
   private readonly layerGain: Record<Layer, GainNode>;
   private readonly room: GainNode;
-  private readonly stair: GainNode;
   private readonly out: GainNode;
   private readonly on = new Set<Layer>();
   private act: Act | null = null;
@@ -85,7 +84,6 @@ export class Score {
     this.out = new GainNode(context, { gain: dbToGain(-1) });
     this.out.connect(mixer.inputs.music);
     this.room = new GainNode(context);
-    this.stair = new GainNode(context);
     this.layerGain = Object.fromEntries(LAYERS.map((l) => [l, new GainNode(context, { gain: 1 })])) as Record<Layer, GainNode>;
     for (const l of LAYERS) this.layerGain[l].connect(this.out);
   }
@@ -96,9 +94,7 @@ export class Score {
     if (!response.ok) throw new Error(`Score: HTTP ${response.status}`);
     this.data = (await response.json()) as ScoreData;
     const { context } = this.mixer;
-    for (const [send, space] of [[this.room, 'room'], [this.stair, 'stair']] as const) {
-      send.connect(new ConvolverNode(context, { buffer: this.bank.extract(space), disableNormalization: true })).connect(this.out);
-    }
+    this.room.connect(new ConvolverNode(context, { buffer: this.bank.extract('room'), disableNormalization: true })).connect(this.out);
   }
 
   /** Where the music is, for tests and for picture cut to music. */
@@ -293,7 +289,6 @@ export class Score {
     const pan = new StereoPannerNode(context, { pan: seat.pan });
     source.connect(tone).connect(level).connect(pan).connect(this.layerGain[layer]);
     if (seat.room) level.connect(new GainNode(context, { gain: seat.room })).connect(this.room);
-    if (seat.stair) level.connect(new GainNode(context, { gain: seat.stair })).connect(this.stair);
     const end = start + Math.max(0.12, length * eighth);
     level.gain.setTargetAtTime(0, end, seat.release);
     source.start(start, slice.start, slice.duration);

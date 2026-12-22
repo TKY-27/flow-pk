@@ -41,19 +41,19 @@ class Space:
     faces: tuple  # absorption of -x, +x, -y, +y, floor, ceiling
     scatter: float
     ear: tuple[float, float, float]
-    seconds: float
+    seconds: float  # convolution cost is proportional to this; cut where the city masks the tail
 
 
 SPACES: dict[str, Space] = {
     # A roof among roofs: the only walls are the facades of taller neighbours, mostly gaps.
-    "roof": Space((95, 80, 60), (mix(FACADE, OPEN, 0.80), mix(FACADE, OPEN, 0.86), mix(FACADE, OPEN, 0.78), mix(FACADE, OPEN, 0.9), GRAVEL, OPEN), 0.4, (40, 33, 1.6), 1.3),
-    "street": Space((160, 18, 26), (OPEN, OPEN, FACADE, FACADE, PAVING, OPEN), 0.30, (80, 7, 1.6), 2.4),
-    "lane": Space((70, 3.8, 15), (mix(FACADE, OPEN, 0.6), mix(FACADE, OPEN, 0.7), mix(RENDER, FACADE, 0.5), mix(RENDER, FACADE, 0.5), PAVING, OPEN), 0.18, (30, 1.6, 1.6), 1.5),
-    "stair": Space((2.9, 5.6, 19), (mix(RENDER, OPEN, 0.03), RENDER, RENDER, mix(RENDER, OPEN, 0.09), mix(CONCRETE, OPEN, 0.05), CONCRETE), 0.55, (1.2, 2.2, 8.0), 3.0),
+    "roof": Space((95, 80, 60), (mix(FACADE, OPEN, 0.80), mix(FACADE, OPEN, 0.86), mix(FACADE, OPEN, 0.78), mix(FACADE, OPEN, 0.9), GRAVEL, OPEN), 0.4, (40, 33, 1.6), 1.0),
+    "street": Space((160, 18, 26), (OPEN, OPEN, FACADE, FACADE, PAVING, OPEN), 0.30, (80, 7, 1.6), 1.6),
+    "lane": Space((70, 3.8, 15), (mix(FACADE, OPEN, 0.6), mix(FACADE, OPEN, 0.7), mix(RENDER, FACADE, 0.5), mix(RENDER, FACADE, 0.5), PAVING, OPEN), 0.18, (30, 1.6, 1.6), 1.0),
+    "stair": Space((2.9, 5.6, 19), (mix(RENDER, OPEN, 0.03), RENDER, RENDER, mix(RENDER, OPEN, 0.09), mix(CONCRETE, OPEN, 0.05), CONCRETE), 0.55, (1.2, 2.2, 8.0), 2.0),
     "corridor": Space((34, 2.1, 2.6), (PARTITION, mix(PARTITION, OPEN, 0.3), PARTITION, PARTITION, FLOOR, mix(TILES, PARTITION, 0.35)), 0.22, (12, 1.0, 1.6), 0.9),
     "room": Space((11, 7.5, 2.8), (PARTITION, PARTITION, PARTITION, RENDER, FLOOR, TILES), 0.45, (4, 3, 1.6), 0.7),
-    "hall": Space((46, 28, 13), (mix(FACADE, OPEN, 0.10), FACADE, mix(FACADE, OPEN, 0.06), FACADE, mix(CONCRETE, FLOOR, 0.6), mix(STEEL, OPEN, 0.05)), 0.35, (19, 12, 1.6), 3.4),
-    "carpark": Space((62, 34, 2.7), (mix(CONCRETE, OPEN, 0.62), mix(CONCRETE, OPEN, 0.62), mix(CONCRETE, OPEN, 0.5), CONCRETE, CONCRETE, CONCRETE), 0.30, (25, 14, 1.6), 2.2),
+    "hall": Space((46, 28, 13), (mix(FACADE, OPEN, 0.10), FACADE, mix(FACADE, OPEN, 0.06), FACADE, mix(CONCRETE, FLOOR, 0.6), mix(STEEL, OPEN, 0.05)), 0.35, (19, 12, 1.6), 2.7),
+    "carpark": Space((62, 34, 2.7), (mix(CONCRETE, OPEN, 0.62), mix(CONCRETE, OPEN, 0.62), mix(CONCRETE, OPEN, 0.5), CONCRETE, CONCRETE, CONCRETE), 0.30, (25, 14, 1.6), 1.9),
 }
 
 
@@ -154,7 +154,7 @@ def render(name: str, seed: int = 5) -> Array:
             # Energy per bin becomes power per sample; bands share the direct sound's white spectrum by bandwidth.
             share = (min(f * 2**0.5, 24000) - f / 2**0.5) / 24000
             out[:, ch] += carrier * np.sqrt(np.maximum(env, 0) * bins / n * share)
-    out[-SR // 10 :] *= np.linspace(1, 0, SR // 10)[:, None]
+    out[-n // 4 :] *= np.cos(np.linspace(0, np.pi / 2, n // 4))[:, None]
     return out
 
 

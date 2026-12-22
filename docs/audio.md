@@ -36,7 +36,7 @@ audio.update({ dt, player: snapshot, timeScale });   // every displayed frame, d
 
 **Live kernels** (`src/audio/dsp/kernels.ts`). Wind at the ears, singing cables and scaffolds, dragging, clothing, rotating machines and the master stage run in AudioWorklets, driven only by AudioParams from the simulation. They also run in Node, which is how they are tested and measured.
 
-**Space** (`acoustics.ts`). Each frame casts 12 rays of a sphere of 64 plus one straight up. From these come the share of each of eight spaces, open sky, and up to six nearby walls. Spaces crossfade between traced responses, at most three at a time, and unused convolvers are unplugged. The nearby walls drive delay taps, so a wall beside you answers your own feet. Placed sounds that are blocked look for a way over or around, and lose level by Maekawa's formula.
+**Space** (`acoustics.ts`). Each frame casts 12 rays of a sphere of 64 plus one straight up. From these come the share of each of eight spaces, open sky, and up to six nearby walls. Spaces crossfade between traced responses, two at a time, and unused convolvers are unplugged. The nearby walls drive delay taps, so a wall beside you answers your own feet. Placed sounds that are blocked look for a way over or around, and lose level by Maekawa's formula.
 
 **Body** (`runner.ts`). Footfalls, toe-offs, hands, landings and drags follow simulation contacts. Struck metal is probed with rays and rings by its size. Breath follows `exertion`, waits for the stride, stops in flight and on beams, and the heart is heard when effort meets stillness or height. A step also sends a pulse that only the runner hears, for weight.
 
