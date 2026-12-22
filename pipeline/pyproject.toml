@@ -1,0 +1,15 @@
+[project]
+name = "flowpk-pipeline"
+version = "0.0.0"
+description = "Offline content pipeline for FlowPK. Run modules from this directory: uv run python -m textures.build --help"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "numba",
+  "numpy",
+  "opencv-python-headless",
+  "pillow",
+  "scipy",
+]
+
+[tool.uv]
+package = false
