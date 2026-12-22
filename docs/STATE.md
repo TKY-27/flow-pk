@@ -37,8 +37,8 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 
 All agents stopped on the account's five-hour usage limit at about 20:00. Nine at full effort used it up in three and a half hours, so at most five run at once. Loose work is in the `wip(...)` commits 005cc29 to 982d136.
 
-1. Running: city (rule fixes, export), city props lead, render engineer 2 (R-10 first), hero props, voice retakes, pursuit engineer 2, people (cloth first).
-2. Next, at most seven at once: G1 critic round 2 after the export and bake, G2 critic, materials pass 2, cinema, audio report, integration pass 2 on the full district. `nav.bin` must be rebuilt after the export (about 7 minutes).
+1. Running: city (rule fixes, export), city props lead, render engineer 2 (R-10 first), hero props, pursuit engineer 2, people (cloth first), audio (hard-ground steps, effort sounds, whole-run mix).
+2. Next, at most seven at once: G1 critic round 2 after the export and bake, G2 critic, materials pass 2, cinema, integration pass 2 on the full district. `nav.bin` must be rebuilt after the export (about 7 minutes).
 3. Then the G1 and G2 critics with fresh contexts, a pursuit pacing pass on the full city (P-1 to P-4), and a second materials pass.
 
 ## Status
@@ -55,6 +55,7 @@ All agents stopped on the account's five-hour usage limit at about 20:00. Nine a
 | Frame rate | proven tool (`--prove` passes). 1080p High: city views p95 6.4-14.0 ms, bot run p95 12.5 ms. | `docs/evidence/render/perf-city-and-game.txt` |
 | Characters | eleven on one 67-joint skeleton, licences recorded. Weak: faces within 1.5 m (CH-1), hair, shoulders. Player options that need the user: Digital Reality Lab consent, MetaHuman account, Sketchfab sign-in. | `docs/characters.md`, `docs/evidence/characters/` |
 | Cinema | assigned (port 5179) | `docs/cinema.md` when it appears |
+| Story and voice | complete: 234 lines in the game, four subtitle languages, 3.4 MB. Never heard by a person; Portuguese names, Japanese and Chinese unchecked by natives. G-12 to re-measure on the full course. | `docs/story/voice.md`, `docs/evidence/voice/` |
 | Hero props | assigned: helicopter, handgun, drone, radio, film can, coaches | `docs/props.md` when it appears |
 | Integration | first playable complete: title to score on a 360 m stand-in course, 40 of 63 bot runs finish. Ranked list of twenty in `docs/DEFECTS.md` steers the next wave. Budget overruns: 81 of 60 MB first load, 229 of 220 MB total. | `docs/game.md`, `docs/evidence/game/` |
 | Cloth, skin, eyes, hair | assigned (port 5175) | `docs/characters.md` |
