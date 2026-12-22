@@ -14,6 +14,7 @@ tile_m = 3.0
 res = 2048
 surface = "plaster"
 detail = "sand_render"
+tint = true
 [[material]]
 id = 1
 name = "render_warm"           # older limewash, brushed, warmer, chalky
@@ -21,6 +22,7 @@ tile_m = 3.0
 res = 2048
 surface = "plaster"
 detail = "limewash"
+tint = true
 [[material]]
 id = 2
 name = "precast_white"         # smooth white precast concrete, formwork seams, tie holes
@@ -193,6 +195,7 @@ res = 1024
 surface = "plaster"
 pattern = true
 detail = "roller"
+tint = true
 [[material]]
 id = 25
 name = "ceiling_tile"          # mineral fibre 600 mm grid
@@ -296,7 +299,56 @@ surface = "steel"
 tint = true
 detail = "paint_film"
 
+[[material]]
+id = 40
+name = "car_paint"             # clear-coated bodywork: orange peel, wipe marks, a film of dust
+tile_m = 2.0
+res = 1024
+surface = "sheet_metal"
+tint = true
+[[material]]
+id = 41
+name = "polymer_black"         # bumpers, tyres, trims, seals: weathered black plastic and rubber
+tile_m = 1.0
+res = 1024
+surface = "rubber"
+detail = "moulded"
+[[material]]
+id = 42
+name = "sheet_vehicle"         # sheets are pages of small pictures from pipeline/city/objects/sheets.py, 16 m of texture space each
+tile_m = 16.0
+res = 2048
+surface = "sheet_metal"
+pattern = true
+[[material]]
+id = 43
+name = "sheet_kit"             # machines, labels, guards
+tile_m = 16.0
+res = 2048
+surface = "sheet_metal"
+pattern = true
+[[material]]
+id = 44
+name = "sheet_cloth"           # garments and linen
+tile_m = 16.0
+res = 2048
+surface = "fabric"
+pattern = true
+[[material]]
+id = 45
+name = "sheet_leaf"            # leaves of modelled plants
+tile_m = 16.0
+res = 2048
+surface = "foliage"
+pattern = true
+
 # Muted sRGB hues for tint = true, chosen by floor(COLOR_0.b * length). No red: the bible rations it.
 [tint]
 fabric_awning = ["#ece9e0", "#d8cfb8", "#b9c4c6", "#7f97a6", "#4f6b7d", "#8d9a7e", "#56695a", "#c9a86c", "#b98d74", "#5d5a63"]
 paint_colour = ["#dfddd5", "#2f4f63", "#5f7f8c", "#3f5b4a", "#7e8c70", "#c2a04f", "#a8714d", "#4b4e52", "#8a8d8f", "#6d5a4c"]
+# Whites run from a fresh coat to one of thirty years: neutral, a few warm, the last ones grey. `House.tone` picks one per owner.
+render_white = ["#f2f6ff", "#f5f8ff", "#f8faff", "#f3f7ff", "#f7f9fc", "#f5f7fd", "#f3f4f6", "#eff0f5", "#ececec", "#e6e7eb", "#f1ede8", "#dddddf"]
+render_warm = ["#e3ecff", "#e6eeff", "#e8f0ff", "#e4edff", "#eaf1ff", "#e7efff", "#edf3ff", "#eaf0ff", "#f0f4ff", "#e9f0fe", "#f5f5fc", "#e0e6f2"]
+# First the paint behind a cupboard that was moved, last the wall around it.
+plasterboard = ["#f7faff", "#fafbff", "#f9fafc", "#f0efee"]
+car_paint = ["#d9d8d2", "#b4b6b7", "#e3e1da", "#6d7275", "#26384c", "#8fa3ac", "#2f4238", "#c3b594", "#3b3d40", "#d6d5cf", "#5b2f2a", "#9da1a3"]

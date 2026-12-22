@@ -131,7 +131,10 @@ def finish(b: Builder, lod: int, rays: Rays | None, soil: float, place, origin) 
     P = np.round(P * b.grid) / b.grid
     bad = (P[F[:, 0]] == P[F[:, 1]]).all(1) | (P[F[:, 1]] == P[F[:, 2]]).all(1) | (P[F[:, 0]] == P[F[:, 2]]).all(1)
     F = F[~bad]
-    da = masks(P.astype(float), N.astype(float), F, rays, soil, 24 if lod == 0 else 12, stains=b.stains) if rays else np.tile([0.15, 1.0], (len(P), 1))
+    if getattr(b, "own", False):  # a prop from city.objects brings its dirt and occlusion along
+        da, L = L, np.zeros_like(L)
+    else:
+        da = masks(P.astype(float), N.astype(float), F, rays, soil, 24 if lod == 0 else 12, stains=b.stains, indoor=b.kind == "interior") if rays else np.tile([0.15, 1.0], (len(P), 1))
     col = (np.clip(np.stack([WE[:, 0], da[:, 0], WE[:, 1], da[:, 1]], 1), 0, 1) * 255 + 0.5).astype(np.uint8)
     # Coated glass carries room data instead of weathering: storey / 8 m, room width / 16 m, random, occlusion. 1.0 is an opaque panel.
     pane = M == MAT["glass_facade"]
@@ -226,7 +229,7 @@ def write_collision(path: Path, b: Builder) -> int:
 def write_chunk(out: Path, folder: str, b: Builder, soil: float, place, origin, rays) -> dict:
     """All detail levels and the collision of one chunk or prop. Returns what the index needs to know."""
     files, lods = [], []
-    for lod in range(3):
+    for lod in range(len(b.lods)):
         m = finish(b, lod, rays, soil, place, origin)
         if m is None or not len(m["i"]):
             continue
@@ -238,13 +241,15 @@ def write_chunk(out: Path, folder: str, b: Builder, soil: float, place, origin, 
     hits = write_collision(out / f, b)
     if hits:
         files.append(f)
-    return dict(files=files, lods=lods, collision=f if hits else None, hits=hits)
+    more = {k: getattr(b, k) for k in ("distances", "cards") if getattr(b, k, None)}
+    return dict(files=files, lods=lods, collision=f if hits else None, hits=hits, **more)
 
 
 def write_index(out: Path, chunks, regions, where, pages, props, results, facts, distances=(45, 140)) -> dict:
     """world.json and rods.json from the written files. Removes files of chunks that no longer exist."""
     def levels(r):
-        return [dict(file=d["file"], tris=d["tris"], distance=0 if k == 0 else distances[r["lods"][k - 1]["lod"]]) for k, d in enumerate(r["lods"])]
+        far = r.get("distances")
+        return [dict(file=d["file"], tris=d["tris"], distance=0 if k == 0 else far[d["lod"]] if far else distances[r["lods"][k - 1]["lod"]]) for k, d in enumerate(r["lods"])]
 
     entries, rods = [], []
     for b, (_, size), (page, x, y) in zip(chunks, regions, where):
@@ -259,7 +264,7 @@ def write_index(out: Path, chunks, regions, where, pages, props, results, facts,
     lib = {}
     for n in props:
         r = results[f"prop:{n}"]
-        lib[n] = dict(lods=levels(r), **(dict(collision=r["collision"]) if r["collision"] else {}))
+        lib[n] = dict(lods=levels(r), **(dict(collision=r["collision"]) if r["collision"] else {}), **(dict(cards=r["cards"]) if r.get("cards") else {}))
     inst = [dict(prop=i["prop"], chunk=b.name, pos=runtime(np.array(i["pos"])).round(4).tolist(), yaw=round(np.radians(i["yaw"]), 5), scale=round(i["scale"], 4),
                  tilt=np.radians(i["tilt"]).round(5).tolist(), rand=round(i["rand"], 4)) for b in chunks for i in b.instances]
     marks = [dict(name=d["name"], pos=runtime(np.array(d["pos"])).round(4).tolist(), normal=(runtime(np.array(d["normal"])) + 0.0).round(4).tolist(), up=(runtime(np.array(d["up"])) + 0.0).round(4).tolist(),

@@ -8,6 +8,9 @@ import sys
 
 import numpy as np
 
+from shapely.geometry import Point
+from shapely.ops import nearest_points
+
 from geo.export import collision_arrays
 from geo.weather import Rays
 
@@ -80,6 +83,44 @@ def walk(rays: Rays, path, z) -> tuple[float, float, float]:
     return z, worst, head
 
 
+def on_the_lines(rays):
+    """Every move between two places on the planned lines, tried at up to 30 spots along the shared edge.
+
+    Yields (from, to, planned verb, best measured move or None, the rise a runner meets there).
+    """
+    ns = traverse.nodes()
+    at, done = {n.id: n for n in ns}, set()
+    for _, route, _ in traverse.lines(ns, traverse.edges(ns)):
+        for (i, *_), (j, verb, *_) in zip(route[:-1], route[1:]):
+            if (i, j) in done or verb == "ladder" or not (i[0] == j[0] == "Q"):
+                continue
+            done.add((i, j))
+            a, c = at[i].poly, at[j].poly
+            edge, found, rise = a.boundary, None, 99.0
+            spots = [edge.interpolate(s) for s in np.arange(0.4, edge.length, 0.7)]
+            spots = sorted(spots, key=lambda p: p.distance(c))[:30]
+            for p in spots:
+                q = nearest_points(c, p)[0]
+                n = np.subtract(q.coords[0], p.coords[0])
+                if np.hypot(*n) < 0.05:  # a shared wall: straight across it
+                    k = edge.project(p)
+                    u, v = (np.array(edge.interpolate(k + e).coords[0]) for e in (-0.05, 0.05))
+                    n = np.array([(v - u)[1], -(v - u)[0]])
+                    if not c.contains(Point(np.array(p.coords[0]) + n / np.hypot(*n) * 0.3)):
+                        n = -n
+                n = n / np.hypot(*n)
+                s, e = np.array(p.coords[0]) - n * 1.4, np.array(q.coords[0]) + n * 1.4
+                if not (a.contains(Point(s)) and c.contains(Point(e))):
+                    continue
+                m = measure(rays, (*s, at[i].hi + 0.9), (*e, at[j].lo + 0.9))
+                top = max(m["dz"], m["dz"] + m["rise1"]) if m["dz"] > 0.6 else m["dz"]
+                if m["move"] and m["free"] and top <= traverse.CLIMB:
+                    found, rise = m["move"], top
+                    break
+                rise = min(rise, top)
+            yield i, j, verb, found, rise
+
+
 def spans(rays):
     """Walk every bridge and arch of the town from 2 m inside the lower roof to its far end. Yields (name, height reached, goal, step, head room)."""
     from . import span
@@ -144,7 +185,12 @@ def main():
     print(f"{len(walks) - len(lost)} of {len(walks)} bridges and arches can be walked from roof to roof")
     for name, z, goal, step, head in lost:
         print(f"  {name}: reached {z:.2f} of {goal:.2f} m, step {step:.2f}, head room {head:.2f}  FAILS")
-    return bad + len(lost)
+    moves = list(on_the_lines(rays))
+    broken = [m for m in moves if m[3] is None]
+    print(f"{len(moves) - len(broken)} of {len(moves)} moves between roofs on the lines are possible as built")
+    for i, j, verb, _, rise in broken:
+        print(f"  {i} to {j}: planned {verb}, met a rise of {rise:.2f} m  FAILS")
+    return bad + len(lost) + len(broken)
 
 
 if __name__ == "__main__":

@@ -543,10 +543,8 @@ def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, 
             cs += [max(0, s0 - a), min(length, s1 + a)]
             cz += [max(z0, h0 - a), min(z1, h1 + a)]
         if lod == 0:
-            if streaks:
-                for s0, h0, s1, h1, _ in holes:
-                    xz.append(h0 - 0.6)
-                xz += [z0 + 0.25, z0 + 0.7, z1 - 0.3, z1 - 1.1]
+            if streaks:  # rows for the splash at the foot
+                xz += [z0 + 0.25, z0 + 0.7]
             xs += list(np.linspace(0, length, max(2, int(np.ceil(length / step)) + 1)))
             xz += list(np.linspace(z0, z1, max(2, int(np.ceil((z1 - z0) / step)) + 1)))
         S, Z = _lines(0, length, cs, xs), _lines(z0, z1, cz, xz)

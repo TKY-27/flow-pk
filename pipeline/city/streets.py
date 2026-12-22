@@ -61,20 +61,31 @@ def build_ground(name: str, region, buildings: list[Building], seed=1755, withou
             g.floor(b, part, MAT["calcada"], lambda x, y: ground(x, y) + KERB, cell=cell, band=0.4)
         for part in shapely.get_parts(shared):
             g.floor(b, part, MAT["calcada"], lambda x, y: ground(x, y) + KERB * 0.5, cell=4, band=0.4)
-    # Granite kerbs follow the carriageway and dip with the street.
-    kerb = g.chamfer([(-0.2, -0.3), (0, -0.3), (0, KERB), (-0.2, KERB)], 0.015)
-    edge = roads.boundary.intersection(area.buffer(-0.05)).difference(shared.buffer(0.05))
+    # Every change of level has a stone edge that goes 0.3 m into the ground: a full kerb against paving, a flush one where
+    # a lane laid in one level meets the road or a strip of paving. Without it a low eye looks in under the higher floor.
+    inside = area.buffer(-0.05)
+    walls = plots.boundary.buffer(0.05)
+    kerbs(b, roads, roads.boundary.intersection(inside).difference(shared.buffer(0.05)), KERB)
+    kerbs(b, roads, roads.boundary.intersection(shared.boundary.buffer(0.02)).intersection(inside).difference(walls), KERB * 0.5, 0.12)
+    kerbs(b, shared, shared.boundary.intersection(paved.boundary.buffer(0.02)).intersection(inside).difference(walls), KERB, 0.12)
+    return b
+
+
+def kerbs(b: Builder, low, edge, top, width=0.2):
+    """Granite kerbs along `edge` with their face toward the area `low`. They dip with the street."""
+    kerb = g.chamfer([(-width, -0.3), (0, -0.3), (0, top), (-width, top)], 0.015)
+    if edge.is_empty:
+        return
     for line in shapely.get_parts(shapely.line_merge(edge) if edge.geom_type != "LineString" else edge):
         pts = np.asarray(shapely.segmentize(line, 12).coords)
-        if len(pts) < 2:
+        if len(pts) < 2 or line.length < 0.1:
             continue
         mid = pts[:2].mean(0)
         d = pts[1] - pts[0]
         right = mid + np.array([d[1], -d[0]]) / np.linalg.norm(d) * 0.1
-        if not roads.covers(shapely.Point(right)):  # the road lies on the right of travel
+        if not low.covers(shapely.Point(right)):  # the lower side lies on the right of travel
             pts = pts[::-1]
         g.sweep(b, kerb, np.column_stack([pts, ground(pts[:, 0], pts[:, 1])]), MAT["granite_kerb"])
-    return b
 
 
 def build_town_ground(name: str, buildings: list[Building], yards, without) -> Builder:

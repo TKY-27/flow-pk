@@ -168,12 +168,12 @@ def loggias(h, f, width=3.1, bay=5.08, depth=1.35, first=1, enclosed=0.3, guard=
             q = c - m * (width / 2 + 0.28)
             if not f.opening(s, z + 0.02, width, room - 0.32, "void", depth, sill=False):
                 continue
-            f.opening(q, z + 1.0, side, sideh, "casement", 0.14, blind=shut, frame=WHITE)
-            out.append((k, i, s, z, room, rng, shut))
+            hole = f.holes[-1]
+            f.opening(q, z + 1.0, side, sideh, "casement", 0.16, blind=shut, frame=WHITE)
+            out.append((k, i, s, z, room, rng, shut, hole))
     yaw = f.d
-    for k, i, s, z, room, rng, shut in out:
-        s0, s1 = s - width / 2, s + width / 2
-        back = kit.Face(b, f.pt(s0, 0, -depth)[:2], f.pt(s1, 0, -depth)[:2], z + 0.02, z + room - 0.3, h.mat, h.tone)
+    for k, i, s, z, room, rng, shut, (s0, low, s1, high, deep) in out:
+        back = kit.Face(b, f.pt(s0, 0, -deep)[:2], f.pt(s1, 0, -deep)[:2], low, high, h.mat, h.tone)
         back.floors = f.floors
         back.opening(width * 0.36, z + 0.06, 1.75, 2.1, "slide", 0.08, blind=shut, sill=False, frame=ALU)
         back.opening(width * 0.84, z + 0.98, 0.62, 1.15, "casement", 0.08, blind=None, frame=ALU)

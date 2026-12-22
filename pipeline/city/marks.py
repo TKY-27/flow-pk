@@ -47,13 +47,29 @@ def weather_wall(f: Face, soil: float, year: int, rng):
             continue
         w = q["s1"] - q["s0"]
         s = (q["s0"] + q["s1"]) / 2
-        drop = min(1.1, 0.45 + 0.5 * soil * rng.random())
-        if rng.random() < 0.62 * soil and clear(f, q["s0"], q["s1"], q["z0"] - drop, q["z0"] - 0.05):
-            wall_mark(f, rng, "sill_runs", s, q["z0"] - 0.045, w + 0.16, drop, min(1.0, 0.35 + 0.45 * soil * rng.random()), "top")
+        # Water leaves a sill at its two ends. A few drip hard, most a little, a repainted wall not at all.
+        drop, strong = 0.4 + 0.9 * soil * rng.beta(1.4, 2.2), 0.18 + 0.8 * soil * rng.beta(1.3, 2.4)
+        below = max([h[3] for h in f.holes if h[0] < q["s1"] and h[2] > q["s0"] and h[3] < q["z0"] - 0.1], default=f.z0)
+        drop = min(drop, q["z0"] - 0.05 - below - 0.05)
+        if rng.random() < 0.85 * min(soil, 1.1) and drop > 0.3:
+            wall_mark(f, rng, "sill_runs", s, q["z0"] - 0.045, w + 0.16, drop, min(1.0, strong), "top")
         if old and rng.random() < 0.05 * soil:  # cracks start at the corner of an opening
             e = q["s1"] + 0.3 if rng.random() < 0.5 else q["s0"] - 0.3
             if clear(f, e - 0.28, e + 0.28, q["z0"] - 1.5, q["z0"] + 0.2):
                 wall_mark(f, rng, "crack_long", e, q["z0"] - 0.6, 0.75, 1.5, 0.85)
+    for s0, s1, z in f.ledges:  # slab edges drip at their ends, long mouldings wherever a joint has opened
+        if s1 - s0 < 3.4:
+            if rng.random() < 0.6 * soil:
+                h = 0.35 + 0.7 * soil * rng.random()
+                if clear(f, s0, s0 + 0.3, z - h, z) and clear(f, s1 - 0.3, s1, z - h, z):
+                    wall_mark(f, rng, "sill_runs", (s0 + s1) / 2, z, s1 - s0 + 0.1, h, min(1.0, 0.2 + 0.7 * soil * rng.random()), "top")
+            continue
+        s = s0 + rng.uniform(0.6, 5.0)
+        while s < s1 - 0.5:
+            h = 0.4 + 0.9 * soil * rng.random()
+            if rng.random() < 0.45 * soil and clear(f, s - 0.25, s + 0.25, z - h, z):
+                wall_mark(f, rng, "leak", s, z, 0.3 + 0.35 * rng.random(), h, min(1.0, 0.2 + 0.6 * soil * rng.random()), "top")
+            s += rng.uniform(1.8, 6.5)
     # Coping joints let water down the face; some more than others.
     s = 0.8 + rng.random() * 2
     while s < f.len - 0.6 and f.z1 > f.top:
@@ -89,6 +105,11 @@ def weather_wall(f: Face, soil: float, year: int, rng):
 def apply(b: Builder, soil: float, year: int):
     """The weathering pass over everything a building function put up."""
     rng = np.random.default_rng([1755, *b.name.encode()])
+    if b.kind == "interior":
+        for f in b.walls:
+            wear_room(f, rng)
+        b.walls, b.surfaces = [], []
+        return
     for f in b.walls:
         if f.mat == GLASS:
             continue
@@ -99,6 +120,29 @@ def apply(b: Builder, soil: float, year: int):
     for poly, z, kind in b.surfaces:
         weather_roof(b, poly, z, kind, soil, rng)
     b.walls, b.surfaces = [], []
+
+
+def wear_room(f: Face, rng):
+    """What people do to a wall: chair backs, trolleys along the skirting, hands beside doors. Water never comes here."""
+    if f.len < 1.6 or f.z1 - f.z0 < 2.0:
+        return
+    s = rng.uniform(0.6, 2.5)
+    while s < f.len - 0.8:  # chair backs, 0.7 to 0.86 m up
+        w, h = rng.uniform(0.7, 1.5), rng.uniform(0.1, 0.2)
+        z = f.z0 + rng.uniform(0.7, 0.86)
+        if rng.random() < 0.6 and clear(f, s - w / 2, s + w / 2, z - 0.2, z + 0.2):
+            wall_mark(f, rng, "hand_grime", s, z, w, h, rng.uniform(0.25, 0.65))
+        s += rng.uniform(1.2, 4.0)
+    s = 0.1
+    while s + 1.6 < f.len:  # mops and vacuum cleaners
+        if rng.random() < 0.7 and clear(f, s, s + 1.6, f.z0, f.z0 + 0.3):
+            wall_mark(f, rng, "splash_base", s + 0.8, f.z0 + 0.1, 1.6, rng.uniform(0.06, 0.13), rng.uniform(0.2, 0.45), "foot")
+        s += 1.6
+    for q in f.holes:  # hands on both jambs of a door
+        if q[1] < f.z0 + 0.2 and q[3] > f.z0 + 1.8:
+            for e in (q[0] - 0.14, q[2] + 0.14):
+                if 0.25 < e < f.len - 0.25:
+                    wall_mark(f, rng, "hand_grime", e, f.z0 + rng.uniform(1.0, 1.15), 0.3, 0.42, rng.uniform(0.4, 0.8))
 
 
 def rust(f: Face, rng, s, z, strength=0.8):

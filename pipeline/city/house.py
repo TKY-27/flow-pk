@@ -24,7 +24,9 @@ class House:
         self.r, self.all = r, everyone
         self.b = Builder(r.slug) if b is None else b
         self.mat = MAT[r.wall]
-        self.tone = float(self.b.rng.random())
+        # Place in the table of whites (`[tint]` in materials.toml), which runs from this spring's coat to one of thirty years.
+        # Upkeep and age decide most of it, the owner's taste the rest.
+        self.tone = float(np.clip(0.72 * (r.soil - 0.3) / 1.2 + 0.42 * (self.b.rng.random() - 0.3), 0.0, 0.999))
         self.faces: list[kit.Face] = []
         self.roofs: list[Roof] = []
         self._edges: list[tuple] = []

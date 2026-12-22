@@ -238,7 +238,7 @@ def q16_1_inside(r: Building, everyone):
     shaft = rect(x0, y0, x1, y1)
     room(shaft, z0, zr - 0.3 - z0, BOARD, [(503.2, y1, 1.05, 2.1, 0.0), (503.2, y1, 1.05, 2.1, zf - z0)])
     w = (x1 - x0 - 0.16) / 2
-    g.box(b, x0, y0, z0 - 0.2, x1, y1, z0, TERRAZZO, 0, "frklb")
+    g.box(b, x0 - 0.05, y0 - 0.05, z0 - 0.2, x1 + 0.05, y1 + 0.05, z0, TERRAZZO, 0, "frklb")
     for k in range(r.floors):
         lo, hi = levels[k], levels[k + 1]
         n = 2 * int(round((hi - lo) / 0.172 / 2))
@@ -284,7 +284,10 @@ def q16_1_inside(r: Building, everyone):
         g.floor(b, lobby, TERRAZZO, z0, cell=1.8)
         g.floor(b, lobby, CEIL, z0 + hall, cell=2.4, down=True)
     g.box(b, 502.68, y1, z0 - 0.02, 503.72, ly0, z0, TERRAZZO, 0, "")
-    g.box(b, 503.7, ly1, z0 - 0.03, 508.9, ly1 + 0.62, z0, STONE, 0.004, "")
+    g.box(b, 503.4, ly1, z0 - 0.5, 509.2, ly1 + 0.62, z0, STONE, 0.004, "")
+    for a, c in ((503.4, 503.7), (508.9, 509.2)):  # the cavity between the lobby wall and the facade is boxed in
+        g.box(b, a, ly1 + 0.002, z0, c, ly1 + 0.58, z0 + hall, BOARD, 0, "tb")
+    g.box(b, 503.4, ly1 + 0.002, z0 + hall - 0.25, 509.2, ly1 + 0.58, z0 + hall, BOARD, 0, "t")
     with b.element():  # reception desk, turned to the door
         g.box(b, 510.6, 311.4, z0, 511.2, 317.0, z0 + 1.08, OAK, 0.01, "b")
         g.box(b, 510.4, 311.2, z0 + 1.08, 511.4, 317.2, z0 + 1.13, STONE, 0.006)
@@ -526,6 +529,15 @@ def q16_2(r: Building, everyone):
     g.floor(b, rect(*r.rect), SCREED, r.base, cell=7)
     for f in kit.ring_faces(b, rect(*r.rect), r.low, r.base, RAW):
         f.close(arris=0)
+    # The lanes climb above the ground slab, so the pit has a retaining wall up to them: seen from inside and from its top.
+    X0, Y0, X1, Y1 = r.rect
+    high = float(max(ground(0, Y0), ground(0, Y1))) + 0.32
+    if high > r.base:
+        pit = rect(X0 + 0.02, Y0 + 0.02, X1 - 0.02, Y1 - 0.02)
+        well = pit.buffer(-0.22, join_style="mitre")
+        for f in kit.ring_faces(b, well, r.base, high, RAW, inward=True) + kit.ring_faces(b, pit, r.base, high, RAW):
+            f.close(arris=0)
+        g.floor(b, pit.difference(well), RAW, high, cell=0, band=0)
     for k, z in enumerate(zs[1:], 1):
         with b.element():
             g.slab(b, plate, z - 0.26, z, SCREED, side=RAW, under=RAW, bevel=0.01, cell=7.2 if k < 7 else 3.6, band=0.0 if k < 7 else 0.5)

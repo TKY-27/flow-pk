@@ -37,7 +37,9 @@ class Face:
         self.street, self.base, self.top = False, z0, z1
         #: Where a bridge meets the wall, (s0, s1, z0, z1): no balcony there.
         self.taken: list[tuple] = []
+        #: Steel fixings (s, z) that rust, and undersides of slabs and mouldings (s0, s1, z) that drip.
         self.weeps: list[tuple[float, float]] = []
+        self.ledges: list[tuple[float, float, float]] = []
 
     def room(self, z):
         """Floor line and storey height behind windows whose lower edges are at heights z."""
@@ -167,6 +169,9 @@ class Face:
                 if gm == CLEAR:  # a body can go through these, so the game keeps them, not the static collision
                     for s, z, w, h, out in L[m]:
                         b.fact("panes", centre=tuple(self.pt(s + w / 2, z + h / 2, out - 0.018)), toward=self.n, half=[round(w / 2 - 0.03, 3), round(h / 2 - 0.03, 3)])
+            for f in fs:  # joints between sashes and frame
+                if f["col"] != CLEAR and glass:
+                    self.dark(f["s0"], f["s1"], f["z0"], f["z1"], -0.02 - f["depth"])
             if bars:
                 B = np.array(bars)
                 self.blocks(*B.T, frame, 0.003, "k", lods=(0, 1), chart=False)
@@ -185,6 +190,8 @@ class Face:
                 self.roller(f["s0"] + 0.01, f["s1"] - 0.01, f["z1"], f["blind"] * (h - 0.05), out, box_=0.16)
             if f["kind"] == "garage":
                 self.roller(f["s0"], f["s1"], f["z1"], h * (f["blind"] or 1.0), out, box_=0.0, pitch=0.09, mat=GALV)
+                if (f["blind"] or 1.0) > 0.98:
+                    self.dark(f["s0"], f["s1"], f["z0"] - 0.02, f["z1"], out - 0.03)
             if f["kind"] == "louvre":
                 k = max(2, int(h / (0.45 if b.far else 0.09)))
                 zz = f["z0"] + (np.arange(k) + 0.5) * h / k
@@ -224,6 +231,7 @@ class Face:
         self.door(s0, s1, z0, z1)
         self.blocks([s0, s1 - 0.06, s0 + 0.06], [s0 + 0.06, s1, s1 - 0.06], [z0, z0, z1 - 0.06], [z1, z1, z1], plane - 0.02, plane + 0.07, mat, 0.005, "k", lods=(0, 1))
         self.block(s0 + 0.064, s1 - 0.064, z0 + 0.012, z1 - 0.064, plane - 0.02, plane + 0.03, mat, 0.004, "k")
+        self.dark(s0, s1, z0 - 0.02, z1, plane - 0.024)
         if panels:
             h = (z1 - z0 - 0.3) / panels
             for i in range(panels):
@@ -231,6 +239,11 @@ class Face:
         if handle:
             self.block(s1 - 0.16, s1 - 0.12, z0 + 0.95, z0 + 1.15, plane + 0.03, plane + 0.036, ALU, 0.002, lods=(0,), chart=False)
             g.tube(self.b, [self.pt(s1 - 0.14, z0 + 1.08, plane + 0.03), self.pt(s1 - 0.14, z0 + 1.08, plane + 0.08), self.pt(s1 - 0.27, z0 + 1.08, plane + 0.08)], 0.009, ALU, bend=0.015, lods=(0,), col=False)
+
+    def dark(self, s0, s1, z0, z1, out):
+        """The unlit room behind the joints of a door or shutter. Without it the sea shows through a 4 mm gap."""
+        m = 0.06  # it reaches behind the wall, or a slanting look slips past its edge
+        g.quad(self.b, self.pt([s0 - m, s1 + m, s1 + m, s0 - m], [z0 - m, z0 - m, z1 + m, z1 + m], out), DARK, (0, 1), col=False, chart=False)
 
     def door(self, s0, s1, z0, z1):
         low = z0 < self.base + 0.6
@@ -240,6 +253,8 @@ class Face:
     def band(self, z, prof, mat, s0=0.0, s1=None, ends=0.0, lods=(0, 1, 2)):
         """Moulding along the wall. Profile is (out, up), counter-clockwise."""
         s1 = self.len if s1 is None else s1
+        if max(q[0] for q in prof) >= 0.04:
+            self.ledges.append((s0, s1, z + min(q[1] for q in prof)))
         a, c = self.pt(s0 - ends, z), self.pt(s1 + ends, z)
         g.sweep(self.b, prof, [a, c], mat, lods=lods)
 
@@ -251,6 +266,7 @@ class Face:
         if b.units:
             s1, depth = s0 + round((s1 - s0) * 10) / 10, round(depth, 1)
         self.weeps += [(s0 + 0.1, z - th), (s1 - 0.1, z - th)]
+        self.ledges.append((s0, s1, z - th))
         with b.element():
             self.block(s0, s1, z - th, z, 0, depth, slab, 0.012, "k")
             self.block(s0 + 0.03, s1 - 0.03, z - th - 0.02, z - th, depth - 0.07, depth - 0.04, slab, 0, "tk", lods=(0,), chart=False)
@@ -287,6 +303,7 @@ class Face:
             path = [self.pt(s, z1, r + 0.05), self.pt(s, z0 + 0.12, r + 0.05)] + ([self.pt(s, z0 + 0.06, r + 0.16)] if shoe else [])
             g.tube(b, path, r, mat, bend=0.08)
             zs = np.arange(z0 + 0.6, z1, 1.9)
+            self.weeps += [(s, float(q)) for q in zs[1::3]]  # the bracket whose screw was never galvanised
             self.blocks(np.full(len(zs), s - r - 0.02), s + r + 0.02, zs - 0.018, zs + 0.018, 0, 2 * r + 0.058, mat, 0.003, "k", lods=(0,), chart=False, col=False)
             self.block(s - 0.13, s + 0.13, z1 - 0.02, z1 + 0.22, 0.0, 0.2, mat, 0.01, "k", lods=(0, 1))
             if shoe:
@@ -361,6 +378,29 @@ def unit(b: Builder, name: str):
         if shut:
             g.quad(b, f.pt([0.0, w, w, 0.0], [h * (1 - shut), h * (1 - shut), h, h], 0.06 - depth), frame if what in ("door", "louvre") else GALV if what == "garage" else PLASTIC, (2,), chart=False)
     b.col.parts, b.col.count, b.rods, b.facts = [], 0, [], []  # the wall keeps what can be touched
+
+
+def back_room(b, f, s, width, depth, z, h, wall=RENDER, floor=SCREED, things=()):
+    """The room behind an open shutter on face `f` at `s`: floor, walls, ceiling, a threshold, and what stands in it.
+
+    things: (prop, metres right of the middle, metres in, yaw against the wall).
+    """
+    c = [f.pt(s + a, 0, -o)[:2] for a, o in ((-width / 2, 0.2), (width / 2, 0.2), (width / 2, depth), (-width / 2, depth))]
+    room = shapely.geometry.polygon.orient(Polygon(c), 1.0)
+    front = LineString(c[:2])
+    with b.element():
+        g.floor(b, room, floor, z, cell=1.5)
+        g.floor(b, room, RAW, z + h, cell=2.0, down=True)
+        f.block(s - width / 2, s + width / 2, z - 0.4, z, -0.24, -0.02, floor, 0.0, "b")
+    gap = [q for q in f.holes if q[0] < s < q[2]][0]
+    for w in ring_faces(b, room, z, z + h, wall, inward=True):
+        if front.distance(Point((w.p + w.q)[:2] / 2)) < 0.05:  # the back of the street wall, with the same opening
+            m = float(np.dot(f.pt(s, 0, -0.2)[:2] - w.p[:2], w.d[:2]))
+            w.holes.append((m - (gap[2] - gap[0]) / 2, max(gap[1], z + 0.001), m + (gap[2] - gap[0]) / 2, min(gap[3], z + h - 0.06), 0.01))
+        w.close(arris=0)
+    yaw = np.degrees(np.arctan2(f.d[1], f.d[0]))
+    for name, a, o, turn in things:
+        b.prop(name, *f.pt(s + a, z, -o), yaw=yaw + turn)
 
 
 def ring_faces(b, poly, z0, z1, mat, el=None, inward=False):

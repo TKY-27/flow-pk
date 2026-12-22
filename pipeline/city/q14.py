@@ -154,6 +154,7 @@ def q14_3(r, everyone):
             fc.masonry(h, f, 3.0, w=0.9, tall=2.1, surround=0, cornice=False, strings=False, lines=(1, 2, 3))
     fc.street_services(h, w, pipes=(0.3, 17.0), meters=(8.0,), cable_z=r.level(1) - 0.35)
     h.close()
+    kit.back_room(b, w, bays(w.len, 3.35)[5], 3.1, 6.0, w.base + 0.14, 3.2, things=(("pallet", 0.5, 2.0, 0), ("crate", 0.6, 3.4, 20), ("gas_bottle", -1.1, 2.4, 0), ("shelf", -0.6, 5.9, 180), ("shelf", 0.5, 5.9, 180), ("broom", 1.4, 1.2, 90)))
 
     top, gallery = h.roofs
     kit.roof_surface(b, top.clear, z, "tile", [(388.0, 268.0), (388.0, 297.5)])
@@ -204,10 +205,13 @@ def q14_4(r, everyone):
         for i, s in enumerate(S):
             if f.side == "e" and i == 2:
                 f.opening(s, f.base + 0.05, 3.0, 3.2, "garage", 0.2, blind=0.55, sill=False, frame=GALV)
+                shop = f, s
                 continue
             f.opening(s, f.base + 1.3, 3.2, 3.6, "shop", 0.18, frame=DARK)
             f.blocks(s - 1.55, s + 1.55, f.base + 1.3 + np.array([0.9, 1.8, 2.7]) - 0.015, f.base + 1.3 + np.array([0.9, 1.8, 2.7]) + 0.015, -0.13, -0.09, DARK, 0, "k", lods=(0, 1), chart=False)
     h.close()
+    f, s = shop
+    kit.back_room(b, f, s, 5.4, 6.5, f.base + 0.05, 3.6, things=(("saw_bench", -1.6, 2.6, 90), ("crate", 1.9, 1.6, 10), ("crate", 1.7, 2.5, 40), ("pallet", 1.5, 4.6, 0), ("chair_wood", -0.4, 3.9, 200), ("shelf", 2.0, 6.4, 180), ("shelf", 1.0, 6.4, 180)))
     clear = h.roofs[0].clear
     kit.roof_surface(b, clear, z, "felt", [(407.0, 270.0), (423.0, 270.0)])
     x0, y0, x1, y1 = clear.bounds

@@ -63,8 +63,12 @@ def _hemisphere(k: int, seed: int = 7) -> np.ndarray:
     return np.stack([r * np.cos(a), r * np.sin(a), np.sqrt(1 - i / k)], 1)
 
 
-def masks(P, N, F, rays: Rays, soil: float, k: int = 24, reach: float = 2.5, stains=()) -> np.ndarray:
-    """(dirt, occlusion) per vertex."""
+def masks(P, N, F, rays: Rays, soil: float, k: int = 24, reach: float = 2.5, stains=(), indoor=False) -> np.ndarray:
+    """(dirt, occlusion) per vertex.
+
+    Runs under sills, copings and slabs are decals with an address (`city.marks`). Spread over a wall's few vertices they
+    smeared into one even band per storey. Here stays what is broad: corners, the splash at the foot, floors. No rain indoors.
+    """
     n = len(P)
     cen = P[F].mean(1)
     acc, cnt = np.zeros((n, 3)), np.zeros(n)
@@ -84,20 +88,16 @@ def masks(P, N, F, rays: Rays, soil: float, k: int = 24, reach: float = 2.5, sta
         occ += (1 - t / reach) ** 1.5
     ao = 1 - occ / k
 
-    up, down = np.tile([0, 0, 1.0], (n, 1)), np.tile([0, 0, -1.0], (n, 1))
+    down = np.tile([0, 0, -1.0], (n, 1))
     vertical = np.abs(N[:, 2]) < 0.5
     dirt = np.clip((1 - ao) * 0.75, 0, 0.7)
     V = np.nonzero(vertical)[0]
     if len(V):
-        near = rays.distance(P[V] + N[V] * 0.02, up[V], 3.0)
-        wide = rays.distance(P[V] + N[V] * 0.16, up[V], 3.0)
         ground = rays.distance(P[V] + N[V] * 0.05 + [0, 0, 0.01], down[V], 0.7)
-        # A sill or coping throws its water back on the wall. A balcony keeps the wall below it dry.
-        drip = np.where((near < 3.0) & (wide >= 3.0), 0.8 * np.exp(-near / 0.9), 0.0)
-        splash = 0.65 * np.clip(1 - ground / 0.7, 0, 1) ** 1.6
-        dirt[V] = np.clip(dirt[V] * 0.6 + drip + splash, 0, 1)
+        splash = 0.0 if indoor else 0.55 * np.clip(1 - ground / 0.7, 0, 1) ** 1.6
+        dirt[V] = np.clip(dirt[V] * (0.05 if indoor else 0.3) + splash, 0, 1)
     flat = N[:, 2] > 0.5
-    dirt[flat] = np.clip(0.12 + dirt[flat] * 1.3, 0, 1)
+    dirt[flat] = np.clip((0.04 if indoor else 0.12) + dirt[flat] * (0.4 if indoor else 1.3), 0, 1)
     for x, y, r, s in stains:
         d = np.hypot(P[:, 0] - x, P[:, 1] - y) / r
         ring = np.exp(-((d - 0.85) ** 2) / 0.03) * 0.5 + np.clip(1 - d, 0, 1) ** 0.7 * 0.6
