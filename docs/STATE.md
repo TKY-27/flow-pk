@@ -37,8 +37,8 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 
 All agents stopped on the account's five-hour usage limit at about 20:00. Nine at full effort used it up in three and a half hours, so at most five run at once. Loose work is in the `wip(...)` commits 005cc29 to 982d136.
 
-1. Running: G1 critic, render engineer 2, city (district), body, hero props, voice build (G-7), pursuit engineer 2 (G-1, G-4, G-5, G-9, P-1 to P-4).
-2. Next as slots free up: people (cloth, skin, variation, G-10), cinema, audio report, then integration pass 2 on the full district (run length, load size, prompts G-19).
+1. Running: city (seven rule fixes from G1), city props lead (vehicles, plants, laundry, site), render engineer 2 (interiors, shade, shimmer), body, hero props, voice, pursuit engineer 2.
+2. Next as slots free up, at most seven at once: materials pass 2 (neutral white base, interior finishes, copper, rust), people (cloth, skin, variation, G-10), G1 critic round 2, cinema, audio report, integration pass 2 on the full district.
 3. Then the G1 and G2 critics with fresh contexts, a pursuit pacing pass on the full city (P-1 to P-4), and a second materials pass.
 
 ## Status
@@ -51,7 +51,7 @@ All agents stopped on the account's five-hour usage limit at about 20:00. Nine a
 | Movement | second pass done, 93 tests re-run by producer. Open: MV-4, MV-5 (S3). Not proven: 10,000 fuzzed seconds on the final controller (1,000 done), bot speed on the slice unchanged, no human has played it. | `docs/movement.md` |
 | Pursuit and combat | done for a first game: five opponent kinds, squads, director, ragdolls, scoring, all in simulation. Open P-1 to P-4. Needs the full-city navigation file, compressed, and a pacing pass at 10-15 min. | `docs/pursuit.md`, `docs/evidence/pursuit/` |
 | Materials | library complete: 40 surfaces, detail layers, decals, signs. Weak: copper, leaf cards, pine bark. 13 surfaces judged only in a previewer. | `docs/materials.md` |
-| Slice in real light | **seen**. Final light committed (27ac13b). 18 of 20 random views read as photographs at sheet size; full size shows bare large roofs, gridded paving, flaky gravel, dark interiors. G1 critic round 1 running. | `docs/evidence/render/city-random20-seed1.jpg` |
+| Gate G1, environment | **REJECTED** in round 1 (three S1, eight S2). District production is on hold until the rules are fixed on the slice; then one export, one bake, a second fresh critic. | `docs/evidence/critique/g1-round1.md` |
 | Frame rate | proven tool (`--prove` passes). 1080p High: city views p95 6.4-14.0 ms, bot run p95 12.5 ms. | `docs/evidence/render/perf-city-and-game.txt` |
 | Characters | eleven on one 67-joint skeleton, licences recorded. Weak: faces within 1.5 m (CH-1), hair, shoulders. Player options that need the user: Digital Reality Lab consent, MetaHuman account, Sketchfab sign-in. | `docs/characters.md`, `docs/evidence/characters/` |
 | Cinema | assigned (port 5179) | `docs/cinema.md` when it appears |
