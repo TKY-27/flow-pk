@@ -155,18 +155,20 @@ node tools/play/headless.mjs --seeds 8 --lines                        # what is 
 |---|---|---|---|---|---|
 | controller | 32 | 4.48 | 0.81 | 4.5 | 100 Hz |
 | handler | 77 | 4.37 | 0.70 | 4.1 | 135 Hz |
-| pilot | 31 | 4.24 | 0.72 | 4.6 | 107 Hz |
+| pilot | 31 | 4.23 | 0.72 | 4.6 | 107 Hz |
 | dispatcher | 26 | 4.23 | 0.67 | 4.2 | 198 Hz |
 | Kestrel pilot, marksman | 11 | 4.2 | 0.68 | 4.1 | 199, 82 Hz |
 | wardens 1, 2, 3 | 40 | 4.0 | 0.63 | 4.2 | 356, 380, 260 Hz (mostly shouting) |
 | interceptors 1, 2 | 17 | 3.9 | 0.66 | 3.8 | 123, 171 Hz |
 
-- **Words.** The recogniser hears every chosen dry take exactly, after allowing for spelling and homophones. After treatment the word error
-  rate is 0 to 3 % on every channel except the four cabin lines (12 %, all from "Alvar" and "Gaivota").
+- **Words.** The recogniser hears 233 of 234 chosen dry takes exactly, after allowing for spelling and homophones; the other is "Rua das
+  Amoras". After treatment the word error
+  rate is 0 to 2 % on every channel except the four cabin lines (12 %, all from "Alvar" and "Gaivota").
 - **Loudness.** Within 1.0 LU inside every treatment; no sample above -1.2 dBFS.
 - **Pictures.** `docs/evidence/voice/shipped-*.jpg`. Opening them found: two loudspeaker lines sent down the radio, limiter harmonics up to
   16 kHz on every radio, interceptors at speaking level treated as shouts, and a rescue line that was not shouted. All fixed.
-- **In Chrome** (`tools/play/voice.mjs`): heard within about 60 ms of the request from a local server (a deployed site adds its network delay), music down 7.5 dB, silent within 200 ms of a cut.
+- **In Chrome** (`tools/play/voice.mjs`): heard 25 to 340 ms after the request from a local server, slowest on a busy machine (a deployed
+  site adds its network delay; preloading the urgent pools would remove both), music down 7.5 dB, silent within 200 ms of a cut.
 
 Takes to distrust, all in `takes.json`:
 

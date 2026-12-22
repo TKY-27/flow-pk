@@ -39,6 +39,11 @@
   "description": "A man of fifty-five, warm weathered baritone, soft Irish accent, a rescue helicopter pilot chatting on the radio while flying. Relaxed, economical, kind, a little gravel. Everyday conversation, not a narrator.",
   "text": "Wind's gone round to the west, nothing much in it. I'll sit out over the water till you're ready. Take your time. Not too much of it."
  },
+ "pilot.shout": {
+  "from": "pilot.shout.voxcpm.2",
+  "description": "A man of fifty-five, weathered baritone, soft Irish accent, leaning out of a helicopter and shouting to someone a few metres away over the engine. Urgent, full voice, throat open, not angry. Real shouting over loud noise.",
+  "text": "Come on! Over here! Watch your head! Keep low! That's it, keep coming!"
+ },
  "w1.near": {
   "from": "w1.near.voxcpm.3",
   "description": "A man of sixty, heavy tired bass-baritone, northern English accent, a foot patrol officer close to retirement, slightly short of breath, decent, talking to himself or a colleague outdoors.",

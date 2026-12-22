@@ -138,6 +138,15 @@ describe('dialogue', () => {
     d.event(speech('marksman', ['any'], 99), run);
     expect(said).toHaveLength(before + 1);
   });
+  it('cuts voices off the channel too when a run is restarted or the intro is skipped', () => {
+    const run = newRun(freshWorld());
+    const { said, cut, d } = listen();
+    d.play('intro'); // opens with a loudspeaker
+    wait(d, run, 4);
+    expect(said.map((s) => s.line.id)).toEqual(['intro.01']);
+    d.stop();
+    expect(cut).toEqual(['intro.01']);
+  });
   it('lets the turn finish and rest before her last scene, which plays once', () => {
     const run = newRun(freshWorld());
     const { said, d } = listen();

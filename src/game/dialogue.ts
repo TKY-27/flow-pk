@@ -94,6 +94,8 @@ export class Dialogue {
   private rng: Rng;
   private time = 0;
   private current: { line: Line; ends: number; stop: () => void } | null = null;
+  /** Voices off the channel that may still be sounding. */
+  private others: { ends: number; stop: () => void }[] = [];
   private quietUntil = 0;
   private lastSpoke = 0;
   private waiting: Waiting | null = null;
@@ -136,13 +138,19 @@ export class Dialogue {
   play(name: string, from?: string): void {
     const steps = this.script.scenes[name];
     if (!steps) throw new Error(`No scene "${name}" in the script`);
-    this.stop();
+    this.clear();
     const index = from ? steps.findIndex((s) => 'line' in s && s.line === from) : 0;
     this.scene = { name, steps, index: Math.max(0, index), until: this.time, playing: null };
   }
 
-  /** Cuts whatever is being said and forgets what was to come. */
+  /** Cuts every voice, in the world too, and forgets what was to come. For a restart or a skipped scene. */
   stop(): void {
+    this.clear();
+    for (const o of this.others) if (this.time < o.ends) o.stop();
+    this.others = [];
+  }
+  /** Frees the channel. People and loudspeakers in the world finish their sentence. */
+  private clear(): void {
     this.current?.stop();
     this.current = null;
     this.scene = null;
@@ -170,7 +178,7 @@ export class Dialogue {
       this.current = { line, ends: this.time + line.duration, stop };
       this.spoken += line.duration;
       this.air.push({ at: this.time, seconds: line.duration });
-    }
+    } else this.others = [...this.others.filter((o) => this.time < o.ends), { ends: this.time + line.duration, stop }];
     this.used.add(line.id);
     this.last.set(line.context, line.id);
     this.rested.set(line.context, this.time);
@@ -289,7 +297,7 @@ export class Dialogue {
 
   /** The last line of a failed run. Everything else has become unimportant. */
   private finish(pool: string, run: Run): void {
-    this.stop();
+    this.clear();
     this.ask(pool, run);
   }
 

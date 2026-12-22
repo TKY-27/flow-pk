@@ -2963,23 +2963,25 @@
   "speech": 2.82
  },
  "last_seen.relogio": {
-  "take": "qwen-clone.net.calm.a.6",
-  "of": 18,
-  "points": 0.35,
-  "why": {},
-  "text": "Last seen, Prassa doo Reh-lozh-yoo.",
-  "sim": 0.615,
+  "take": "qwen-clone.net.calm.a.2",
+  "of": 10,
+  "points": 0.61,
+  "why": {
+   "voice": 0.24
+  },
+  "text": "Last seen, the clock tower.",
+  "sim": 0.57,
   "mos": 4.23,
   "wer": 0.0,
-  "asr": "Last seen Prasa do Relogio.",
-  "sps": 4.52,
-  "f0_med": 200.1,
+  "asr": "Last seen the clock tower",
+  "sps": 4.35,
+  "f0_med": 205.6,
   "f0_range": 9.6,
-  "f0_final": -3.6,
-  "en_range": 20.0,
-  "hnr": 15.6,
+  "f0_final": -2.0,
+  "en_range": 24.8,
+  "hnr": 14.5,
   "pauses": [],
-  "speech": 1.77
+  "speech": 1.38
  },
  "last_seen.viaduct": {
   "take": "qwen-clone.net.calm.a.4",
@@ -3003,31 +3005,23 @@
   "speech": 1.42
  },
  "last_step.a": {
-  "take": "qwen-clone.pilot.calm.a.9",
-  "of": 18,
-  "points": 1.21,
-  "why": {
-   "range": 0.58,
-   "pitch": 0.18
-  },
+  "take": "voxcpm.pilot.shout.s.2",
+  "of": 30,
+  "points": 0.51,
+  "why": {},
   "text": "Give me your hand. Your hand!",
-  "sim": 0.596,
-  "mos": 3.75,
+  "sim": 0.597,
+  "mos": 3.44,
   "wer": 0.0,
-  "asr": "Give me your hand. Your hand.",
-  "sps": 4.32,
-  "f0_med": 125.4,
-  "f0_range": 16.3,
-  "f0_final": -10.0,
-  "en_range": 16.0,
-  "hnr": 9.4,
-  "pauses": [
-   [
-    0.89,
-    0.43
-   ]
-  ],
-  "speech": 1.39
+  "asr": "Give me your hand! Your hand!",
+  "sps": 3.05,
+  "f0_med": 330.5,
+  "f0_range": 17.0,
+  "f0_final": -1.7,
+  "en_range": 11.3,
+  "hnr": 11.5,
+  "pauses": [],
+  "speech": 1.97
  },
  "last_word.a": {
   "take": "qwen-clone.controller.calm.a.3",

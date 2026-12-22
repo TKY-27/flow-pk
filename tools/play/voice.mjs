@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Plays spoken lines in the real game in Chrome and measures what arrives: level on the voice bus, ducking of music and effects, a cut, subtitles.
-//   GPU_PRIORITY=3 tools/gpu-lock.sh node tools/play/voice.mjs [--port 5186] [--lines a,b,c] [--shots build/play/voice] [--lang ja]
+//   GPU_PRIORITY=3 tools/gpu-lock.sh node tools/play/voice.mjs [--port 5186] [--lines a,b,c] [--shots build/play/voice] [--lang ja] [--run]
 import { mkdir } from 'node:fs/promises';
 import { openGame, parseArgs } from '../browser.mjs';
 
@@ -20,7 +20,7 @@ const check = (name, ok, detail) => {
 try {
   await page.keyboard.press('Shift'); // the gesture that lets a page make sound
   await page.waitForFunction(() => window.__game.run && window.__game.audio?.context.state === 'running', null, { timeout: 60000 });
-  await page.evaluate(() => {
+  await page.evaluate((run) => {
     const { audio } = window.__game;
     const tap = new AnalyserNode(audio.context, { fftSize: 2048 });
     audio.mixer.inputs.voice.connect(tap);
@@ -32,8 +32,14 @@ try {
       },
       duck: () => 20 * Math.log10(audio.mixer.duckMusic.gain.value),
     };
+    // The run goes on underneath. Note what it says by itself, and keep it quiet unless --run asks for it.
+    const { dialogue } = window.__game;
+    window.__own = [];
+    if (!run) dialogue.look = dialogue.event = () => {};
+    const { speak } = dialogue.stage;
+    dialogue.stage.speak = (s) => (window.__own.push(s.line.id), speak(s));
     window.__flow.play();
-  });
+  }, Boolean(args.run));
   for (const id of lines) {
     // say() is the game's own way to a line: the same speak(), captions and mixer as in a run.
     const r = await page.evaluate(async (id) => {
@@ -66,9 +72,9 @@ try {
     const during = Math.max(...(await Promise.all([0, 40, 80, 120, 160].map((ms) => new Promise((done) => setTimeout(() => done(window.__voice.level()), ms))))));
     g.dialogue.stop();
     await new Promise((done) => setTimeout(done, 200));
-    return { during, after: window.__voice.level() };
+    return { during, after: window.__voice.level(), said: window.__own.slice(-3).join(' ') };
   });
-  check('a cut line stops   ', cut.during > -40 && cut.after < cut.during - 25, `${cut.during.toFixed(1)} -> ${cut.after.toFixed(1)} dB after 200 ms`);
+  check('a cut line stops   ', cut.during > -40 && cut.after < cut.during - 25, `${cut.during.toFixed(1)} -> ${cut.after.toFixed(1)} dB after 200 ms (last said: ${cut.said})`);
   check('files', missing.length === 0, missing.join(' ') || 'all found');
   check('console', errors.length === 0, errors.slice(0, 3).join(' | ') || 'no errors');
 } finally {
