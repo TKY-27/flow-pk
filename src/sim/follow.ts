@@ -1,6 +1,7 @@
 import { act } from './actions';
 import type { Body, ModeRun } from './body';
 import { DT, type Limb, type Mode } from './contract';
+import { Down } from './down';
 import { type Path, pathAt, pathTime, poseAt, push } from './path';
 import { footAt, type Foothold } from './perceive';
 import { Stride } from './stride';
@@ -61,6 +62,9 @@ export class Follow implements ModeRun {
       b.act('stumble');
       const into = b.v.x * probe.normal.x + b.v.y * probe.normal.y + b.v.z * probe.normal.z;
       if (into < 0) b.v = mad(b.v, probe.normal, -into);
+      // Folded up close to the ground, as in a roll, the body ends up lying there and has to get up again.
+      const floor = footAt(b.world, b.p.x, b.p.z, b.p.y - 0.02, b.p.y - 0.75);
+      if (floor) return new Down(0.05, floor.point.y);
       return new Stride('flight', { launched: true });
     }
     b.moved = true;
@@ -120,11 +124,19 @@ export class Follow implements ModeRun {
   }
 }
 
-/** A shoulder roll out of a fall, or null when there is no room for one. */
+/** A shoulder roll out of a fall, or null when there is no room for one. With a wall close ahead it is a short, slow one. */
 export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | null {
+  const full = Math.max(2.4, b.speed * (0.93 - 0.012 * impact));
+  for (const speed of [full, Math.max(2.4, full * 0.6), 2]) {
+    const roll = rollAt(b, hold, impact, speed);
+    if (roll) return roll;
+  }
+  return null;
+}
+
+function rollAt(b: Body, hold: Foothold, impact: number, speed: number): ModeRun | null {
   const dir = b.speed > 0.8 ? b.heading : b.intent;
-  const entry = b.speed;
-  const speed = Math.max(2.4, entry * (0.93 - 0.012 * impact));
+  const entry = Math.min(b.speed, speed * 1.8);
   const drop = b.p.y - (hold.point.y + 0.36);
   if (drop < 0.05) return null;
   const down = clamp((2 * drop) / Math.max(impact, 2.5), 0.1, 0.3);
@@ -152,6 +164,7 @@ export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | nul
   const right = yawRight(yawOf(dir));
   const hands = mad(low, dir, 0.25);
   hands.y = hold.point.y;
+  const lean = b.rng.next() < 0.5 ? -1 : 1;
   b.takeCrouch();
   // Rolling the moment before the impact keeps the most speed; mashing early costs some.
   const quality = clamp01(1.15 - Math.abs(b.crouchPressAge === Infinity ? 0.3 : b.crouchPressAge) * 1.6);
@@ -176,7 +189,9 @@ export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | nul
     contacts,
     poses: [
       { t: 0, pitch: 0.5, roll: 0, stature: 0.8 },
-      { t: down, pitch: 0.7, roll: 0.25, stature: 0.37 },
+      // Over one shoulder and out over the opposite hip, never straight along the spine.
+      { t: down, pitch: 0.7, roll: 0.4 * lean, stature: 0.37 },
+      { t: down + over * 0.5, pitch: 0.6, roll: 0.85 * lean, stature: 0.38 },
       { t: down + over, pitch: 0.5, roll: 0, stature: 0.42 },
       { t: down + over + up, pitch: 0.15, roll: 0, stature: 0.92 },
     ],
