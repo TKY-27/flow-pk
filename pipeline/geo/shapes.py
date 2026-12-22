@@ -761,8 +761,10 @@ def quad(b: Builder, pts, mat, lods=(0, 1, 2), col=True, two_sided=False, chart=
 
 
 # --- assemblies ----------------------------------------------------------------------------------------------------------
-def stairs(b: Builder, n, rise, going, width, mat, waist=0.16, nosing=0.02, lods=(0, 1, 2), side_mat=None):
-    """Solid flight from the origin along +X, width along +Y, n risers. The last riser lands on the upper floor."""
+def stairs(b: Builder, n, rise, going, width, mat, waist=0.16, nosing=0.02, lods=(0, 1, 2), side_mat=None, lands=True):
+    """Solid flight from the origin along +X, width along +Y, n risers. The last riser lands on the upper floor, so that floor has
+    to begin at x = (n - 1) * going."""
+    b.flight((0, width / 2, 0), ((n - 1) * going, width / 2, n * rise), width / 2, lands)
     side_mat = mat if side_mat is None else side_mat
     c = 0.006
     with b.element(b.el):

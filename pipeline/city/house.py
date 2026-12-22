@@ -145,9 +145,9 @@ class House:
         """Strips of the roof edge that bridges and arches of the town run over, or end below at climbing height."""
         if not self.b.units:
             return Polygon()
-        from .traverse import structures
+        from .traverse import gates, structures
 
-        return unary_union(self.ways_up(poly, top) + [shapely.affinity.scale(n.poly, 1.12, 1.12) for n in structures() if n.id[0] in "AB" and n.lo - 0.3 < top < n.hi + 3.5 and n.poly.distance(poly) < 0.3])
+        return unary_union(self.ways_up(poly, top) + [g for g in gates(top) if g.distance(poly) < 0.1] + [shapely.affinity.scale(n.poly, 1.12, 1.12) for n in structures() if n.id[0] in "AB" and n.lo - 0.3 < top < n.hi + 3.5 and n.poly.distance(poly) < 0.3])
 
     def levels(self, f, first=1):
         """Floor levels whose windows fit on this face."""

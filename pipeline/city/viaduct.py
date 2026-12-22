@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import numpy as np
+import shapely
 
 from geo import shapes as g
 from geo.mesh import MAT, Builder
 
 from .plan import LINHA, ground
+from .traverse import structures
 
 P, RAW, GALV, WHITE = MAT["precast_white"], MAT["concrete_raw"], MAT["galvanised"], MAT["steel_painted_white"]
 
@@ -60,7 +62,11 @@ def build_viaduct(name: str, x0: float, x1: float, seed=1755) -> Builder:
         g.boxes(b, np.column_stack([xs, np.full(len(xs), y3 + sg * 0.09), np.full(len(xs), deck + 0.3)]), (0.05, 0.03, 0.3), GALV, 0, "tb", lods=(0,), col=False, chart=False)
         yr = y + sg * (half - 0.03)
         with b.element():
-            g.railing(b, [(x0 + 0.1, yr, top + 0.10), (x1 - 0.1, yr, top + 0.10)], 1.0, "flat", WHITE, spacing=1.625, plates=False)
+            # Open where people get on and off: along the platforms, and at the gate of every evacuation stair.
+            gates = [n.poly.bounds for n in structures() if n.id in ("V2", "V4") or n.id[0] == "E" and sg * (n.poly.centroid.y - y) > 0]
+            rail = shapely.LineString([(x0 + 0.1, 0), (x1 - 0.1, 0)]).difference(shapely.unary_union([shapely.box(q[0] + 0.1, -1, q[2] - 0.1, 1) for q in gates]))
+            for part in shapely.get_parts(rail):
+                g.railing(b, [(x, yr, top + 0.10) for x, _ in part.coords], 1.0, "flat", WHITE, spacing=1.625, plates=False)
     for x in cuts[1:-1]:
         zg = float(ground(x, y))
         with b.element():

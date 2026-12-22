@@ -19,23 +19,25 @@ def gz(x, y, kerb=True):
     return float(ground(x, y)) + (streets.KERB if kerb else 0.0)
 
 
-def evacuation_stair(b: Builder, x0, y0, x1, y1, side):
+def evacuation_stair(b: Builder, x0, y0, x1, y1, side, roof=LINHA["top"] + 2.72, eaves=0.35):
     """Exit from the deck: a slim white tower with a perforated skin, a roof, and a gate at walkway level."""
     top = LINHA["top"]
-    z0 = gz(x0, y0)
     cy0, cy1 = (y0, y1 - 0.75) if side == "s" else (y0 + 0.75, y1)
+    cx, cy, w, L = (x0 + x1) / 2, (cy0 + cy1) / 2, (x1 - x0) / 2 - 0.12, (cy1 - cy0) / 2 - 0.12
+    z0 = gz(cx, cy1 - 1 if side == "s" else cy0 + 1, False)
     levels = [z0 + (top - z0) * k / 3 for k in (1, 2, 3)]
-    escape_stair(b, x0 + 0.12, cy0 + 0.12, x1 - 0.12, cy1 - 0.12, z0, levels, GALV)
-    yb = y1 if side == "s" else y0
-    grate(b, x0 + 0.1, min(yb, cy1 if side == "s" else cy0), x1 - 0.1, max(yb, cy1 if side == "s" else cy0), top)
+    with b.at(cx, cy, 0, 180 if side == "s" else 0):  # the last landing lies next to the deck
+        escape_stair(b, -w, -L, w, L, z0, levels, GALV, ways=((top, "s"),))
+    ya, yb = (cy1 - 0.12, y1) if side == "s" else (y0, cy0 + 0.12)
+    grate(b, x0 + 0.1, ya, x1 - 0.1, yb, top)
     for x in (x0 + 0.1, x1 - 0.1):
         g.railing(b, [(x, min(yb, cy1), top), (x, max(yb, cy1), top)] if side == "s" else [(x, y0, top), (x, cy0, top)], 1.1, "bars", WHITE, plates=False)
-    lid = top + 2.6
+    lid = roof - 0.12
     with b.element():
         for x in (x0, x1):
             for y in (cy0, cy1):
                 g.box(b, x - 0.07, y - 0.07, z0 - 0.3, x + 0.07, y + 0.07, lid, WHITE, 0.008, "b")
-        g.slab(b, shapely.box(x0 - 0.35, cy0 - 0.35, x1 + 0.35, cy1 + 0.35), lid, lid + 0.12, MAT["membrane_white"], side=ENAMEL, cell=1.5)
+        g.slab(b, shapely.box(x0 - 0.35, cy0 - (eaves if side == "s" else 0.35), x1 + 0.35, cy1 + (0.35 if side == "s" else eaves)), lid, lid + 0.12, MAT["membrane_white"], side=ENAMEL, cell=1.5)
         # Vertical slats leave the street side open to view, as the fire brigade asked.
         for x in (x0 - 0.06, x1 + 0.06):
             n = int((cy1 - cy0) / 0.16)
@@ -147,9 +149,10 @@ def slice_structures(name: str) -> Builder:
     for k in range(3):  # mounting step: the workshops' roof is a storey higher
         g.box(b, 410.4, 184.02, 18.98 + k * 0.2, 412.6, 185.4 - k * 0.4, 19.16 + k * 0.2, GALV, 0.004, "b", chart=False)
     scaffold_bridge(b, 496.0, 184.0, 499.0, 194.8, 20.5)
-    workshop_stair(b, 404.0, 286.0, 406.0, 290.0, 7.7, 17.8)
+    workshop_stair(b, 404.0, 286.0, 406.0, 290.0, gz(404.5, 286.4), 17.8)
     levels = [7.66 + 4.5 + 3.7 * k for k in range(4)]
-    escape_stair(b, 470.6, 306.0, 472.9, 312.0, gz(471, 309, False), levels)
+    # The jump from the cafe roof arrives on the landing half-way to the last level.
+    escape_stair(b, 470.6, 306.0, 472.9, 312.0, gz(471, 309, False), levels, ways=(((levels[2] + levels[3]) / 2, "w"),))
     return b
 
 

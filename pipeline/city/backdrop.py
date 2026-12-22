@@ -427,8 +427,8 @@ def mole_harbour() -> Builder:
     x0, x1, y0, y1 = 630.0, 650.0, -240.0, 2.0
     with b.element():
         g.box(b, x0, y0, -5, x1, y1, 3.0, STONE, 0.05, "b")
-        g.box(b, x0 + 0.2, y0 + 8, 3.0, x0 + 3.4, y1 - 6, 5.6, PRECAST, 0.06, "b")
-        g.box(b, x0 - 0.6, y0 + 8, 5.0, x0 + 0.2, y1 - 6, 5.75, PRECAST, 0.05)
+        g.box(b, x0 + 0.2, y0 + 11.9, 3.0, x0 + 3.4, y1 - 6, 5.6, PRECAST, 0.06, "b")  # it ends at the stair of the pilot station
+        g.box(b, x0 - 0.6, y0 + 12, 5.0, x0 + 0.2, y1 - 6, 5.75, PRECAST, 0.05)
     n = 230
     c = np.column_stack([rng.uniform(x0 - 9.5, x0 - 0.5, n), rng.uniform(y0 - 6, y1 - 12, n), np.zeros(n)])
     c[:, 2] = np.interp(c[:, 0], [x0 - 9.5, x0], [-0.6, 3.0])
@@ -439,7 +439,7 @@ def mole_harbour() -> Builder:
         b.prop("streetlamp", x1 - 1.2, y, 3.0, yaw=90)
         g.lathe(b, [(0.28, 0), (0.17, 0.2), (0.17, 0.34), (0.27, 0.42), (0.1, 0.56), (0, 0.56)], DARK, x=x1 - 0.6, y=y + 9, z=3.0)
     # Pilot station: a white shaft with an outside stair and a glazed watch room under the landing roof.
-    from .q14 import escape_stair
+    from .q14 import escape_stair, grate
     px, py = 640.0, -231.0
     fs = kit.ring_faces(b, kit.box(px - 4, py - 4, px + 4, py + 4), 3.0, 20.0, RENDER)
     for f in fs:
@@ -453,8 +453,24 @@ def mole_harbour() -> Builder:
         for i in range(6):
             f.opening((i + 0.5) * f.len / 6, 20.8, f.len / 6 - 0.16, 2.4, "fix", 0.06, sill=False, frame=DARK)
         f.close()
-    escape_stair(b, px - 9.0, py - 3.0, px - 6.6, py + 3.0, 3.0, [6.8, 10.6, 14.4, 18.2, 21.1, 24.0])
-    g.railing(b, [(px - 6.4, py + 6.4, 24.0), (px + 6.4, py + 6.4, 24.0), (px + 6.4, py - 6.4, 24.0), (px - 6.4, py - 6.4, 24.0)], 0.5, "bars", WHITE, plates=False)
+    escape_stair(b, px - 9.0, py - 3.0, px - 6.6, py + 3.0, 3.0, [8.2, 12.2, 16.2, 20.1, 24.0], ways=((5.6, "n"), (20.1, "e"), (24.0, "e")))
+    # Round the corner a caged ladder, for the day the stair is blocked: up to a landing half-way, then on to the roof.
+    lx, half = px + 2.0, 13.5
+    for y, lo, hi in ((py + 9.36, 3.0, half), (py + 6.66, half, 24.0)):
+        with b.at(lx, y, 0, 180):
+            g.ladder(b, lo, hi, cage=True)
+    grate(b, lx - 1.5, py + 6.74, lx + 1.5, py + 9.2, half)
+    with b.element():
+        for y, z in ((py + 9.16, 3.0), (py + 6.44, half)):  # sheet behind the lowest rungs: nobody walks past the ladder
+            g.box(b, lx - 1.5, y - 0.02, z, lx + 1.5, y + 0.02, z + 2.2, GALV, 0.004, "")
+        for x in (lx - 1.5, lx + 1.5):
+            g.box(b, x - 0.06, py + 9.14, 2.9, x + 0.06, py + 9.26, half + 1.05, GALV, 0.004, "b")
+            g.box(b, x - 0.06, py + 6.62, 2.9, x + 0.06, py + 6.74, 23.4, GALV, 0.004, "b")
+            g.railing(b, [(x, py + 6.74, half), (x, py + 9.2, half), (lx + (0.45 if x > lx else -0.45), py + 9.2, half)], 1.05, "bars", GALV, plates=False)
+            for z in (6.5, 10.0, half - 0.1, 17.0):
+                g.beam(b, (x, py + 4.0, z), (x, py + 6.7, z), 0.08, 0.1, GALV, 0.003)
+    for way in ([(px - 6.4, py + 6.4, 24.0), (lx - 0.6, py + 6.4, 24.0)], [(lx + 0.6, py + 6.4, 24.0), (px + 6.4, py + 6.4, 24.0), (px + 6.4, py - 6.4, 24.0), (px - 6.4, py - 6.4, 24.0)]):
+        g.railing(b, way, 0.5, "bars", WHITE, plates=False)
     with b.shape_only():  # `ship.mole_ferry` shows her and the crane
         ferry(b, 580.0, -8.4)
     rows = {n.id: n for n in structures()}
@@ -481,8 +497,8 @@ def mole_harbour() -> Builder:
     with b.at(xa + 2.0, yb - 1.0, 0, float(np.degrees(np.arctan2(run[1], run[0])))), b.at(0, 0, n.hi, R=tilt((n.lo - n.hi) / L)):
         open_deck(b, float(np.hypot(L, n.hi - n.lo)), 2.4, "bars")
     with b.element():  # granite steps up to the wave wall
-        with b.at(633.4, 4.0, zq, -90):
-            g.stairs(b, 17, (5.6 - zq) / 17, 8.0 / 17, 3.2, STONE)
+        with b.at(630.2, 4.0, zq, -90):
+            g.stairs(b, 17, (5.6 - zq) / 17, 8.0 / 16, 3.2, STONE)
     n = rows["Q10"]  # club restaurant: glass front to the water, awnings in, chairs stacked
     base = kit.box(*n.poly.bounds)
     for f in kit.ring_faces(b, base, zq - 0.6, n.hi + 0.35, RENDER, 0.2):
@@ -634,9 +650,9 @@ def ferry(b, x, y):
             for s in (-1, 1):
                 g.railing(b, [(xa, s * w, z), (xb, s * w, z)], 1.05, "bars", WHITE, plates=False, spacing=1.9)
         for xa, z in ((-10.0, prom), (-18.0, main)):  # stairs along the port side, landing on the deck's edge
-            with b.at(xa - 15 * 0.26, 4.7, z):
+            with b.at(xa - 14 * 0.26, 4.7, z):
                 g.stairs(b, 15, 2.85 / 15, 0.26, 1.0, GALV)
-            g.railing(b, [(xa - 15 * 0.26, 4.66, z), (xa, 4.66, z + 2.85)], 0.95, "bars", WHITE, plates=False)
+            g.railing(b, [(xa - 14 * 0.26, 4.66, z), (xa, 4.66, z + 2.85)], 0.95, "bars", WHITE, plates=False)
         for w in (-1, 1):
             for xc in (15.0, 4.0):
                 lifeboat(b, xc, w * 4.95, boat, w)
@@ -675,7 +691,7 @@ def ferry(b, x, y):
                     with b.at(-27.8, yc + s, main + 0.72, R=np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])):
                         g.lathe(b, [(0, -0.03), (0.5, -0.03), (0.5, 0.03), (0, 0.03)], GALV, sides=18, flat=0.02)
                 g.tube(b, [(-27.8, yc - 0.44, main + 0.72), (-27.8, yc + 0.44, main + 0.72)], 0.3, kit.BARK)
-        for xc, yc in ((-34.0, -4.8), (-34.0, 4.8), (-22.5, -5.2), (-22.5, 5.2)):
+        for xc, yc in ((-34.0, -4.8), (-34.0, 4.8), (-30.0, -5.2), (-30.0, 5.2)):
             for s in (-0.35, 0.35):
                 g.lathe(b, [(0.2, 0), (0.17, 0.1), (0.17, 0.55), (0.23, 0.62), (0.23, 0.7), (0, 0.7)], DARK, x=xc + s, y=yc, z=main)
         b.prop("car_van_b", -24.0, 3.6, main, yaw=4)

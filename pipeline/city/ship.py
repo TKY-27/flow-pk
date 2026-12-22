@@ -269,13 +269,13 @@ def decks(b, rng):
     post = lambda xa, xb, w: [(x, s * w, 0.03) for x in np.linspace(xa, xb, max(2, int(round((xb - xa) / 1.9)) + 1)) for s in (-1, 1) if rng.random() < 0.55]
 
     # Car deck: green, gritty lanes for walkers, worn yellow edges.
-    bitts = [(x, y, 0.42) for x in (-34.0, -22.5) for y in (-5.0, 5.0)]
+    bitts = [(x, y, 0.42) for x in (-34.0, -30.0) for y in (-5.0, 5.0)]
     lines = [(kit.box(-36.2, s * 4.42 - 0.05, -14.6, s * 4.42 + 0.05), COLOUR, OCHRE, 0) for s in (-1, 1)]
     dashes = [(kit.box(x, s * 1.45 - 0.06, x + 1.6, s * 1.45 + 0.06), COLOUR, 0.05, 0) for s in (-1, 1) for x in np.arange(-35.4, -30, 3.0)] + \
              [(kit.box(x, s * 1.45 - 0.06, x + 1.6, s * 1.45 + 0.06), COLOUR, 0.05, 0) for s in (-1, 1) for x in np.arange(-26.0, -15, 3.0)]
     field(b, MAIN, hull.difference(kit.box(-13.95, -4.35, 30.95, 4.35)), GREEN,
           [(walk(-36.2, -14.6, 4.6, 5.55), GRIT, None, 90), (kit.box(-38.0, -3.5, -36.9, 3.5), GRIT, None, 0), *lines, *dashes],
-          halo([*bitts, (-27.8, 0, 1.5), (-28.4, 2.5, 0.3), (-38.5, 5.9, 0.36), (-38.5, -5.9, 0.36), *post(-36, 13, 6.0), (-21.9, 5.2, 0.4)]) + chips(26, -37, -15, 5.5))
+          halo([*bitts, (-27.8, 0, 1.5), (-28.4, 2.5, 0.3), (-38.5, 5.9, 0.36), (-38.5, -5.9, 0.36), *post(-36, 13, 6.0), (-21.6, 5.2, 0.4)]) + chips(26, -37, -15, 5.5))
     flakes(b, rng, MAIN, np.concatenate([spots(46, -37.5, -15, 0.2, 5.8), np.column_stack([rng.normal(-37.2, 0.4, 14), rng.uniform(-3.4, 3.4, 14)])]))
     stains(b, rng, MAIN, kit.box(-37, -4.3, -14.5, 4.3), 11)
     for x in np.arange(-35.0, -15.0, 2.5):  # lashing pots
@@ -291,7 +291,7 @@ def decks(b, rng):
     prom = kit.box(-18.0, -6.2, 31.6, 6.2)
     field(b, PROM, prom.difference(kit.box(-6.95, -3.55, 30.95, 3.55)), GREEN,
           [(kit.box(-14.6, -4.4, -7.02, 4.4), DECK, None, 90), (walk(-17.7, 31.2, 4.55, 5.45), GRIT, None, 90)],
-          halo([(-15.25, -4.3, 0.2), (-15.25, 3.3, 0.2), (-13.9, 5.2, 0.35), *post(-17.9, 31.4, 6.0)]) + chips(18, -17.6, 31, 6.0))
+          halo([(-15.25, -4.3, 0.2), (-15.25, 3.3, 0.2), (-13.6, 5.2, 0.35), *post(-17.9, 31.4, 6.0)]) + chips(18, -17.6, 31, 6.0))
     flakes(b, rng, PROM, spots(34, -17.6, 31, 3.7, 6.1))
     # Boat deck: benches on teak, and two gritty lanes past the casing.
     boat = kit.box(-10.0, -6.0, 31.6, 6.0)

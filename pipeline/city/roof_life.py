@@ -105,9 +105,9 @@ def kept_free() -> shapely.Geometry:
     """Landings of everything walkable in the plan, and the moves that `city.routes` measures."""
     from .flow import corridor
     from .routes import MOVES
-    from .traverse import structures
+    from .traverse import runways, structures
 
-    spans = [n.poly.buffer(2.4) for n in structures() if n.id not in ("F7", "F13", "D1", "H1", "V2", "V4", "F10")]
+    spans = runways() + [n.poly.buffer(2.4) for n in structures() if n.id not in ("F7", "F13", "D1", "H1", "V2", "V4", "F10")]
     return shapely.union_all([corridor(), *spans] + [LineString([a[:2], c[:2]]).buffer(2.2) for _, a, c in MOVES])
 
 

@@ -157,6 +157,27 @@ SPOILT = frozenset(frozenset(p.split(">")) for p in (
     "Q21.3h/1>Q32.2a", "Q21.3h>Q21.3h/1", "Q21.3h>Q32.2a", "Q32.3d/1>Q32.3g/1", "Q44.5g/1>Q45.3a"))
 
 
+#: Crossings that ask for an open edge: (house, roof level, spot on its edge) twice, then the metres of run-up and of run-out
+#: that stay clear. `flow.opened` shows why each edge is open.
+OPEN = ((("Q01.2", 22.98, (41.0, 356.0)), ("E1", 21.0, (41.0, 352.6)), 5.0, 5.0),
+        (("Q23.2", 30.49, (445.2, 464.0)), ("Q23.4a", 27.81, (448.1, 464.0)), 6.0, 9.5),
+        (("Q33.1g", 32.97, (441.9, 632.0)), ("Q33.2", 33.02, (445.4, 632.0)), 3.2, 9.5))
+
+
+def _ahead(p, q, back, on, half):
+    d = np.subtract(q, p) / np.hypot(*np.subtract(q, p))
+    return LineString([np.array(p) - d * back, np.array(q) + d * on]).buffer(half, cap_style="flat")
+
+
+def gates(z) -> list[Polygon]:
+    """Gaps in the parapets of roofs at this level."""
+    return [_ahead(p, q, 1.2, 1.2, 1.25) for (_, za, p), (_, zb, q), *_ in OPEN if min(abs(z - za), abs(z - zb)) < 0.1]
+
+
+def runways() -> list[Polygon]:
+    return [_ahead(p, q, back, on, 1.6) for (*_, p), (*_, q), back, on in OPEN]
+
+
 def edges(ns: list[Node]):
     """Directed moves. A node with a level range can be left or entered at any level inside it."""
     out = []

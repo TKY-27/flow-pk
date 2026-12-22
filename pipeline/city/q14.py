@@ -310,12 +310,18 @@ def q14_5(r, everyone):
     b.prop("crate", 433.2, 307.0, serv.z, yaw=30)
     kit.washing(b, (427.9, 308.4, serv.z + 1.9), (433.9, 308.6, serv.z + 1.9), 0.8, 0.08, seed=30)
     b.prop("pot_agave", 428.1, 311.4, serv.z)
-    escape_stair(b, 458.0, 303.0, 460.4, 306.0, h.r.level(0), [r.level(k) for k in range(1, r.floors + 1)])
+    from .infra import gz
+    z0 = gz(458.6, 303.6)  # the shop storey is so high that its stair turns twice
+    escape_stair(b, 458.0, 303.0, 460.4, 306.0, z0, [(z0 + r.level(1)) / 2, *(r.level(k) for k in range(1, r.floors + 1))])
     return b
 
 
-def escape_stair(b, x0, y0, x1, y1, z0, levels, mat=GALV):
-    """Open steel stair: switchback flights between landings at each level, on four posts, with guards on every side."""
+def escape_stair(b, x0, y0, x1, y1, z0, levels, mat=GALV, ways=()):
+    """Open steel stair: switchback flights between landings at each level, on four posts, with guards round every landing:
+    a runner overshoots. Landings at the levels lie at y0, those half-way at y1. `ways` lists the guards left out for a way on, as
+    (height, side "s", "e", "n" or "w")."""
+    guard = lambda z, side, p, q: any(side == w and abs(z - h) < 0.01 for h, w in ways) or \
+        g.railing(b, [(*p, z), (*q, z)], 1.05, "bars", mat, plates=False, post=0.016, rail=0.019)
     w = (x1 - x0) / 2 - 0.05
     L = y1 - y0
     with b.element():
@@ -328,20 +334,25 @@ def escape_stair(b, x0, y0, x1, y1, z0, levels, mat=GALV):
             land = 0.85
             for z, ya, yb in ((mid, y1 - land, y1), (lv, y0, y0 + land)):
                 grate(b, x0, ya, x1, yb, z)
-            n = max(4, int(round((mid - prev) / 0.19)))
+            n = max(4, int(np.ceil((mid - prev) / 0.18)))  # a body takes two open treads at once for a wall from 0.4 m on
             run = (L - 2 * land) / n
             for (za, zb), x, d in (((prev, mid), x0, 1), ((mid, lv), x0 + w + 0.1, -1)):
                 dz = (zb - za) / n
                 ys = y0 + land if d > 0 else y1 - land
-                k = np.arange(1, n)
-                g.boxes(b, np.column_stack([np.full(n - 1, x + w / 2), ys + d * (k - 0.5) * run, za + k * dz - 0.015]), (w / 2, abs(run) / 2 + 0.03, 0.015), mat, 0.002, lods=(0, 1, 2), chart=False)
+                b.flight((x + w / 2, ys, za), (x + w / 2, ys + d * n * run, zb), w / 2)
+                k = np.arange(1, n + 1)  # the last tread lies level with the landing and ends where it begins
+                nose = np.where(k < n, 0.03, 0.015)
+                g.boxes(b, np.column_stack([np.full(n, x + w / 2), ys + d * ((k - 0.5) * run - 0.03 + nose), za + k * dz - 0.015]),
+                        np.column_stack([np.full(n, w / 2), run / 2 + nose, np.full(n, 0.015)]), mat, 0.002, lods=(0, 1, 2), chart=False)
                 for q in (x, x + w):
                     g.beam(b, (q, ys, za + 0.02), (q, ys + d * n * run, zb + 0.02), 0.012, 0.2, mat, 0, lods=(0, 1, 2), chart=False)
                 q = x if d > 0 else x + w
                 g.tube(b, [(q, ys, za + 1.0), (q, ys + d * n * run, zb + 1.0)], 0.019, mat, lods=(0, 1))
-            for z, y in ((mid, y1), (lv, y0)):
-                g.railing(b, [(x0, y, z), (x1, y, z)], 1.05, "bars", mat, plates=False, post=0.016, rail=0.019)
-            g.railing(b, [(x1, y0, lv), (x1, y0 + land, lv)], 1.05, "bars", mat, plates=False, post=0.016, rail=0.019)
+            guard(mid, "n", (x0, y1), (x1, y1))
+            guard(lv, "s", (x0, y0), (x1, y0))
+            for side, x in (("w", x0), ("e", x1)):
+                guard(mid, side, (x, y1 - land), (x, y1))
+                guard(lv, side, (x, y0), (x, y0 + land))
             prev = lv
 
 

@@ -83,6 +83,26 @@ def walk(rays: Rays, path, z) -> tuple[float, float, float]:
     return z, worst, head
 
 
+def gaps(rays: Rays, foot, head, half, lands=True) -> tuple[float, float]:
+    """Widest hole and highest step met on a flight of stairs, from 0.5 m before it to 0.6 m on to its landing, at three places
+    across it. A hole is where the floor lies more than one step below the line from landing to landing."""
+    foot, head = np.array(foot), np.array(head)
+    run = float(np.hypot(*(head - foot)[:2]))
+    d = np.append((head - foot)[:2] / run, 0.0)
+    s = np.arange(-0.5, run + (0.6 if lands else -0.75), 0.01)  # without a landing a climb up the wall begins there
+    line = foot[2] + np.clip(s / run, 0, 1) * (head[2] - foot[2])
+    hole = step = 0.0
+    for off in (-1, 0, 1):
+        o = foot * (1, 1, 0) + s[:, None] * d + off * max(0.0, min(half - 0.15, 0.25)) * np.array([-d[1], d[0], 0])
+        o[:, 2] = line + 1.0
+        z = o[:, 2] - rays.distance(o, np.tile([0, 0, -1.0], (len(s), 1)), 9.0)
+        floor = z > line - 0.25
+        edges = np.flatnonzero(np.diff(np.r_[True, floor, True]))
+        hole = max([hole, *(0.01 * (edges[1::2] - edges[::2]))])
+        step = max([step, *np.abs(np.diff(z[floor]))])
+    return hole, step
+
+
 #: Highest ledge a body gets up to, parapet included (docs/FUN.md).
 LEDGE = 3.5
 
@@ -190,6 +210,12 @@ def main():
         ok = abs(z - goal) < 0.25 and step < 0.32 and head > 1.95
         bad += not ok
         print(f"{name}: reached {z:.2f} of {goal:.2f} m, largest step {step:.2f}, least head room {head:.2f}{'' if ok else '  FAILS'}")
+    stairs = [(b.name, *f, *gaps(rays, *f)) for b in chunks for f in b.flights]
+    open_ = [f for f in stairs if f[-2] > 0.05 or f[-1] > 0.25]
+    bad += len(open_)
+    print(f"{len(stairs) - len(open_)} of {len(stairs)} flights of stairs have floor all the way and on to the landing")
+    for name, foot, head, *_, hole, step in open_:
+        print(f"  {name} from {np.round(foot, 1).tolist()} to {np.round(head, 1).tolist()}: hole {hole:.2f} m, step {step:.2f}  FAILS")
     walks = list(spans(rays))
     lost = [w for w in walks if abs(w[1] - w[2]) > 0.5 or w[3] > 1.1 or w[4] < 1.7]  # a barrier to vault is fine, a wall is not
     print(f"{len(walks) - len(lost)} of {len(walks)} bridges and arches can be walked from roof to roof")

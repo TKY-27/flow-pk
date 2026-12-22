@@ -18,6 +18,7 @@ from . import fabric, kit
 from .infra import cover, gully, gz
 from .kit import ENAMEL
 from .plan import ground
+from .traverse import structures
 
 #: Side of Avenida do Hospital where 84 coaches wait (story, shot 4): nothing is parked there and no tree hangs over it.
 COACHES = ("Avenida do Hospital", 1)
@@ -170,6 +171,15 @@ def dress_tile(b: Builder, tile):
         else:
             on_road = kind.startswith("car_")
             b.prop(kind, x, y, z if on_road else gz(x, y) - (0.02 if kind.startswith("tree") else 0.0), yaw=yaw, scale=extra or 1.0)
+
+
+def clear_stairs(chunks):
+    """Nothing stands at the foot of a stair. Taken away after everything has been drawn and mixed, so all the rest stays as it is."""
+    stairs = shapely.union_all([n.poly for n in structures() if n.id[0] in "EF" and n.id not in ("F7", "F10", "F13") or n.id in ("V3", "V5", "B31")])
+    for b in chunks:
+        if b.name.startswith("ground_"):
+            b.instances = [i for i in b.instances if i["prop"].startswith(("streetlamp", "tree"))
+                           or stairs.distance(Point(i["pos"][:2])) > (2.8 if i["prop"].startswith("car") else 1.2)]
 
 
 def count() -> dict[str, int]:

@@ -15,19 +15,19 @@ E3 | Evacuation stair 3 south | 150 329.2 153 335.4 | 8.4 20.0 | Paired with sta
 E7 | Evacuation stair 7 south | 461 329.2 464 335.4 | 8.4 20.0 | Faces the corner cafe, whose roof is 3 m away.
 E8 | Evacuation stair 8 north | 598 344.6 601 351 | 8.4 20.0 | Faces the tram depot.
 E9 | Evacuation stair 9 south | 696 329.2 699 335.4 | 8.4 20.0 | Faces the hotel pool deck.
-F1 | Escape stair, Avenida da Linha 13 | 152 326 156 328.5 | 8.4 27.0 | Required when the attic was let in 1988.
+F1 | Escape stair, Avenida da Linha 13 | 152 326.4 156 328.9 | 8.4 27.0 | Required when the attic was let in 1988.
 F2 | Escape stair, Avenida da Linha 27 | 280 326 284 328.5 | 8.4 29.5 | Came with the penthouse of 1994.
 F3 | Escape stair, Avenida da Linha 87 | 862.5 326 866.5 328.5 | 8.4 29.0 | Second exit for the enclosed upper flats.
 F4 | Escape stair of Q14.5 | 458 303 460.5 306 | 8.0 26.5 | Second exit of 1972, lands on the roof of Q14.6.
 F5 | Escape stair of the hospital, south | 838.1 474.5 852 478 | 11.0 44.0 | Zigzag stair outside the wards.
-F6 | Escape stair of the hospital, west | 796.4 520 800 526 | 11.0 44.0 | Second stair, reached from the outpatients' roof.
+F6 | Escape stair of the hospital, west | 795.3 520 798.9 526 | 11.0 44.0 | Second stair, reached from the outpatients' roof.
 F7 | Obra 17 scaffold | 474.6 194.8 549.4 263.2 | 6.0 38.0 | Facade scaffold on all four sides, tied to the slabs, with ladders between lifts.
 F8 | Outside stair of the frame workshop | 404 286 406 290 | 7.5 17.8 | Way to the roof gutters, shared with Q14.3.
 F10 | Fourth floor of Q16.1, open plan | 489 286 528 324 | 23.3 23.3 | Furnished. Terrace door to the west wing, escape balcony to the avenue.
 F11 | Escape stair of Q16.1, west | 470.6 306 473 312 | 8.0 23.3 | Second way out for the wing, over the lane.
-F12 | Hotel escape stair | 690 268 696 272 | 8.0 43.0 | Between the slab and the pool deck.
+F12 | Hotel escape stair | 689.3 269.9 695.3 273.1 | 8.0 43.0 | Between the slab and the pool deck.
 F13 | Hotel corridors, levels 1 to 4 | 664 218 742 268 | 11.0 21.5 | Long straight runs through the slab, service core in the middle.
-F14 | Escape stair of the hospital, north | 834 558 838 562 | 13.0 44.0 | Third stair, by the teaching wing bridge.
+F14 | Escape stair of the hospital, north | 834 562.6 838 566.6 | 13.0 44.0 | Third stair, by the teaching wing bridge.
 F15 | Escape stair of the hospital, east | 916 493 919 498 | 11.5 44.0 | Fourth stair, by the pipe bridge.
 E11 | Evacuation stair 11 south | 950 329.2 953 335.4 | 8.4 20.0 | Last exit before the motorway.
 E12 | Evacuation stair 12 north and signal mast | 944 344.6 947 352 | 8.4 24.0 | Shares its footing with the signal mast.
@@ -69,7 +69,7 @@ B35 | Naval club brow | 716 54 719 82 | 9.0 17.5 | Members walk from the bar to 
 B36 | Directorate bridge | Q01.1 > Q21.1 @ 52 456, 4 | roofs | Guards change between barracks and annex without meeting the public.
 B38 | Compressed air bridge | * > * @ 892 163.5, 3 | roofs | Feeds the tyre shop under Q45.3 from the bus workshop.
 D1 | Car park decks 1 to 6 | 760 356 806 442 | 12.0 27.0 | Open edges on every level.
-E1 | Evacuation stair 1 north | 40 344.6 43 351 | 8.4 20.0 | First exit after the canal.
+E1 | Evacuation stair 1 north | 40 344.6 43 351 | 8.4 21.0 | First exit after the canal.
 E10 | Evacuation stair 10 north | 782 344.6 785 351 | 8.4 20.0 | Faces the car park.
 C1 | Ice chute | 340 48 343 86.5 | 10.5 17.0 | Crushed ice slid from the factory to the fish quay.
 C2 | Bonded store gantry | 440 50 444 86.5 | 13.0 17.0 | Travelling crane between warehouse and customs shed A.
@@ -86,9 +86,9 @@ Q11 | Club moorings | 652 -14 735 15 | 2.6 6.0 | Pontoons and laid-up yachts fro
 Q4 | Harbour mole | 630 -240 650 -8 | 5.6 5.6 | Wave wall and roadway, 260 m.
 Q5 | Pilot station tower | 634 -238 646 -226 | 5.6 24.0 | Second landing site. Outside stair to the lookout roof.
 H1 | Helipad | 846 504 874 532 | 44.0 50.0 | Steel deck above the hospital plant, with a ramp for trolleys.
-F17 | Drill tower of the fire station | 338 466 343 471 | 11.4 27.0 | Open landings for hose and ladder drill.
+F17 | Drill tower of the fire station | 338 466 343 471 | 24.4 27.0 | Open landings for hose and ladder drill.
 # Arches of 1756: houses propped against each other across the street after the earthquake, and never taken down. `* > *` joins whichever two houses face each other.
-F18 | Escape stair of the teaching wing | 846.1 596 849.2 602 | 15.0 38.0 | Second exit for the lecture floors.
+F18 | Escape stair of the teaching wing | 846.1 596 848.7 602 | 15.0 38.0 | Second exit for the lecture floors.
 A1 | Arco da Bica | * > * @ 200 300, 2.4 | roofs | Prop of 1756. A room was built on it in 1840.
 A2 | Arco Velho | * > * @ 226 298, 2.4 | roofs | Prop of 1756. Over the old road to the hills.
 A3 | Arco do Pescador | * > * @ 232 195, 2.4 | roofs | Prop of 1756. Between the net makers and the upper town.

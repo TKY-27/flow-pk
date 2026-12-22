@@ -114,20 +114,19 @@ def old_house(r, everyone, seed):
     return h
 
 
-def mirante(b, x0, y0, x1, y1, z, h, tone):
-    """The lookout: a white cube with a door, a niche window and a roof of its own."""
-    fs = {f.side: f for f in kit.ring_faces(b, rect(x0, y0, x1, y1), z, z + h + 0.75, WARM, tone)}
+def mirante(b, x0, y0, x1, y1, z, h, tone, gate):
+    """The lookout: a white cube with a door, a niche window and a roof of its own. `gate` is cut out of the parapet for the stair."""
+    fs = {f.side: f for f in kit.ring_faces(b, rect(x0, y0, x1, y1), z, z + h, WARM, tone)}
     fs["s"].opening(1.0, z + 0.12, 0.8, 1.95, "door", 0.15, sill=False, frame=OAK)
     fs["w"].opening(fs["w"].len / 2, z + 1.1, 0.6, 0.8, "casement", 0.24)
     for f in fs.values():
-        f.close()
+        f.close(arris=0)
     ring = shapely.box(x0, y0, x1, y1)
-    inside = ring.buffer(-0.24, join_style="mitre")
-    for f in kit.ring_faces(b, inside, z + h, z + h + 0.75, WARM, tone, inward=True):
-        with b.element(tone):
-            g.wall(b, f.p, f.q, f.z0, f.z1, WARM)
-    kit.coping(b, ring.difference(inside), z + h + 0.75, "render")
-    g.floor(b, inside, SCREED, z + h, cell=1.2)
+    floor = ring.buffer(-0.24, join_style="mitre").union(gate.intersection(ring))
+    for f in kit.ring_faces(b, ring.difference(floor), z + h, z + h + 0.75, WARM, tone):
+        f.close(arris=0)
+    kit.coping(b, ring.difference(floor), z + h + 0.75, "render")
+    g.floor(b, floor, SCREED, z + h, cell=1.2)
 
 
 def q15_2(r, everyone):
@@ -137,15 +136,15 @@ def q15_2(r, everyone):
     top, low = h.roofs
     kit.roof_surface(b, top.clear, z, "screed", [(401.2, 237.2)])
     kit.roof_surface(b, low.clear, low.z, "screed", [(386.8, 222.8)])
-    mirante(b, 386.0, 233.6, 389.8, 238.0, z, 2.35, h.tone)
-    outside_stair(b, 394.4, 237.65, z, z + 2.35 + 0.0, 180, 0.95, WARM, side=1)
+    mirante(b, 386.0, 233.6, 389.8, 238.0, z, 2.35, h.tone, shapely.box(389.5, 236.7, 390, 237.65))
+    outside_stair(b, 392.66, 237.65, z, z + 2.35 + 0.0, 180, 0.95, WARM, side=1)
     kit.chimney(b, 401.3, 230.0, 0.7, 0.7, z, z + 1.9, 1, WARM)
     kit.chimney(b, 395.4, 222.6, 1.1, 0.6, z, z + 1.7, 2, WARM)
     kit.washing(b, (395.0, 224.4, z + 1.85), (401.4, 228.6, z + 1.85), 0.75, 0.12, seed=81)
     kit.washing(b, (395.0, 225.4, z + 1.85), (401.4, 229.6, z + 1.85), 0.4, 0.12, seed=82)
     for x, y in ((395.0, 224.9), (401.45, 229.1)):
         g.tube(b, [(x, y, z), (x, y, z + 1.95)], 0.025, DECK)
-    for i, (n_, x, y, a, s) in enumerate((("pot_lemon", 390.8, 237.2, 0, 1.0), ("pot_agave", 394.9, 236.6, 0, 1.0), ("pot_geranium", 390.3, 233.4, 0, 0.9), ("pot_geranium", 390.3, 232.9, 40, 0.8), ("pot_agave", 401.0, 236.0, 90, 0.9),
+    for i, (n_, x, y, a, s) in enumerate((("pot_lemon", 393.4, 236.2, 0, 1.0), ("pot_agave", 394.9, 236.6, 0, 1.0), ("pot_geranium", 390.3, 233.4, 0, 0.9), ("pot_geranium", 390.3, 232.9, 40, 0.8), ("pot_agave", 401.0, 236.0, 90, 0.9),
                                           ("chair_wood", 392.4, 231.4, 205, 1), ("chair_wood", 393.6, 231.0, 140, 1), ("table_round", 393.1, 232.0, 0, 1), ("lounger", 398.2, 235.0, 95, 1), ("dish", 389.8, 235.0, 90, 1))):
         b.prop(n_, x, y, z + (1.6 if n_ == "dish" else 0), yaw=a, scale=s)
     b.prop("solar_heater", 399.4, 224.8, z, yaw=0)
@@ -162,8 +161,8 @@ def q15_3(r, everyone):
     top, yard = h.roofs
     kit.roof_surface(b, top.clear, z, "screed", [(386.8, 198.9)])
     kit.roof_surface(b, yard.clear, yard.z, "felt", [(401.2, 198.9)])
-    mirante(b, 397.6, 215.4, 402.0, 220.0, z, 2.2, h.tone)
-    outside_stair(b, 392.9, 218.95, z, z + 2.2, 0, 0.95, WARM, side=-1)
+    mirante(b, 397.6, 215.4, 402.0, 220.0, z, 2.2, h.tone, shapely.box(397.4, 218.95, 397.9, 219.9))
+    outside_stair(b, 394.74, 218.95, z, z + 2.2, 0, 0.95, WARM, side=-1)
     with b.element():  # cistern: a long low vault with a hatch
         a = np.linspace(0, np.pi, 9)
         prof = np.column_stack([-0.9 * np.cos(a), 0.55 + 0.4 * np.sin(a)])

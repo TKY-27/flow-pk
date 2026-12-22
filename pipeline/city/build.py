@@ -168,6 +168,7 @@ def _build_one(job):
                 roof_life.fill(b, r, gap=roof_life.GAP if plan.in_slice(r) else 8.0)
                 if not plan.in_slice(r):  # the slice was laid out by hand
                     flow.top_up(b, r)
+                    flow.opened(b, r)
     if b.kind != "backdrop" and (b.beside or not b.far):
         fittings.close_ends(b)
     if b.kind == "interior":
@@ -238,6 +239,7 @@ def assemble(names: set[str] | None = None, dev: bool = False, whole: bool = Fal
             keys[part.name] = f"{keys[name]}.{i}"
             chunks.append(part)
     mix_cars(chunks)
+    street_life.clear_stairs(chunks)
     for b in chunks:  # one placed name stands for several makes and ages
         for i in b.instances:
             i["prop"] = objects.pick(i["prop"], i["rand"])
@@ -403,7 +405,7 @@ def split(b: Builder) -> list[Builder]:
     for k, sign in enumerate((1.0, -1.0)):
         p = Builder(b.name, kind=b.kind)
         for name, value in vars(b).items():
-            if name not in ("name", "lods", "col", "charts", "instances", "decals", "rods", "facts", "cut"):
+            if name not in ("name", "lods", "col", "charts", "instances", "decals", "rods", "facts", "cut", "flights"):
                 setattr(p, name, value)
         side = lambda q: (q[axis] - at) * sign <= 0 if k == 0 else (q[axis] - at) * sign < 0
         used: dict[int, int] = {}
@@ -430,6 +432,7 @@ def split(b: Builder) -> list[Builder]:
         p.rods = [r for r in b.rods if side(np.add(r[0], r[1]) / 2)]
         p.facts = [f for f in b.facts if side(next(v for v in f[2].values() if isinstance(v, (tuple, list)) and len(v) == 3))]
         out += split(p)
+    out[0].flights = b.flights
     for k, p in enumerate(out[1:], 2):  # the first part keeps the name
         p.name = f"{b.name}_{k}"
     return out

@@ -24,7 +24,7 @@ from geo import shapes as g
 from geo.mesh import Builder
 
 from . import kit
-from .kit import COLOUR, DARK, ENAMEL, GALV, GLASS, RENDER, STONE, WHITE
+from .kit import COLOUR, DARK, DECK, ENAMEL, GALV, GLASS, PRECAST, RENDER, STONE, WHITE
 from .plan import Building
 
 EVERY = 15.0  # metres between moves at an easy run, three seconds
@@ -94,9 +94,9 @@ def corridor() -> shapely.Geometry:
 @functools.cache
 def landings() -> shapely.Geometry:
     """Where bridges, stairs and arches meet a roof: nothing stands there, whichever line it belongs to."""
-    from .traverse import structures
+    from .traverse import runways, structures
 
-    return shapely.union_all([n.poly.buffer(2.6) for n in structures() if n.id[0] in "ABF" and n.id not in ("F7", "F10", "F13")])
+    return shapely.union_all(runways() + [n.poly.buffer(2.6) for n in structures() if n.id[0] in "ABF" and n.id not in ("F7", "F10", "F13")])
 
 
 # --- what stands in the way ------------------------------------------------------------------------------------------------------
@@ -283,6 +283,32 @@ def pace(b: Builder, r: Building) -> int:
                         done += 1
                         break
     return done
+
+
+def opened(b: Builder, r: Building):
+    """What stands at an edge that `traverse.OPEN` leaves open, and nothing on its runway."""
+    from .traverse import OPEN, runways
+
+    for k, (one, other, *_) in enumerate(OPEN):
+        for here, there in ((one, other), (other, one)):
+            if here[0] != r.id:
+                continue
+            clear, z = runways()[k], here[1]
+            b.instances = [i for i in b.instances if not (abs(i["pos"][2] - z) < 2.5 and clear.contains(Point(i["pos"][:2])))]
+            d = np.subtract(there[2], here[2])
+            with b.at(*here[2], z, float(np.degrees(np.arctan2(d[1], d[0])))), b.element():
+                for n in range(4):  # copings taken off and stacked beside the gap
+                    g.box(b, -1.75, 1.75 + 0.02 * n, 0.004 + 0.075 * n, -0.85, 2.1 + 0.02 * n, 0.074 + 0.075 * n, PRECAST, 0.006, "b" if n else "")
+                b.prop("bucket", -2.1, 1.9, 0)
+                if r.id == "Q23.2":  # a new gutter outlet, and the plank to it
+                    g.box(b, -0.34, 0.5, 0.004, 0.0, 0.95, 0.03, GALV, 0.004, "b")
+                    g.box(b, -1.6, -0.95, 0.004, 0.1, -0.67, 0.045, DECK, 0.004, "")
+                if r.id == "Q33.1g":  # hoist platform for the works on this terrace
+                    g.box(b, -0.12, -1.25, -0.06, 1.6, 1.25, 0.0, DECK, 0.004, "", lods=(0, 1, 2))
+                    for y in (-1.1, 1.1):
+                        g.beam(b, (-0.5, y, -0.14), (1.58, y, -0.14), 0.1, 0.16, GALV, 0.004, lods=(0, 1, 2))
+                        g.beam(b, (1.4, y, -0.2), (0.02, y, -1.7), 0.08, 0.08, GALV, 0.004, lods=(0, 1, 2))
+                        g.railing(b, [(0.0, y * 1.1, 0), (1.55, y * 1.1, 0)], 1.05, "bars", GALV, plates=False, spacing=0.75)
 
 
 def pace_metro(b: Builder, tile) -> int:

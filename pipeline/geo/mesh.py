@@ -75,6 +75,9 @@ class Builder:
         #: Named places, doors, washing lines and breakable panes, for the game rather than the picture.
         self.facts: list[tuple] = []
         self.surfaces: list[tuple] = []
+        #: Every flight of stairs that is met: (foot, head, half its width, whether a landing follows), foot and head in
+        #: the middle of the edge of a landing.
+        self.flights: list[tuple] = []
         #: Open ends of pipes, ducts and cables (point, direction out of the end, radius), for `city.fittings.close_ends`.
         self.ends: list[tuple] = []
         #: Far chunks are never seen from nearby and carry no LOD0. `small_props` off drops people's clutter.
@@ -144,7 +147,7 @@ class Builder:
     def look_only(self):
         """What is built here is seen but not met: another chunk holds its shape."""
         nothing = lambda *a, **k: None
-        return self._muted(hit=nothing, rod=nothing, prop=nothing, fact=nothing)
+        return self._muted(hit=nothing, rod=nothing, prop=nothing, fact=nothing, flight=nothing)
 
     @contextmanager
     def element(self, value: float | None = None):
@@ -209,6 +212,10 @@ class Builder:
 
     def end(self, p, d, r: float):
         self.ends.append(((self.R @ np.asarray(p, float) + self.t).tolist(), (self.R @ np.asarray(d, float)).tolist(), float(r)))
+
+    def flight(self, foot, head, half: float, lands=True):
+        """`city.routes.gaps` walks it: the lower landing has to reach `foot`, the upper one `head`."""
+        self.flights.append((*((self.R @ np.asarray(p, float) + self.t).tolist() for p in (foot, head)), float(half), lands))
 
     def rod(self, a, b, r: float, mat: int):
         a, b = (np.asarray(p, float) @ self.R.T + self.t for p in (a, b))
