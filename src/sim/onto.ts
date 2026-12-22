@@ -91,9 +91,11 @@ function against(b: Body, from: Launch | null, l: Ledge, easy: boolean): Plan | 
 function others(b: Body, l: Ledge, low: number, high: number, tried: readonly V3[]): Ledge[] {
   const inward = mul(l.out, -1);
   const found: Ledge[] = [];
+  // Looked for behind the wall, the underside of a lintel passes for an edge. A hand would have to go through the wall to it.
+  const open = (p: V3): boolean => b.world.clear({ ...mad(l.point, l.out, 0.3), y: p.y + 0.09 }, { ...p, y: p.y + 0.09 });
   for (const set of [0, 0.25, 0.5, -0.3]) {
     for (const e of ledges(b.world, mad(l.point, inward, set), inward, l.point.y + low, l.point.y + high)) {
-      if (dot(e.out, l.out) > 0.5 && Math.abs(dot(sub(e.point, l.point), l.out)) < 0.65 && !tried.some((p) => Math.abs(p.y - e.point.y) < 0.12 && dist(p, e.point) < 1.2) && !found.some((f) => dist(f.point, e.point) < 0.08)) found.push(e);
+      if (dot(e.out, l.out) > 0.5 && Math.abs(dot(sub(e.point, l.point), l.out)) < 0.65 && open(e.point) && !tried.some((p) => Math.abs(p.y - e.point.y) < 0.12 && dist(p, e.point) < 1.2) && !found.some((f) => dist(f.point, e.point) < 0.08)) found.push(e);
     }
   }
   return found;

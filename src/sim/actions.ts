@@ -137,6 +137,8 @@ export const act = {
       error: 0,
       yaw: yawOf(v3(state.v.x, 0, state.v.z)),
       then: (body) => {
+        // Whoever let go of an edge on purpose does not take it again on the way out.
+        if (safe) body.noGrab = 45;
         body.emit({ type: 'takeoff', tick: body.tick, verb: 'wall-kick', point: wall.point, surface: wall.surface, velocity: { ...body.v }, quality: 1 });
         body.liftAll();
         body.apex = body.p.y;

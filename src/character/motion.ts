@@ -910,7 +910,9 @@ export class Motion {
         a.travelTime = 0.18;
         a.hop = true;
       }
-      if (!a.gripped || letDown || (moved && !c.sliding)) {
+      // Planned before the body had turned round, the grip is made anew where the palm really arrives.
+      const turned = s.verb === 'lower' && c.active && !a.touching;
+      if (!a.gripped || letDown || turned || (moved && !c.sliding)) {
         a.below = below;
         // The arm that will hold comes from where the shoulder is by then.
         t2.copy(shoulder);
@@ -1039,7 +1041,8 @@ export class Motion {
   private settle(l: LimbState, family: string, rel: Vector3, q: Quaternion, dt: number): void {
     if (this.started && family !== l.family) {
       t6.copy(l.rel).addScaledVector(l.relV, dt).sub(rel);
-      l.relCarry.start(t6, clampLength(l.relV, 2.5), 11);
+      // Off a wall the arm has nothing more to do there.
+      l.relCarry.start(t6, clampLength(l.relV, 2.5), l.family === 'wall' ? 20 : 11);
       l.relTurn.start(q4.copy(l.relQ).multiply(q2.copy(q).invert()), 0.3);
     }
     l.family = family;

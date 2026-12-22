@@ -325,7 +325,7 @@ export function lower(b: Body, from: Launch): ModeRun | null {
     // Lower than a hanging body: with less than that below, one simply steps down.
     const below = b.world.raycast({ ...mad(l.point, l.out, HANG_OUT), y: l.point.y - 0.05 }, v3(0, -1, 0), 2.1);
     if (below) continue;
-    const grip = hands(b, l, 0.4, 9);
+    const grip = hands(b, l, 0.65, 9);
     // A real edge for both hands with a wall under it, not the tip of a corner.
     const face = b.world.raycast({ ...mad(l.point, l.out, 0.4), y: l.point.y - 0.12 }, mul(l.out, -1), 0.6);
     if (!grip || !face || dot(face.face, l.out) < 0.9 || dist(grip[0]!.point, grip[1]!.point) < 0.15) continue;

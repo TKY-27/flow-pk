@@ -12,6 +12,9 @@ export interface ModeRun {
   tick(b: Body): ModeRun | null;
 }
 
+/** Longest a press is remembered while the button stays down, seconds. */
+const OWED = 0.65;
+
 /** Second-order follower: continuous velocity, so posture never snaps. */
 export class Spring {
   velocity = 0;
@@ -198,15 +201,15 @@ export class Body {
     return (impact * impact) / (2 * G) - 0.1;
   }
 
-  /** True while a jump press is waiting to be used. */
+  /** True while a jump press is waiting to be used: for a moment after it, and as long as the button stays down on an answer still owed. */
   get jumpPressed(): boolean {
-    return this.jumpAge <= Math.max(this.assist.buffer, this.pledge);
+    return this.jumpAge <= Math.max(this.assist.buffer, this.pledge, this.assist.hold && this.input.jump ? OWED : 0);
   }
   /** Seconds after the press for which it has been promised to a take-off a step or two ahead. */
   private pledge = 0;
   /** Keeps the press alive until the foot lands that a take-off is waiting for, `after` seconds from now. */
   promise(after: number): void {
-    if (this.assist.hold && this.jumpPressed) this.pledge = Math.min(0.65, this.jumpAge + after);
+    if (this.assist.hold && this.jumpPressed) this.pledge = Math.min(OWED, this.jumpAge + after);
   }
   /** True when a press or, with assistance, a held button asks for a traversal. */
   get jumpWanted(): boolean {

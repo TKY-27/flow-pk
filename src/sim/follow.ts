@@ -6,8 +6,8 @@ import { Down } from './down';
 import { type Path, pathAt, pathTime, poseAt, push } from './path';
 import { footAt, type Foothold } from './perceive';
 import { Stride } from './stride';
-import { BODY, G } from './tuning';
-import { clamp, clamp01, dist, lenH, mad, mul, sub, UP, v3, yawOf, yawRight, type V3 } from './vec';
+import { BODY, FALL, G } from './tuning';
+import { clamp, clamp01, dist, lenH, lerp, mad, mul, sub, UP, v3, yawOf, yawRight, type V3 } from './vec';
 
 export interface Plan extends Path {
   then: (b: Body) => ModeRun;
@@ -80,7 +80,8 @@ export class Follow implements ModeRun {
     for (const c of this.plan.contacts) {
       const live = b.contacts[c.limb];
       // A palm is down only while an arm of human length reaches it, a sole only while the leg does.
-      const arm = live.active || this.plan.exit === 'hang' ? BODY.arm : BODY.touch;
+      // Turning round over an edge the chest is not yet where the arms would need it, so the palms wait for it to come lower.
+      const arm = live.active ? BODY.arm : this.plan.verb === 'lower' ? BODY.touch - 0.12 : this.plan.exit === 'hang' ? BODY.arm : BODY.touch;
       const stretch =
         c.limb === 'leftHand' ? dist(c.point, b.shoulder(-1)) > arm : c.limb === 'rightHand' ? dist(c.point, b.shoulder(1)) > arm : dist(c.point, b.p) > BODY.leg + 0.1;
       if (t >= c.from && t < c.to && !stretch) {
@@ -136,7 +137,9 @@ export class Follow implements ModeRun {
 export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | null {
   // Rolled at the right moment a fall costs next to nothing, which is what a roll is for.
   const full = Math.max(2.4, b.speed * (1.01 - 0.004 * impact - 0.07 * (1 - timing(b))));
-  for (const speed of [full, Math.max(2.4, full * 0.6), 2]) {
+  // What the legs can take alone they take, sooner than a short roll costs the run.
+  const short = impact < FALL.legs * lerp(0.8, 1, b.condition) && b.speed > 3 ? [] : [Math.max(2.4, full * 0.6), 2];
+  for (const speed of [full, ...short]) {
     const roll = rollAt(b, hold, impact, speed);
     if (roll) return roll;
   }

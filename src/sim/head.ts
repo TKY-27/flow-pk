@@ -23,7 +23,9 @@ const GLANCE = { down: 0.64, up: 0.5 } as const;
 /** Share of it for a landing that is run out of, which is seen from further away. */
 const FEET = 0.6;
 /** The same for palms slapping down out of a drop: the ground is all there is to see. */
-const SLAP = 1.45;
+const SLAP = 1.65;
+/** Centre of mass above the landing at its highest, from which the hands will be needed there. */
+const DEEP = 3;
 /** Verbs that end with the eyes on the place where the feet come down. */
 const DOWNWARD: ReadonlySet<Verb> = new Set<Verb>(['precision', 'standing-jump', 'kong', 'dash-vault', 'speed-vault', 'lazy-vault', 'mount']);
 /** Verbs that end with the hands pressing on a top. */
@@ -116,12 +118,12 @@ export class Head {
       const foot = limb === 'leftFoot' || limb === 'rightFoot';
       // Over a gap the eyes stay on the way ahead; down a drop they are on the ground.
       if (foot && (at || mode !== 'air' || (b.apex - c.point.y < 2.3 && !DOWNWARD.has(b.verb)))) continue;
-      const low = b.stature.value < 0.8 && (mode === 'ground' || mode === 'down');
+      const low = b.stature.value < 0.87 && (mode === 'ground' || mode === 'down');
       const due = c.active ? (!foot && (low ? c.time < 0.3 : !c.sliding && c.time < 0.07) ? 0 : -1) : c.eta;
       if (due < 0 || due >= soonest) continue;
       at = c.point;
       soonest = due;
-      share = swift ? 0.7 : foot && b.verb !== 'precision' && b.verb !== 'standing-jump' ? FEET : low ? SLAP : 1;
+      share = swift ? 0.7 : foot && b.verb !== 'precision' && b.verb !== 'standing-jump' ? (b.apex - c.point.y > DEEP && due < 0.3 ? SLAP : FEET) : low ? SLAP : 1;
     }
     // Over the edge of a climb, all there is to see is the top in front of the hands.
     const { leftHand, rightHand } = b.contacts;

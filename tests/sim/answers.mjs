@@ -146,6 +146,7 @@ await run(async (load) => {
     if (p.mode !== 'hang') continue;
     let ended = -1;
     let moved = 0;
+    const verbs = [];
     let top2 = -Infinity;
     const hung0 = { ...p.position };
     for (let k = 0; k < 360; k++) {
@@ -153,6 +154,7 @@ await run(async (load) => {
       p.drain();
       if (ended < 0 && p.mode !== 'hang') ended = k / 120;
       top2 = Math.max(top2, p.position.y);
+      if (verbs.at(-1) !== p.verb) verbs.push(p.verb);
       if (k < 180) moved = Math.max(moved, Math.hypot(p.position.x - hung0.x, p.position.y - hung0.y, p.position.z - hung0.z));
     }
     if (ended >= 0 && ended < 1.5) quick++;
@@ -166,7 +168,7 @@ await run(async (load) => {
       dead++;
       const top = topOf(world, e.l.point, e.d);
       if (left.length >= show) continue;
-      left.push(`edge ${e.l.point.x.toFixed(2)}, ${e.l.point.y.toFixed(2)}, ${e.l.point.z.toFixed(2)} yaw ${e.yaw.toFixed(3)}: headroom ${e.l.headroom.toFixed(2)}, top ${top.depth.toFixed(2)} m deep`);
+      left.push(`from ${hung0.x.toFixed(2)}, ${hung0.y.toFixed(2)}, ${hung0.z.toFixed(2)}: ${verbs.join(' > ')}; edge ${e.l.point.x.toFixed(2)}, ${e.l.point.y.toFixed(2)}, ${e.l.point.z.toFixed(2)} yaw ${e.yaw.toFixed(3)}: headroom ${e.l.headroom.toFixed(2)}, top ${top.depth.toFixed(2)} m deep`);
     }
   }
   console.log(`hangs: ${dead} of ${hung} went nowhere in 1.5 s after forward and jump; ${((100 * quick) / Math.max(1, hung)).toFixed(0)} % had ended by then; ${stuck} hang somewhere after 3 s and three taps; with room above the edge ${up2} of ${roomy} are up`);

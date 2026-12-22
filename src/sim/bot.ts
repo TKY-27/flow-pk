@@ -213,7 +213,7 @@ export class Bot {
       idea.yaw = input.yaw;
       twin.step(input);
       for (const e of twin.drain()) {
-        if (e.type === 'landing') idea.pain += e.result === 'fatal' ? 60 : e.result === 'hard' ? 9 : 0;
+        if (e.type === 'landing') idea.pain += e.result === 'fatal' ? 60 : e.result === 'hard' ? 4 : 0;
         else if (e.type === 'stumble') idea.pain += 1.2 * e.severity;
       }
     }
