@@ -2,6 +2,7 @@
  * Renderer test bed: the block from pipeline/bake/block.py.
  * ?quality=low|medium|high|ultra  ?optics=plain  ?view=normal|irradiance|...  ?off=ao,ssr,blur,occlusion  ?props=1
  * ?world=/assets/world loads another folder  ?copies=2 adds copies of the backdrop to the east for a 10 M triangle scale test  ?cull=chunk culls 64 m chunks instead of clusters
+ * ?adapt=1 keeps dynamic resolution on under automation; __flow.input({ load: 2000 }) plants GPU work
  * ?fx=1 fires one effect of each kind every half second
  * ?run=1 runs a loop over the roof at 7 m/s with head motion and quick turns, for temporal tests
  */
@@ -47,7 +48,7 @@ const scene: AppScene = {
     if (off.includes('blur')) quality.motionBlur = false;
     if (off.includes('occlusion')) quality.occlusionCulling = false;
     if (p.has('scale')) quality.scale = quality.minScale = Number(p.get('scale'));
-    if (p.has('auto')) quality.minScale = quality.scale; // reviews and measurements use a fixed resolution
+    if (p.has('auto') && !p.has('adapt')) quality.minScale = quality.scale; // reviews and measurements use a fixed resolution
     flow = await FlowRenderer.create(app, quality);
     if (p.get('optics') === 'plain') flow.optics = { ...PLAIN_CAMERA };
     flow.debugView = (p.get('view') ?? 'none') as DebugView;
@@ -127,6 +128,10 @@ const scene: AppScene = {
         fov: 74,
       };
     });
+  },
+  input: (frame) => {
+    // For tests: change the planted load while running.
+    if (typeof frame === 'object' && frame && 'load' in frame) flow.plantedLoad = Number(frame.load);
   },
   gpuTimer: () => flow.timer,
   state: () => ({ timings: Object.fromEntries(flow.gpu.timings), gpuFrameMs: flow.gpu.gpuFrameMs, pendingTimings: flow.gpu.pendingTimings, hooked: flow.gpu.onTimings !== null, scale: flow.scale, worldTriangles: flow.world.triangles, drawnTriangles: flow.world.drawn.triangles, clusters: flow.world.clusterCount }),

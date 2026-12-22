@@ -69,6 +69,7 @@ const DEBUG: DebugView[] = ['none', 'albedo', 'normal', 'irradiance', 'occlusion
 const FRAME_BYTES = 5 * 64 + 4 * 16 + 3 * 16 + 4 * 16;
 const NEAR = 0.04;
 const CLEAR_MOTION = 8;
+const OUTPUT_SIZED = new Set(['resolved', 'velocity', 'tiles', 'blurred', 'bloomDown', 'bloomUp', 'grid']);
 
 interface SkyFile {
   sky: [number, number];
@@ -147,6 +148,7 @@ export class FlowRenderer {
   private forward: { glass: GPURenderPipeline; particles: GPURenderPipeline } | null = null;
   private index = 0;
   private cut = true;
+  private pyramidValid = false;
   private readonly previous = { viewProj: new THREE.Matrix4(), raster: new THREE.Matrix4(), position: new THREE.Vector3(), lens: [0, 1, 1, 1] };
   private budget = { over: 0, under: 0 };
 
@@ -333,23 +335,27 @@ export class FlowRenderer {
 
   private build(width: number, height: number, outWidth: number, outHeight: number): Targets {
     const { gpu } = this;
-    if (this.targets) for (const t of Object.values(this.targets).flat()) if (typeof t === 'object') t.destroy();
+    // Dynamic resolution changes only the internal size. Everything at output size, history above all, lives on.
+    const old = this.targets;
+    const keep = old !== null && old.outWidth === outWidth && old.outHeight === outHeight;
+    if (old) for (const [name, t] of Object.entries(old)) if (typeof t === 'object' && !(keep && OUTPUT_SIZED.has(name))) for (const x of [t].flat()) x.destroy();
     const half = (n: number, k = 1): number => Math.max(1, Math.ceil(n / 2 ** k));
     const hdr: GPUTextureFormat = 'rgba16float';
     const mips = Math.max(1, Math.floor(Math.log2(Math.max(half(width), half(height)))) + 1);
+    const albedo = gpu.target('albedo', width, height, 'rgba8unorm', { attach: true });
+    const normal = gpu.target('normal', width, height, 'rgb10a2unorm', { attach: true });
+    const light = gpu.target('light', width, height, 'rg11b10ufloat', { attach: true });
+    const extra = gpu.target('extra', width, height, 'rgba8unorm', { attach: true });
+    const motion = gpu.target('motion', width, height, 'rg16float', { attach: true });
+    const depth = gpu.target('depth', width, height, 'depth32float', { attach: true });
+    const pyramid = gpu.target('pyramid', half(width), half(height), 'r32float', { storage: true, mipLevelCount: mips });
+    const aoHalf = gpu.target('ao half', half(width), half(height), hdr, { storage: true });
+    const ao = gpu.target('ao', width, height, hdr, { storage: true });
+    const reflection = gpu.target('reflection', width, height, hdr, { storage: true });
+    const lit = gpu.target('lit', width, height, hdr, { storage: true, attach: true });
     const t: Targets = {
-      width, height, outWidth, outHeight,
-      albedo: gpu.target('albedo', width, height, 'rgba8unorm', { attach: true }),
-      normal: gpu.target('normal', width, height, 'rgb10a2unorm', { attach: true }),
-      light: gpu.target('light', width, height, 'rg11b10ufloat', { attach: true }),
-      extra: gpu.target('extra', width, height, 'rgba8unorm', { attach: true }),
-      motion: gpu.target('motion', width, height, 'rg16float', { attach: true }),
-      depth: gpu.target('depth', width, height, 'depth32float', { attach: true }),
-      pyramid: gpu.target('pyramid', half(width), half(height), 'r32float', { storage: true, mipLevelCount: mips }),
-      aoHalf: gpu.target('ao half', half(width), half(height), hdr, { storage: true }),
-      ao: gpu.target('ao', width, height, hdr, { storage: true }),
-      reflection: gpu.target('reflection', width, height, hdr, { storage: true }),
-      lit: gpu.target('lit', width, height, hdr, { storage: true, attach: true }),
+      outWidth, outHeight,
+      ...(keep ? old : {
       resolved: [gpu.target('resolved a', outWidth, outHeight, hdr, { storage: true }), gpu.target('resolved b', outWidth, outHeight, hdr, { storage: true })],
       velocity: gpu.target('velocity', outWidth, outHeight, hdr, { storage: true }),
       tiles: [gpu.target('tiles', Math.ceil(outWidth / 16), Math.ceil(outHeight / 16), hdr, { storage: true }), gpu.target('tiles spread', Math.ceil(outWidth / 16), Math.ceil(outHeight / 16), hdr, { storage: true })],
@@ -357,9 +363,12 @@ export class FlowRenderer {
       bloomDown: Array.from({ length: 6 }, (_, i) => gpu.target(`glare ${i}`, half(outWidth, i + 1), half(outHeight, i + 1), hdr, { storage: true })),
       bloomUp: Array.from({ length: 5 }, (_, i) => gpu.target(`glare up ${i}`, half(outWidth, i + 1), half(outHeight, i + 1), hdr, { storage: true })),
       grid: [0, 1].map(() => gpu.device.createTexture({ label: 'tone grid', size: [56, 32, 24], dimension: '3d', format: hdr, usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING })) as [GPUTexture, GPUTexture],
+      }),
+      width, height, albedo, normal, light, extra, motion, depth, pyramid, aoHalf, ao, reflection, lit,
     };
     this.targets = t;
-    this.cut = true;
+    this.pyramidValid = false;
+    if (!keep) this.cut = true;
     this.bindTargets(t);
     this.dynamicPass.attach([t.albedo, t.normal, t.light, t.extra, t.motion], t.depth, width, height);
     return t;
@@ -575,7 +584,7 @@ export class FlowRenderer {
 
     const pixelsPerTangent = height / (2 * corner);
     const planes = frustumPlanes(raster);
-    const occlusion = this.quality.occlusionCulling && !this.cut;
+    const occlusion = this.quality.occlusionCulling && !this.cut && this.pyramidValid;
     const pyramidInfo = { width: Math.ceil(width / 2), height: Math.ceil(height / 2), mips: t.pyramid.mipLevelCount };
     const pyramidView = t.pyramid.createView();
     const eye = { planes, eye: position, perspective: true, lodEye: position, pixelsPerTangent };
@@ -603,6 +612,7 @@ export class FlowRenderer {
     };
     gpu.renderPass(encoder, 'world', attachments(true), (pass) => { drawWorld(pass); if (!occlusion) drawDecals(pass); });
     this.buildPyramid(encoder, t);
+    this.pyramidValid = true;
     if (occlusion) {
       this.world.cull(encoder, 'main late', { ...eye, pyramid: { viewProj: raster, ...pyramidInfo } }, pyramidView, true);
       gpu.renderPass(encoder, 'world late', attachments(false), (pass) => { drawWorld(pass); drawDecals(pass); });
@@ -727,11 +737,12 @@ export class FlowRenderer {
     const q = this.quality;
     if (q.minScale >= q.scale || !this.gpu.canTime || this.gpu.gpuFrameMs === 0) return;
     const ms = this.gpu.gpuFrameMs;
-    this.budget.over = ms > 14.8 ? this.budget.over + 1 : 0;
-    this.budget.under = ms < 11.5 ? this.budget.under + 1 : 0;
+    // Leaky counters: one odd frame neither triggers a step nor cancels one.
+    this.budget.over = Math.max(0, this.budget.over + (ms > 14.8 ? 1 : -1));
+    this.budget.under = Math.max(0, this.budget.under + (ms < 11.5 ? 1 : -6));
     if (this.budget.over > 20 && this.scale > q.minScale) {
       this.scale = Math.max(q.minScale, this.scale - 0.06);
-      this.budget.over = 0;
+      this.budget = { over: 0, under: 0 };
     } else if (this.budget.under > 240 && this.scale < q.scale) {
       this.scale = Math.min(q.scale, this.scale + 0.06);
       this.budget.under = 0;
