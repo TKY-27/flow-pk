@@ -36,6 +36,10 @@ export function verifyShare(world: CollisionWorld, grid: NavGrid, found: readonl
     if (!groups.has(key)) groups.set(key, []);
     return { list: groups.get(key)!, ends };
   };
+  // One way that works between two tiles is enough, whatever its kind.
+  const tile = clusters(grid).of;
+  const pair = (x: { from: number; to: number }): number => tile[x.from]! * 1048576 + tile[x.to]!;
+  const joined = new Set<number>(known.map(pair));
   const near = (p: V3, q: V3): boolean => distH(p, q) < SAME && Math.abs(p.y - q.y) < 0.6;
   for (const l of known) {
     const { list, ends } = groupOf(l);
@@ -44,12 +48,13 @@ export function verifyShare(world: CollisionWorld, grid: NavGrid, found: readonl
   const out: { index: number; link: Link }[] = [];
   found.forEach((x, index) => {
     const p = grid.at(x.from);
-    if (Math.abs(Math.floor(p.x / SQUARE) * 31 + Math.floor(p.z / SQUARE) * 17) % shares !== share || skip(index)) return;
+    if (Math.abs(Math.floor(p.x / SQUARE) * 31 + Math.floor(p.z / SQUARE) * 17) % shares !== share || joined.has(pair(x)) || skip(index)) return;
     const { list, ends } = groupOf(x);
     if (list.some((e) => near(e[0]!, ends[0]!) && near(e[1]!, ends[1]!))) return;
     const link = verify(world, grid, x);
     if (!link) return;
     list.push(ends);
+    joined.add(pair(x));
     out.push({ index, link });
   });
   return out;

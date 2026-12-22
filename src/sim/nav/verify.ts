@@ -25,6 +25,8 @@ export interface Trial {
   ok: boolean;
   time: number;
   end: V3;
+  /** What went wrong, for tools. */
+  why: string;
 }
 
 /** One person tries the crossing in the real world with the real controller. */
@@ -75,8 +77,11 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
   // A roll carries far, but it has to end on the ground that the link promises.
   const rest = g.near({ x: p.x, y: p.y - BODY.stand, z: p.z }, 0.8);
   const same = rest >= 0 && (rest === c.to || g.straight(c.to, rest) || distH(p, at) < 3);
-  const ok = driver.state === 'arrived' && player.mode === 'ground' && Math.abs(player.velocity.y) < 1 && !hurt && !player.dead && Math.abs(p.y - BODY.stand - at.y) < 0.9 && same && distH(p, at) < 10;
-  return { ok, time: t, end: { ...p } };
+  const why = hurt || player.dead ? 'hurt'
+    : driver.state !== 'arrived' ? `gave up: ${driver.why}`
+    : player.mode !== 'ground' || Math.abs(player.velocity.y) >= 1 ? 'does not come to rest'
+    : !same || Math.abs(p.y - BODY.stand - at.y) >= 0.9 || distH(p, at) >= 10 ? 'ends somewhere else' : '';
+  return { ok: why === '', time: t, end: { ...p }, why };
 }
 
 /** Lets each kind of person try, and keeps the crossing if anyone can do it. */

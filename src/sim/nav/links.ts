@@ -2,6 +2,7 @@ import type { CollisionWorld } from '../collision';
 import { ladderNear } from '../perceive';
 import { BODY, G } from '../tuning';
 import { norm, v3, type V3 } from '../vec';
+import { leapReach, neededSpeed } from './driver';
 import { DIRS, type NavGrid, STEP_UP } from './grid';
 
 export type LinkKind =
@@ -138,6 +139,9 @@ export function towards(g: NavGrid, from: number, to: number): number {
   return DIRS.findIndex(([x, z]) => x === Math.sign(Math.round((b.x - a.x) * 2)) && z === Math.sign(Math.round((b.z - a.z) * 2)));
 }
 
+/** Deepest fall that a roll takes, from the top of whatever has to be crossed, less the hop off it. */
+const FALL_MAX = 5.1;
+
 /** Highest thing between two places, by dropping rays every 12 cm. */
 function summit(world: CollisionWorld, a: V3, b: V3): number {
   const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.12);
@@ -148,6 +152,16 @@ function summit(world: CollisionWorld, a: V3, b: V3): number {
     if (hit) top = Math.max(top, hit.point.y);
   }
   return top;
+}
+
+/** Whether there is ground all the way between two places, whatever stands on it: no hole deeper than `floor`. */
+function whole(world: CollisionWorld, a: V3, b: V3, floor: number): boolean {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.12);
+  for (let i = 1; i < n; i++) {
+    const hit = world.raycast({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + 1.5, z: a.z + ((b.z - a.z) * i) / n }, { x: 0, y: -1, z: 0 }, 8);
+    if (!hit || hit.point.y < floor - 0.5) return false;
+  }
+  return true;
 }
 
 /** Up to three places straight ahead of a rim cell. */
@@ -180,11 +194,27 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
       if (top - a.y > 1.5 || !world.clear({ x: a.x, y: top + 0.3, z: a.z }, { x: b.x, y: top + 0.3, z: b.z })) return;
       peak = Math.max(peak, top);
     }
+    if (gap >= 0.8) {
+      const top = Math.max(peak, summit(world, a, b));
+      if (top - b.y > FALL_MAX) continue;
+      // Under a roof with the way barred at the knees: nothing to vault.
+      if (gap < 1.6 && Math.abs(rise) < 0.6 && top - a.y > 1.5) continue;
+      // Nobody springs off a parapet into a fall that hurts. They stop on it and leap from there.
+      if (top - a.y > 0.42 && top - b.y > 2.3 && gap - 0.5 > leapReach(b.y - top)) continue;
+    }
+    if (gap > leapReach(rise) && Math.sqrt(2 * 4.6 * (run + 0.4)) < 0.85 * neededSpeed(gap, rise)) continue;
     // Walking gets there as well: not a link.
     if (Math.abs(rise) < STEP_UP && g.straight(c, best)) return;
     const knee = Math.max(a.y, b.y) + 0.4;
     const low = !world.clear({ x: a.x, y: knee, z: a.z }, { x: b.x, y: knee, z: b.z });
-    const kind: LinkKind = gap < 0.8 ? (rise > STEP_UP ? 'climb' : rise < -STEP_UP ? 'drop' : 'vault') : low && Math.abs(rise) < 0.6 && gap < 1.6 ? 'vault' : 'jump';
+    const ground = whole(world, a, b, Math.min(a.y, b.y));
+    // Something chest high and short with ground behind it carries nobody: the body goes over it in one.
+    if (gap < 0.8 && rise > STEP_UP && rise < 1.42 && runOut(g, best, d) < 2) {
+      const past = runOut(g, best, d) + gap + 1.1;
+      const beyond = world.raycast({ x: a.x + dx * past, y: b.y + 0.3, z: a.z + dz * past }, { x: 0, y: -1, z: 0 }, 1.9);
+      if (beyond) continue;
+    }
+    const kind: LinkKind = rise < -STEP_UP && gap < 2.1 && ground ? 'drop' : gap < 0.8 ? (rise > STEP_UP ? 'climb' : rise < -STEP_UP ? 'drop' : 'vault') : low && ground && Math.abs(rise) < 0.6 && peak - a.y < 1.42 ? 'vault' : 'jump';
     found.push({ kind, from: c, to: best, dir: d, gap, rise, run });
     peak = Math.max(peak, b.y);
     last = of[best]!;
@@ -192,7 +222,7 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
   }
 }
 
-/** Keeps the easiest few between each pair of tiles, spread along the edge. Easiest first. */
+/** Up to eight ways between each pair of tiles, spread along the edge, easiest first. The trials stop at the first that works. */
 function thin(g: NavGrid, of: Int32Array, found: Candidate[]): Candidate[] {
   const effort = (x: Candidate): number => x.gap + Math.abs(x.rise) * 0.4 + (x.dir & 1 ? 0.8 : 0) + Math.max(0, 5 - x.run) * 0.25;
   const sorted = found.map((x, i) => ({ x, i, e: effort(x) })).sort((p, q) => p.e - q.e || p.i - q.i);
@@ -202,7 +232,7 @@ function thin(g: NavGrid, of: Int32Array, found: Candidate[]): Candidate[] {
     const key = of[x.from]! * 1048576 + of[x.to]!;
     const list = kept.get(key) ?? [];
     const p = g.at(x.from);
-    if (list.length >= 2 || list.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 4)) continue;
+    if (list.length >= 8 || list.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 1.4)) continue;
     list.push(p);
     kept.set(key, list);
     out.push(x);

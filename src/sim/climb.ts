@@ -322,16 +322,28 @@ export function lower(b: Body, from: Launch): ModeRun | null {
   const ways = b.wishSpeed > 0 ? [b.wish] : [b.look, mul(b.look, -1)];
   for (const dir of ways) {
     const far = edgeAhead(b.world, b.p, foot.point.y, dir, b.wishSpeed > 0 ? 0.8 : 0.6);
-    if (far === null) continue;
+    if (far === null) {
+      b.why?.('lower: no edge within reach');
+      continue;
+    }
     const l = edgeAt(b.world, { ...mad(b.p, dir, far - 0.03), y: foot.point.y }, mul(dir, -1), foot.surface);
-    if (!l || dot(l.out, dir) < 0.5) continue;
+    if (!l || dot(l.out, dir) < 0.5) {
+      b.why?.('lower: the edge is no edge for hands');
+      continue;
+    }
     // Lower than a hanging body: with less than that below, one simply steps down.
     const below = b.world.raycast({ ...mad(l.point, l.out, HANG_OUT), y: l.point.y - 0.05 }, v3(0, -1, 0), 2.1);
-    if (below) continue;
+    if (below) {
+      b.why?.(`lower: ground ${(l.point.y - below.point.y).toFixed(1)} m below, one steps down`);
+      continue;
+    }
     const grip = hands(b, l, 0.65, 9);
     // A real edge for both hands with a wall under it, not the tip of a corner.
-    const face = b.world.raycast({ ...mad(l.point, l.out, 0.4), y: l.point.y - 0.12 }, mul(l.out, -1), 0.6);
-    if (!grip || !face || dot(face.face, l.out) < 0.9 || dist(grip[0]!.point, grip[1]!.point) < 0.15) continue;
+    const face = b.world.raycast({ ...mad(l.point, l.out, 0.4), y: l.point.y - 0.12 }, mul(l.out, -1), 0.95);
+    if (!grip || !face || dot(face.face, l.out) < 0.9 || dist(grip[0]!.point, grip[1]!.point) < 0.15) {
+      b.why?.(`lower: ${!grip ? 'no hold' : !face ? 'no wall under it' : 'too narrow or slanting'}`);
+      continue;
+    }
     const at = (out: number, up: number, vOut: number, vUp: number): State => ({ p: { ...mad(l.point, l.out, out), y: l.point.y + up }, v: { ...mul(l.out, vOut), y: vUp } });
     const now = v3(b.force.x, b.force.y - G, b.force.z);
     const squat = at(-0.2, 0.52, 0.2, -0.25);

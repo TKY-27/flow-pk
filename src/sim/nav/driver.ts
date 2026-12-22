@@ -1,8 +1,8 @@
 import * as M from '../../core/exact';
 import { ASSIST, DT, NO_INPUT, type Assist, type InputFrame } from '../contract';
 import type { Player } from '../player';
-import { ability, BODY, G, RUN } from '../tuning';
-import { clamp, clamp01, distH, dot, lenH, mad, norm, sub, v3, wrapAngle, yawOf, type V3 } from '../vec';
+import { ability, BODY, FALL, G, RUN } from '../tuning';
+import { clamp, clamp01, distH, dot, lenH, lerp, mad, norm, sub, v3, wrapAngle, yawOf, type V3 } from '../vec';
 import type { LinkKind } from './links';
 
 /** One stage of a way: walk to `at`, or cross a link that leaves at `off` and lands at `at`. */
@@ -32,6 +32,11 @@ export const FITNESS: readonly [Fitness, Fitness, Fitness] = [
   { pace: 4.9, condition: 0.5 },
 ];
 
+/** Feet of a body that hangs by its hands, below the edge. */
+const HANGS = 1.95;
+/** Longest gap for a leap from a standstill to a landing `rise` higher or lower. */
+export const leapReach = (rise: number): number => (rise > 0.4 ? 0 : 0.45 + 2.9 * airTime(rise, 3.2));
+
 const FREE: Assist = { ...ASSIST.light, edges: false, auto: false };
 const SAFE: Assist = { ...ASSIST.light, edges: true, auto: false };
 
@@ -44,12 +49,11 @@ export interface Slip {
 }
 export const NO_SLIP: Slip = { late: 0, aim: 0 };
 
+/** Seconds in the air on the way to a landing `rise` higher or lower. */
+const airTime = (rise: number, up = 3.05): number => (up + Math.sqrt(Math.max(0, up * up - 2 * G * Math.min(rise, 0.45)))) / G;
+
 /** Slowest run that still carries a body over a gap, feet first or hands first. */
-export function neededSpeed(gap: number, rise: number): number {
-  const up = 3.05;
-  const fall = up * up - 2 * G * Math.min(rise, 0.45);
-  return Math.max(0, gap - 0.55) / ((up + Math.sqrt(Math.max(0, fall))) / G);
-}
+export const neededSpeed = (gap: number, rise: number): number => Math.max(0, gap - 0.55) / airTime(rise);
 
 /**
  * How fast each stage may be reached so that every corner after it can still be taken. Worked out from the end
@@ -87,6 +91,8 @@ export class Driver {
   state: 'going' | 'arrived' | 'lost' = 'arrived';
   crossing = false;
   slip: Slip = NO_SLIP;
+  /** Why the last way was given up, for tools. */
+  why = '';
   private stages: Stage[] = [];
   /** Speed with which each stage may be reached. */
   private arrive: number[] = [];
@@ -102,6 +108,15 @@ export class Driver {
   private lining = false;
   /** Seconds left of stepping back from whatever the body is caught on. */
   private shuffle = 0;
+  /** Seconds without getting on in a walk. Below zero: getting past the place, with small steps. */
+  private held = 0;
+  /** Just across: the body still heeds the rim it landed at. */
+  private fresh = false;
+  /** Seconds spent on the present attempt to get down from a rim, and attempts made. */
+  private eased = 0;
+  private tries = 0;
+  /** No room to run up: this gap is jumped from a standstill. */
+  private leap = false;
   private shuffles = 0;
   /** Seconds of hanging without a plan. */
   private hung = 0;
@@ -117,6 +132,8 @@ export class Driver {
     this.arrive = profile(stages, from);
     this.committed = false;
     this.lining = false;
+    this.leap = false;
+    this.eased = this.tries = 0;
     this.astray = 0;
     this.index = 0;
     this.state = stages.length > 0 ? 'going' : 'arrived';
@@ -165,6 +182,11 @@ export class Driver {
     return player.mode === 'ground' && lenH(player.velocity) > 1.2 ? this.brake(player) : input;
   }
 
+  private lose(why: string): void {
+    this.state = 'lost';
+    this.why = why;
+  }
+
   private turn(to: number, rate: number): void {
     const d = wrapAngle(to - this.yaw);
     this.yaw = wrapAngle(this.yaw + clamp(d * 14 * DT, -rate * DT, rate * DT));
@@ -196,16 +218,16 @@ export class Driver {
     if (this.stuck > 1.6) {
       const cross = this.stages[this.index]?.cross;
       this.rimmed = cross !== undefined && cross !== null && cross.gap > 0.8;
-      this.state = 'lost';
+      this.lose('stuck');
       this.shuffle = 0.55;
     }
 
     // Landed somewhere else than the way says: whatever comes next was planned for another roof.
     if (!this.stages[this.index]?.cross) {
       if (player.mode === 'air' || player.mode === 'path' || player.mode === 'hang') this.astray += DT;
-      else if (this.astray > 0.2) {
+      else if (this.astray > 0.2 && Math.abs(p.y - BODY.stand - (this.stages[this.index] as Stage).at.y) > 0.9) {
         this.astray = 0;
-        this.state = 'lost';
+        this.lose('off the way');
         return this.rest(player, null);
       } else this.astray = 0;
     }
@@ -241,7 +263,9 @@ export class Driver {
     this.crossing = false;
     this.committed = false;
     this.lining = false;
-    this.balk = 0;
+    this.leap = false;
+    this.balk = this.eased = this.tries = 0;
+    this.fresh = true;
     if (this.index < this.stages.length) return true;
     this.state = 'arrived';
     return false;
@@ -265,6 +289,20 @@ export class Driver {
     this.turn(yaw, 9);
     const off = wrapAngle(yaw - this.yaw);
     player.assist = SAFE;
+    // Held up at a rim that the way only runs along: let go of the stick, which says that it has been seen, then on with small steps.
+    if (this.fresh && player.mode === 'ground') {
+      this.fresh = false;
+      return { ...NO_INPUT, yaw: this.yaw };
+    }
+    this.held = v < 0.45 * want && want > 0.6 && Math.abs(off) < 0.5 ? this.held + DT : Math.min(0, this.held + DT);
+    if (this.held > 0.25) {
+      this.held = -1;
+      return { ...NO_INPUT, yaw: this.yaw };
+    }
+    if (this.held < 0) {
+      player.assist = FREE;
+      want = Math.min(want, 1.4);
+    }
     // Move along the way while the eyes still turn.
     return this.go(want * (Math.abs(off) > 1.2 ? 0.5 : 1), player, off);
   }
@@ -310,10 +348,23 @@ export class Driver {
       this.advance();
       return this.state === 'going' ? this.drive(player, pace) : this.rest(player, null);
     }
+    if (link.kind === 'drop' || (link.gap < 0.8 && link.rise < -0.42)) return this.down(player, stage, link, dir, along, pace);
+    // Over nothing, and too far for a stride.
+    const open = link.gap > 1.2 && link.kind !== 'vault';
+    // Without the metres for a run-up a short gap is still one good leap.
+    const reached = Math.sqrt(Math.max(0, dot(v, dir)) ** 2 + 2 * 4 * Math.max(0, -along - 0.4));
+    if (this.t <= DT * 1.5) this.leap = open && link.gap <= leapReach(link.rise) && reached < neededSpeed(link.gap, link.rise);
+    // Up on a parapet at the rim, with the gap still ahead: from there it is a leap as well.
+    if (mode === 'ground' && (!this.leap || this.flown) && feet - link.off.y > 0.35 && along > 0.1 && along < link.gap && lenH(v) < 1.2) {
+      this.leap = true;
+      this.committed = this.flown = false;
+      this.eased = 0;
+    }
+    if (this.leap && mode === 'ground' && !this.flown) return this.leapOff(player, stage, link, dir, pace);
     // At the rim without speed: the moment for it has gone. Better to step back and think.
     this.balk = mode === 'ground' && along > -0.9 && lenH(v) < 0.8 && link.kind !== 'ladder' ? this.balk + DT : 0;
     if (this.balk > 0.55) {
-      this.state = 'lost';
+      this.lose('stopped at the rim');
       player.assist = SAFE;
       return this.brake(player);
     }
@@ -322,7 +373,8 @@ export class Driver {
     const aside = Math.hypot(off.x, off.z);
     const speed = lenH(v);
     const rate = Math.max(0, dot(v, dir));
-    const press = -(0.5 + speed * 0.42) + this.slip.late;
+    // Within the last stride the body picks the foot by itself. A press before that is a hop on this side.
+    const press = -(0.2 + speed * 0.25) + this.slip.late;
     if (mode === 'ground' && !this.flown && !this.committed) {
       if (aside > (this.lining ? 0.25 : 0.6) && -along - 0.5 - (speed * speed) / 9 > 0.4 && this.t < 5) {
         this.lining = true;
@@ -340,8 +392,8 @@ export class Driver {
       if (along > press) {
         // The last moment to say no. Speed at the rim against what the gap asks for, and the line against the plan.
         const atRim = Math.sqrt(rate ** 2 + 2 * 4 * Math.max(0, -along - 0.4));
-        if (link.gap > 1.2 && (aside > 1.1 || drift > 2.2 || atRim < 0.85 * neededSpeed(link.gap, link.rise))) {
-          this.state = 'lost';
+        if (open && (aside > 1.1 || drift > 2.2 || atRim < 0.85 * neededSpeed(link.gap, link.rise))) {
+          this.lose(aside > 1.1 ? 'beside the line' : drift > 2.2 ? 'at a slant' : 'too slow');
           player.assist = SAFE;
           return this.brake(player);
         }
@@ -350,25 +402,28 @@ export class Driver {
     }
     // Stopped on the rim by a parapet, or past the place with the feet at another height: the way is not this way any more.
     // Jumping from there, out of a standstill, is how people end up in the street.
-    const short = link.gap > 1.2 && this.committed && along > -1.8 && along < link.gap * 0.5 && speed < 0.75 * neededSpeed(link.gap, link.rise);
-    const past = this.flown && along > link.gap + 0.7 && link.gap < 0.8;
+    const short = open && this.committed && along > -1.8 && along < link.gap * 0.5 && speed < 0.75 * neededSpeed(link.gap, link.rise);
+    const past = this.flown && along > link.gap + 0.7 && link.gap < 0.8 && Math.abs(v.y) < 0.6 && feet < stage.at.y - level;
     if (mode === 'ground' && (short || past)) {
-      this.state = 'lost';
+      this.lose(short ? 'jumped short' : 'went past');
       this.shuffle = 0;
       player.assist = SAFE;
       return this.brake(player);
     }
     const lowest = Math.min(link.off.y, stage.at.y);
-    if ((mode === 'ground' && this.flown && feet < lowest - 0.9) || this.t > (link.kind === 'ladder' ? 14 : 7)) this.state = 'lost';
+    if ((mode === 'ground' && this.flown && feet < lowest - 0.9) || this.t > (link.kind === 'ladder' ? 14 : 7)) this.lose(this.flown && feet < lowest - 0.9 ? 'fell below' : 'took too long');
 
     // Hold the line of the run-up until the edge, then look at the landing.
     const lead = along < -0.5 ? mad(link.off, dir, Math.min(0, along + 2.5)) : stage.at;
     this.turn(yawOf(v3(lead.x - p.x, 0, lead.z - p.z)) + (along < 0 ? this.slip.aim : 0), 9);
     const long = link.gap > 2 || link.rise > 1.4;
-    const drop = link.kind === 'drop' || (link.gap < 0.8 && link.rise < -0.42);
-    const want = drop ? Math.min(pace, 3.2) : link.kind === 'ladder' ? Math.min(pace, 2.2) : long ? pace : Math.min(pace, 4.6 + link.gap);
+    const want = link.kind === 'ladder' ? Math.min(pace, 2.2) : long ? pace : Math.min(pace, 4.6 + link.gap);
     // No faster than the landing has room for, and never slower than the gap allows.
-    const roomy = Math.max(neededSpeed(link.gap, link.rise) * 1.2 + 0.6, Math.sqrt(2 * 4 * (link.out ?? 12)) + 1);
+    // Out of a height comes a roll, and it goes on for another second.
+    const room = link.out ?? 12;
+    const slow = neededSpeed(link.gap, link.rise);
+    const deep = -link.rise + 0.5 > this.legs(player) ** 2 / (2 * G);
+    const roomy = deep ? Math.max(slow * 1.15 + 0.4, (link.gap + (room >= 6 ? 8 : room) * 0.7) / (airTime(link.rise) + 1)) : Math.max(slow * 1.2 + 0.6, Math.sqrt(2 * 4 * room) + 1);
     // Onto a wall top with a drop behind it nobody runs: walk up, then step up from close by.
     const perch = stage.narrow && link.gap < 0.8 && link.rise > 0 && link.rise < 1.4;
     const input = this.go(Math.min(want, roomy, perch ? 2.0 : Infinity), player);
@@ -376,10 +431,12 @@ export class Driver {
     if (mode === 'hang') return { ...input, moveY: 1, sprint: false, jump: this.tap() };
     if (mode === 'ladder') return { ...input, moveY: 1, pitch: 0.7 };
     if (mode === 'swing' || mode === 'cable') return { ...input, jump: this.tap() };
-    if (mode === 'air' && v.y < -5.2 && p.y - BODY.stand - stage.at.y < 2.6) return { ...input, crouch: true };
-    if (drop || link.kind === 'ladder') return input;
+    if (mode === 'air' && this.rolls(player, stage.at.y)) return { ...input, crouch: true };
+    if (link.kind === 'ladder') return input;
+    // Across. Whatever is still to be corrected is walked.
+    if (mode === 'ground' && this.flown && link.gap > 0.8 && along > link.gap * 0.8) return { ...this.go(2, player) };
     // Letting go of the stick in flight asks for a landing on the spot.
-    if (stage.narrow && mode === 'air' && beyond < 2.4) return { ...input, moveX: 0, moveY: 0, sprint: false };
+    if ((stage.narrow || (link.out ?? 12) < 2.5) && mode === 'air' && beyond < 2.4) return { ...input, moveX: 0, moveY: 0, sprint: false };
     // From a standstill a held button is not a wish to jump: press again.
     if (perch) return along > -0.4 ? { ...input, sprint: false, jump: this.committed && (!this.flown || feet < stage.at.y - 0.35) && this.tap() } : input;
     // A press that has not become a jump by the time the rim is there is pressed again, as anybody would.
@@ -387,5 +444,80 @@ export class Driver {
     const again = spent ? this.tap() : speed > 1.5 || mode !== 'ground' || this.tap();
     const aimed = mode !== 'ground' || Math.abs(wrapAngle(yawOf(v3(stage.at.x - p.x, 0, stage.at.z - p.z)) - this.yaw)) < 0.5;
     return { ...input, jump: again && aimed && this.committed && !(mode === 'air' && v.y < 0 && link.gap < 0.8) };
+  }
+  /** Impact the legs take without harm. */
+  private legs(player: Player): number {
+    return FALL.legs * lerp(0.8, 1, player.condition);
+  }
+
+  /** The moment for the crouch that turns a hard landing at height `floor` into a roll. Held any longer it would end in a slide. */
+  private rolls(player: Player, floor: number): boolean {
+    const left = player.position.y - BODY.stand - floor;
+    const { y } = player.velocity;
+    return y < -3 && left < 1.4 && Math.sqrt(y * y + 2 * G * Math.max(0, left)) > this.legs(player) * 0.93;
+  }
+
+  /** Stands on the rim, looks across and jumps with both feet. */
+  private leapOff(player: Player, stage: Stage, link: NonNullable<Stage['cross']>, dir: V3, pace: number): InputFrame {
+    const p = player.position;
+    player.assist = SAFE;
+    if (distH(p, link.off) > 0.3 && !this.committed && p.y - BODY.stand - link.off.y < 0.35) return this.walk(player, { at: link.off, cross: null, narrow: true }, pace);
+    this.turn(yawOf(v3(stage.at.x - p.x, 0, stage.at.z - p.z)), 9);
+    if (!this.committed && (lenH(player.velocity) > 0.5 || Math.abs(wrapAngle(yawOf(dir) - this.yaw)) > 0.2)) return this.rest(player, null);
+    this.committed = true;
+    player.assist = FREE;
+    this.eased += DT;
+    // A button still down from the way up is no press.
+    if (this.eased > 1.2) this.lose('no leap');
+    return { ...this.go(link.gap > 1.6 ? pace : 3.5, player), jump: this.eased > 0.06 && this.eased < 0.3 };
+  }
+
+  /**
+   * Down from a rim, or from a parapet that stands on it. A height for the legs is stepped off, at a pace that ends on the
+   * ground there is. A greater one is taken with a roll where that has room, and else by the hands: over the edge, hang, let go.
+   */
+  private down(player: Player, stage: Stage, link: NonNullable<Stage['cross']>, dir: V3, along: number, pace: number): InputFrame {
+    const p = player.position;
+    const { mode } = player;
+    const speed = lenH(player.velocity);
+    const depth = Math.max(0.3, -link.rise);
+    const room = link.out ?? 12;
+    const soft = this.legs(player) ** 2 / (2 * G) - 0.15;
+    const rolling = depth > soft && room >= 8;
+    const hands = depth > soft && !rolling && depth - HANGS < soft;
+    this.turn(yawOf(dir), 9);
+    const still = { ...NO_INPUT, yaw: this.yaw };
+    if (mode === 'hang') return { ...still, crouch: this.tap() };
+    // On another footing the attempt starts from the beginning.
+    if (mode !== 'ground') this.eased = 0;
+    if (mode === 'path') return still;
+    if (mode !== 'ground') {
+      if (this.rolls(player, stage.at.y)) return { ...this.go(3, player), crouch: true };
+      return room < 2.5 && along > 0.2 ? still : this.go(rolling ? 4 : 2, player);
+    }
+    if (this.flown && p.y - BODY.stand < stage.at.y - 0.9) this.lose('fell below');
+    else if (this.t > 9 || this.tries > 3) this.lose('no way down');
+    // Down, and only the knees still have to straighten.
+    if (this.flown && p.y - BODY.stand < link.off.y - depth * 0.6) return still;
+    // Up on a parapet it starts again from there.
+    const high = p.y - BODY.stand - link.off.y > 0.35;
+    if (hands && !high && along < -0.45) return this.walk(player, { at: link.off, cross: null, narrow: true }, pace);
+    if (hands || high || (along > -1.3 && speed < 0.4)) this.eased += DT;
+    else this.eased = 0;
+    // The rim may lie a step beyond the last cell: creep on as long as that goes.
+    if (hands && this.eased > 0.4 && this.eased < 0.65 && speed > 0.35 && along < 1.4) this.eased -= DT;
+    this.stuck = 0;
+    const push = hands || high ? 1 : clamp((room * 0.55 + 0.1) / Math.sqrt((2 * depth) / G), 0.65, Math.min(pace, 3.4));
+    if (this.eased === 0) return this.go(push, player);
+    if (this.eased > 1.5) {
+      this.eased = 0;
+      this.tries++;
+    }
+    // A stick let go for a moment says that the rim has been seen. Then over it, and if something is in the way, up onto that first.
+    if (this.eased < 0.1 || Math.abs(wrapAngle(yawOf(dir) - this.yaw)) > 0.3) return still;
+    const slow = hands || (high && depth > soft);
+    if (this.eased < (slow ? 0.65 : 0.3)) return { ...this.go(push, player), crouch: slow };
+    // From a stand, or the leap goes over the parapet and all.
+    return this.eased < (slow ? 0.9 : 0.36) ? still : { ...this.go(1.2, player), jump: this.eased < (slow ? 1.02 : 0.48) };
   }
 }

@@ -669,6 +669,7 @@ export class Stride implements ModeRun {
     const spread = this.beam ? 0.015 : lerp(0.11, 0.035, clamp01(v / 5)) + 0.13 * this.wobble;
     // Cheap early out: nothing solid anywhere near the soles yet.
     const top = p.y - BODY.fold + 0.08;
+    let steep: Foothold | null = null;
     for (const s of [1, 0.6, 0.2, -0.3]) {
       for (const w of [spread, spread - 0.09, spread + 0.1]) {
         const x = p.x + lead.x * s + right.x * sideOf(foot) * w;
@@ -678,11 +679,13 @@ export class Stride implements ModeRun {
         // The leg must be able to swing there: no wall between hip and foot.
         const knee = { x: hold.point.x, y: hold.point.y + 0.2, z: hold.point.z };
         if (!b.world.clear({ x: p.x, y: Math.max(knee.y, p.y - 0.3), z: p.z }, knee)) continue;
-        return hold;
+        if (hold.normal.y > 0.8) return hold;
+        // Too steep to stand on, like the coved strip at the foot of a wall: only where there is nothing flatter beside it.
+        steep ??= hold;
       }
       if (v < 0.4) break;
     }
-    return null;
+    return steep;
   }
 
   // Landing ----------------------------------------------------------------------------------------------------
