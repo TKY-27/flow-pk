@@ -16,6 +16,41 @@ export interface Act {
   update(t: number, dt: number, eye: V3): void;
   /** Shown only while one of its shots is on. */
   readonly object?: THREE.Object3D | undefined;
+  /** What has to be ready to draw, if that is more or other than `object`. */
+  readonly things?: readonly THREE.Object3D[];
+}
+
+/**
+ * The first picture of a mesh is empty, because its shader is built while the picture is drawn. So everything is drawn
+ * once before the film begins, smaller than a pixel in front of the camera.
+ */
+async function rehearse(set: Set, things: readonly THREE.Object3D[]): Promise<void> {
+  const tiny = new THREE.Group();
+  const homes = things.map((o) => ({ o, parent: o.parent, visible: o.visible, at: o.position.clone() }));
+  const culled: THREE.Object3D[] = [];
+  for (const { o } of homes) {
+    o.visible = true;
+    o.position.set(0, 0, 0);
+    tiny.add(o);
+    o.traverse((m) => {
+      if (m.frustumCulled) culled.push(m);
+      m.frustumCulled = false;
+    });
+  }
+  tiny.scale.setScalar(1e-5);
+  set.flow.dynamic.add(tiny);
+  for (let i = 0; i < 14; i++) {
+    tiny.position.set(0, 0, -1.5).applyQuaternion(set.camera.quaternion).add(set.camera.position);
+    await new Promise((r) => requestAnimationFrame(r));
+  }
+  tiny.removeFromParent();
+  for (const { o, parent, visible, at } of homes) {
+    o.visible = visible;
+    o.position.copy(at);
+    o.removeFromParent();
+    parent?.add(o);
+  }
+  for (const m of culled) m.frustumCulled = true;
 }
 
 export interface Shot {
@@ -75,9 +110,19 @@ export class Film implements Sequence {
     return this.script?.shots[this.current] ?? null;
   }
 
+  private ready: Promise<void> | null = null;
+
+  prepare(set: Set): Promise<void> {
+    return (this.ready ??= this.load(set));
+  }
+
   async start(set: Set): Promise<void> {
-    this.set = set;
+    await this.prepare(set);
     this.optics = { ...set.flow.optics };
+  }
+
+  private async load(set: Set): Promise<void> {
+    this.set = set;
     const script = await this.make(set);
     script.shots.forEach((s, i) => {
       if (i > 0 && s.at <= script.shots[i - 1]!.at) throw new Error(`${this.name}: shot ${s.name} does not come after ${script.shots[i - 1]!.name}`);
@@ -91,6 +136,7 @@ export class Film implements Sequence {
       const end = script.shots[i + 1]?.at ?? s.at + 30;
       return s.take ? new Take({ ...s.take, seconds: end - s.at }) : null;
     });
+    await rehearse(set, [...new globalThis.Set(script.shots.flatMap((s) => s.acts ?? []).flatMap((a) => a.things ?? (a.object ? [a.object] : [])))]);
     this.script = script;
   }
 

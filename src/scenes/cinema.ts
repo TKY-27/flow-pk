@@ -21,6 +21,7 @@ import { Props } from '../game/view/props';
 import { FlowRenderer, QUALITY } from '../render/renderer';
 import { DT, type InputFrame, NO_INPUT } from '../sim/contract';
 import { loadWorld } from '../sim/load';
+import { v3 } from '../sim/vec';
 import { loadNav } from '../sim/nav/file';
 import { DEFAULTS } from '../ui/settings';
 
@@ -75,6 +76,7 @@ const scene: AppScene = {
     const cast = new CastLoader(app.renderer);
     me = await Actor.create(cast, params.get('runner') ?? 'ines', world, { firstPerson: true });
     props = new Props();
+    if (name === 'extraction') await props.load(flow);
     flow.dynamic.add(me.group, props.group);
     const extras = new THREE.Group();
     flow.dynamic.add(extras);
@@ -93,13 +95,27 @@ const scene: AppScene = {
       end: () => stage.stop(false),
     };
     app.camera.fov = set.playFov;
+    Object.assign(window, { __cinema: flow });
+    if (name === 'extraction') {
+      // As play leaves it: the machine on its pad, the runner boarding two metres from the right door, eyes on it.
+      const at = v3(640, 24, 231); // the tower on the mole
+      const yaw = Number(params.get('yaw') ?? Math.PI);
+      run.after.helicopter = { ...run.after.helicopter, position: { ...at }, velocity: { x: 0, y: 0, z: 0 }, yaw, pitch: 0, roll: 0, load: 0.35, phase: 'waiting' };
+      run.before.helicopter = run.after.helicopter;
+      const right = 2.7;
+      app.camera.position.set(at.x + Math.cos(yaw) * right, at.y + 1.64, at.z - Math.sin(yaw) * right);
+      app.camera.rotation.set(-0.08, yaw + Math.PI / 2 - 0.2, 0, 'YXZ');
+    }
     stage = new Stage(() => ({ set, clear: () => {} }));
     const make = SEQUENCES[name];
     const made = make?.();
     if (!(made instanceof Film)) throw new Error(`src/cinema has no film "${name}"`);
     film = made;
     void stage.play(film);
-    while (film.shots.length === 0) await new Promise((r) => setTimeout(r, 20));
+    while (film.shots.length === 0) {
+      await new Promise((r) => setTimeout(r, 20));
+      if (!stage.active) throw new Error(`The film "${name}" did not start`);
+    }
     const from = Number(params.get('from') ?? 0);
     if (from > 0) {
       time = from;

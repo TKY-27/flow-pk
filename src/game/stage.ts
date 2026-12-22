@@ -43,6 +43,8 @@ export interface Set {
 export interface Sequence {
   /** Length in seconds, or null if the sequence ends itself. */
   seconds: number | null;
+  /** Loads what it needs while the game goes on, so that `start` can begin at once. */
+  prepare?(set: Set): Promise<void>;
   /** The simulation runs under it. Read every tick, so it may change on the way. The dialogue runs either way. */
   live: boolean;
   start?(set: Set): void | Promise<void>;
@@ -85,16 +87,48 @@ export class Stage {
     return this.playing?.sequence.live ?? true;
   }
 
+  private readonly ahead = new Map<SceneName, { sequence: Sequence; set: Set; clear: () => void }>();
+
+  /** Loads a sequence that is going to be needed: the extraction when the helicopter comes in to land. */
+  prepare(name: SceneName): void {
+    const sequence = this.ahead.has(name) ? null : SEQUENCES[name]?.();
+    if (!sequence?.prepare) return;
+    const made = this.make();
+    this.ahead.set(name, { sequence, ...made });
+    // A failure shows when it is played: `start` waits for the same promise.
+    sequence.prepare(made.set).catch(() => {});
+  }
+
+  /** The prepared sequence, or a new one. */
+  sequence(name: SceneName): Sequence | undefined {
+    return this.ahead.get(name)?.sequence ?? SEQUENCES[name]?.();
+  }
+
+  /** Forgets what was prepared for a run that is over. */
+  forget(): void {
+    for (const { clear } of this.ahead.values()) clear();
+    this.ahead.clear();
+  }
+
   /** Resolves with true when it was skipped. */
   play(sequence: Sequence): Promise<boolean> {
     this.stop(true);
-    const { set, clear } = this.make();
+    const [name, early] = [...this.ahead].find(([, a]) => a.sequence === sequence) ?? [];
+    if (name) this.ahead.delete(name);
+    const { set, clear } = early ?? this.make();
     this.set = set;
     this.clear = clear;
     return new Promise((done) => {
       const playing = { sequence, time: 0, done, ready: false };
       this.playing = playing;
-      void Promise.resolve(sequence.start?.(set)).then(() => (playing.ready = true));
+      Promise.resolve(sequence.start?.(set)).then(
+        () => (playing.ready = true),
+        (error: unknown) => {
+          // A scene that cannot be loaded must not keep the game waiting.
+          console.error('Sequence failed to start', error);
+          if (this.playing === playing) this.stop(true);
+        },
+      );
     });
   }
 

@@ -237,8 +237,8 @@ function hand(keys: readonly HandKey[], t: number, arm: ArmRig, s: PlayerSnapsho
 // The person -------------------------------------------------------------------------------------------------------------
 
 export interface Part {
-  /** A walk, or one snapshot to stay in. */
-  body: Recording | PlayerSnapshot;
+  /** A walk, one snapshot to stay in, or a body somebody else works out. */
+  body: Recording | PlayerSnapshot | ((t: number) => PlayerSnapshot);
   /** Time in the recording at which the shot begins. */
   from?: number;
   /** A point the eyes are on. */
@@ -252,6 +252,8 @@ export interface Part {
   sink?: Keys;
   /** Lips, from `words` of a line. */
   says?: { t: number; words: readonly Word[] };
+  /** The runner's own body, seen from inside. */
+  show?: boolean;
   /** The camera looks out of this body's eyes. */
   eyes?: THREE.PerspectiveCamera;
   /** Things that follow the body, called after the pose. */
@@ -275,7 +277,7 @@ export class Person implements Act {
 
   private body(t: number): PlayerSnapshot {
     const { body, from = 0 } = this.part;
-    return 'frames' in body ? moment(body, from + t) : body;
+    return typeof body === 'function' ? body(t) : 'frames' in body ? moment(body, from + t) : body;
   }
 
   reset(): void {
@@ -310,9 +312,9 @@ export class Person implements Act {
       this.spoken = true;
       actor.speak(part.says.words, t - part.says.t);
     }
-    if (part.eyes) {
+    if (part.show || part.eyes) {
       actor.show(s, dt);
-      actor.camera(part.eyes);
+      if (part.eyes) actor.camera(part.eyes);
     } else actor.bystander(s, dt, eye ?? s.eye, part.gaze?.(t) ?? null);
     part.with?.(t, this);
   }
@@ -322,6 +324,20 @@ export class Person implements Act {
     hang(this.actor, side, object, at, turn);
   }
 }
+
+/**
+ * The turn of a thing in a hand, given which way its own axes +X and +Y point: `fingers`, `palm` (out of the palm) or
+ * `thumb`, with a minus for the opposite.
+ */
+export function held(arm: ArmRig, x: Axis, y: Axis): THREE.Quaternion {
+  const axis = (a: Axis): THREE.Vector3 => {
+    const v = { fingers: arm.fingers, palm: arm.palm, thumb: arm.thumbward }[a.replace('-', '') as 'fingers' | 'palm' | 'thumb'];
+    return new THREE.Vector3().copy(v).multiplyScalar(a.startsWith('-') ? -1 : 1);
+  };
+  const [ax, ay] = [axis(x), axis(y)];
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, ay, new THREE.Vector3().crossVectors(ax, ay)));
+}
+type Axis = 'fingers' | '-fingers' | 'palm' | '-palm' | 'thumb' | '-thumb';
 
 /** Hangs a thing on a hand joint, at its real size whatever the build of the body. */
 export function hang(actor: Actor, side: Side, object: THREE.Object3D, at: V3, turn = new THREE.Quaternion()): void {
