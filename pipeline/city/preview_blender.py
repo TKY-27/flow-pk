@@ -190,25 +190,20 @@ me.normals_split_custom_set_from_vertices(d["N"].astype(np.float32))
 scene.collection.objects.link(bpy.data.objects.new("world", me))
 
 az, el = math.radians(world["sun"]["azimuth_deg"]), math.radians(world["sun"]["elevation_deg"])
-sun = bpy.data.lights.new("sun", "SUN")
-sun.energy = 4.6
-sun.color = (1, .95, .88)
-sun.angle = math.radians(world["sun"]["angular_diameter_deg"])
-so = bpy.data.objects.new("sun", sun)
-to_sun = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
-so.rotation_euler = to_sun.to_track_quat("Z", "Y").to_euler()
-scene.collection.objects.link(so)
 w = bpy.data.worlds.new("sky")
 scene.world = w
 w.use_nodes = True
 sky = w.node_tree.nodes.new("ShaderNodeTexSky")
 kinds = [i.identifier for i in sky.bl_rna.properties["sky_type"].enum_items]
 sky.sky_type = next(k for k in ("MULTIPLE_SCATTERING", "NISHITA", "HOSEK_WILKIE") if k in kinds)
-sky.sun_disc = False
+# The sky model carries its own sun, which keeps the ratio of sunlight to skylight physical.
+sky.sun_disc = True
+sky.sun_size = math.radians(world["sun"]["angular_diameter_deg"])
+sky.altitude = world["site"]["altitude_m"]
 sky.sun_elevation = el
 sky.sun_rotation = az
 bg = next(n for n in w.node_tree.nodes if n.type == "BACKGROUND")
-bg.inputs["Strength"].default_value = .22
+bg.inputs["Strength"].default_value = .055
 w.node_tree.links.new(sky.outputs[0], bg.inputs[0])
 
 cam = bpy.data.cameras.new("cam")

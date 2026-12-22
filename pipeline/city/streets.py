@@ -18,14 +18,14 @@ ROADS = {
     "Avenida da Linha, north": (300, 344.2, 620, 350.4),
     "Rua dos Cordoeiros": (374.6, 60, 382.6, 329.6),
     "Rua do Sal": (300, 187.0, 620, 194.6),
-    "Rua da Cordoaria": (474, 264.0, 620, 268.0),
+    "Rua da Cordoaria": (474, 264.0, 551.5, 268.0),
     "Rua do Estaleiro": (551.5, 100, 558.5, 329.6),
 }
 #: Lanes laid in one level from wall to wall, without a kerb.
 SHARED = {
     "Travessa das Cordas": (424, 198, 427.5, 326),
-    "Beco da Roupa": (386, 260, 468, 266),
-    "Travessa do Tanoeiro": (468, 198, 474, 326),
+    "Beco da Roupa": (386, 262, 468, 266),
+    "Travessa do Tanoeiro": (468, 198, 473, 326),
 }
 
 

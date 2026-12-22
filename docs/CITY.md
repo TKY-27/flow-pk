@@ -1,39 +1,77 @@
-# Alvar: master plan seed
+# Alvar: master plan
 
-The city lead turns this seed into the full plan. Coordinates are pipeline space: x east, y north, metres. Playable district about 1000 x 700.
+Owner: city lead. Code: `pipeline/geo` (mesh kernel), `pipeline/city` (plan, buildings, export).
+Coordinates are pipeline space: x east, y north, metres. The playable district is 1000 x 700.
 
-## Natural edges
+- Drawings: [plan](city/plan.png), [axonometric](city/axonometric.png), [slice axonometric](city/axonometric-slice.png), [organising ideas](city/ideas.png)
+- [World export format](city/export-format.md), [kernel](city/kernel.md), [slice notes and critique log](city/slice.md)
 
-- **West (x < 0)**: the Canal da Alfândega, 45 m wide, stone embankment, two bridges closed by police.
-- **North (y > 700)**: the escarpment. Retaining walls, terraced white housing climbing to a ridge with a radio mast.
-- **East (x > 1000)**: motorway in a cutting, rail yard beyond, then industrial sheds and hills.
-- **South (y < 0)**: quay, marina, ferry terminal, a 260 m harbour mole, open sea.
-- Beyond the playable district the city continues for 2-4 km at falling detail, then coast, hills and mountains under aerial perspective. Nothing ends in a void.
+## Rebuild
 
-## Structure
+```sh
+cd pipeline
+uv run python -m city.build       # everything in public/assets/world
+uv run python -m pytest geo city  # invariants
+uv run python -m city.traverse    # lines from start to landing sites
+uv run python -m city.draw        # drawings in docs/city
+uv run python -m city.preview --random 6 --seed 3   # Cycles, unselected viewpoints
+```
 
-- Superblocks of 70-110 m cut by narrow lanes 2.5-6 m wide, courtyards and passages. Main streets are 14-22 m. Lanes are jumpable; main streets are crossed by bridges, the viaduct, canopies, cranes, cables and trees of steel.
-- **Linha 2**, an elevated metro on a slim white viaduct, runs west to east at about y = 340 with two stations. Its deck, stairs, canopies and maintenance walkways connect both sides of the central avenue.
-- Roof heights step deliberately between 9 and 34 m across the runnable fabric, with towers to 120 m as landmarks. Neighbouring roofs differ by an amount a person could climb, drop or roll from.
+## The plan is data
 
-## Anchors
+| File in `pipeline/city/` | Content |
+|--------------------------|---------|
+| `buildings.tbl` | The 16 buildings of the slice: address, use, year, plot, floors and heights, structure, wall, roof programme, upkeep, stair core, relation to neighbours |
+| `district.tbl` | The other 129 buildings, same columns |
+| `parts.tbl` | Wings, terraces and set-backs of the slice |
+| `structures.tbl` | Bridges, stairs, canopies, gantries, the deck of Linha 2, the mole. Each states why it exists. |
+| `plan.py` | Terrain, levels, courtyards, the building code |
+| `streets.py` | Carriageways, lanes, kerbs |
 
-| Anchor | Approx. position | Purpose and role |
-|--------|------------------|------------------|
-| Records Annex | (60, 430) | Start. Directorate archive, 1970s precast with a new glass attic. |
-| Praça do Relógio | (300, 380) | Civic square, clock tower, market hall with a sawtooth glass roof. |
-| Torre Lusa | (430, 480) | Blue-glass office tower and podium. Landmark, lobby and plant floors enterable. |
-| Construction site "Obra 17" | (520, 230) | Concrete frame at level 9 of 14, tower crane, scaffold, hoist, decks. |
-| Museu da Luz | (610, 420) | White curved museum, ramps, skylights, sculpture roof. |
-| Residential superblocks | (150-450, 100-300) | Courtyards, balconies, laundry, water tanks, stair cores. |
-| Hotel Miramar | (700, 250) | 1960s slab hotel, pool deck, corridors, service core. |
-| Hospital de São Brandão | (860, 520) | First landing site. Rooftop helipad, link bridges, ambulance court. |
-| Multi-storey car park | (780, 380) | Split-level ramps, open edges. |
-| Harbour terminal and customs sheds | (300-700, 0-70) | Long low roofs, gantries, canopies running to the mole. |
-| Pilot-station tower | (640, -230) | Second landing site, at the end of the mole. |
+## Organising idea
 
-Fill the rest with ordinary buildings that a city needs: school, fire station, data centre, theatre with fly tower, department store with atrium, library, clinics, workshops, offices, flats over shops, a church, a substation.
+Two ideas were drawn and compared.
 
-## Rules of plausibility
+**A. The engineers' grid.** After the earthquake, 84 m square modules with 14 m streets and one cornice line. It is easy to read, but every block is an island. A roof runner needs a built crossing at every street, and level cornices give no drops or climbs.
 
-Every building has an address, a use, a structural grid, a floor-to-floor height, an entrance, a stair core that reaches the roof, a drainage direction, and plant that suits its use. Every object on a roof is there because someone installed it: it is bolted to something, fed by something, and reachable for maintenance. Routes emerge from that. If a route needs a prop with no reason to exist, change the building.
+**B. Ropes and water (chosen).** The quarter grew from rope walks. Built bands run east because ropes were laid east. The old water lines fall south to the harbour and became lanes of 2 to 5 m. Wide streets came later and run along the terraces.
+
+This gives the story its shape without signs. Running east crosses narrow lanes, so it is fast and rhythmic. Turning south crosses wide streets, so each crossing is an event on a real structure, and the ground falls 15 m on the way to the sea.
+
+The drawing reports how many neighbouring roof pairs a body can cross unaided: 0 for A, over 200 for B. The zero follows from the 14 m streets of A. It measures the principle, not the quality of either design.
+
+### Levels
+
+Street level falls from 18 m at the escarpment to 2.6 m on the quay (`plan.ground`). Bands, from the north: Encosta (y 576-690), Telégrafo (462-558), Relógio and Luz (356-446), Cordoaria (200-326), lower town (86-184), quay (12-54). Avenida da Linha, 27 m wide, carries Linha 2 on its axis at y = 340 with the walkway at 16.6 m.
+
+### Building code of 1936
+
+A house next to a lower neighbour comes down in terraces of one floor each, on a stretch near its stair. `plan.steps` applies this outside the slice. It is why roofs connect, and it breaks the big volumes. Plots deeper than 34 m have a courtyard.
+
+## Lines
+
+`city.traverse` tests every pair of neighbouring roofs with human limits: a level running jump reaches 4.9 m to the feet and 5.8 m to the hands, a wall climb 3.4 m, a comfortable drop 3.5 m, a hang drop 5.6 m. `tests/test_plan.py` fails if the plan loses its lines.
+
+| Leg | Lines that share no roof | Of these without the metro deck |
+|-----|--------------------------|---------------------------------|
+| Records Annex to the hospital roof | 3 | 2 |
+| Hospital roof to the mole | 3 | 2 |
+| Records Annex to the mole | 3 | 2 |
+
+Every roof can be reached without touching a street, except the clock tower and Torre Lusa, which are climbed from inside.
+
+- **The deck line** (fast, exposed): conveyor bridge, printing works, evacuation stair 1, then the walkway of Linha 2 for up to 800 m. Long sightlines suit marksmen.
+- **The Telégrafo line** (rhythm, height): pension fund, telegraph gantry, tax office, school, fire station, conference bridge, data centre, faculty, outpatients.
+- **The market line** (low, dense): eye clinic, ironmonger's corner, market hall gutters, arcade, scenery bridge, theatre.
+
+**Crossing the avenue** is possible on evacuation stairs 1-12, the two station canopies and the Grandella sign gantry, which is the only crossing that passes above the deck.
+
+**Interiors matter in four places.** Q16.1: the furnished fourth floor links the west terrace to the avenue, and its stair core is the only quick way from the lanes to a 34 m roof. Hotel Miramar: corridors on levels 1-4 pass through the slab. The car park decks. The Records Annex stair, at the start.
+
+These numbers prove the plan, not the built geometry. Gate G3 needs the same proof on the collision mesh, driven by bots.
+
+## Known weaknesses of the plan
+
+- Outside the slice every plot is a rectangle on one orientation. Oblique party walls, bent lanes and small infill plots are missing.
+- Plots outside the slice are 3 to 6 times larger than those inside it. They need splitting before production.
+- Terrace steps outside the slice come from a rule and look alike in plan. Each building needs its own drawing in production.

@@ -1,0 +1,21 @@
+# Wings, set-backs and terraces of the slice, drawn by hand. Elsewhere plan.steps() applies the building code.
+# building | x0 y0 x1 y1 | roof at floor level | what it is
+Q14.1 | 386 308.5 397 312.5 | 5 | Rear wing, upper wash terrace
+Q14.1 | 386 304 397 308.5 | 4 | Rear wing, lower wash terrace
+Q14.2 | 420 300 424 313 | 6 | Bedroom terrace over the lane
+Q14.2 | 410 300 415 304.5 | 5 | Kitchen balcony tower
+Q14.3 | 400 268 404 286 | 3 | Gallery wing to the yard
+Q14.5 | 427.5 306 434 312 | 5 | Service terrace by the lane stair
+Q14.7 | 440 268 446 280 | 4 | Rear wing with the lean-to
+Q14.8 | 448 266 453 302 | 4 | West part of the attic terrace
+Q14.8 | 453 296 468 302 | 4 | North part of the attic terrace
+Q14.8 | 463.5 266 468 296 | 4 | East part of the attic terrace
+Q15.1 | 402 240 408 246 | 3 | Drying balcony tower between the stairs
+Q15.2 | 386 222 394 229 | 2 | Lower terrace with the outside stair
+Q15.3 | 394 198 402 206 | 1 | Yard roof over the workshop
+Q15.4 | 404 226 410 238 | 3 | Community room terrace
+Q15.4 | 404 219 410 226 | 4 | Upper garden terrace
+Q15.5 | 440 246 446 262 | 4 | Stair wing
+Q15.7 | 448 250 456 262 | 2 | Ambulance bay roof
+Q16.1 | 473 270 489 324 | 4 | West wing, staff terrace
+Q16.1 | 489 270 496 286 | 6 | Fresh-air intake deck

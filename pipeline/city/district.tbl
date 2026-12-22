@@ -1,0 +1,137 @@
+# The district outside the slice. Same columns as buildings.tbl.
+# id | address | use | year | footprint x0 y0 x1 y1 | floors, ground floor height, upper floor height | structure | wall | roof | upkeep | stair core x y | programme and relation to neighbours
+#
+# === Band 3: Avenida da Linha to Rua do Telégrafo ===========================================================================
+Q01.1 | Rua do Telégrafo 2 | Records Annex, state archive | 1974 | 20 400 96 446 | 6 5.0 3.9 | precast frame 7.6 m, stacks at 7.5 kN/m2 | precast_white | plant | 0.8 | 58 420 | Start. Windowless stack floors under a glass attic of 2016. Four metres of service lane to Q01.4.
+Q01.2 | Avenida da Linha 2 | state printing works | 1938 | 20 356 70 396 | 3 5.4 4.4 | concrete mushroom columns 6 m | render_white | sawtooth | 0.5 | 45 376 | Once printed what the annex stores; conveyor bridge to the annex at level 2.
+Q01.3 | Avenida da Linha 8 | Directorate motor pool | 1961 | 73 356 112 396 | 2 5.0 4.4 | steel portal frames 6.5 m | enamel_white | gravel | 0.6 | 76 376 | Vehicle ramp to the roof deck.
+Q01.4 | Rua do Telégrafo 10 | railway pension fund | 1954 | 100 400 142 446 | 6 4.6 3.5 | concrete frame 6 x 5 m | tile_white_glazed | terrace | 0.7 | 121 424 | Canteen terrace on the roof, kitchen extract on the west side.
+Q01.5 | Avenida da Linha 14 | flats over furniture shop | 1967 | 115 356 150 396 | 7 4.2 2.9 | concrete cross walls 5 m | render_white | gravel | 0.5 | 132 376 | Balcony grid to the avenue.
+Q01.6 | Rua do Telégrafo 16 | flats | 1931 | 145 402 190 446 | 6 4.2 3.2 | masonry, concrete slabs | render_warm | terrace | 0.45 | 168 424 | Light well shared with its mirror image, two roof sheds.
+Q01.7 | Avenida da Linha 20 | clinic of eye medicine | 1998 | 153 356 190 398 | 5 4.2 3.7 | concrete frame 7.2 m | enamel_white | plant | 0.8 | 171 377 | Air handling for theatres on the roof.
+Q02.1 | Praça do Relógio 1 | market hall | 1911 | 208 396 262 442 | 2 6.0 4.5 | cast iron and glass, 9 m bays | render_white | sawtooth | 0.65 | 212 419 | Sawtooth glass roof, gutters wide enough to walk.
+Q02.2 | Praça do Relógio 4 | flats over arcade | 1936 | 266 420 312 446 | 5 5.0 3.3 | masonry arcade, 4.6 m bays | render_white | terrace | 0.6 | 289 433 | Arcade faces the square.
+Q02.3 | Praça do Relógio 9 | parish hall and post office | 1949 | 316 416 372 446 | 4 5.2 3.8 | concrete frame | render_white | gravel | 0.55 | 344 431 | Mail hoist and loading dock to the north.
+Q02.4 | Praça do Relógio | clock tower | 1911 | 330 372 338 380 | 9 5.0 3.6 | brick core, stone faced | render_white | plant | 0.7 | 334 376 | Stands free in the square; public stair, louvred bell stage.
+Q02.5 | Praça do Relógio 14 | station Relógio, Linha 2 | 1999 | 236 353 300 366 | 3 4.6 4.0 | precast, steel canopy | precast_white | plant | 0.75 | 240 360 | Concourse under the tracks, escalators up from the square.
+Q02.6 | Rua da Alfândega 60 | flats over ironmonger | 1928 | 208 356 232 392 | 6 4.4 3.2 | masonry | render_warm | terrace | 0.4 | 220 374 | Corner turret with a zinc cap.
+Q03.1 | Avenida da Linha 42 | department store Grandella Alvar | 1934 | 386 356 446 400 | 5 5.4 4.2 | concrete frame 7.5 m around an atrium | tile_white_glazed | plant | 0.7 | 392 378 | Glass-roofed atrium, sign gantry over the avenue.
+Q03.2 | Rua do Telégrafo 41 | theatre Dona Inês | 1922 | 386 404 436 446 | 4 6.0 4.6 | masonry, steel trusses | render_white | plant | 0.55 | 391 440 | Fly tower on the lane side, dock doors to Rua do Telégrafo.
+Q03.3 | Avenida da Linha 50 | insurance offices | 1969 | 450 356 492 396 | 7 4.6 3.4 | concrete frame, sunscreen | precast_white | plant | 0.75 | 471 376 | Same grid as Q14.2, by the same office.
+Q03.4 | Rua do Telégrafo 47 | substation Linha 2 | 1998 | 440 404 474 446 | 2 6.0 4.6 | concrete box | concrete_raw | gravel | 0.6 | 444 425 | Feeds the third rail; transformers behind louvres.
+Q03.5 | Rua do Telégrafo 51 | flats | 1958 | 477.5 400 514 446 | 6 3.8 2.9 | concrete frame | render_white | gravel | 0.5 | 496 423 | Clothes-drying pergola along the south edge.
+Q03.6 | Avenida da Linha 58 | flats over bakery | 1929 | 496 356 548 396 | 5 4.4 3.3 | masonry, iron balconies | render_warm | terrace | 0.45 | 522 376 | Two stairs, bakery flue on the courtyard wall.
+Q03.7 | Rua do Telégrafo 55 | municipal library | 1987 | 518 400 548 446 | 4 5.0 4.0 | concrete, waffle slab 7 m | precast_white | terrace | 0.8 | 522 423 | Reading terrace, north lights.
+Q04.1 | Largo da Luz 1 | Museu da Luz | 2006 | 566 376 660 444 | 3 7.0 5.5 | in-situ white concrete shells | render_white | plant | 0.95 | 612 420 | Ramps climb to a sculpture roof; skylights over the galleries.
+Q04.2 | Avenida da Linha 70 | museum offices, former tram depot | 1926 | 566 356 640 372 | 2 5.6 4.2 | brick, steel trusses | render_white | sawtooth | 0.7 | 570 364 | Link bridge to the museum at level 1.
+Q04.3 | Avenida da Linha 84 | flats over cinema | 1962 | 664 356 704 398 | 7 6.0 2.9 | concrete transfer beams over the hall | render_white | gravel | 0.55 | 684 377 | Projection flue, neon frame facing the avenue.
+Q04.4 | Rua do Telégrafo 71 | conservatory of music | 1991 | 664 402 704 446 | 5 4.4 3.8 | concrete frame | precast_white | plant | 0.8 | 684 424 | Practice rooms turned inward, quiet roof.
+Q04.5 | Avenida do Hospital 40 | flats | 1975 | 708 356 742 446 | 8 4.0 2.85 | concrete cross walls 5.4 m | render_white | gravel | 0.45 | 725 401 | Long slab closes the block, three stair cores.
+Q05.1 | Avenida do Hospital 35 | multi-storey car park | 1972 | 760 356 806 442 | 7 3.4 2.9 | concrete, split levels 16 m clear | concrete_raw | site | 0.4 | 765 399 | Open edges, ramps at the north end, link bridge to the clinic.
+Q05.2 | Avenida da Linha 98 | station Hospital, Linha 2 | 1999 | 812 353 876 366 | 3 4.6 4.0 | precast, steel canopy | precast_white | plant | 0.75 | 816 360 | Lifts and stairs from platform to the hospital path.
+Q05.3 | Rua do Telégrafo 90 | private clinic | 2004 | 811 402 862 446 | 6 4.4 3.8 | concrete frame 7.8 m | enamel_white | plant | 0.9 | 836 424 | Glazed bridge to the hospital over the street.
+Q05.4 | Avenida da Linha 104 | flats over pharmacy | 1981 | 880 356 930 398 | 7 4.2 2.8 | concrete frame | render_white | gravel | 0.5 | 905 377 | Enclosed balconies on every other floor.
+Q05.5 | Rua do Telégrafo 98 | nurses' residence | 1956 | 866 402 930 446 | 6 3.8 3.0 | concrete cross walls 3.6 m | render_white | terrace | 0.55 | 898 424 | Roof terrace with drying lines and a view of the helipad.
+Q06.1 | Rua da Estação 31 | freight offices | 1948 | 944 356 992 440 | 4 4.6 3.5 | concrete frame | render_warm | gravel | 0.4 | 968 398 | Looks into the motorway cutting.
+# === Band 4: Rua do Telégrafo to Rua do Mirante =============================================================================
+Q21.1 | Rua do Telégrafo 1 | Directorate barracks | 1940 | 14 462 84 556 | 4 4.4 3.8 | masonry | render_white | gravel | 0.7 | 49 509 | Parade court to the canal; Wardens leave from here.
+Q21.2 | Rua do Telégrafo 11 | flats | 1934 | 88 462 136 506 | 6 4.2 3.2 | masonry | render_warm | terrace | 0.5 | 112 484 | Deep light well.
+Q21.3 | Rua do Mirante 12 | flats | 1960 | 88 510 136 558 | 7 3.4 2.9 | concrete frame | render_white | gravel | 0.45 | 112 534 | Water tanks in pairs on the lift room.
+Q21.4 | Rua do Telégrafo 17 | tax office | 1983 | 140 462 190 558 | 5 4.4 3.6 | concrete frame 7.2 m | precast_white | plant | 0.6 | 165 510 | Cooling towers behind a louvred screen.
+Q22.1 | Rua do Telégrafo 25 | secondary school | 1957 | 204 462 288 558 | 4 4.2 3.6 | concrete frame 7 m, sunscreens | render_white | gravel | 0.6 | 246 510 | Roof of the gymnasium is a ball court with a net cage.
+Q22.2 | Rua do Telégrafo 33 | flats over laundrette | 1939 | 292 462 330 508 | 6 4.4 3.2 | masonry | render_warm | terrace | 0.45 | 311 485 | Pigeon loft on the roof.
+Q22.3 | Rua do Mirante 26 | flats | 1971 | 292 512 330 558 | 7 3.4 2.8 | concrete cross walls | render_white | gravel | 0.5 | 311 535 | Aerial masts for the whole block.
+Q22.4 | Rua do Telégrafo 39 | fire station 2 | 1968 | 334 462 372 558 | 3 5.4 3.6 | concrete frame, drill tower | render_white | gravel | 0.85 | 353 480 | Red doors. Drill tower with open landings.
+Q23.1 | Rua do Telégrafo 44 | Torre Lusa | 2009 | 412 466 450 496 | 27 6.0 4.1 | concrete core, steel perimeter 9 m | enamel_white | plant | 0.95 | 431 481 | Blue-glass landmark of 113 m. Lobby and two plant floors can be entered.
+Q23.2 | Rua do Telégrafo 42 | Torre Lusa podium, conference centre | 2009 | 386 462 408 556 | 4 6.0 4.2 | steel frame 9 m | enamel_white | deck | 0.95 | 397 509 | Roof garden joined to the tower at level 4.
+Q23.3 | Rua do Mirante 40 | data centre Lusa | 2011 | 412 500 450 556 | 4 5.0 4.8 | concrete frame | enamel_white | plant | 0.9 | 431 528 | Rows of dry coolers, generator flues, no windows.
+Q23.4 | Rua do Telégrafo 52 | offices of the port union | 1965 | 454 462 500 508 | 7 4.4 3.3 | concrete frame, sunscreen | precast_white | gravel | 0.6 | 477 485 | Assembly hall under a barrel vault on the roof.
+Q23.5 | Rua do Mirante 46 | flats | 1937 | 454 512 500 558 | 5 4.0 3.2 | masonry | render_warm | terrace | 0.4 | 477 535 | Two sheds, a grapevine on wires.
+Q23.6 | Rua do Telégrafo 58 | flats over printer | 1951 | 504 462 548 558 | 6 4.2 3.1 | concrete frame | render_white | gravel | 0.55 | 526 510 | Long light well with a glazed roof over the press.
+Q24.1 | Rua do Telégrafo 60 | faculty of architecture | 1993 | 562 462 640 556 | 4 4.6 4.0 | white concrete, 7.2 m | render_white | terrace | 0.8 | 601 509 | Four studio towers on one terrace.
+Q24.2 | Rua do Telégrafo 72 | flats | 1970 | 644 462 690 508 | 7 3.8 2.85 | concrete frame | render_white | gravel | 0.5 | 667 485 | Solar water heaters in ranks.
+Q24.3 | Rua do Mirante 62 | chapel of São Telmo and priory | 1786 | 644 512 690 558 | 2 6.5 5.0 | limestone, barrel vault | render_white | vaults | 0.6 | 648 552 | The back of the vault can be walked; bell gable.
+Q24.4 | Rua do Telégrafo 78 | flats over surgery | 1978 | 694 462 742 558 | 8 4.0 2.8 | concrete cross walls | render_white | gravel | 0.45 | 718 510 | Lift rooms stand 3 m above the roof.
+Q25.1 | Rua do Telégrafo 91 | Hospital de São Brandão, main block | 1996 | 800 478 916 558 | 8 5.0 3.9 | concrete frame 7.8 m | enamel_white | plant | 0.85 | 858 518 | First landing site. Helipad on a steel deck 6 m above the roof plant.
+Q25.2 | Rua do Telégrafo 85 | hospital outpatients | 1996 | 760 462 796 558 | 5 4.8 3.9 | concrete frame 7.8 m | precast_white | plant | 0.8 | 778 510 | Link bridges at levels 2 and 4.
+Q26.1 | Rua da Estação 45 | hospital energy centre | 1996 | 944 462 992 520 | 3 6.0 4.5 | steel frame | enamel_white | plant | 0.7 | 968 491 | Boiler flues 32 m high, pipe bridge over Rua da Estação.
+Q26.2 | Rua da Estação 53 | hospital laundry and stores | 1996 | 944 524 992 558 | 2 5.5 4.5 | steel portal | enamel_white | gravel | 0.6 | 968 541 | Goods yard to the rail side.
+# === Band 5: below the escarpment ===========================================================================================
+Q31.1 | Rua do Mirante 3 | flats | 1935 | 14 576 80 640 | 5 4.0 3.2 | masonry | render_warm | terrace | 0.4 | 47 608 | Stepped with the hill.
+Q31.2 | Rua do Mirante 11 | flats | 1969 | 84 576 136 640 | 7 3.6 2.85 | concrete frame | render_white | gravel | 0.5 | 110 608 | Laundry loggias to the north.
+Q31.3 | Escadinhas do Mirante 4 | row houses | 1903 | 14 644 136 690 | 3 3.4 3.1 | masonry | render_warm | acoteia | 0.45 | 75 667 | Twelve houses with terraces against the retaining wall.
+Q31.4 | Rua do Mirante 17 | waterworks reservoir | 1889 | 140 576 190 690 | 2 5.0 4.0 | brick vaults | render_white | vaults | 0.6 | 165 633 | Vaulted cistern, now half used by the city archaeologist.
+Q32.1 | Rua do Mirante 25 | primary school | 1951 | 204 576 280 640 | 3 4.0 3.6 | concrete frame | render_white | gravel | 0.6 | 242 608 | Playground on the terrace below the wall.
+Q32.2 | Rua do Mirante 31 | flats | 1963 | 284 576 326 640 | 6 3.6 2.9 | concrete frame | render_white | gravel | 0.45 | 305 608 | Five solar heaters, one still works.
+Q32.3 | Rua do Mirante 35 | flats | 1932 | 330 576 372 640 | 5 4.0 3.2 | masonry | render_warm | terrace | 0.5 | 351 608 | Roof kitchen with a chimney.
+Q32.4 | Escadinhas do Sol 2 | row houses | 1910 | 204 644 372 690 | 3 3.4 3.1 | masonry | render_warm | acoteia | 0.45 | 288 667 | Sixteen houses, each roof a step.
+Q33.1 | Rua do Mirante 43 | flats | 1972 | 386 576 440 690 | 7 3.6 2.8 | concrete cross walls | render_white | gravel | 0.45 | 413 633 | Slab along the slope.
+Q33.2 | Rua do Mirante 49 | telephone exchange | 1959 | 444 576 494 640 | 4 5.0 4.4 | concrete frame | render_white | plant | 0.6 | 469 608 | Cable tower, microwave dishes.
+Q33.3 | Rua do Mirante 55 | flats | 1938 | 498 576 548 640 | 5 4.0 3.2 | masonry | render_warm | terrace | 0.45 | 523 608 | Artists' studios with north lights.
+Q33.4 | Escadinhas do Farol 6 | row houses | 1899 | 444 644 548 690 | 3 3.4 3.1 | masonry | render_warm | acoteia | 0.4 | 496 667 | Terraces share party walls 0.9 m high.
+Q34.1 | Rua do Mirante 61 | students' residence | 2001 | 562 576 640 640 | 6 3.8 3.0 | concrete cross walls 3.8 m | precast_white | deck | 0.8 | 601 608 | Common roof with a running track.
+Q34.2 | Rua do Mirante 69 | flats | 1966 | 644 576 742 640 | 7 3.6 2.85 | concrete frame | render_white | gravel | 0.45 | 693 608 | Two mirrored halves, one lift room each.
+Q34.3 | Escadinhas do Farol 20 | row houses | 1915 | 562 644 742 690 | 3 3.4 3.1 | masonry | render_warm | acoteia | 0.45 | 652 667 | Rear yards cut into the rock.
+Q35.1 | Rua do Mirante 77 | hospital teaching wing | 2003 | 760 576 846 640 | 6 4.4 3.8 | concrete frame 7.8 m | enamel_white | plant | 0.85 | 803 608 | Link bridge to the main block over Rua do Mirante.
+Q35.2 | Rua do Mirante 83 | chapel of rest and pathology | 1996 | 850 576 930 640 | 3 4.6 4.0 | concrete frame | precast_white | gravel | 0.75 | 890 608 | Quiet court.
+Q35.3 | Rua do Mirante 90 | staff housing | 1974 | 760 644 930 690 | 5 3.6 2.9 | concrete cross walls | render_white | terrace | 0.5 | 845 667 | Four stairs against the wall of the escarpment.
+Q36.1 | Rua da Estação 60 | signal works | 1955 | 944 576 992 690 | 3 5.0 4.0 | concrete frame | render_warm | sawtooth | 0.35 | 968 633 | Workshops for the rail yard.
+# === Band 2 beyond the slice: Rua do Sal to Avenida da Linha ================================================================
+Q11.1 | Avenida da Linha 1 | customs archive | 1951 | 14 270 84 326 | 5 4.6 3.6 | concrete frame | render_white | gravel | 0.6 | 49 298 | Barred windows to the canal.
+Q11.2 | Rua do Canal 20 | boat repair | 1919 | 14 200 60 266 | 2 6.0 4.4 | brick, steel trusses | render_warm | sawtooth | 0.3 | 18 233 | Slip doors to the canal.
+Q11.3 | Avenida da Linha 7 | flats over garage | 1968 | 88 268 138 326 | 7 4.0 2.85 | concrete frame | render_white | gravel | 0.5 | 113 297 | Balconies wrap the corner.
+Q11.4 | Rua do Sal 5 | flats | 1930 | 64 200 112 264 | 5 4.0 3.2 | masonry | render_warm | terrace | 0.45 | 88 232 | Shared terrace with a wash house.
+Q11.5 | Avenida da Linha 13 | flats | 1941 | 142 266 190 326 | 6 4.2 3.1 | masonry, concrete slabs | tile_white_glazed | terrace | 0.55 | 166 296 | Rounded corner to Rua da Alfândega.
+Q11.6 | Rua do Sal 11 | cork warehouse, now studios | 1908 | 116 200 190 262 | 3 5.0 4.0 | timber posts 5 m | render_warm | sawtooth | 0.5 | 153 231 | Hoist beams over the lane.
+Q12.1 | Avenida da Linha 21 | flats over shops | 1955 | 204 270 246 326 | 7 4.4 3.0 | concrete frame | render_white | gravel | 0.5 | 225 298 | Twin of Q12.3 with other balconies.
+Q12.2 | Travessa da Bica 5 | flats | 1925 | 204 200 246 266 | 5 4.0 3.2 | masonry | render_warm | terrace | 0.4 | 225 233 | Courtyard with a lemon tree.
+Q12.3 | Avenida da Linha 27 | flats over shops | 1956 | 249.5 270 290 326 | 7 4.4 2.9 | concrete frame | render_white | gravel | 0.55 | 270 298 | Terrace penthouse added in 1994.
+Q12.4 | Travessa da Bica 8 | flats | 1964 | 249.5 200 290 266 | 6 3.6 2.9 | concrete frame | render_white | gravel | 0.5 | 270 233 | Stair with glass blocks.
+Q13.1 | Avenida da Linha 33 | hotel Relógio | 1947 | 294 272 332 326 | 6 4.6 3.3 | concrete frame | tile_white_glazed | terrace | 0.65 | 313 299 | Breakfast terrace behind the sign letters.
+Q13.2 | Rua dos Cordoeiros 27 | flats | 1974 | 335.5 262 372 326 | 8 4.0 2.8 | concrete cross walls | render_white | gravel | 0.45 | 354 294 | Faces the pharmacy corner over the street.
+Q13.3 | Rua do Sal 15 | rope works, now sports hall | 1887 | 294 200 332 268 | 2 6.0 5.0 | timber trusses 14 m | render_warm | vaults | 0.55 | 298 234 | The rope walk that named the quarter.
+Q13.4 | Rua dos Cordoeiros 9 | flats | 1933 | 335.5 200 372 258 | 5 4.0 3.2 | masonry | render_warm | terrace | 0.45 | 354 229 | Iron footbridge to Q13.3, once for the ropes.
+Q17.1 | Avenida da Linha 61 | offices of a shipping line | 1961 | 562 276 604 326 | 7 4.6 3.4 | concrete frame, sunscreen | precast_white | plant | 0.65 | 583 301 | Flag masts, neon trident.
+Q17.2 | Rua do Estaleiro 18 | flats | 1936 | 562 200 604 272 | 5 4.0 3.2 | masonry | render_warm | terrace | 0.5 | 583 236 | Faces Obra 17 and has been complaining since.
+Q17.3 | Avenida da Linha 67 | flats over shops | 1979 | 607.5 276 650 326 | 7 4.4 2.85 | concrete frame | render_white | gravel | 0.5 | 629 301 | Roof cut by two light wells.
+Q17.4 | Rua do Sal 41 | garage and tyre shop | 1958 | 607.5 200 650 272 | 2 4.8 4.0 | concrete frame | render_white | gravel | 0.35 | 612 236 | Cars parked on the roof, ramp from the lane.
+Q18.1 | Avenida do Hospital 12 | Hotel Miramar | 1964 | 664 222 742 268 | 11 5.0 3.1 | concrete cross walls 3.9 m | render_white | plant | 0.75 | 703 245 | Slab hotel. Every room has a loggia to the sea.
+Q18.2 | Avenida da Linha 75 | Hotel Miramar, pool deck and ballroom | 1964 | 654 272 742 326 | 3 5.0 4.2 | concrete frame 7.8 m | precast_white | deck | 0.75 | 698 300 | Pool, cabins and pergola on the deck.
+Q18.3 | Rua do Sal 47 | hotel laundry and staff rooms | 1964 | 664 200 742 218 | 4 4.0 3.0 | concrete frame | render_white | gravel | 0.45 | 703 209 | Covered bridge to the slab.
+Q19.1 | Avenida do Hospital 5 | supermarket and flats | 1986 | 760 266 812 326 | 6 5.0 2.9 | concrete transfer slab | render_white | gravel | 0.5 | 786 296 | Condensers for the cold rooms on the lower roof.
+Q19.2 | Avenida da Linha 87 | flats | 1977 | 816 266 868 326 | 7 4.0 2.85 | concrete frame | render_white | gravel | 0.45 | 842 296 | Enclosed balconies.
+Q19.3 | Rua do Sal 55 | swimming hall | 1976 | 760 200 830 262 | 2 5.0 5.0 | glulam 28 m | precast_white | vaults | 0.6 | 764 231 | Warm wet air leaves through six roof fans.
+Q19.4 | Avenida da Linha 95 | flats over bank | 1983 | 872 266 930 326 | 7 4.4 2.8 | concrete frame | render_white | gravel | 0.5 | 901 296 | Corner to Rua da Estação.
+Q19.5 | Rua do Sal 61 | bus workshop | 1953 | 834 200 930 262 | 2 5.6 4.0 | concrete shells 12 m | render_white | vaults | 0.4 | 838 231 | Eight thin shells.
+Q20.1 | Rua da Estação 12 | rail freight shed | 1937 | 944 200 992 326 | 2 6.0 4.0 | steel portal 24 m | enamel_white | sawtooth | 0.3 | 948 263 | Siding on the east side.
+# === Band 1: lower town, Rua do Cais to Rua do Sal ===========================================================================
+Q41.1 | Rua do Cais 3 | canal police | 1957 | 14 86 70 130 | 3 4.2 3.4 | concrete frame | render_white | gravel | 0.7 | 42 108 | Boat house at water level.
+Q41.2 | Rua do Sal 2 | salt store | 1866 | 14 134 70 184 | 2 6.0 4.0 | limestone, timber | render_warm | acoteia | 0.4 | 18 159 | Walls a metre thick.
+Q41.3 | Rua do Cais 9 | flats over chandler | 1927 | 74 86 130 133 | 5 4.2 3.2 | masonry | render_warm | terrace | 0.4 | 102 110 | Mast for the harbour radio club.
+Q41.4 | Rua do Sal 8 | flats | 1965 | 74 137 130 184 | 6 3.6 2.85 | concrete frame | render_white | gravel | 0.5 | 102 160 | Open stair landings to the lane.
+Q41.5 | Rua do Cais 15 | sardine cannery, now flats | 1912 | 134 86 190 184 | 3 5.4 4.0 | brick, iron columns | render_white | sawtooth | 0.6 | 162 135 | Steam chimney of 28 m.
+Q42.1 | Rua do Cais 21 | seamen's hostel | 1949 | 204 86 256 132 | 5 4.0 3.1 | concrete cross walls | render_white | terrace | 0.5 | 230 109 | Roof chapel with a small cross.
+Q42.2 | Rua do Sal 14 | flats | 1971 | 204 136 256 184 | 6 3.8 2.8 | concrete frame | render_white | gravel | 0.45 | 230 160 | Dishes on every rail.
+Q42.3 | Rua do Cais 27 | flats over net maker | 1922 | 260 86 312 184 | 4 4.0 3.2 | masonry | render_warm | terrace | 0.35 | 286 135 | Nets dry on the roof.
+Q42.4 | Rua do Cais 33 | ice factory | 1931 | 316 86 372 132 | 3 5.4 4.2 | concrete frame | render_white | plant | 0.35 | 344 109 | Ice chute bridges Rua do Cais to the fish quay.
+Q42.5 | Rua do Sal 20 | flats | 1959 | 316 136 372 184 | 5 3.8 3.0 | concrete frame | render_white | gravel | 0.5 | 344 160 | Water tanks, vine pergola.
+Q43.1 | Rua do Sal 24 | flats over workshops | 1935 | 386 136 440 184 | 5 4.2 3.2 | masonry | render_warm | terrace | 0.5 | 413 160 | Faces the cooperative over Rua do Sal.
+Q43.2 | Rua do Cais 41 | bonded warehouse 4 | 1904 | 386 86 466 132 | 3 5.0 4.0 | brick, iron columns 4.8 m | render_white | gravel | 0.45 | 426 109 | Loading gantries on both faces.
+Q43.3 | Rua do Sal 30 | trade school | 1967 | 444 136 508 184 | 4 4.4 3.6 | concrete frame, sunscreen | render_white | gravel | 0.6 | 476 160 | Training frame for scaffolders on the roof.
+Q43.4 | Rua do Cais 49 | flats | 1973 | 470 86 508 132 | 6 4.0 2.8 | concrete cross walls | render_white | gravel | 0.45 | 489 109 | Balcony doors to the harbour.
+Q43.5 | Rua do Cais 53 | shipbroker | 1918 | 512 86 548 184 | 4 4.6 3.5 | masonry | tile_white_glazed | terrace | 0.6 | 530 135 | Lookout for ships' arrivals.
+Q44.1 | Rua do Sal 40 | flats | 1969 | 562 136 628 184 | 6 3.8 2.85 | concrete frame | render_white | gravel | 0.45 | 595 160 | Two stairs, one roof.
+Q44.2 | Rua do Cais 61 | cold store | 1984 | 562 86 660 132 | 2 7.0 5.0 | steel frame, insulated panels | enamel_white | plant | 0.6 | 566 109 | Evaporative condensers along the ridge.
+Q44.3 | Rua do Sal 46 | flats over tavern | 1924 | 632 136 690 184 | 5 4.0 3.2 | masonry | render_warm | terrace | 0.4 | 661 160 | Outside stair to the roof.
+Q44.4 | Rua do Cais 71 | naval club | 1939 | 664 86 742 132 | 4 4.8 3.6 | concrete frame, rounded bridge | render_white | terrace | 0.75 | 703 109 | Decks and rails like a ship.
+Q44.5 | Rua do Sal 50 | flats | 1976 | 694 136 742 184 | 6 3.8 2.8 | concrete frame | render_white | gravel | 0.5 | 718 160 | Lift room, five dishes.
+Q45.1 | Rua do Cais 80 | pumping station | 1935 | 760 86 814 184 | 2 6.0 4.5 | concrete frame | render_white | vaults | 0.5 | 764 135 | Keeps the lower town dry.
+Q45.2 | Rua do Cais 86 | chandlers' row | 1950 | 818 86 930 132 | 3 4.4 3.3 | concrete frame | render_white | gravel | 0.45 | 874 109 | Awnings, chains, paint.
+Q45.3 | Rua do Sal 60 | flats | 1980 | 818 136 930 184 | 6 3.8 2.8 | concrete cross walls | render_white | gravel | 0.45 | 874 160 | Four stairs.
+Q46.1 | Rua da Estação 2 | scrap merchant | 1962 | 944 86 992 184 | 1 7.0 0 | steel portal | enamel_white | gravel | 0.2 | 948 135 | Overhead crane rails run out into the yard.
+# === Quay ====================================================================================================================
+Q51.1 | Cais da Alfândega 1 | fish quay hall | 1955 | 300 16 392 48 | 1 7.5 0 | concrete shells 11.5 m | render_white | vaults | 0.45 | 304 32 | Ice chute arrives here.
+Q51.2 | Cais da Alfândega 2 | customs shed A | 1928 | 400 20 496 50 | 2 6.0 4.0 | steel frame, 8 m bays | render_white | sawtooth | 0.5 | 404 35 | Quay gantry rails on the roof edge.
+Q51.3 | Cais da Alfândega 3 | customs shed B | 1928 | 504 20 600 50 | 2 6.0 4.0 | steel frame, 8 m bays | render_white | sawtooth | 0.45 | 508 35 | Canopy continues to the terminal.
+Q51.4 | Cais da Alfândega 4 | harbour terminal | 1968 | 608 12 704 54 | 2 6.5 5.0 | folded plate concrete 12 m | precast_white | deck | 0.7 | 612 33 | Visitors' deck; gangway to the mole.
+Q51.5 | Marina 1 | marina workshops | 1988 | 170 20 230 44 | 1 7.0 0 | steel portal | enamel_white | gravel | 0.5 | 174 32 | Mast crane.

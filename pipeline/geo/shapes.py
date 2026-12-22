@@ -588,33 +588,59 @@ def _reveal_uv(P, N, o, d, n):
 
 
 def ring_frame(b: Builder, o, d, w, h, prof, mat, lods=(0, 1), col=False, el=None):
-    """Mitred rectangular frame in a vertical plane. Profile is (inset from the edge, height above the plane toward the viewer)."""
+    """Mitred rectangular frames in a vertical plane, one or many: origins (n, 3) at the lower left, sizes w and h.
+
+    Profile points are (inset from the edge, height above the plane toward the viewer).
+    """
+    o = np.asarray(o, float).reshape(-1, 3)
+    cnt = len(o)
+    if cnt == 0:
+        return
+    w, h = (np.broadcast_to(np.asarray(v, float), (cnt,)) for v in (w, h))
     d = np.asarray(d, float)
     n = np.array([d[1], -d[0], 0.0])
     prof = np.asarray(prof, float)
     e = len(prof) - 1
-    corner = np.array([(0, 0), (w, 0), (w, h), (0, h)], float)
-    inward = np.array([(1, 1), (-1, 1), (-1, -1), (1, -1)], float)
-    dirs = [(UP), (-d), (-UP), (d)]
     seg = np.diff(prof, axis=0)
     ln = np.maximum(np.linalg.norm(seg, axis=1), 1e-9)
     nn = np.stack([-seg[:, 1], seg[:, 0]], 1) / ln[:, None]
     v = np.concatenate([[0], np.cumsum(ln)])
-    P, N, T, F = [], [], [], []
-    for k in range(4):
-        m = (k + 1) % 4
-        run = [w, h, w, h][k]
-        for i in range(e):
-            q = []
-            for c, r in ((k, i), (m, i), (m, i + 1), (k, i + 1)):
-                xy = corner[c] + inward[c] * prof[r, 0]
-                q.append(o + xy[0] * d + xy[1] * UP + prof[r, 1] * n)
-            base = len(P)
-            P += q
-            N += [unit(nn[i, 0] * dirs[k] + nn[i, 1] * n)] * 4
-            T += [(v[i], 0), (v[i], run), (v[i + 1], run), (v[i + 1], 0)]
-            F += [(base, base + 1, base + 2), (base, base + 2, base + 3)]
-    b.put(P, N, T, F, mat, lods, el=el)
+    corner = np.stack([np.stack([0 * w, 0 * h], 1), np.stack([w, 0 * h], 1), np.stack([w, h], 1), np.stack([0 * w, h], 1)], 1)
+    inward = np.array([(1, 1), (-1, 1), (-1, -1), (1, -1)], float)
+    dirs = np.array([UP, -d, -UP, d])
+    # Ring points: frame, corner, profile point.
+    xy = corner[:, :, None] + inward[None, :, None] * prof[None, None, :, :1]
+    pts = o[:, None, None] + xy[..., :1] * d + xy[..., 1:] * UP + prof[None, None, :, 1:] * n
+    k = np.arange(4)
+    m = (k + 1) % 4
+    P = np.stack([pts[:, k, :-1], pts[:, m, :-1], pts[:, m, 1:], pts[:, k, 1:]], 3)
+    N = np.broadcast_to((nn[None, :, :1] * dirs[:, None] + nn[None, :, 1:] * n)[None, :, :, None], P.shape)
+    run = np.stack([w, h, w, h], 1)[:, :, None]
+    va, vb = (np.broadcast_to(q, (cnt, 4, e)) for q in (v[:-1], v[1:]))
+    rn = np.broadcast_to(run, (cnt, 4, e))
+    T = np.stack([np.stack([va, 0 * rn], -1), np.stack([va, rn], -1), np.stack([vb, rn], -1), np.stack([vb, 0 * rn], -1)], 3)
+    F = (np.array([[0, 1, 2], [0, 2, 3]])[None] + 4 * np.arange(cnt * 4 * e)[:, None, None]).reshape(-1, 3)
+    b.put(P, N.reshape(-1, 3), T.reshape(-1, 2), F, mat, lods, el=el)
+    if col:
+        b.hit(P, F, mat)
+
+
+def panes(b: Builder, o, d, w, h, mat, lods=(0, 1), col=True, el=None, back=False):
+    """Vertical panes, one or many, each with its own per-element random unless `el` is given."""
+    o = np.asarray(o, float).reshape(-1, 3)
+    cnt = len(o)
+    if cnt == 0:
+        return
+    w, h = (np.broadcast_to(np.asarray(v, float), (cnt,))[:, None] for v in (w, h))
+    d = np.asarray(d, float)
+    n = np.array([d[1], -d[0], 0.0])
+    P = np.stack([o, o + w * d, o + w * d + h * UP, o + h * UP], 1)
+    T = np.stack([np.hstack([0 * w, 0 * h]), np.hstack([w, 0 * h]), np.hstack([w, h]), np.hstack([0 * w, h])], 1)
+    F = (np.array([[0, 1, 2], [0, 2, 3]])[None] + 4 * np.arange(cnt)[:, None, None]).reshape(-1, 3)
+    el = np.repeat(b.rng.random(cnt), 4) if el is None else el
+    b.put(P, n, T, F, mat, lods, el=el)
+    if back:
+        b.put(P, -n, T, F, mat, lods, el=el)
     if col:
         b.hit(P, F, mat)
 
