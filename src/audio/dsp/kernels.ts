@@ -57,6 +57,7 @@ class Drift {
 class Svf {
   low = 0;
   band = 0;
+  high = 0;
   private g = 0;
   private k = 1;
   private a = 1;
@@ -74,6 +75,7 @@ class Svf {
     this.s2 = 2 * v2 - this.s2;
     this.band = v1 * this.k;
     this.low = v2;
+    this.high = x - this.band - v2;
   }
 }
 
@@ -405,7 +407,7 @@ export const MACHINES = {
   transformer: {
     rotors: [],
     air: [[300, 0.5, 0.02]],
-    tones: [[100, 0.32, true], [200, 0.16, true], [300, 0.10, true], [400, 0.045, true], [600, 0.02, true]],
+    tones: [[100, 0.07, true], [200, 0.05, true], [300, 0.04, true], [400, 0.02, true], [600, 0.01, true]],
     wander: 0,
   },
 } satisfies Record<string, MachineModel>;
@@ -542,11 +544,11 @@ export class Master {
         for (let c = 0; c < 2; c++) {
           const x = c === 0 ? l : r;
           this.bass[c]!.run(x);
-          this.cut[c]!.run(x);
-          const b = this.bass[c]!.low;
-          // Even and odd harmonics of the lows, then nothing above the vowel range.
-          this.tame[c]!.run(Math.tanh(5 * b + 0.6) - 0.537);
-          const y = x - p.small * this.cut[c]!.low + p.small * 0.42 * this.tame[c]!.band * Math.min(1, Math.abs(b) * 30 + 0.2);
+          // Even and odd harmonics of the lows, nothing above the vowel range; then the lows themselves are cut.
+          this.tame[c]!.run(Math.tanh(5 * this.bass[c]!.low + 0.6) - 0.537);
+          const rich = x + 0.3 * this.tame[c]!.low;
+          this.cut[c]!.run(rich);
+          const y = x + p.small * (this.cut[c]!.high - x);
           if (c === 0) l = y;
           else r = y;
         }

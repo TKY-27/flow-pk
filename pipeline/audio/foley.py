@@ -104,6 +104,9 @@ SURFACES: dict[str, Surface] = {
                       modes=struct([62, 98, 150], 0.03, 0.4), thump=0.6, thump_hz=65, thump_decay=0.05, cutoff=7000),
     "plastic": Surface(slap=1.2, slap_tc=0.0022, tread=0.8, grit=0.15, grit_rate=400, rub=0.3, ring=0.6,
                        modes=sheet(0.6, 0.45, 0.003, 40, 0.012, (2.4e9, 1050.0), 0.5), thump=0.5, thump_hz=110, thump_decay=0.03, cutoff=12000),
+    # Planting: leaves brush and snap over soil. Hardly any sole, all friction and small stems.
+    "foliage": Surface(slap=0.3, slap_tc=0.006, slap_hz=0.6, tread=0.6, tread_tc=(0.0003, 0.0012), grit=0.9, grit_rate=1500, grit_tc=(0.00008, 0.0005), grit_tail=0.12,
+                       rub=2.2, rub_band=(1800, 9000), thump=0.5, thump_hz=78, thump_decay=0.026, cutoff=15000),
     "soil": Surface(slap=0.5, slap_tc=0.006, slap_hz=0.6, tread=1.1, tread_tc=(0.0006, 0.0024), grit=0.8, grit_rate=2600, grit_tc=(0.00016, 0.0008),
                     grit_tail=0.09, rub=0.5, rub_band=(500, 3500), thump=0.7, thump_hz=80, thump_decay=0.026, cutoff=9000),
 }

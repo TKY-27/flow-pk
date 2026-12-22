@@ -22,7 +22,7 @@ from .dsp import SR, Array, rms_norm, secs
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "public/assets/audio"
 MARK, START, GAP, WRAP = 0.05, 0.25, 0.04, 0.05
-RATES = {"foley": (1, 72, 88), "world": (1, 72, 88), "beds": (2, 88, 104), "ir": (2, 112, 128), "score": (1, 80, 96)}  # channels, opus, aac kbit/s
+RATES = {"foley": (1, 72, 88), "world": (1, 72, 88), "beds": (2, 88, 104), "ir": (2, 112, 128), "score": (1, 72, 80)}  # channels, opus, aac kbit/s
 HIT_SURFACES = ("plaster", "concrete", "gravel", "tile", "sheet_metal", "steel", "wood", "glass", "soil", "brick")
 
 Job = tuple[str, str, Callable, tuple, float | None, bool]  # group, clip, function, arguments, level dB, loops
@@ -159,6 +159,10 @@ def main() -> None:
     rendered += [(n, run(n)) for n in solo]
     for group in wanted:
         pack(group, [(j, x) for (_, j), x in rendered if j[0] == group], manifest)
+    if "score" in wanted:
+        from . import instruments
+
+        instruments.write_score(OUT / "score.json")
     manifest["clips"] = dict(sorted(manifest["clips"].items()))
     index.write_text(json.dumps(manifest, separators=(",", ":")))
     total = sum(p.stat().st_size for p in OUT.iterdir()) / 1e6

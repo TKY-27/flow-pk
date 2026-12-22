@@ -178,8 +178,9 @@ def arc(rng: Rng, dur: float) -> Array:
         add(out, bp(rng.standard_normal(240), 2500, 14000) * np.exp(-np.arange(240) / 60), t, 0.35 * rng.uniform(0.3, 1))
         t += (1 / rate) * rng.uniform(0.6, 1.3) * (1 if rng.random() > 0.06 else 3.5)
     n = len(out)
-    out += 0.05 * modal(np.sign(np.sin(2 * np.pi * rate * np.arange(n) / SR)) * 0.05, len(out) / SR, [rate * 2, rate * 5], [0.01, 0.006], [1, 0.6])
-    return fade(sat(out, 1.5), 0.0005, 0.05)
+    # The supply behind it buzzes, but a spark gap is far too small to radiate bass.
+    buzz = sum(np.sin(2 * np.pi * rate * k * np.arange(n) / SR + k) / k for k in range(4, 14))
+    return fade(sat(hp(out + 0.05 * buzz, 350), 1.5), 0.0005, 0.05)
 
 
 def bubbles(rng: Rng, dur: float, rate: Array, radius: tuple[float, float]) -> Array:
