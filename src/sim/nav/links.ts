@@ -22,7 +22,7 @@ export interface Link {
   /** Cells left and reached. */
   from: number;
   to: number;
-  /** Horizontal distance over nothing, and height gained. */
+  /** Horizontal distance over nothing, from lip to lip, or over what is in the way where there is ground. And height gained. */
   gap: number;
   rise: number;
   /** Straight metres available before the take-off. */
@@ -33,7 +33,7 @@ export interface Link {
   risk: [number, number, number];
 }
 
-const REACH = 11;
+const REACH = 14;
 /** Take-off speed along and up of a strong runner. */
 const ALONG = 7.2;
 const UP = 3.1;
@@ -81,7 +81,7 @@ export function clusters(g: NavGrid, tile = 16): { of: Int32Array; count: number
 const abreast = (g: NavGrid, c: number, d: number): boolean => g.next(c, (d + 2) & 7) >= 0 && g.next(c, (d + 6) & 7) >= 0;
 
 /** Straight walkable metres behind a cell, against direction d, never along a rim. */
-function runUp(g: NavGrid, c: number, d: number, max = 14): number {
+function runUp(g: NavGrid, c: number, d: number, max = 28): number {
   let n = 0;
   for (let now = c; n < max; n++) {
     now = g.next(now, (d + 4) & 7);
@@ -94,7 +94,7 @@ function runUp(g: NavGrid, c: number, d: number, max = 14): number {
 const PERCHES: boolean = true;
 
 /** Straight walkable metres beyond a landing, for running out. */
-export function runOut(g: NavGrid, c: number, d: number, max = 12): number {
+export function runOut(g: NavGrid, c: number, d: number, max = 20): number {
   let n = 0;
   for (let now = g.next(c, d); now >= 0 && n < max; now = g.next(now, d)) n++;
   return n * g.size * (d & 1 ? Math.SQRT2 : 1);
@@ -145,13 +145,28 @@ const FALL_MAX = 5.1;
 /** Highest thing between two places, by dropping rays every 12 cm. */
 function summit(world: CollisionWorld, a: V3, b: V3): number {
   const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.12);
-  const from = Math.max(a.y, b.y) + 3;
+  // From head height: a lintel over the opening is no obstacle.
+  const from = Math.max(a.y, b.y) + 1.9;
   let top = -Infinity;
   for (let i = 1; i < n; i++) {
     const hit = world.raycast({ x: a.x + ((b.x - a.x) * i) / n, y: from, z: a.z + ((b.z - a.z) * i) / n }, { x: 0, y: -1, z: 0 }, 8);
     if (hit) top = Math.max(top, hit.point.y);
   }
   return top;
+}
+
+/** Metres of the way between two places with nothing under it. */
+function width(world: CollisionWorld, a: V3, b: V3): number {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1);
+  let first = 0;
+  let last = -1;
+  for (let i = 1; i < n; i++) {
+    const at = { x: a.x + ((b.x - a.x) * i) / n, y: Math.max(a.y, b.y) + 2, z: a.z + ((b.z - a.z) * i) / n };
+    if (world.raycast(at, { x: 0, y: -1, z: 0 }, at.y - Math.min(a.y, b.y) + 0.9)) continue;
+    first ||= i;
+    last = i;
+  }
+  return Math.max(0, last - first + 1) * 0.1 * (last > 0 ? 1 : 0);
 }
 
 /** Whether there is ground all the way between two places, whatever stands on it: no hole deeper than `floor`. */
@@ -168,7 +183,7 @@ function whole(world: CollisionWorld, a: V3, b: V3, floor: number): boolean {
 function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a: V3, d: number, found: Candidate[]): void {
   const [dx, dz] = DIRS[d] as readonly [number, number];
   const pace = g.size * (d & 1 ? Math.SQRT2 : 1);
-  if (!abreast(g, c, d)) return;
+  if (g.next(c, (d + 2) & 7) < 0 && g.next(c, (d + 6) & 7) < 0) return;
   const run = runUp(g, c, d);
   let peak = a.y;
   let taken = 0;
@@ -179,7 +194,8 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
     const gap = (k - 1) * pace;
     // From high to low, the first surface that can be reached hides those below it.
     let best = -1;
-    for (let n = g.start[col]!; n < g.start[col + 1]! && best < 0; n++) if (plausible(gap, g.y[n]! - a.y)) best = n;
+    // Parapets on both sides take up to half a metre each of the way between two cells.
+    for (let n = g.start[col]!; n < g.start[col + 1]! && best < 0; n++) if (plausible(gap < 1.5 ? gap : gap - 1, g.y[n]! - a.y)) best = n;
     if (best < 0 || (!PERCHES && (g.narrow(best) || !abreast(g, best, d)))) continue;
     const b = g.at(best);
     const rise = b.y - a.y;
@@ -191,18 +207,21 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
     if (!world.clear({ x: a.x, y: over, z: a.z }, { x: b.x, y: over, z: b.z })) {
       // A railing or a coping thinner than the grid. Low enough, it is part of the crossing.
       const top = summit(world, a, b);
-      if (top - a.y > 1.5 || !world.clear({ x: a.x, y: top + 0.3, z: a.z }, { x: b.x, y: top + 0.3, z: b.z })) return;
+      // On the edge of a higher roof it is part of the climb.
+      const climbed = rise > 0.9 && top - b.y < 1.2 && top - a.y < 3.5;
+      if ((top - a.y > 1.5 && !climbed) || !world.clear({ x: a.x, y: top + 0.3, z: a.z }, { x: b.x, y: top + 0.3, z: b.z })) return;
       peak = Math.max(peak, top);
     }
+    const hole = gap < 0.8 ? 0 : width(world, a, b);
     if (gap >= 0.8) {
       const top = Math.max(peak, summit(world, a, b));
       if (top - b.y > FALL_MAX) continue;
       // Under a roof with the way barred at the knees: nothing to vault.
       if (gap < 1.6 && Math.abs(rise) < 0.6 && top - a.y > 1.5) continue;
       // Nobody springs off a parapet into a fall that hurts. They stop on it and leap from there.
-      if (top - a.y > 0.42 && top - b.y > 2.3 && gap - 0.5 > leapReach(b.y - top)) continue;
+      if (top - a.y > 0.42 && top - b.y > 2.3 && hole - 0.4 > leapReach(b.y - top)) continue;
     }
-    if (gap > leapReach(rise) && Math.sqrt(2 * 4.6 * (run + 0.4)) < 0.85 * neededSpeed(gap, rise)) continue;
+    if (hole > leapReach(rise) && Math.sqrt(2 * 4.6 * (run + 0.4)) < 0.85 * neededSpeed(hole, rise)) continue;
     // Walking gets there as well: not a link.
     if (Math.abs(rise) < STEP_UP && g.straight(c, best)) return;
     const knee = Math.max(a.y, b.y) + 0.4;
@@ -215,7 +234,7 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
       if (beyond) continue;
     }
     const kind: LinkKind = rise < -STEP_UP && gap < 2.1 && ground ? 'drop' : gap < 0.8 ? (rise > STEP_UP ? 'climb' : rise < -STEP_UP ? 'drop' : 'vault') : low && ground && Math.abs(rise) < 0.6 && peak - a.y < 1.42 ? 'vault' : 'jump';
-    found.push({ kind, from: c, to: best, dir: d, gap, rise, run });
+    found.push({ kind, from: c, to: best, dir: d, gap: kind === 'jump' && hole > 0 ? hole : gap, rise, run });
     peak = Math.max(peak, b.y);
     last = of[best]!;
     taken++;

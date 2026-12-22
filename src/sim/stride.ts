@@ -27,6 +27,15 @@ export interface Aim {
 const LANDING_FORCE = 130;
 /** Closer to square than this, pushing at a wall is no wish to go along it. Cosine of 23 degrees. */
 const SQUARE = -0.92;
+/** A sole is longer than a bevel or a coved strip, and stands level across it. Only a slope that goes on under both its ends is one. */
+function spanned(b: Body, hold: Foothold): Foothold {
+  const down = norm(v3(hold.normal.x, 0, hold.normal.z));
+  const [low, high] = [0.14, -0.14].map((d) => footAt(b.world, hold.point.x + down.x * d, hold.point.z + down.z * d, hold.point.y + 0.3, hold.point.y - 0.3));
+  if (!low || !high) return { ...hold, normal: { ...UP } };
+  const slope = Math.max(0, Math.min(high.point.y - hold.point.y, hold.point.y - low.point.y)) / 0.14;
+  return { ...hold, normal: norm(v3(down.x * slope, 1, down.z * slope)) };
+}
+
 /** Speed from which braking feet still stop within `d` metres. */
 const brake = (d: number): number => Math.sqrt(2 * 6.6 * Math.max(0, d));
 /** Seconds after the feet at which the palms go down in a deep landing, and by which they have left. */
@@ -681,7 +690,7 @@ export class Stride implements ModeRun {
         if (!b.world.clear({ x: p.x, y: Math.max(knee.y, p.y - 0.3), z: p.z }, knee)) continue;
         if (hold.normal.y > 0.8) return hold;
         // Too steep to stand on, like the coved strip at the foot of a wall: only where there is nothing flatter beside it.
-        steep ??= hold;
+        steep ??= spanned(b, hold);
       }
       if (v < 0.4) break;
     }
