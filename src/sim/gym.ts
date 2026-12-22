@@ -306,7 +306,9 @@ export function buildRandomGym(seed: number, size = 60): Gym & { spawn: V3 } {
           }
           case 6: {
             const h = rng.range(2, 4.5);
-            g.box({ ...p, y: p.y + h / 2 }, v3(rng.range(0.8, 1.6), h / 2, rng.range(0.8, 1.6)), mat(), 0);
+            const half = v3(rng.range(0.8, 1.6), h / 2, rng.range(0.8, 1.6));
+            g.box({ ...p, y: p.y + h / 2 }, half, mat(), 0);
+            if (rng.next() < 0.6) g.ladder(v3(p.x, p.y, p.z + half.z + 0.2), v3(0, 0, 1), h - 0.05);
             break;
           }
           default: {

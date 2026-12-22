@@ -104,7 +104,7 @@ Gate G2, 2026-12-22:
 
 | Point | State | Evidence |
 |-------|-------|----------|
-| Every verb on arbitrary geometry | 29 hand-built situations pass. In random gyms all verbs occur, but dash vaults and step vaults rarely | `player.test.ts`, fuzz verb counts |
+| Every verb on arbitrary geometry | 28 hand-built situations pass. The random gyms produced every verb except the dash vault, which is **unproven there**; vaults and ladders were rare (3 to 11 each) | `player.test.ts`, fuzz verb counts |
 | Position never jumps, no tunnelling, not stuck over 1 s | 0 violations in 10,400 s over 260 gyms. The stuck check needs 4 s of trying in several directions, so shorter hang-ups are **not proven absent** | `fuzz-run.mjs --from 401000 .. 404000` |
 | Same result at 30, 60, 120, 144 Hz | identical, for recordings with one input per tick | `determinism.test.ts` |
 | Planted feet under 2 cm, hands within 2 cm | 0 violations in the same runs | `fuzz.ts` |
@@ -112,9 +112,9 @@ Gate G2, 2026-12-22:
 
 ## Collision backend
 
-`collision.ts` is our own code: about 1 us per query on 100,000 triangles (0.4 ray, 0.9 capsule sweep, 0.5 overlap), no WASM, identical in Node and Chrome, checked against brute force on meshes with random winding, overlaps and broken vertices. **It has not been compared with Jolt.** The comparison was stopped because it ran Jolt from an unpacked archive, which the project forbids. Decision 5 therefore stays provisional for ragdolls and debris; Jolt can load the same triangles later.
+`collision.ts` is our own code: about 1 us per query on 100,000 triangles (0.4 ray, 0.9 capsule sweep, 0.5 overlap), no WASM, checked against brute force on meshes with random winding, overlaps and broken vertices. **It has not been compared with Jolt.** The comparison was stopped because it ran Jolt from an unpacked archive, which the project forbids. Decision 5 therefore stays provisional for ragdolls and debris; Jolt can load the same triangles later.
 
-Determinism relies on `Math.sin`, `exp` and friends being the same. That holds between Node and Chrome (same engine), not between browsers.
+Replays are exact within one engine. Between Node 26 and Chrome 159, three 4 s runs ended at the same position to the last digit, but in one of them a posture angle differed in the 17th decimal, because the engines round `Math.exp` and `sin` differently. Such a difference can grow over a long run, so do not compare long recordings across engines bit by bit.
 
 ## Known weak spots
 
@@ -122,7 +122,7 @@ Determinism relies on `Math.sin`, `exp` and friends being the same. That holds b
 - Hand contact in a speed vault lasts 180 ms at 4.9 m/s; the standard derives 240 ms.
 - The hard landing is one fall and one way of getting up.
 - There is no hand-over-hand along level pipes, no underbar, no climbing down into a hang from an edge, and no climbing of single drainpipes.
-- Balance sway is untested with players. `player.test.ts` only proves that a jogger crosses a 12 cm beam.
+- Balance sway is untested with players. Scripts cross a 10 m long, 12 cm wide beam at a slow run.
 - A late jump press at a sprint can still leave from up to a metre before the edge.
 - The bot is a local planner. It does not find routes; use `src/sim/nav` for that.
 - Gamepad handling is unit-tested, not tried with a real pad. Nobody has played this with a mouse yet: all judgement so far comes from scripts, bots and video.
