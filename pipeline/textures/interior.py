@@ -49,8 +49,6 @@ def ceiling_tile(tile, name):
     h = np.where(bar, 8.0 + 0.4 * smooth(7.5, 6.0, side), panel)
     colour = rgb("dedcd4") * np.exp(rng.normal(0, 0.018, 4)[who] + 0.012 * felt)[..., None]
     colour = mix(colour, rgb("5e5a52"), np.clip(0.55 * fissure + 0.7 * pin, 0, 0.85))
-    leak = tile.warp(spots(tile, [880], [330], [120], rng, wobble=0.25), 14 * tile.noise("lx", 20, 200, 1.6), 14 * tile.noise("ly", 20, 200, 1.6))
-    colour = mix(colour, rgb("a58a5e"), 0.45 * np.exp(-((leak - 1) / 0.05) ** 2) + 0.12 * smooth(1.0, 0.9, leak))
     colour = np.where(bar[..., None], rgb("e2e2de") * 0.97, colour)
     colour = mix(colour, rgb("2f2c28"), 0.8 * np.exp(-((side - 7.6) / 0.5) ** 2))
     return write(name, tile, np.clip(colour, 0.03, 0.78), h, np.where(bar, 0.38, 0.92), reach=10, res=1024)

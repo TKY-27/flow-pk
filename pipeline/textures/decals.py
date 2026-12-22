@@ -290,6 +290,16 @@ def puddle(tile, i):
     return dict(colour=mix(rgb("9a8d78"), rgb("5d5445"), smooth(0.7, 1.0, rho)), alpha=np.clip(a, 0, 0.75), rough=0.93)
 
 
+@decal("ceiling_leak_a ceiling_leak_b", 800, 512, surface="any")
+def ceiling_leak(tile, i):
+    """Water through a mineral-fibre tile: tannin brown at the drying edge, one ring for each time it leaked."""
+    rho = blot(tile, 210, 0.2, 1 + i)
+    a = 0.14 * smooth(1.0, 0.9, rho)
+    for r, k in ((1.0, 0.60), (0.80, 0.35)):
+        a = a + k * np.exp(-((rho - r) / 0.03) ** 2) + 0.25 * k * smooth(r - 0.25, r, rho) * (rho < r)
+    return dict(colour=mix(rgb("b59a6a"), rgb("7f6239"), smooth(0.7, 1.0, rho)), alpha=np.clip(a, 0, 0.7), rough=0.92)
+
+
 @decal("oil_stain_a oil_stain_b oil_stain_c", 900, 512, surface="floor")
 def oil(tile, i):
     rng = tile.rng("drip")

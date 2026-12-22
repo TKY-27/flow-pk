@@ -144,13 +144,13 @@ def brushed_detail(tile, name):
 @surface("aluminium_brushed", scale=1)
 def aluminium_brushed(tile, name):
     line = tile.noise("grain", 1.9, 9, 0.5, stretch=60) + 0.5 * tile.noise("band", 6, 60, 1.2, stretch=30)
-    smear = smooth(0.4, 2.2, tile.noise("smear", 14, 300, 1.7))
-    dust = rank(tile.noise("dust", 60, 1000, 1.9)) * 0.3
+    smear = 0.5 + 0.2 * tile.noise("smear", 5, 60, 1.2).clip(-2, 2)
+    dust = rank(tile.noise("dust", 20, 250, 1.6)) * 0.3
     h = tile.noise("flat", 200, 1000, 2.6) * 0.10 + line * 0.0018
     colour = rgb("d0d0ce") * (1 + 0.025 * line)[..., None]
     colour = mix(colour, rgb("a49d92"), 0.22 * dust + 0.10 * smear)
-    rough = 0.33 + 0.03 * line + 0.14 * smear + 0.2 * dust
-    return write(name, tile, np.clip(colour, 0.05, 0.9), h, np.clip(rough, 0.2, 0.8), 0.97 - 0.3 * dust, reach=6)
+    rough = 0.36 + 0.03 * line + 0.06 * smear + 0.08 * dust
+    return write(name, tile, np.clip(colour, 0.05, 0.9), h, np.clip(rough, 0.2, 0.8), 0.95 - 0.1 * dust, reach=6)
 
 
 @detail("rust_fine", 200, scale=2)
@@ -179,11 +179,11 @@ def rust(tile, name):
     pit = np.sqrt(np.clip(1 - spots(tile, x, y, power_radii(rng, 3000, 0.6, 5, 2.7), rng, wobble=0.3), 0, 1))
     h -= 0.35 * pit
     run = weep(tile, "run", h, 800, (60, 700), 1.8, 180)
-    fresh, mid, old = rgb("936042"), rgb("6f4631"), rgb("463029")
+    fresh, mid, old = rgb("8b5f45"), rgb("694636"), rgb("43302a")
     colour = mix(fresh, mid, smooth(-1.3, 0.2, age))
     colour = mix(colour, old, np.clip(smooth(0.2, 1.6, age) * 0.7 + scab * 0.5 + 0.5 * pit, 0, 1))
     colour = colour * np.exp(0.10 * powder)[..., None]
-    colour = mix(colour, rgb("c08748"), 0.35 * run)
+    colour = mix(colour, rgb("ac8156"), 0.30 * run)
     colour = mix(colour, rgb("4d4c50") * np.exp(0.08 * powder)[..., None], kept * 0.88)
     rough = 0.90 - 0.10 * scab - 0.34 * kept + 0.02 * powder
     return write(name, tile, np.clip(colour, 0.015, 0.6), h, np.clip(rough, 0.45, 0.98), 0.35 * kept, reach=8, res=1024)
