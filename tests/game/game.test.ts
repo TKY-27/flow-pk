@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest';
+import { Dialogue, type Spoken } from '../../src/game/dialogue';
+import type { Run } from '../../src/game/run';
+import { Tutorial } from '../../src/game/tutorial';
+import { DT, type InputFrame, NO_INPUT } from '../../src/sim/contract';
+import { type ActionFrame, NO_ACTION, type GameEvent } from '../../src/sim/pursuit/contract';
+import { RunnerBot, SKILLS } from '../../src/sim/pursuit/bot';
+import { dist, v3 } from '../../src/sim/vec';
+import { course, freshWorld, newRun, script } from './quarter';
+
+const LIMIT = 240;
+interface Tape { frames: { input: InputFrame; action: ActionFrame }[]; hash: number; run: Run }
+
+function trace(hash: number, run: Run): number {
+  const p = run.player.position;
+  let h = hash;
+  for (const x of [p.x, p.y, p.z, run.hunt.runnerHealth.value, run.helicopter.position.x, run.helicopter.position.y, ...run.hunt.units.flatMap((u) => [u.com.x, u.com.z])]) h = Math.imul(h ^ Math.round(x * 1000), 16777619) >>> 0;
+  return h;
+}
+function play(run: Run, each?: (run: Run, events: readonly GameEvent[], input: InputFrame) => void): Tape {
+  const bot = new RunnerBot(run.hunt, SKILLS.average, run.options.seed);
+  const frames: Tape['frames'] = [];
+  let hash = 2166136261;
+  while (!run.outcome && run.seconds < LIMIT) {
+    const f = bot.frame();
+    frames.push({ input: { ...f.input }, action: { ...f.action } });
+    run.step(f.input, f.action);
+    each?.(run, run.drain(), f.input);
+    hash = trace(hash, run);
+  }
+  return { frames, hash, run };
+}
+
+describe('a whole run without a screen', () => {
+  const world = freshWorld();
+  const beats: string[] = [];
+  let last = 0;
+  const tape = play(newRun(world, 3), (run, events) => {
+    for (const e of events) if (e.type === 'story') beats.push(e.beat);
+    const [a, b] = [run.before.helicopter.position, run.after.helicopter.position];
+    last = Math.max(last, dist(a, b));
+  });
+
+  it('goes from the first roof over the turn to the helicopter', () => {
+    expect(tape.run.outcome).toBe('extracted');
+    expect(beats.filter((b) => ['turn', 'turn-done', 'helicopter-landing', 'boarding'].includes(b))).toEqual(['turn', 'turn-done', 'helicopter-landing', 'boarding']);
+  });
+  it('has the helicopter on the pad when somebody boards, and it never jumps', () => {
+    expect(dist(tape.run.after.helicopter.position, course.sites[1]!.at)).toBeLessThan(0.05);
+    expect(last / DT).toBeLessThan(70); // m/s
+  });
+  it('gives the interface a result that can be drawn', () => {
+    const r = tape.run.result();
+    expect(r.outcome).toBe('extracted');
+    expect(r.route.length).toBeGreaterThan(tape.run.seconds * 0.9);
+    expect(r.marks.at(-1)?.kind).toBe('end');
+    for (const v of [r.flow, r.evasion, r.damage]) expect(v >= 0 && v <= 100).toBe(true);
+  });
+  it('is the same again from its seed and inputs, in the same world after a restart', () => {
+    tape.run.dispose();
+    const again = newRun(world, 3);
+    let hash = 2166136261;
+    for (const f of tape.frames) {
+      again.step(f.input, f.action);
+      again.drain();
+      hash = trace(hash, again);
+    }
+    expect(again.outcome).toBe('extracted');
+    expect(hash).toBe(tape.hash);
+    again.dispose();
+  });
+});
+
+describe('dialogue', () => {
+  const listen = (seed = 1): { said: Spoken[]; cut: string[]; cues: string[]; d: Dialogue } => {
+    const said: Spoken[] = [];
+    const cut: string[] = [];
+    const cues: string[] = [];
+    const d = new Dialogue(script, { speak: (s) => (said.push(s), () => cut.push(s.line.id)), cue: (c) => cues.push(c) }, { heard: {} }, seed);
+    return { said, cut, cues, d };
+  };
+  const wait = (d: Dialogue, run: Run, seconds: number): void => {
+    for (let i = 0; i < seconds * 120; i++) d.step(DT, run);
+  };
+  const speech = (pool: string, lines: string[], id = 1, voice = 'handler'): GameEvent => ({ type: 'speech', tick: 0, id, pool, voice, lines, unit: null, at: null }) as GameEvent;
+
+  it('interrupts only for something that matters more, and drops what waits too long', () => {
+    const run = newRun(freshWorld());
+    const { said, cut, d } = listen();
+    d.event(speech('first_sighting', ['any']), run); // 70
+    d.event(speech('drone', ['any'], 2), run); // 75: waits, and is stale before the channel is free
+    expect(said.map((s) => s.line.context)).toEqual(['first_sighting']);
+    d.event(speech('marksman', ['any'], 3), run); // 90: at least 20 higher
+    expect(cut).toHaveLength(1);
+    expect(said.map((s) => s.line.context)).toEqual(['first_sighting', 'marksman']);
+    wait(d, run, 9);
+    expect(said.some((s) => s.line.context === 'drone')).toBe(false);
+  });
+  it('forgets a waiting line when its reason ends', () => {
+    const run = newRun(freshWorld());
+    const { said, d } = listen();
+    d.event(speech('lost_them', ['any'], 1), run);
+    d.event(speech('foam', ['any'], 7), run);
+    d.event({ type: 'speech-void', tick: 0, id: 7 }, run);
+    wait(d, run, 8);
+    expect(said.some((s) => s.line.context === 'foam')).toBe(false);
+  });
+  it('plays only lines that the hunt says are true', () => {
+    const run = newRun(freshWorld());
+    const { said, d } = listen();
+    d.event(speech('last_seen', ['museu'], 1, 'net'), run);
+    expect(said.map((s) => s.line.id)).toEqual(['last_seen.museu']);
+  });
+  it('silences the handler for good after her last scene, and keeps the pilot', () => {
+    const run = newRun(freshWorld());
+    const { said, d, cues } = listen();
+    d.play('silence');
+    wait(d, run, 60);
+    expect(cues).toContain('handler.carrier_drops');
+    expect(d.state().flags).toContain('handler_off');
+    said.length = 0;
+    d.event(speech('first_sighting', ['any']), run);
+    wait(d, run, 3);
+    expect(said.filter((s) => s.line.speaker === 'handler')).toEqual([]);
+  });
+  it('plays a scene in order with its events', () => {
+    const run = newRun(freshWorld());
+    const { said, cues, d } = listen();
+    d.play('intro', 'intro.11');
+    wait(d, run, 15);
+    expect(said.map((s) => s.line.id).slice(0, 2)).toEqual(['intro.11', 'intro.12']);
+    expect(cues).toEqual(['door.stairwell', 'control']);
+  });
+});
+
+describe('tutorial', () => {
+  it('never names a move again once it is done, at most twice otherwise, and never holds the clock for long', () => {
+    const run = newRun(freshWorld());
+    const t = new Tutorial(new Set());
+    const shown: string[] = [];
+    const done = new Set<string>();
+    let slow = 0;
+    const walk = { ...NO_INPUT, yaw: course.yaw, moveY: 1, sprint: true };
+    for (let i = 0; i < 120 * 14 && !run.outcome; i++) {
+      run.step(walk, NO_ACTION);
+      for (const p of t.step(run, walk, run.drain())) {
+        if (p.type === 'prompt') {
+          expect(done.has(p.id)).toBe(false);
+          shown.push(p.id);
+        } else if (p.success) done.add(p.id);
+      }
+      if (t.timeScale < 1) slow++;
+      t.real(DT);
+    }
+    expect(t.known.has('move')).toBe(true);
+    for (const id of shown) expect(shown.filter((x) => x === id).length).toBeLessThanOrEqual(2);
+    expect(slow / 120).toBeLessThan(1.2 * Math.max(1, shown.length));
+  });
+  it('says nothing when it is switched off', () => {
+    const run = newRun(freshWorld());
+    const t = new Tutorial(new Set(), false);
+    for (let i = 0; i < 600; i++) {
+      run.step(NO_INPUT);
+      expect(t.step(run, NO_INPUT, run.drain())).toEqual([]);
+    }
+  });
+});
+
+describe('helicopter', () => {
+  it('blows outwards along the roof and not at all far away', () => {
+    const run = newRun(freshWorld());
+    Object.assign(run.helicopter.position, v3(0, 12, 0));
+    const near = run.helicopter.wash(v3(5, 9, 0));
+    expect(near.x).toBeGreaterThan(2);
+    expect(Math.abs(near.z)).toBeLessThan(0.01);
+    expect(run.helicopter.wash(v3(120, 9, 0))).toEqual(v3());
+  });
+});

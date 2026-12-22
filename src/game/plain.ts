@@ -30,8 +30,8 @@ const extraction = (): Sequence => ({
     if (!run) return false;
     const h = run.after.helicopter;
     const { x, y, z } = h.position;
-    // Seated on the left side, half a metre in from the open door.
-    eye.set(-0.72, 1.62, -0.1).applyEuler(new THREE.Euler(h.pitch, h.yaw, -h.roll, 'YXZ'));
+    // Seated in the open door on the left side, feet on the skid.
+    eye.set(-1.06, 1.62, -0.1).applyEuler(new THREE.Euler(h.pitch, h.yaw, -h.roll, 'YXZ'));
     camera.position.set(x + eye.x, y + eye.y, z + eye.z);
     const city = run.options.course.sites[0]!.at;
     target.set(city.x, city.y + Math.min(20, t), city.z);
