@@ -14,6 +14,8 @@ const READING: Record<Lang, number> = { en: 20, ja: 7, 'zh-Hans': 9, 'zh-Hant': 
 
 /** Metres from the runner to the edge of the map, straight ahead and to the side. */
 const REACH = { ahead: 78, side: 62 };
+/** Side of the map in design units: 8 % of the width at 16:9. */
+const MAP = 156;
 const FILL: Record<Exclude<Tone, 'wall'>, string> = { climb: '#93a0a6', level: '#ffffff', drop: 'rgb(255 255 255 / .5)', deep: 'rgb(255 255 255 / .2)' };
 
 interface Settled {
@@ -64,9 +66,9 @@ export class Hud {
   restyle(): void {
     const { settings, lang } = this.get();
     const w = innerWidth, hgt = innerHeight, dpr = Math.min(devicePixelRatio, 2);
-    const u = parseFloat(getComputedStyle(this.el).getPropertyValue('--px')) || Math.min(2.2, Math.max(0.8, Math.min(w / 1920, hgt / 1080)));
+    const u = parseFloat(getComputedStyle(this.el).getPropertyValue('--px')) || Math.min(2.2, Math.max(0.62, Math.min(w / 1920, hgt / 1080)));
     this.size = { w, h: hgt, u, dpr, inset: Math.max(56 * u, (w - hgt * 2) / 2) };
-    const css = Math.round(248 * u);
+    const css = Math.round(MAP * u);
     this.canvas.width = this.canvas.height = Math.round(css * dpr);
     this.canvas.style.width = this.canvas.style.height = `${css}px`;
     this.hatch = this.makeHatch();
@@ -184,7 +186,7 @@ export class Hud {
       return [cx + k * (dx * cos - dz * sin), cy + k * (dx * sin + dz * cos)];
     };
     c.setTransform(1, 0, 0, 1, 0, 0);
-    const s = u * dpr;
+    const s = u * dpr * 0.78;
     for (const p of f.pursuers) this.drawPursuer(p, place(p.pos), p.pos.y - pos.y, s, n);
     if (f.objective) this.drawSite(place(f.objective.pos), s, n);
     c.fillStyle = INK;

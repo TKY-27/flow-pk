@@ -96,7 +96,7 @@ export const DEFAULTS: Readonly<Settings> = {
   invertStick: false,
   subtitles: true,
   subtitleSize: 'medium',
-  subtitleBackground: 'soft',
+  subtitleBackground: 'none',
   speakerNames: true,
   master: 80,
   voice: 80,

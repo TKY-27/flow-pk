@@ -107,9 +107,9 @@ runner for 27 to 48 % of it, and the longest stretch without a pursuer who sees 
 | CI-1 | city | this commit | 3.03 m clear under the first deck along the whole lane; 16 of 16 moves. In the source, not yet in `public/assets/world` |
 | MV-4 | movement | 959bbeb | tap 0.5 s before the edge: worst take-off 0.50 m from it, was 3.48; `node tests/sim/measure.mjs`, takeOffs |
 | MV-5 | movement | 825beed | palms down 167 ms after the feet for 165 to 200 ms; `details.test.ts` |
-| UI-1 | S2 | interface | The subtitle box covers the action prompt ("Take the gun") in the moment you are held and need to read it. | `docs/evidence/pursuit/people/hold-by-hand.jpg`, every frame | interface, integration | open |
 | P-1 | pursuit | fa0613b, 3d47705 | hands end 44 % of runs on Hard and 11 % on Normal; hold tests in `pursuit.test.ts` |
 | P-2 | pursuit | ecfe99e, 85dc4a0 | 0.9 instead of 2.3 turns per minute on the street of the test quarter, 40 % less time there |
 | P-3 | pursuit | 85dc4a0 | the holder braces at a rim, the cable is let out; no fall within 1.5 s of a hold in 12 runs; `pursuit.test.ts` |
 | AN-2 | movement | 825beed, fbdc759 | 8 of 84 holds in the lanes come without notice, were 66 of 95; hands 95 % within 0.9 cm |
 | AN-3 | animation | 80138cf, 1b494cf | palms in the picture for half of a hard landing, 0 before; `docs/evidence/animation/verbs-before-after.jpg` |
+| UI-1 | interface | this commit | prompt and subtitle are both measured from the bottom in one unit; clean at 1280x720, 1512x860, 1920x1080 in English and Japanese, at the largest subtitle size too |

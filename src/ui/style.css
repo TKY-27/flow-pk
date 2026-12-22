@@ -209,7 +209,11 @@ footer { margin-top: auto; padding-top: calc(24 * var(--u)); display: flex; flex
 .choices .row::before { left: 0; right: 0; background: none; border-color: var(--enamel); }
 .choices .row > .mark { right: auto; left: 0; bottom: auto; top: calc(-12 * var(--u)); width: calc(20 * var(--u)); height: calc(17 * var(--u)); }
 
-/* ---- HUD */
+/* ---- HUD
+   On a laptop window it shrinks further than the menus do, which must stay readable at length.
+   Nothing here shares a corner: map bottom left, rounds bottom right, held key top right, and in the middle the prompt
+   stands above the tallest subtitle. Both are measured from the bottom in the same unit, so they cannot meet at any size. */
+.hud, .subtitle, .hold { --u: clamp(0.62px, min(100vw / 1920, 100vh / 1080), 2.2px); }
 .hud { opacity: 0; transition: opacity 0.12s; color: #fff; --cap: #fff; --cap-text: var(--ink); --edge: max(56 * var(--u), (100vw - 200vh) / 2); }
 .live .hud { opacity: 1; }
 .hud > *, .subtitle, .hold, .dead { position: absolute; }
@@ -236,7 +240,7 @@ footer { margin-top: auto; padding-top: calc(24 * var(--u)); display: flex; flex
 .rounds { right: var(--edge); bottom: calc(56 * var(--u)); display: flex; gap: calc(7 * var(--u)); }
 .rounds i { width: calc(7 * var(--u)); height: calc(30 * var(--u)); background: #fff; box-shadow: 0 0 0 calc(1.5 * var(--u)) #0a0e12aa; }
 .rounds.empty { width: calc(44 * var(--u)); height: calc(4 * var(--u)); background: #fff; box-shadow: 0 0 0 calc(1.5 * var(--u)) #0a0e12aa; }
-.prompt { left: 0; right: 0; top: 66%; display: flex; justify-content: center; font-size: calc(26 * var(--u)); font-weight: 600; opacity: 0; transition: opacity 0.35s; text-shadow: var(--halo); }
+.prompt { left: 0; right: 0; bottom: calc(236 * var(--u)); display: flex; justify-content: center; font-size: calc(22 * var(--u)); font-weight: 600; opacity: 0; transition: opacity 0.35s; text-shadow: var(--halo); }
 .prompt p, .hold p, .again { display: flex; align-items: center; gap: 0.5em; }
 .prompt :is(kbd, .glyph), .hold :is(kbd, .glyph), .again :is(kbd, .glyph) { filter: drop-shadow(0 0 calc(3 * var(--u)) #0a0e12aa); }
 .prompt[data-state='on'] { opacity: 1; transition: opacity 0.1s; }
@@ -249,20 +253,20 @@ footer { margin-top: auto; padding-top: calc(24 * var(--u)); display: flex; flex
 .hurts i::before { content: ''; position: absolute; left: calc(-70 * var(--u)); width: calc(140 * var(--u)); height: calc(26 * var(--u)); background: #fff; clip-path: polygon(0 100%, 50% 0, 100% 100%, 50% 62%); filter: drop-shadow(0 0 3px #0a0e12); }
 @keyframes hurt { from { opacity: 1; } 60% { opacity: 0.9; } to { opacity: 0; } }
 
-.subtitle { left: 0; right: 0; bottom: calc(108 * var(--u)); text-align: center; color: #fff; }
-.subtitle p { display: inline-flex; flex-direction: column; align-items: center; --size: calc(32 * var(--u)); font-size: var(--size); line-height: 1.32; font-weight: 600; padding: 0.22em 0.7em 0.3em; text-shadow: 0 0 calc(1.5 * var(--u)) #0a0e12, 0 0 calc(3 * var(--u)) #0a0e12, 0 0 calc(12 * var(--u)) #0a0e12b3; }
+.subtitle { left: 0; right: 0; bottom: calc(52 * var(--u)); text-align: center; color: #fff; }
+.subtitle p { display: inline-flex; flex-direction: column; align-items: center; --size: max(13px, calc(22 * var(--u))); font-size: var(--size); line-height: 1.32; font-weight: 500; padding: 0.15em 0.6em 0.2em; text-shadow: 0 0 2px #0a0e12, 0 0 3px #0a0e12, 0 1px 5px #0a0e12, 0 0 14px #0a0e12b3; }
 .subtitle p:not(:lang(en)) { line-height: 1.45; }
-.subtitle p[data-size='small'] { --size: calc(26 * var(--u)); }
-.subtitle p[data-size='large'] { --size: calc(40 * var(--u)); }
-.subtitle p[data-size='huge'] { --size: calc(50 * var(--u)); }
-.subtitle p[data-background='soft'] { background: rgb(12 16 20 / 0.62); }
+.subtitle p[data-size='small'] { --size: max(12px, calc(18 * var(--u))); }
+.subtitle p[data-size='large'] { --size: calc(28 * var(--u)); }
+.subtitle p[data-size='huge'] { --size: calc(36 * var(--u)); }
+.subtitle p[data-background='soft'] { background: rgb(12 16 20 / 0.5); }
 .subtitle p[data-background='solid'] { background: #0c1014; text-shadow: none; }
 .subtitle .words { white-space: pre-line; }
-.speaker { font-size: 0.62em; font-weight: 600; opacity: 0.94; display: inline-flex; align-items: center; gap: 0.5em; }
+.speaker { font-size: 0.72em; font-weight: 600; opacity: 0.94; display: inline-flex; align-items: center; gap: 0.5em; }
 /* Two clicks: a voice on the runner's radio. */
 .clicks { width: 0.42em; height: 0.72em; border: solid currentColor; border-width: 0 0.13em; }
 
-.hold { right: max(56 * var(--u), (100vw - 200vh) / 2); bottom: calc(56 * var(--u)); color: #fff; font-size: calc(22 * var(--u)); font-weight: 600; text-shadow: var(--halo); --cap: #fff; --cap-text: var(--ink); opacity: 0; transition: opacity 0.25s; --at: 0; }
+.hold { right: max(56 * var(--u), (100vw - 200vh) / 2); top: calc(56 * var(--u)); color: #fff; font-size: calc(22 * var(--u)); font-weight: 600; text-shadow: var(--halo); --cap: #fff; --cap-text: var(--ink); opacity: 0; transition: opacity 0.25s; --at: 0; }
 .hold[data-state='on'] { opacity: 1; transition: opacity 0.08s; }
 .hold > i { display: block; height: calc(4 * var(--u)); margin-top: calc(9 * var(--u)); background: linear-gradient(#fff, #fff) 0 0 / calc(var(--at) * 100%) 100% no-repeat #0a0e1288; }
 .dead { left: var(--pad); bottom: var(--pad); color: #fff; text-shadow: var(--halo); --cap: #fff; --cap-text: var(--ink); }

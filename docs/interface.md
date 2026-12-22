@@ -131,3 +131,7 @@ The lock kept other GPU jobs away, but the load average was still about 21. The 
 - The long section exaggerates height about six times and does not say so.
 - Two rows of an unusually long subtitle in Extra large can reach the prompt above it at 1280x720.
 - The credits need the lines of the other tracks and the names of the people.
+
+## HUD sizes (2026-12-23, asked for by the user)
+
+Subtitles are 22 units by default (18, 28 and 36 to choose), without a box unless the player wants one. The map is 156 units. The prompt stands 236 units from the bottom, above the tallest subtitle, and the held key is at the top right. In play the unit shrinks to 0.62 px on small windows; menus stop at 0.8 px.
