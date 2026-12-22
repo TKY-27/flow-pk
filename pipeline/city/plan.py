@@ -86,7 +86,12 @@ class Building:
             return None
         wing = 11.5 if "flats" in self.use or "house" in self.use else 13.0
         # Off centre, toward the street side that has the deeper rooms.
-        return box(x0 + wing, y0 + wing, x1 - wing - self.year % 3, y1 - wing - self.year % 2)
+        yard = box(x0 + wing, y0 + wing, x1 - wing - self.year % 3, y1 - wing - self.year % 2)
+        # Terrace steps and the rooms behind them come first; the yard takes the shape that is left.
+        for p in self.parts:
+            yard = yard.difference(p.poly.buffer(3.6, join_style="mitre"))
+        yard = max(getattr(yard, "geoms", [yard]), key=lambda g: g.area)
+        return yard if yard.area > 60 else None
 
     @property
     def main(self) -> Polygon:
@@ -177,7 +182,7 @@ def steps(a: Building, by: dict[str, Building]) -> list[Part]:
             else:
                 r = (s, y1 - d1, s + w, y1 - d0) if cy0 >= y1 - 0.1 else (s, y0 + d0, s + w, y0 + d1)
             p = box(*r)
-            if any(p.intersection(q.poly).area > 0.01 for q in out) or (a.court and p.distance(a.court) < 2.0):
+            if any(p.intersection(q.poly).area > 0.01 for q in out):
                 break
             out.append(Part(p, k + i, f"terrace step toward {n}"))
     return out
