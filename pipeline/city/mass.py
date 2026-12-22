@@ -273,15 +273,25 @@ def dress_roof(h: House, roof, i, kind, rng):
         for k in range(n):
             ya = y0 + 0.5 + k * (y1 - y0 - 1) / n
             yb = ya + (y1 - y0 - 1) / n - 0.8
-            if way.intersects(kit.box(x0, ya, x1, yb)):
-                continue
-            g.quad(b, [(x0 + 0.8, ya, z + 0.1), (x1 - 0.8, ya, z + 0.1), (x1 - 0.8, yb, z + 2.0), (x0 + 0.8, yb, z + 2.0)], GALV)
-            g.quad(b, [(x1 - 0.8, yb + 0.03, z), (x0 + 0.8, yb + 0.03, z), (x0 + 0.8, yb + 0.02, z + 2.0), (x1 - 0.8, yb + 0.02, z + 2.0)], GLASS, chart=False)
-            for x, s in ((x0 + 0.8, -1), (x1 - 0.8, 1)):
-                T = np.array([(x, ya, z), (x, yb, z), (x, yb, z + 2.0)])
-                b.put(T, (s, 0, 0), T[:, 1:], [(0, 1, 2)], h.mat, (0, 1, 2))
-                b.hit(T, [(0, 1, 2)], h.mat)
+            shut = sorted((p.bounds[0], p.bounds[2]) for p in shapely.get_parts(way.intersection(kit.box(x0, ya, x1, yb))) if p.area > 0)
+            edges = [x0 + 0.8, *(e for pair in shut for e in pair), x1 - 0.8]
+            for xa, xb in zip(edges[::2], edges[1::2]):  # a tooth stands open where a bridge lands
+                if xb - xa < 3:
+                    continue
+                g.quad(b, [(xa, ya, z + 0.1), (xb, ya, z + 0.1), (xb, yb, z + 2.0), (xa, yb, z + 2.0)], GALV)
+                g.quad(b, [(xb, yb + 0.03, z), (xa, yb + 0.03, z), (xa, yb + 0.02, z + 2.0), (xb, yb + 0.02, z + 2.0)], GLASS, chart=False)
+                for x, s in ((xa, -1), (xb, 1)):
+                    T = np.array([(x, ya, z), (x, yb, z), (x, yb, z + 2.0)])
+                    b.put(T, (s, 0, 0), T[:, 1:], [(0, 1, 2)], h.mat, (0, 1, 2))
+                    b.hit(T, [(0, 1, 2)], h.mat)
         return
+    if "car park" in r.use:  # the top deck: bays half taken, lamps down the middle
+        for k, y in enumerate(np.arange(y0 + 4.0, y1 - 3.0, 8.2)):
+            for x in np.arange(x0 + 3.0, x1 - 2.5, 2.6):
+                if fits(x, y, 2.4) and way.distance(shapely.Point(x, y)) > 2.5 and rng.random() < 0.45:
+                    b.prop("car_small", x, y, z, yaw=(90 if k % 2 else -90) + float(rng.normal() * 1.5))
+        for y in np.arange(y0 + 12.0, y1 - 6, 24.6):
+            b.prop("streetlamp", (x0 + x1) / 2, y, z, yaw=90)
     cx, cy = np.clip(r.core[0], x0 + 2.2, x1 - 2.2), np.clip(r.core[1], y0 + 2.8, y1 - 2.8)
     heads = [(cx, cy)]
     if area.area > 900:

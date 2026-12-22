@@ -874,6 +874,9 @@ def scaffold(b, r, zs):
                 g.beam(b, f.pt(s + e, z + 0.06, G + 0.2), f.pt(s + e, z + lift + 1.0, G + 0.75), 0.03, 0.06, ALU, 0.002, lods=(0, 1), chart=False)
             for t in np.arange(0.12, 0.98, 0.1):
                 g.tube(b, [f.pt(s - 0.2, z + 0.06 + t * (lift + 0.94), G + 0.2 + 0.55 * t), f.pt(s + 0.2, z + 0.06 + t * (lift + 0.94), G + 0.2 + 0.55 * t)], 0.013, ALU, caps=False, lods=(0, 1), sides=5)
+        for li, z in enumerate(lifts[clear]):  # bricks and clips left on the boards, a step to clear every five bays
+            for s in S[3 + 2 * (li % 2):-2:5]:
+                f.prop("crate", s + 1.0, z + 0.06, G + W / 2, yaw=90)
         # Debris netting, laced to the standards bay by bay and lift by lift.
         for i0, i1, k0, k1 in ((8, 14, 6, 15), (15, 18, 9, 15), (1, 3, 11, 15)):
             for i in range(i0, min(i1, len(S) - 1)):

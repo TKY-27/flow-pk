@@ -21,7 +21,7 @@ from geo import export as ex
 from geo.mesh import NO_CHART, Builder
 from geo.weather import Rays, triangles
 
-from . import backdrop, fittings, infra, marks, objects, plan, props, q01, q14, q15, q16, roof_life, span, street_life, views
+from . import backdrop, fittings, flow, infra, marks, objects, plan, props, q01, q14, q15, q16, roof_life, span, street_life, views
 from .mass import fine_houses, massing
 from .streets import build_ground, build_town_ground, ground_tiles
 from .viaduct import build_viaduct
@@ -84,7 +84,15 @@ def recipes(everyone):
     out["q01_1_in"] = (q01, lambda: q01.annex_inside(everyone["Q01.1"], everyone))
     out["q16_1_in"] = (q16, lambda: q16.q16_1_inside(everyone["Q16.1"], everyone))
     out["structures_slice"] = (infra, lambda: infra.slice_structures("structures_slice"))
-    out |= {n: (span, lambda n=n: span.town_structures(n, everyone)) for n in span.tiles()}
+    def decks(name):
+        b = span.town_structures(name, everyone)
+        i, j = int(name[-2]), int(name[-1])
+        tile = shapely.box(i * span.TILE, j * span.TILE, (i + 1) * span.TILE, (j + 1) * span.TILE)
+        flow.pace_decks(b, tile)
+        flow.pace_metro(b, tile)
+        return b
+
+    out |= {n: (span, lambda n=n: decks(n)) for n in span.tiles()}
 
     def streets():
         b = build_ground("ground_slice", GROUND_SLICE, all_)
@@ -103,12 +111,20 @@ def recipes(everyone):
     out["linha2_west"] = ("viaduct", lambda: far(build_viaduct("linha2_west", plan.LINHA["x0"], v0)))
     out["linha2_east"] = ("viaduct", lambda: far(build_viaduct("linha2_east", v1, plan.LINHA["x1"])))
     out |= {n: (backdrop, f) for n, f in backdrop.CHUNKS.items()}
+
+    def harbour():
+        b = backdrop.mole_harbour()
+        flow.pace_decks(b, shapely.box(0, -300, 1000, 80))
+        flow.pace_mole(b)
+        return b
+
+    out["mole_harbour"] = (backdrop, harbour)
     out |= {n: (backdrop, lambda n=n: quarters()[n]) for n in backdrop.QUARTERS}
     return out
 
 
 # --- caching -----------------------------------------------------------------------------------------------------------------
-_COMMON = ("kit.py", "house.py", "facades.py", "marks.py", "fittings.py", "roof_life.py", "routes.py", "plan.py", "fabric.py", "grow.py", "buildings.tbl", "district.tbl", "parts.tbl", "structures.tbl", "traverse.py")
+_COMMON = ("kit.py", "house.py", "facades.py", "marks.py", "fittings.py", "roof_life.py", "flow.py", "routes.py", "plan.py", "fabric.py", "grow.py", "buildings.tbl", "district.tbl", "parts.tbl", "structures.tbl", "traverse.py")
 
 
 def _digest(*parts) -> str:
@@ -142,6 +158,7 @@ def _build_one(job):
     if b.kind == "building" and not b.far:  # no bare roofs where a runner comes
         for r in plan.load():
             if name == r.chunk and (plan.in_slice(r) or r.id in fine_houses()):
+                flow.pace(b, r)
                 roof_life.fill(b, r, gap=roof_life.GAP if plan.in_slice(r) else 8.0)
     if b.kind != "backdrop" and (b.beside or not b.far):
         fittings.close_ends(b)

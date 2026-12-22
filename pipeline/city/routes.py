@@ -181,7 +181,7 @@ def main():
         bad += not ok
         print(f"{name}: reached {z:.2f} of {goal:.2f} m, largest step {step:.2f}, least head room {head:.2f}{'' if ok else '  FAILS'}")
     walks = list(spans(rays))
-    lost = [w for w in walks if abs(w[1] - w[2]) > 0.5 or w[3] > 0.75 or w[4] < 1.7]
+    lost = [w for w in walks if abs(w[1] - w[2]) > 0.5 or w[3] > 1.1 or w[4] < 1.7]  # a barrier to vault is fine, a wall is not
     print(f"{len(walks) - len(lost)} of {len(walks)} bridges and arches can be walked from roof to roof")
     for name, z, goal, step, head in lost:
         print(f"  {name}: reached {z:.2f} of {goal:.2f} m, step {step:.2f}, head room {head:.2f}  FAILS")

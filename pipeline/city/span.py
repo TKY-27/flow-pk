@@ -226,6 +226,9 @@ def car_park(b: Builder, r: Building):
             g.slab(b, inside.difference(kit.box(rx, ya, rx + rw, yb)), z - 0.28, z, SCREED, side=RAW, under=RAW, cell=4.0)
         g.railing(b, [(rx, ya, z), (rx, yb, z)], 0.9, "bars", GALV, plates=False)
         g.railing(b, [(rx + rw, ya, z), (rx + rw, yb, z)], 0.9, "bars", GALV, plates=False)
+        for y in np.arange(ya + 9.0, yb - 6.0, 16.0):  # crash barriers between the bays, chest high, with gaps to walk through
+            for xa, xb in ((x0 + 2.0, rx - 2.2), (rx + rw + 2.2, x1 - 2.0)):
+                g.box(b, xa, y - 0.11, z, xb, y + 0.11, z + 0.86, RAW, 0.02, "b")
         for x in np.arange(x0 + 4.5, x1 - 6, 2.6):
             for y, yaw in ((y0 + 3.2, 90), (y1 - 3.2, -90)):
                 if rng.random() < 0.3 and not rx - 2 < x < rx + rw + 2:

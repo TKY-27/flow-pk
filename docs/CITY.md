@@ -16,6 +16,7 @@ uv run python -m city.verify      # built slice and exported files against the c
 uv run python -m city.routes      # the runner's moves and stairs, measured on the collision mesh
 uv run python -m city.holes       # nobody who stands in the slice sees the sea below the street
 uv run python -m city.build --near --out ../build/world-dev   # private export, then ?scene=city&world=/build/world-dev
+uv run python -m city.flow        # longest stretch without a possible move on every line, as built (docs/FUN.md, rule 4)
 uv run python -m city.traverse    # lines from start to landing sites, on the plan
 uv run python -m city.draw        # drawings in docs/city
 uv run python -m city.preview --random 6 --seed 3   # Cycles, unselected viewpoints
@@ -97,6 +98,8 @@ Learnt from the first critique (`docs/evidence/critique/g1-round1.md`). Each one
 - **Every service ends in something.** `g.tube`, `g.pipe` and `kit.cable` record their ends, `fittings.close_ends` finishes them: a collared curb in a roof, a rose in a wall, a junction box or blank flange in the open.
 - **The ground is closed.** Each change of level has a stone edge (`streets.kerbs`), each open shutter a room (`kit.back_room`), each door leaf a dark sheet behind its joints. `city.holes` proves it.
 - **A window is a unit.** In the town, `Face.units` turns frames, sashes, sills, surrounds, shutters and guards into shared props named by their size. The wall keeps glass, collision and handholds. Only houses on the three lines, and those within a jump of them, have a finest level (`mass.fine_houses`); zones off the lines fold their units into the mesh.
+- **Something to do every three seconds.** `flow.walks` turns the planned lines into the path over each roof, `flow.pace` puts something with a reason in the way where a run gets longer than about 16 m: a party wall, a lantern, a duct, a terrace rail, a barrier on the closed metro. Heights follow the vaults in `src/sim/vault.ts` (0.4 to 1.42 m) or leave 1.32 m to duck; one end often has a block to mount and leap from. `flow.corridor` keeps other clutter off the line, so the way ahead can be read.
+- **Roofs and streets are lived in.** `roof_life.fill` puts groups that suit the use into the largest empty circle until none is wider than 6 m in the slice and 8 m beside the lines. `street_life` walks every street and lane.
 - **A crossing is walked.** `structures.tbl` rows `A > B` search a place where the span lands squarely on both roofs. `span.py` builds them, `House.landings` opens the parapets, `city.routes` walks every one.
 
 ## Budgets
