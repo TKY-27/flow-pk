@@ -42,6 +42,8 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | Visual standard | done, accepted by producer. Metrics catch gross errors only; the 25 ranked cues decide. Red in `compare.py` means look, not fail. | `docs/reference/visual-standard.md`, `tools/reference/compare.py` |
 | Movement | second pass done, 93 tests re-run by producer. Open: MV-4, MV-5 (S3). Not proven: 10,000 fuzzed seconds on the final controller (1,000 done), bot speed on the slice unchanged, no human has played it. | `docs/movement.md` |
 | Pursuit and combat | done for a first game: five opponent kinds, squads, director, ragdolls, scoring, all in simulation. Open P-1 to P-4. Needs the full-city navigation file, compressed, and a pacing pass at 10-15 min. | `docs/pursuit.md`, `docs/evidence/pursuit/` |
+| Materials | library complete: 40 surfaces, detail layers, decals, signs. Weak: copper, leaf cards, pine bark. 13 surfaces judged only in a previewer. | `docs/materials.md` |
+| Slice in real light | **not seen yet**. Bake queued first in the GPU queue. This is the next gate for G1. | `--scene city` |
 | Hero props | assigned: helicopter, handgun, drone, radio, film can, coaches | `docs/props.md` when it appears |
 | Integration | first playable in progress (port 5187) | `docs/game.md` when it appears |
 | Animation | in progress, first Actor API committed | `src/character/` |

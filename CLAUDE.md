@@ -14,7 +14,7 @@ First-person parkour thriller in the browser. The bar is a commercial release th
 
 ## Machine
 
-- Apple M5, 24 GB, shared by up to nine agents. Wrap Cycles renders, bakes, local model inference and performance measurements in `tools/gpu-lock.sh <command>`. Never hold it while thinking or for longer than 20 minutes at a time.
+- Apple M5, 24 GB, shared by up to nine agents. Wrap Cycles renders, bakes, local model inference and performance measurements in `tools/gpu-lock.sh <command>`. It is a queue: prefix `GPU_PRIORITY=0` for world bakes others wait on, `3` for short previews and measurements, nothing for normal jobs, `7` for long batches such as voice and music, and split those into runs of 5 minutes. Never hold it while thinking or for longer than 20 minutes at a time.
 - Use your assigned dev-server port. Stop every process you start, by pid. Never use `killall` or `pkill` on Chrome, node or Blender: other agents and the user are running them.
 - Disk: keep at least 70 GB free (`df -h .`). Delete what you downloaded and rejected as soon as you reject it, including model weights in `~/.cache/huggingface`. Remove only files you fetched yourself; older ones belong to the user.
 - CPU: batch jobs (bots, fuzzing, texture builds) use at most 3 processes and run under `nice -n 10`, so captures and other agents stay responsive.
