@@ -9,8 +9,6 @@ import type { Gpu } from './gpu';
 // three.js keeps last frame's bones and morphs only for an output called exactly 'velocity'.
 const NAMES = ['albedo', 'normal', 'light', 'extra', 'velocity'] as const;
 const CLASS_DYNAMIC = 2;
-/** Objects set to this three.js layer cast a shadow and are not drawn. */
-export const SHADOW_ONLY = 1;
 
 type BackendData = Record<string, unknown>;
 
@@ -50,7 +48,6 @@ export class DynamicPass {
       return t;
     });
     this.shadowCameras = [0, 1].map(() => this.prepare(new THREE.Camera()));
-    for (const c of this.shadowCameras) c.layers.enable(SHADOW_ONLY);
     this.prepare(this.camera);
     scene.background = null;
   }

@@ -6,7 +6,6 @@
  */
 import * as THREE from 'three/webgpu';
 import type { ClearItem } from '../render/clear';
-import { SHADOW_ONLY } from '../render/dynamic';
 import type { FlowRenderer } from '../render/renderer';
 import type { KestrelSnapshot } from '../sim/pursuit/contract';
 import type { HeroLoader, HeroProp } from './hero';
@@ -68,7 +67,7 @@ export class Kestrel {
       const swept = Math.abs(w) * open;
       const blurred = swept * r.info.radius > r.info.chord * 0.33;
       r.disc.mesh.visible = blurred;
-      r.prop.traverse((o) => o.layers.set(blurred ? SHADOW_ONLY : 0));
+      r.prop.visible = !blurred;
       r.disc.params[0] = r.angle;
       r.disc.params[1] = swept;
       prop.turn(r.name, r.angle);

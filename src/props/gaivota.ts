@@ -8,7 +8,6 @@
  */
 import * as THREE from 'three/webgpu';
 import type { ClearItem } from '../render/clear';
-import { SHADOW_ONLY } from '../render/dynamic';
 import type { FlowRenderer } from '../render/renderer';
 import type { HeroLoader, HeroProp } from './hero';
 import { rotorDisc, type RotorInfo } from './rotor';
@@ -97,8 +96,8 @@ export class Gaivota {
       // Below a third of a chord of travel the turning mesh itself is right.
       const blurred = swept * r.info.radius > r.info.chord * 0.33;
       r.holder.visible = blurred;
-      // The turning blades still throw their shadow.
-      for (const s of r.solid) s.traverse((o) => o.layers.set(blurred ? SHADOW_ONLY : 0));
+      // No shadow from the blades then: sharp ones that jump every frame leave a star of lines in the temporal filter.
+      for (const s of r.solid) s.visible = !blurred;
       const a = r.disc.params;
       a[0] = r === this.tail ? Math.PI / 2 - r.angle : r.angle;
       a[1] = swept;
