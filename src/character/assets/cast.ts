@@ -33,6 +33,9 @@ const axes = new Map<string, JointAxes>(
 
 const twist = new THREE.Quaternion();
 const identity = new THREE.Quaternion();
+const total = new THREE.Quaternion();
+const direction = new THREE.Vector3();
+const roll = new THREE.Euler();
 
 interface Roll {
   joint: THREE.Object3D;
@@ -101,6 +104,27 @@ export class Character {
       const head = this.mesh('head', level) as THREE.SkinnedMesh | undefined;
       if (!head?.morphTargetDictionary || !head.morphTargetInfluences) continue;
       for (const [name, i] of Object.entries(head.morphTargetDictionary)) head.morphTargetInfluences[i] = weights[name] ?? 0;
+    }
+  }
+
+  /**
+   * Lets the collarbones follow the arms, as they do in life: about a fifth of the arm's travel from the A-pose, sinking
+   * when it hangs and rising overhead. Call it after posing the arms, before `update()`, unless the animation moves the
+   * shoulder joints itself. The arm keeps its direction.
+   */
+  settleShoulders(share = 0.22): void {
+    for (const side of ['left', 'right'] as const) {
+      const arm = this.joint(`${side}UpperArm`);
+      const shoulder = this.joint(`${side}Shoulder`);
+      total.multiplyQuaternions(shoulder.quaternion, arm.quaternion);
+      const { bone } = this.axes(`${side}UpperArm`);
+      direction.copy(bone).applyQuaternion(total);
+      // Elevation of the upper arm now against its elevation at rest, in the chest's frontal plane.
+      const lift = Math.asin(THREE.MathUtils.clamp(direction.y, -1, 1)) - Math.asin(THREE.MathUtils.clamp(bone.y, -1, 1));
+      const reach = THREE.MathUtils.clamp(-direction.z, 0, 1) * 0.35;
+      const out = side === 'right' ? 1 : -1;
+      shoulder.quaternion.setFromEuler(roll.set(0, out * reach * 0.5, out * lift * share));
+      arm.quaternion.copy(shoulder.quaternion).invert().multiply(total);
     }
   }
 

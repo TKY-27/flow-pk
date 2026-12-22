@@ -372,33 +372,39 @@ class Donor:
         return rest + D, Wr / Wr.sum(1, keepdims=True)
 
 
-def unline(raw, donor, depth=1.8):
-    """Drop what the garment itself hides from outside at close range: linings, hem allowances, the backs of pockets."""
+def unline(raw, donor, depth=2.2, rounds=3):
+    """Drop every triangle that another layer of the garment covers from outside: linings, hem allowances, pocket backs.
+    Done on the donor, where the layers are still in order; fitting to a wider hip can lift two layers to one height.
+    A layer only counts when it faces the same way: a sleeve facing the ribs is a neighbour, not a cover."""
     import trimesh
-    c = raw.v[raw.f].mean(1)
-    out = donor.n[donor.tree.query(c, k=8, workers=3)[1]].mean(1)
-    out /= np.linalg.norm(out, axis=1, keepdims=True)
-    fn = np.cross(raw.v[raw.f[:, 1]] - raw.v[raw.f[:, 0]], raw.v[raw.f[:, 2]] - raw.v[raw.f[:, 0]])
-    if np.median((fn * out).sum(1)) < 0:  # wound inside out
-        raw.f = raw.f[:, ::-1]
-    tm = trimesh.Trimesh(raw.v, raw.f, process=False)
-    loc, ray, _ = tm.ray.intersects_location(c + out * 0.03, out, multiple_hits=False)
-    hidden = np.zeros(len(c))
-    hidden[ray[np.linalg.norm(loc - c[ray], axis=1) < depth]] = 1
-    # Decide by neighbourhood, so a crease does not punch single holes.
-    d, k = cKDTree(c).query(c, k=10, workers=3)
-    raw.v, raw.f = compact(raw.v, raw.f[~((hidden > 0) & (hidden[k].mean(1) > 0.12))])
-    lab = components(len(raw.v), raw.f)
-    size = np.bincount(lab)
-    raw.v, raw.f = compact(raw.v, raw.f[size[lab] > 150])
-    # What is left of the lining along seams sinks 6 mm, so simplification cannot bring it to the surface.
-    out = donor.n[donor.tree.query(raw.v, k=8, workers=3)[1]].mean(1)
-    out /= np.linalg.norm(out, axis=1, keepdims=True)
-    tm = trimesh.Trimesh(raw.v, raw.f, process=False)
-    loc, ray, _ = tm.ray.intersects_location(raw.v + out * 0.04, out, multiple_hits=False)
-    under = np.zeros(len(raw.v))
-    under[ray[np.linalg.norm(loc - raw.v[ray], axis=1) < 1.2]] = 1
-    raw.v = raw.v - out * (0.6 * under)[:, None]
+    v, f = raw.v, raw.f
+    skin = Skin(donor.posed, donor.n)
+    fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    if np.median((fn * skin.above(v[f].mean(1))[1]).sum(1)) < 0:  # wound inside out
+        f = f[:, ::-1]
+    # A shell with thickness: its inner face is wound towards the body and has the outer face somewhere above it.
+    c = v[f].mean(1)
+    _, n, _ = skin.above(c, k=12)
+    fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+    loc, ray, _ = trimesh.Trimesh(v, f, process=False).ray.intersects_location(c + n * 0.02, n, multiple_hits=False)
+    inner = np.zeros(len(f), bool)
+    inner[ray[np.linalg.norm(loc - c[ray], axis=1) < 6]] = True
+    f = f[~(inner & ((fn * n).sum(1) < 0.1))]
+    points = np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4]]) / np.array([[3], [6], [6], [6]])
+    for _ in range(rounds):
+        _, n, _ = skin.above(v[f].mean(1), k=12)
+        tm = trimesh.Trimesh(v, f, process=False)
+        hits = np.zeros(len(f))
+        for w in points:
+            p = np.einsum("k,fkc->fc", w, v[f])
+            loc, ray, tri = tm.ray.intersects_location(p + n * 0.02, n, multiple_hits=False)
+            ok = (np.linalg.norm(loc - p[ray], axis=1) < depth) & ((n[tri] * n[ray]).sum(1) > 0.3)
+            hits[ray[ok]] += 1
+        f = f[hits < 2]
+        lab = components(len(v), f)
+        f = f[np.bincount(lab)[lab] > 200]
+    raw.v, raw.f = compact(v, f)
     return raw
 
 

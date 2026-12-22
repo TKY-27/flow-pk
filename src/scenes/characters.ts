@@ -146,7 +146,10 @@ const scene: AppScene = {
       c.group.position.set(x, 0, LINE_Z);
       c.group.rotation.y = Math.PI; // towards the camera, which stands south of the line in the sun
       app.scene.add(c.group);
-      if (pose) BODY_POSES[pose]?.(c);
+      if (pose) {
+        BODY_POSES[pose]?.(c);
+        c.settleShoulders();
+      }
       c.update();
       c.setFace(Object.fromEntries(face.map((f) => [f, 1])));
       const h = c.height;

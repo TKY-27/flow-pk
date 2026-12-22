@@ -271,8 +271,7 @@ def garments(b, spec):
             raw.v, moved = raw.v + [0, *piece["shift"]], piece["shift"]
         else:
             raw, moved = wardrobe.settle(raw, donor, wardrobe.KIT[piece["cut"]][2] != 0)
-        for _ in range(2):
-            raw = wardrobe.unline(raw, donor, piece.get("lining", 1.8))
+        raw = wardrobe.unline(raw, donor, piece.get("lining", 2.2))
         v, w = donor.dress(raw, b.cm)
         if piece.get("cinch"):
             v = wardrobe.cinch(v, raw.f, skin, piece["cinch"])
@@ -334,7 +333,11 @@ def build(name):
     cloth = []
     for i, ((piece, cm, f, w), (v, _)) in enumerate(zip(worn, pieces)):
         n = vertex_normals(v, f)
-        c = np.stack([ambient(v, n, solid_v, solid_f), np.full(len(v), i / 15), ridges(v, n), np.ones(len(v))], 1)
+        # Layers underneath press against this one and must not shade its outside.
+        above = [(b.v, b.m.faces)] + pieces[i:] + carried
+        at = np.cumsum([0] + [len(q) for q, _ in above])
+        c = np.stack([ambient(v, n, np.concatenate([q for q, _ in above]), np.concatenate([g + o for (_, g), o in zip(above, at)])),
+                      np.full(len(v), i / 15), ridges(v, n), np.ones(len(v))], 1)
         g = glb.Mesh("cloth", "cloth", v, n, f, np.zeros((len(v), 2)), w, None, c)
         cloth.append(glb.simplify(g, budget.get(piece["cut"], 26000 if piece["cut"] == "gloves" else 14000)))
     if (visible_sock := grow_mask(sock & ~covered, b.m.faces, 4) & (sock | shoe_line) & (b.v[:, 1] > (lift + 4) * 0.01 * b.grow)).any():

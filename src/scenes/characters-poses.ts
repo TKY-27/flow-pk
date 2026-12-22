@@ -167,7 +167,6 @@ export const BODY_POSES: Record<string, (who: Character) => void> = {
       turn(who, `${side}Thigh`, -14);
       turn(who, `${side}Calf`, 34);
     }
-    for (const side of ['left', 'right']) bend(who, `${side}Shoulder`, 0, 0, side === 'left' ? -22 : 22);
     bend(who, 'neck', 14);
   },
   aim(who) {
