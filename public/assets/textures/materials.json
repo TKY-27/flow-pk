@@ -746,7 +746,7 @@
    "streak": 1.0,
    "surface": "sheet_metal",
    "placeholder": false,
-   "bytes": 100955
+   "bytes": 141283
   },
   {
    "id": 44,
@@ -758,12 +758,12 @@
    "metalMask": false,
    "metal": 0,
    "relief": false,
-   "heightRange": 0.012,
+   "heightRange": 0.001,
    "detail": null,
    "streak": 0.15,
    "surface": "fabric",
-   "placeholder": true,
-   "bytes": 43775
+   "placeholder": false,
+   "bytes": 189121
   },
   {
    "id": 45,

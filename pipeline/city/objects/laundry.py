@@ -84,7 +84,14 @@ def drop(X, T, pins, pairs=np.zeros((0, 2), np.int64), gap=.006, steps=420, seed
     for _ in range(4):
         k = rng.normal(0, 4, 2)
         wind[:, 1] += np.sin(R[:, 0] * k[0] + R[:, 2] * k[1] + rng.uniform(0, 6)) * breeze * 3
-    return _settle(X.copy(), W, e[order].astype(np.int64), n(e[order]), b.astype(np.int64), n(b), np.asarray(pairs, np.int64), gap, steps, wind, np.array([0, .25 * breeze, -9.81]))
+    Z = _settle(X.copy(), W, e[order].astype(np.int64), n(e[order]), b.astype(np.int64), n(b), np.asarray(pairs, np.int64), gap, steps, wind, np.array([0, .25 * breeze, -9.81]))
+    for _ in range(3):  # the zigzag of the triangles along a seam is not cloth
+        m, c = Z.copy(), np.ones(len(Z))
+        for a, b in ((0, 1), (1, 0)):
+            np.add.at(m, e[:, a], Z[e[:, b]])
+            np.add.at(c, e[:, a], 1)
+        Z = np.where(W[:, None] > 0, .4 * Z + .6 * m / c[:, None], Z)
+    return Z
 
 
 def dress(X, T, uv, name, thick=.0010) -> tuple[Skin, Skin]:
@@ -153,8 +160,13 @@ def over(width, front, back, pegs, h=.034, seed=0, breeze=.5, sag=.02, steps=420
         pin |= top & (np.abs(uv[:, 0] - p) < .018)
     X[top, 2] -= sag * .3 * np.abs(np.sin(uv[top, 0] * 17))
     row = np.nonzero(top)[0]
-    X[row, 1] = 0
-    Z = drop(X, T, np.nonzero(pin | top)[0], seed=seed, breeze=breeze, steps=steps)
+    rest = X.copy()
+    # Bunched a little on the line: the spare width falls as folds.
+    wave = np.sin(uv[:, 0] * 23 + seed) * .6 + np.sin(uv[:, 0] * 39 + 2 * seed) * .4
+    X[:, 0] *= .945
+    X[:, 1] += .014 * wave * np.clip(1 - np.abs(X[:, 2]) * .8, .3, 1)
+    X[row, 1] = .009 * wave[row]
+    Z = drop(X, T, np.nonzero(pin | top)[0], seed=seed, breeze=breeze, steps=steps, rest=rest)
     return Z, T, uv
 
 
@@ -174,7 +186,7 @@ def finish(b, parts, pegs, colour="yellow", seed=0):
     t = Thing(b, errors=(.0012, .004, .012, .035), distances=(0, 6, 18, 50), dirt=lambda P, N, ao: .05 + .25 * (1 - ao), ground=False)
     for (X, T, uv01), name in parts:
         for k, lv in zip(dress(X, T, uv01, name), ((0, 1, 2, 3), (0, 1, 2, 3))):
-            t.add(k, C, lv, wear=np.clip(-k.V[:, 2] / 1.2, 0, 1), bend=.35)
+            t.add(k, C, lv, wear=lambda P: np.clip(-P[:, 2] / 1.2, 0, 1), bend=.35)
     for x in pegs:
         peg(t, x, colour, seed)
     return t.finish()
@@ -185,7 +197,7 @@ def _frac(uv, x0, z0, w, h):
 
 
 # --- the pieces ------------------------------------------------------------------------------------------------------------------
-PEGS = ("yellow", "blue", "green", "wood", "cream")
+PEGS = ("yellow", "blue", "green", "zinc", "cream")
 
 
 def sheet(b, art="linen_white", seed=1, front=1.12, back=.95, width=1.5):

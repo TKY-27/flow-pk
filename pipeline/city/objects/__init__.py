@@ -12,11 +12,12 @@ import multiprocessing as mp
 import os
 import pickle
 import re
+import time
 from pathlib import Path
 
 from geo.mesh import Builder
 
-from . import bikes, leaves, plants, roof, site, cars as v  # noqa: F401  leaves registers its cards
+from . import bikes, laundry, leaves, plant_room, plants, roof, site, street, works, cars as v  # noqa: F401  leaves registers its cards
 
 HERE = Path(__file__).parent
 CACHE = HERE.parents[2] / "build/cache/objects"
@@ -82,8 +83,80 @@ LIB = {
     "tree_street_b": f(plants.plane_tree, seed=23),
     "tree_orange": plants.orange_tree,
     "tree_cypress": plants.cypress,
+    "cloth_sheet": laundry.sheet,
+    "cloth_sheet_b": f(laundry.sheet, art="linen_blue", seed=11, back=1.02),
+    "cloth_sheet_c": f(laundry.sheet, art="linen_ecru", seed=21, front=1.05, back=.6),
+    "cloth_towel": laundry.towel,
+    "cloth_towel_b": f(laundry.towel, art="towel_green", seed=12),
+    "cloth_towel_c": f(laundry.towel, art="towel_blue", seed=22),
+    "cloth_towel_d": f(laundry.towel, art="towel_sand", seed=33),
+    "cloth_small": laundry.small,
+    "cloth_small_b": f(laundry.small, art="socks", seed=13),
+    "cloth_shirt": laundry.shirt,
+    "cloth_shirt_b": f(laundry.shirt, art="shirt_stripe", seed=15),
+    "cloth_shirt_c": f(laundry.shirt, art="shirt_check", seed=24),
+    "cloth_shirt_d": f(laundry.shirt, art="tee_white", seed=35, tee=True),
+    "cloth_shirt_e": f(laundry.shirt, art="tee_navy", seed=44, tee=True),
+    "cloth_trousers": laundry.trousers,
+    "cloth_trousers_b": f(laundry.trousers, art="chino", seed=16),
+    "cloth_trousers_c": f(laundry.trousers, art="work_blue", seed=27),
+    "wash_post": laundry.wash_post,
+    "wash_bracket": laundry.wash_bracket,
+    "bench": street.bench,
+    "bollard": street.bollard,
+    "bin_wheelie": street.bin_wheelie,
+    "streetlamp": street.streetlamp,
+    "table_round": street.table_round,
+    "chair_wood": street.chair_cafe,
+    "chair_plastic": street.chair_plastic,
+    "parasol": street.parasol,
+    "parasol_open": f(street.parasol, opened=True),
+    "lounger": street.lounger,
+    "crate": street.crate,
+    "crate_b": f(street.crate, goods=True),
+    "bucket": street.bucket,
+    "broom": street.broom,
+    "gas_bottle": street.gas_bottle,
+    "a_board": street.a_board,
+    "ball": street.ball,
+    "cat_bowl": street.cat_bowl,
+    "kiosk": street.kiosk,
+    "pallet": works.pallet,
+    "cement_pallet": works.cement_pallet,
+    "block_stack": works.block_stack,
+    "rebar_bundle": works.rebar_bundle,
+    "prop_jack": works.prop_jack,
+    "barrow": works.barrow,
+    "saw_bench": works.saw_bench,
+    "site_box": works.site_box,
+    "site_lamp": works.site_lamp,
+    "mixer": works.mixer,
+    "site_hut": works.site_hut,
+    "formwork": works.formwork,
+    "leftovers": works.leftovers,
+    "hose": f(works.leftovers, kind=1),
+    "ahu": plant_room.ahu,
+    "chiller": plant_room.chiller,
+    "pv_panel": plant_room.pv_panel,
+    "tank_steel": plant_room.tank_steel,
+    "chimney_pot": plant_room.chimney_pot,
+    "chimney_pot_b": f(plant_room.chimney_pot, tall=.55),
+    "chimney_cowl": f(plant_room.cowl, r=.095, h=.42, hat=.17),
+    "cowl": plant_room.cowl,
+    "turbine_vent": plant_room.turbine_vent,
+    "lamp_bulkhead": plant_room.lamp_bulkhead,
+    "switch_box": plant_room.switch_box,
+    "roof_drain": plant_room.roof_drain,
 }
+# About half of all washing is white: whites stand for more than one share of the copies.
 VARIANTS = {
+    "chimney_pot": ("chimney_pot", "chimney_pot_b", "chimney_pot"),
+    "crate": ("crate", "crate", "crate_b"),
+    "cloth_sheet": ("cloth_sheet", "cloth_sheet", "cloth_sheet_b", "cloth_sheet", "cloth_sheet_c"),
+    "cloth_towel": ("cloth_towel", "cloth_towel_b", "cloth_towel", "cloth_towel_c", "cloth_towel", "cloth_towel_d"),
+    "cloth_small": ("cloth_small", "cloth_small_b", "cloth_small"),
+    "cloth_shirt": ("cloth_shirt", "cloth_shirt_b", "cloth_shirt_d", "cloth_shirt_c", "cloth_shirt", "cloth_shirt_e", "cloth_shirt_d"),
+    "cloth_trousers": ("cloth_trousers", "cloth_trousers_b", "cloth_trousers_c"),
     "shrub": ("shrub", "shrub_b"),
     "pot_agave": ("pot_agave", "pot_agave_b"),
     "pot_geranium": ("pot_geranium", "pot_geranium_b", "pot_geranium", "pot_fern"),
@@ -155,8 +228,9 @@ def library(names=None) -> dict[str, Builder]:
             list(pool.imap_unordered(_store, stale, chunksize=1))
     elif stale:
         _store(stale[0])
-    for n in names:
+    out = {n: pickle.loads(p.read_bytes()) for n, p in path.items()}
+    for n in names:  # other builds may be running with another version, so only old leftovers go
         for old in CACHE.glob(f"{n}.*.pickle"):
-            if old != path[n]:
+            if old != path[n] and time.time() - old.stat().st_mtime > 7200:
                 old.unlink(missing_ok=True)
-    return {n: pickle.loads(p.read_bytes()) for n, p in path.items()}
+    return out

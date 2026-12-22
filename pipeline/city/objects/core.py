@@ -406,7 +406,7 @@ class Thing:
                     vm, F, uv = np.arange(len(k.V)), k.F, k.uv
                 if p.mat in BOARD:
                     uv = one_board(F, uv, BOARD[p.mat])
-                b.put(k.V[vm], k.N[vm], uv, F, p.mat, (lod,), cuv=np.stack([d, ao], 1)[vm], wear=p.wear, el=0.5)
+                b.put(k.V[vm], k.N[vm], uv, F, p.mat, (lod,), cuv=np.stack([d, ao], 1)[vm], wear=p.wear(k.V[vm]) if callable(p.wear) else p.wear, el=0.5)
         while len(b.lods) > 1 and not b.lods[-1].parts:  # nothing left at this distance: the level before stays
             b.lods.pop()
         return b
