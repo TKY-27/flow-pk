@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import { act } from './actions';
 import type { Body, ModeRun } from './body';
 import { DT, type Mode } from './contract';
@@ -16,7 +17,9 @@ export class Slide implements ModeRun {
   readonly mode: Mode = 'slide';
   private t = 0;
   private air = 0;
+  /** Seconds spent under something with no room to stand, and the way out of it. */
   private stuck = 0;
+  private out: V3 | null = null;
 
   constructor(private readonly foot: 0 | 1) {}
 
@@ -40,11 +43,13 @@ export class Slide implements ModeRun {
       const slopeV = -(n.x * b.v.x + n.z * b.v.z) / n.y;
       const target = ground.point.y + HEIGHT / Math.max(0.6, n.y);
       const omega = 15;
-      ay = clamp((target - b.p.y) * omega * omega - 2 * omega * (b.v.y - slopeV), -G * 0.75, 90);
+      // Crawling, nobody presses up against what is overhead, and hands and knees drag less than a hip.
+      const crawls = this.stuck > 0;
+      ay = clamp((target - b.p.y) * omega * omega - 2 * omega * (b.v.y - slopeV), -G * 0.75, crawls ? 3 : 90);
       const load = ay + G;
       const vt = reject(b.v, n);
       const speed = len(vt);
-      const mu = surfaceProps(ground.surface).cloth;
+      const mu = surfaceProps(ground.surface).cloth * (crawls ? 0.3 : 1);
       const friction = speed > 0.05 ? mul(vt, -Math.min(mu * load, speed / DT) / speed) : v3();
       // Weight on one side steers a little.
       const steer = clamp(dot(b.wish, right), -1, 1) * Math.min(1.6, speed * 0.4);
@@ -89,10 +94,14 @@ export class Slide implements ModeRun {
     if (wantsUp && !clear && near && ground && b.fits({ ...b.p, y: ground.point.y + BODY.stand * 0.6 }, false, 0.55)) return this.rise(b, 0.56);
     if (speed < END && !clear) {
       // Scramble out: hands and feet push towards the wish, or back the way the space opens.
-      const want = b.wishSpeed > 0 ? b.wish : mul(b.heading, 1);
+      if (this.stuck > 0.5 && b.tick % 60 === 0) this.out = wayOut(b);
+      const want = this.out ?? (b.wishSpeed > 0 ? b.wish : b.heading);
       const push = mad(mul(want, 1.4), v3(b.v.x, 0, b.v.z), -1);
       b.v = mad(b.v, push, Math.min(1, 6 * DT));
       this.stuck += DT;
+    } else {
+      this.stuck = 0;
+      this.out = null;
     }
     return null;
   }
@@ -128,4 +137,24 @@ export class Slide implements ModeRun {
     place(side < 0 ? 'rightHand' : 'leftHand', -0.42, -side * 0.3, 0.15);
     b.lift(side < 0 ? 'leftHand' : 'rightHand');
   }
+}
+
+/** Where somebody lying under something crawls to: the nearest place with room to stand, or else as far as it goes. */
+function wayOut(b: Body): V3 {
+  const [low, high] = b.hull();
+  let best = { score: -1, dir: b.heading };
+  for (let i = 0; i < 12; i++) {
+    const dir = { x: M.sin((i * Math.PI) / 6), y: 0, z: M.cos((i * Math.PI) / 6) };
+    const far = b.world.sweep(low, high, BODY.radius - 0.02, mul(dir, 3))?.dist ?? 3;
+    let score = far;
+    for (let d = 0.3; d <= far; d += 0.3) {
+      const at = mad(b.p, dir, d);
+      const ground = footAt(b.world, at.x, at.z, at.y + 0.1, at.y - 1);
+      if (!ground || !b.fits({ ...at, y: ground.point.y + BODY.stand * 0.88 }, false, 0.9)) continue;
+      score = 10 - d;
+      break;
+    }
+    if (score > best.score) best = { score, dir };
+  }
+  return best.dir;
 }
