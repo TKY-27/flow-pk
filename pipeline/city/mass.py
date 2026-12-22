@@ -217,6 +217,7 @@ def curtain(h, f):
 def crown(h, roof):
     """Top of the tower: a screen of white blades around the plant, held by a ring beam, with masts and a cleaning crane."""
     b, z = h.b, roof.z
+    kit.roof_surface(b, roof.clear, z, "membrane", [], cell=6)
     edge = roof.region.buffer(-0.25, join_style="mitre")
     x0, y0, x1, y1 = edge.bounds
     high = z + 6.4

@@ -135,6 +135,7 @@ def lantern(b, left, right, bold, rng):
 
 
 def duct_run(b, left, right, bold, rng):
+    left = max(left - 0.8, 0.4)  # its curb stands within the width that was found free
     g.duct(b, [(0, -left, 0.68), (0, right, 0.68)], 0.6, 0.5, foot=0.0)
     with b.element():
         g.box(b, -0.45, -left - 0.8, 0, 0.45, -left, 1.0, GALV, 0.012, "b")
