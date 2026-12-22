@@ -92,7 +92,7 @@ def on_the_lines(rays):
     at, done = {n.id: n for n in ns}, set()
     for _, route, _ in traverse.lines(ns, traverse.edges(ns)):
         for (i, *_), (j, verb, *_) in zip(route[:-1], route[1:]):
-            if (i, j) in done or verb == "ladder" or not (i[0] == j[0] == "Q"):
+            if (i, j) in done or verb == "ladder" or not (i[0] == j[0] == "Q" and "." in i and "." in j):  # harbour rows are no roofs
                 continue
             done.add((i, j))
             a, c = at[i].poly, at[j].poly

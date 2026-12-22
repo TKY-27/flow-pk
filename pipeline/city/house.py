@@ -130,13 +130,24 @@ class House:
                     out.append((min(s) - 0.6, max(s) + 0.6, n.lo - 0.3, n.hi + 2.6))
         return out
 
+    def ways_up(self, poly, top):
+        """Gaps of 1.4 m where a lower roof meets this one at climbing height. A climb of 2.4 to 3.4 m plus a parapet is a wall."""
+        gaps = []
+        for g, z, _ in [*self.r.regions(), *(q for n in self.r.neighbours for q in self.all[n].regions())]:
+            if 2.3 < top - z <= 3.45 and g.distance(poly) < 0.08:
+                edge = poly.exterior.intersection(g.buffer(0.09))
+                line = max((k for k in shapely.get_parts(shapely.line_merge(edge) if edge.geom_type == "MultiLineString" else edge) if k.geom_type == "LineString"), key=lambda k: k.length, default=None)
+                if line is not None and line.length > 1.8:
+                    gaps.append(line.interpolate(0.5, normalized=True).buffer(0.7))
+        return gaps
+
     def landings(self, poly, top):
         """Strips of the roof edge that bridges and arches of the town run over, or end below at climbing height."""
         if not self.b.units:
             return Polygon()
         from .traverse import structures
 
-        return unary_union([shapely.affinity.scale(n.poly, 1.12, 1.12) for n in structures() if n.id[0] in "AB" and n.lo - 0.3 < top < n.hi + 3.5 and n.poly.distance(poly) < 0.3])
+        return unary_union(self.ways_up(poly, top) + [shapely.affinity.scale(n.poly, 1.12, 1.12) for n in structures() if n.id[0] in "AB" and n.lo - 0.3 < top < n.hi + 3.5 and n.poly.distance(poly) < 0.3])
 
     def levels(self, f, first=1):
         """Floor levels whose windows fit on this face."""
