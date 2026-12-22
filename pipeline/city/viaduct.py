@@ -46,6 +46,8 @@ def build_viaduct(name: str, x0: float, x1: float, seed=1755) -> Builder:
         for dy in (-0.76, 0.76):
             rail = g.chamfer([(-0.065, 0), (0.065, 0), (0.035, 0.14), (0.035, 0.17), (-0.035, 0.17), (-0.035, 0.14)], 0.006)
             g.sweep(b, rail, [(x0, yt + dy, deck + 0.24), (x1, yt + dy, deck + 0.24)], MAT["rust"], flat=0.01, chart=False)
+            # Wheels keep the head bright.
+            g.sweep(b, [(0.028, 0.1705), (0.028, 0.1715), (-0.028, 0.1715), (-0.028, 0.1705)], [(x0, yt + dy, deck + 0.24), (x1, yt + dy, deck + 0.24)], MAT["aluminium_brushed"], flat=0.0001, chart=False, col=False, lods=(0, 1))
             n = int((x1 - x0) / 0.75)
             xs = x0 + (np.arange(n) + 0.5) * (x1 - x0) / n
             g.boxes(b, np.column_stack([xs, np.full(n, yt + dy), np.full(n, deck + 0.235)]), (0.09, 0.17, 0.016), GALV, 0, "b", lods=(0,), col=False, chart=False)

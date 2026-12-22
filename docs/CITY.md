@@ -76,7 +76,7 @@ These numbers prove the plan. In the slice, `city.routes` also measures 16 moves
 
 | | Now | Limit |
 |---|---|---|
-| Slice at LOD0, before props | 1.18 M triangles | 1.2 M |
+| Slice at LOD0, before props | 1.19 M triangles | 1.2 M |
 | Whole city at the finest level shipped, before props | 3.7 M | 5-10 M |
 | Placed props at LOD0 | 3.1 M | shared with the city |
 | Lightmap | 8 pages of 2048², 5 for the slice | - |

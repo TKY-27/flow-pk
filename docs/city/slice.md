@@ -66,6 +66,15 @@ Never call `build.assemble` from `python -` or a heredoc. Its workers cannot imp
 | 5 backdrop | mountains looked like crumpled paper | slower uplift, hillside creep, finer distant mesh; peak 562 m, median slope 13 degrees |
 | 6 measured routes | no floor on two terraces of Q14.8, no floor in the stair shaft, a flight inside a wall, a closed hoist bay, a footbridge that ended at a window | fixed, and `city.verify` and `city.routes` now fail on each kind |
 
+| 7 random views | blank walls above a house's own terrace, plain party walls | a door and windows onto every terrace, flues, tar foot, vent stack |
+| 8 random views, seed 77 | rusty rail heads | polished heads |
+
+Rounds 1 and part of 2 were judged in Cycles. Everything later was judged in the CPU previewer `city.clay`, which has flat colours, no textures and no decals. **The slice has not yet been seen with real materials, decals and baked light.** That is the first job for whoever continues:
+
+1. When the render lead reports a finished bake, run `node tools/shot.mjs --scene city --random 20 --seed 1 --port 5173` and hold the pictures against `docs/reference/visual-standard.md`, section 4.
+2. `uv run python -m city.preview --only slice --views cafe,laundry,old_houses,terrace_door,avenue --random 3 --seed 31` gives Cycles pictures without the runtime. It needs the GPU lock.
+3. Any change to slice geometry moves its lightmap charts, so export and bake belong together. Agree on it with the render lead first.
+
 ## What still looks generated
 
 - Party walls carry flues, tar lines and pipes, but no painted advertising and no trace of the houses that stood there before.
