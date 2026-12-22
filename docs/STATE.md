@@ -33,6 +33,14 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | narrative and voice | 5186 |
 | critics | 5180-5185 |
 
+## Resume order (2026-12-22, 21:35)
+
+All agents stopped on the account's five-hour usage limit at about 20:00. Nine at full effort used it up in three and a half hours, so at most five run at once. Loose work is in the `wip(...)` commits 005cc29 to 982d136.
+
+1. Running: render (pack and judge the slice's light), city (grown plan, Records Annex inside), integration (list of twenty), body, hero props.
+2. Next as slots free up, in the same threads: voice (build the recorded pool into public/assets/voice, finish retakes, report), audio (finish prop sounds, report), cinema (sequencer and blocking), people (cloth, skin, eyes, hair).
+3. Then the G1 and G2 critics with fresh contexts, a pursuit pacing pass on the full city (P-1 to P-4), and a second materials pass.
+
 ## Status
 
 | Track | State | Evidence |
