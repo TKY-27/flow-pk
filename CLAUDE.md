@@ -2,9 +2,15 @@
 
 First-person parkour thriller in the browser. The bar is a commercial release that reads as real footage. Read `docs/BIBLE.md`, `docs/ARCHITECTURE.md`, `docs/QUALITY.md` and `docs/STATE.md` before working, then `docs/CITY.md` if you touch the world.
 
+## Direction (user, 2026-12-23)
+
+- Brisk, without cut corners. Realistic and fun, at least on par with existing parkour games and parkour videos. `docs/FUN.md` says what that means.
+- At most four agents at once. One owner per item, one pass: fix what is critical, sweep the small things in the same go, and close the item. No repeated review rounds.
+- Clean up after yourself: whatever a rebuild does not need is deleted when you finish.
+
 ## Working agreements
 
-- **Look at it.** Any visual or motion work is unfinished until you have opened rendered frames from the running game with the Read tool, compared them with photographs, written down what is wrong and fixed it. Repeat until you would defend it to a hostile art director. The first acceptable version is never the final one.
+- **Look at it.** Any visual or motion work is unfinished until you have opened rendered frames from the running game with the Read tool, compared them with photographs, written down what is wrong and fixed it. Stop when it holds beside a good existing game and beside real footage.
 - Be honest in reports. State what fails, what you did not check and what you would redo. Never invent a measurement.
 - Own your path (see ARCHITECTURE). Several agents share this checkout. Commit only your own files with explicit paths (`git add <paths> && git commit <paths>`), small and often. Never `git add -A`, stash, reset, or switch branches. Never push.
 - End commit messages with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
@@ -14,7 +20,7 @@ First-person parkour thriller in the browser. The bar is a commercial release th
 
 ## Machine
 
-- Apple M5, 24 GB, shared by up to nine agents. Wrap Cycles renders, bakes, local model inference and performance measurements in `tools/gpu-lock.sh <command>`. It is a queue: prefix `GPU_PRIORITY=0` for world bakes others wait on, `3` for short previews and measurements, nothing for normal jobs, `7` for long batches such as voice and music, and split those into runs of 5 minutes. Never hold it while thinking or for longer than 20 minutes at a time.
+- Apple M5, 24 GB, shared by up to four agents. Wrap Cycles renders, bakes, local model inference and performance measurements in `tools/gpu-lock.sh <command>`. It is a queue: prefix `GPU_PRIORITY=0` for world bakes others wait on, `3` for short previews and measurements, nothing for normal jobs, `7` for long batches such as voice and music, and split those into runs of 5 minutes. Never hold it while thinking or for longer than 20 minutes at a time.
 - Use your assigned dev-server port. Stop every process you start, by pid. Never use `killall` or `pkill` on Chrome, node or Blender: other agents and the user are running them.
 - Disk: keep at least 70 GB free (`df -h .`). Delete what you downloaded and rejected as soon as you reject it, including model weights in `~/.cache/huggingface`. Remove only files you fetched yourself; older ones belong to the user.
 - CPU: batch jobs (bots, fuzzing, texture builds) use at most 3 processes and run under `nice -n 10`, so captures and other agents stay responsive.

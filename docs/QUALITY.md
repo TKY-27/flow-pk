@@ -2,6 +2,8 @@
 
 A gate passes on evidence a stranger can re-run. The author saying it looks good is not evidence. Verdicts are PASS, FAIL or INCONCLUSIVE, and INCONCLUSIVE is not a pass.
 
+**Changed by the user on 2026-12-23.** The bar is "on par with existing parkour games and parkour videos", realistic and fun. A gate closes when no severity 1 defect is left and the small items have had one sweep. There are no further rounds of independent critics; round 1 of G1 and G2 supplied the lists. `docs/FUN.md` adds the checks for play.
+
 ## Standing rules
 
 1. Judge from the running game in Chrome, not from Blender previews.

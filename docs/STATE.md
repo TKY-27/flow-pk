@@ -33,13 +33,14 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | narrative and voice | 5186 |
 | critics | 5180-5185 |
 
-## Resume order (2026-12-22, 21:35)
+## Now (2026-12-23)
 
-All agents stopped on the account's five-hour usage limit at about 20:00. Nine at full effort used it up in three and a half hours, so at most five run at once. Loose work is in the `wip(...)` commits 005cc29 to 982d136.
+Direction changed by the user: fewer agents, brisk work without cut corners, realistic and fun, no review loops (`CLAUDE.md`, `docs/FUN.md`, `docs/QUALITY.md`).
 
-1. Running: city (new export of 23:58 in place; light and `nav.bin` being rebuilt, so the live game is inconsistent until both land), G2 critic round 1, people, audio, cinema, integration engineer 2 (port 5188; 5170 stays free for the user). Memory is the limit (swap 19 GB): start nothing new until the bake is in.
-2. Next, at most seven at once: G1 critic round 2 after the export and bake, G2 critic, materials pass 2, cinema, integration pass 2 on the full district. `nav.bin` must be rebuilt after the export (about 7 minutes).
-3. Then the G1 and G2 critics with fresh contexts, a pursuit pacing pass on the full city (P-1 to P-4), and a second materials pass.
+1. Running: body engineer (five severity 1 defects of G2, rules 1 and 2), city lead (main lines, rule 4), integration engineer (free run, ghost, release), people (finish the interrupted export).
+2. Running without an agent: light of the exported city (`build/lightbake.log`), navigation map (`build/navbake.log`).
+3. Then: cinema (one short pass on the finished Annex), one export and light of the difference, navigation once more with the final controller, whole-course runs, release.
+4. The usage limit resets every five hours; loose work must be committed often.
 
 ## Status
 
