@@ -12,7 +12,7 @@ uv run python -m textures.build precast_white@b    # same surface, another seed
 uv run python -m textures.check --seeds            # contract check, plus two byte-for-byte rebuilds
 ```
 
-The full library is about 135 jobs. It took 5 min 30 s (414 CPU seconds) on the M5 with other agents running, on 2026-12-22. The same code and seed give identical files. `--jobs` sets the number of processes (default 3, about 2.5 GB each at the peak). The first run after an edit also compiles numba kernels.
+The full library is about 135 jobs. It took 5 min 30 s (414 CPU seconds) on the M5 with other agents running, on 2026-12-22. The same code and seed give identical files, whatever the thread count, because the FFT worker count is fixed. The build runs at low priority with at most 3 processes (`--jobs`) of 3 threads. Images are replaced atomically, so readers never see half a file. The first run after an edit also compiles numba kernels.
 
 ## Output
 

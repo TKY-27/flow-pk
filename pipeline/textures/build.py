@@ -10,11 +10,15 @@ import argparse
 import concurrent.futures
 import json
 import multiprocessing
+import os
 import pathlib
 import time
 import tomllib
 import traceback
 import zlib
+
+# the machine is shared: three processes of three threads, at low priority. Must be set before numba loads.
+os.environ.setdefault("NUMBA_NUM_THREADS", "3")
 
 from . import aggregate, decals, flora, interior, metal, mineral, paving, signs, wood  # noqa: F401  registers surfaces
 from .core import OUT, Tile
@@ -70,9 +74,10 @@ def manifest():
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("names", nargs="*")
-    ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--jobs", type=int, default=3, choices=(1, 2, 3))
     args = ap.parse_args()
     everything = [*signs.GROUPS, *SURFACES, *VARIANTS, *DETAILS, *decals.DECALS, *flora.CARDS]
+    os.nice(max(0, 10 - os.nice(0)))
     names, start, failed = args.names or everything, time.time(), []
     # spawn: numba's thread pool does not survive a fork
     with concurrent.futures.ProcessPoolExecutor(min(args.jobs, len(names)), multiprocessing.get_context("spawn")) as pool:

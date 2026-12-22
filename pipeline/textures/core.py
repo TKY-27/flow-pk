@@ -13,6 +13,7 @@ import scipy.fft
 from numba import njit, prange
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "build/textures"
+FFT_WORKERS = 3  # part of the seed: the split between workers changes the last bits, and so the pixels
 
 
 # ---------------------------------------------------------------- small helpers
@@ -196,7 +197,7 @@ class Tile:
         amp = k ** (-beta / 2) * smooth(0.6 / hi, 1.0 / hi, k) * (1 - smooth(1 / lo, 1.35 / lo, k))
         amp[0, 0] = 0
         white = self.rng(key).standard_normal((n, n), np.float32)
-        return unit(scipy.fft.irfft2(scipy.fft.rfft2(white, workers=8) * amp, (n, n), workers=8)).astype(np.float32)
+        return unit(scipy.fft.irfft2(scipy.fft.rfft2(white, workers=FFT_WORKERS) * amp, (n, n), workers=FFT_WORKERS)).astype(np.float32)
 
     def blur(self, a, sigma, sigma_y=None):
         """Periodic Gaussian blur; sigma in mm."""
@@ -210,7 +211,7 @@ class Tile:
         ky = scipy.fft.fftfreq(self.n)[:, None]
         kx = scipy.fft.rfftfreq(self.n)[None, :]
         g = np.exp(-2 * np.pi ** 2 * ((kx * sx) ** 2 + (ky * sy) ** 2)).astype(np.float32)
-        return scipy.fft.irfft2(scipy.fft.rfft2(a.astype(np.float32), workers=8) * g, a.shape, workers=8).astype(np.float32)
+        return scipy.fft.irfft2(scipy.fft.rfft2(a.astype(np.float32), workers=FFT_WORKERS) * g, a.shape, workers=FFT_WORKERS).astype(np.float32)
 
     def warp(self, a, dx, dy):
         """Sample `a` displaced by (dx, dy) mm. An integer map keeps its values (nearest sample)."""
@@ -261,8 +262,11 @@ def png(path, a):
     path.parent.mkdir(parents=True, exist_ok=True)
     if a.ndim == 3:
         a = a[..., [2, 1, 0, 3][:a.shape[2]]]
-    if not cv2.imwrite(str(path), a, [cv2.IMWRITE_PNG_COMPRESSION, 3]):
+    # the packer and Blender read while builds run, so a file must never be seen half written
+    part = path.with_name(f".{path.stem}.part.png")
+    if not cv2.imwrite(str(part), a, [cv2.IMWRITE_PNG_COMPRESSION, 3]):
         raise OSError(f"cannot write {path}")
+    part.replace(path)
 
 
 def write(name, tile, albedo, height, rough, metal=0.0, reach=60.0, out=OUT, res=None, ao=None, extra=None):
