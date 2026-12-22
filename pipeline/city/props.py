@@ -28,7 +28,8 @@ def build_props(used=()) -> dict[str, Builder]:
         b.density = 0
         f(b)
         out[name] = b
-    return out
+    from . import objects
+    return out | objects.library()
 
 
 def sheet(b, P, mat, uv=None, lods=(0, 1, 2), el=None, col=False):

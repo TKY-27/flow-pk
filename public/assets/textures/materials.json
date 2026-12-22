@@ -6,7 +6,7 @@
    "tile": 3.0,
    "res": 2048,
    "stochastic": true,
-   "tint": false,
+   "tint": true,
    "metalMask": false,
    "metal": 0,
    "relief": false,
@@ -23,7 +23,7 @@
    "tile": 3.0,
    "res": 2048,
    "stochastic": true,
-   "tint": false,
+   "tint": true,
    "metalMask": false,
    "metal": 0,
    "relief": false,
@@ -414,7 +414,7 @@
    "tile": 2.4,
    "res": 1024,
    "stochastic": false,
-   "tint": false,
+   "tint": true,
    "metalMask": false,
    "metal": 0,
    "relief": false,
@@ -679,6 +679,108 @@
    "surface": "steel",
    "placeholder": false,
    "bytes": 92665
+  },
+  {
+   "id": 40,
+   "name": "car_paint",
+   "tile": 2.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": true,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.00027110000000000003,
+   "detail": null,
+   "streak": 0.85,
+   "surface": "sheet_metal",
+   "placeholder": false,
+   "bytes": 38318
+  },
+  {
+   "id": 41,
+   "name": "polymer_black",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0008594,
+   "detail": "moulded",
+   "streak": 1.0,
+   "surface": "rubber",
+   "placeholder": false,
+   "bytes": 47064
+  },
+  {
+   "id": 42,
+   "name": "sheet_vehicle",
+   "tile": 16.0,
+   "res": 2048,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": true,
+   "metal": 1.0,
+   "relief": false,
+   "heightRange": 0.001,
+   "detail": null,
+   "streak": 0.7,
+   "surface": "sheet_metal",
+   "placeholder": false,
+   "bytes": 207501
+  },
+  {
+   "id": 43,
+   "name": "sheet_kit",
+   "tile": 16.0,
+   "res": 2048,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": true,
+   "metal": 1.0,
+   "relief": false,
+   "heightRange": 0.012,
+   "detail": null,
+   "streak": 1.0,
+   "surface": "sheet_metal",
+   "placeholder": true,
+   "bytes": 13501
+  },
+  {
+   "id": 44,
+   "name": "sheet_cloth",
+   "tile": 16.0,
+   "res": 2048,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.012,
+   "detail": null,
+   "streak": 0.15,
+   "surface": "fabric",
+   "placeholder": true,
+   "bytes": 43775
+  },
+  {
+   "id": 45,
+   "name": "sheet_leaf",
+   "tile": 16.0,
+   "res": 2048,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.012,
+   "detail": null,
+   "streak": 0.3,
+   "surface": "foliage",
+   "placeholder": true,
+   "bytes": 42875
   }
  ],
  "details": [
@@ -822,6 +924,214 @@
     0.1529,
     0.1022,
     0.0723
+   ]
+  ],
+  "render_white": [
+   [
+    0.8879,
+    0.9216,
+    1.0
+   ],
+   [
+    0.9131,
+    0.9387,
+    1.0
+   ],
+   [
+    0.9387,
+    0.956,
+    1.0
+   ],
+   [
+    0.8963,
+    0.9301,
+    1.0
+   ],
+   [
+    0.9301,
+    0.9473,
+    0.9734
+   ],
+   [
+    0.9131,
+    0.9301,
+    0.9823
+   ],
+   [
+    0.8963,
+    0.9047,
+    0.9216
+   ],
+   [
+    0.8632,
+    0.8714,
+    0.9131
+   ],
+   [
+    0.8388,
+    0.8388,
+    0.8388
+   ],
+   [
+    0.7913,
+    0.7991,
+    0.8308
+   ],
+   [
+    0.8796,
+    0.8469,
+    0.807
+   ],
+   [
+    0.7231,
+    0.7231,
+    0.7379
+   ]
+  ],
+  "render_warm": [
+   [
+    0.7682,
+    0.8388,
+    1.0
+   ],
+   [
+    0.7913,
+    0.855,
+    1.0
+   ],
+   [
+    0.807,
+    0.8714,
+    1.0
+   ],
+   [
+    0.7758,
+    0.8469,
+    1.0
+   ],
+   [
+    0.8228,
+    0.8796,
+    1.0
+   ],
+   [
+    0.7991,
+    0.8632,
+    1.0
+   ],
+   [
+    0.8469,
+    0.8963,
+    1.0
+   ],
+   [
+    0.8228,
+    0.8714,
+    1.0
+   ],
+   [
+    0.8714,
+    0.9047,
+    1.0
+   ],
+   [
+    0.8148,
+    0.8714,
+    0.9911
+   ],
+   [
+    0.9131,
+    0.9131,
+    0.9734
+   ],
+   [
+    0.7454,
+    0.7913,
+    0.8879
+   ]
+  ],
+  "plasterboard": [
+   [
+    0.9301,
+    0.956,
+    1.0
+   ],
+   [
+    0.956,
+    0.9647,
+    1.0
+   ],
+   [
+    0.9473,
+    0.956,
+    0.9734
+   ],
+   [
+    0.8714,
+    0.8632,
+    0.855
+   ]
+  ],
+  "car_paint": [
+   [
+    0.6939,
+    0.6867,
+    0.6445
+   ],
+   [
+    0.4564,
+    0.4678,
+    0.4735
+   ],
+   [
+    0.7682,
+    0.7529,
+    0.7011
+   ],
+   [
+    0.1529,
+    0.1683,
+    0.1779
+   ],
+   [
+    0.0194,
+    0.0395,
+    0.0723
+   ],
+   [
+    0.2747,
+    0.3663,
+    0.4125
+   ],
+   [
+    0.0284,
+    0.0545,
+    0.0395
+   ],
+   [
+    0.5457,
+    0.4621,
+    0.2961
+   ],
+   [
+    0.0437,
+    0.0467,
+    0.0513
+   ],
+   [
+    0.6724,
+    0.6654,
+    0.624
+   ],
+   [
+    0.1046,
+    0.0284,
+    0.0232
+   ],
+   [
+    0.3372,
+    0.3564,
+    0.3663
    ]
   ]
  },

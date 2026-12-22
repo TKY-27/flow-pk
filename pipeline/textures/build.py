@@ -20,7 +20,7 @@ import zlib
 # the machine is shared: three processes of three threads, at low priority. Must be set before numba loads.
 os.environ.setdefault("NUMBA_NUM_THREADS", "3")
 
-from . import aggregate, decals, flora, interior, metal, mineral, paving, signs, wood  # noqa: F401  registers surfaces
+from . import aggregate, coach, decals, flora, interior, metal, mineral, paving, signs, wood  # noqa: F401  registers surfaces
 from .core import OUT, Tile
 from .registry import DETAILS, SURFACES
 
