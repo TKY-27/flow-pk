@@ -107,7 +107,18 @@ A crosshair: the combat lead should ask for one if the gun needs it. An option t
 
 ## Measured
 
-See the table at the end of this file.
+M5, headless Chrome, 2026-12-22, machine shared with other agents (load average 15 to 35), so times are upper bounds.
+
+| What | Result | Command |
+|---|---|---|
+| Screens | 27 screen states x 4 languages x 3 sizes, 324 pictures, no overflow, overlap, text under 12.5 px or target under 24 px | `review.mjs` |
+| Death to control, wall past the middle of the picture | 249 to 728 ms, with an invented reset of 40 ms | `play.mjs` |
+| First paint, dev server | 196 to 1300 ms, always before the interface module had arrived | `play.mjs` |
+| Fonts | 34 KB Latin, plus 188 (ja), 213 (zh-Hans) or 240 KB (zh-Hant) | `fonts.py` |
+| Roof map | 46 KB, 10 KB gzipped | `map.py` |
+| HUD script per frame, 1920x1080 | **provisional, not under the GPU lock:** p50 0.1 ms, p99 0.2 ms, with style and layout 0.01 ms | `cost.mjs` |
+
+Whether the HUD changes the frame time over the real renderer is not settled: runs with and without it overlapped in the noise of the shared machine.
 
 ## Open
 
