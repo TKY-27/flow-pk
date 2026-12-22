@@ -75,13 +75,13 @@ class Surface:
 
 SURFACES: dict[str, Surface] = {
     # Render over masonry: dead, dusty, a chalky top.
-    "plaster": Surface(slap=1.3, slap_tc=0.0020, tread=0.8, grit=0.55, grit_rate=900, grit_tc=(0.00008, 0.0003), rub=0.45,
-                       rub_band=(1200, 6000), ring=0.1, modes=struct([210, 340, 520, 830], 0.012), thump=0.24),
-    "concrete": Surface(slap=1.7, slap_tc=0.0014, tread=0.6, grit=0.32, grit_rate=420, rub=0.34, thump=0.23, thump_hz=80),
-    "asphalt": Surface(slap=1.4, slap_tc=0.0017, tread=0.9, grit=0.6, grit_rate=1100, grit_tc=(0.00007, 0.00028), rub=0.42, thump=0.22, thump_hz=75),
-    "stone": Surface(slap=1.7, slap_tc=0.0013, tread=0.55, grit=0.28, grit_rate=350, grit_tc=(0.00005, 0.00016), rub=0.28, ring=0.12,
-                     modes=struct([620, 1180, 2050, 3300], 0.006), thump=0.2),
-    "brick": Surface(slap=0.95, tread=1.5, grit=0.85, grit_rate=1500, grit_tc=(0.00006, 0.00024), rub=0.5, rub_band=(1000, 6500), thump=0.2),
+    "plaster": Surface(slap=0.65, slap_tc=0.0038, tread=1.2, grit=0.55, grit_rate=900, grit_tc=(0.00008, 0.0003), rub=0.315,
+                       rub_band=(1200, 6000), ring=0.1, modes=struct([210, 340, 520, 830], 0.012), thump=0.24, slap_hz=1.25, sole=0.5, heel=0.69, gap=0.75),
+    "concrete": Surface(slap=0.79, slap_tc=0.0031, tread=1.03, grit=0.4, grit_rate=510, rub=0.19, thump=0.29, thump_hz=80, slap_hz=1.29, grit_tail=0.066, sole=0.48, heel=0.69, gap=0.72),
+    "asphalt": Surface(slap=0.7, slap_tc=0.00323, tread=1.35, grit=0.6, grit_rate=1100, grit_tc=(0.00007, 0.00028), rub=0.294, thump=0.22, thump_hz=75, slap_hz=1.25, sole=0.5, heel=0.69, gap=0.75),
+    "stone": Surface(slap=0.85, slap_tc=0.00247, tread=0.825, grit=0.28, grit_rate=350, grit_tc=(0.00005, 0.00016), rub=0.196, ring=0.12,
+                     modes=struct([620, 1180, 2050, 3300], 0.006), thump=0.2, slap_hz=1.25, sole=0.5, heel=0.69, gap=0.75),
+    "brick": Surface(slap=0.475, tread=1.4, grit=0.85, grit_rate=1500, grit_tc=(0.00006, 0.00024), rub=0.35, rub_band=(1000, 6500), thump=0.2, slap_tc=0.004, slap_hz=1.25, sole=0.5, heel=0.69, gap=0.75),
     # 16-32 mm ballast: pebbles clack (acceleration noise), layers shear, very little sole.
     "gravel": Surface(slap=0.38, slap_tc=0.004, slap_hz=0.7, tread=1.3, grit=1.9, grit_rate=2600, grit_tc=(0.00009, 0.00055), grit_tail=0.14,
                       rub=0.25, rub_band=(500, 3500), thump=0.28, thump_hz=105, thump_decay=0.022),
@@ -92,8 +92,8 @@ SURFACES: dict[str, Surface] = {
                        rub_band=(1200, 6500), thump=0.45, thump_hz=98, thump_decay=0.024, cutoff=14000),
     "tile": Surface(slap=1.0, slap_tc=0.0014, slap_hz=1.15, tread=0.38, grit=0.08, grit_rate=300, grit_tc=(0.00005, 0.00012), rub=0.12, ring=0.7,
                     modes=struct([1450, 2300, 3150, 4600, 6100], 0.004, 0.5), thump=0.16, squeak=0.22),
-    "sheet_metal": Surface(slap=1.3, slap_tc=0.0020, tread=0.7, grit=0.6, grit_rate=500, grit_tc=(0.00005, 0.00015), rub=0.3, ring=6.0,
-                           modes=sheet(0.9, 0.55, 0.0012, 330, 0.16), thump=0.5, thump_hz=70, thump_decay=0.05),
+    "sheet_metal": Surface(slap=1.97, slap_tc=0.00132, tread=1.7, grit=0.51, grit_rate=1460, grit_tc=(0.00005, 0.00015), rub=0.29, ring=2.85,
+                           modes=sheet(0.9, 0.55, 0.0012, 330, 0.16), thump=0.5, thump_hz=70, thump_decay=0.05, sole=0.88, heel=0.45, gap=0.66, late=2.6),
     "steel": Surface(slap=1.1, slap_tc=0.0016, tread=0.8, grit=0.3, grit_rate=400, grit_tc=(0.00004, 0.00012), rub=0.24, ring=0.75,
                      modes=sheet(1.1, 0.6, 0.006, 34, 0.11, slope=0.6), thump=0.4, thump_hz=85, thump_decay=0.03),
     "wood": Surface(slap=1.5, slap_tc=0.0021, tread=0.22, grit=0.06, grit_rate=300, rub=0.14, ring=1.15,
