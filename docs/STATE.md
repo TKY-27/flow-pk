@@ -37,7 +37,7 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 
 All agents stopped on the account's five-hour usage limit at about 20:00. Nine at full effort used it up in three and a half hours, so at most five run at once. Loose work is in the `wip(...)` commits 005cc29 to 982d136.
 
-1. Running: city (export, bake and navigation of the corrected world; everything waits for this), city props lead, pursuit engineer 2, people (cloth first), audio, cinema, integration engineer 2 (hero props in play, load, browsers, Cloudflare package; port 5170).
+1. Running: city (export, bake and navigation of the corrected world; everything waits for this), city props lead, pursuit engineer 2, people (cloth first), audio, cinema, integration engineer 2 (hero props in play, load, browsers, Cloudflare package; port 5188; 5170 stays free for the user).
 2. Next, at most seven at once: G1 critic round 2 after the export and bake, G2 critic, materials pass 2, cinema, integration pass 2 on the full district. `nav.bin` must be rebuilt after the export (about 7 minutes).
 3. Then the G1 and G2 critics with fresh contexts, a pursuit pacing pass on the full city (P-1 to P-4), and a second materials pass.
 
