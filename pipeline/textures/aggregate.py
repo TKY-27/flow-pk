@@ -215,7 +215,7 @@ def membrane_white(tile, name):
     x, y = tile.grid()
     rng = tile.rng("main")
     v = (y + tile.noise("snap", 200, 3000, 2.2, stretch=5) * 2.0) % 1500.0
-    relief = tile.noise("deck", 400, 3000, 2.5)
+    relief = tile.noise("deck", 600, 3000, 2.8)
     h = relief * 2.2 + tile.noise("wrinkle", 60, 420, 2.2, stretch=3, angle=0) * 0.35
     # the insulation boards below print through, and so do the fixing plates along each lap
     board = np.abs((x + 180) % 1200 - 600)
@@ -233,13 +233,13 @@ def membrane_white(tile, name):
     h += melt * 0.5 * smooth(-1, 1, tile.noise("melt", 6, 90, 1.3))
 
     # rain stands in the low spots and leaves a line of silt each time it stops shrinking
-    level = -relief + 0.10 * tile.noise("shore", 12, 200, 1.8)
+    level = -relief + 0.035 * tile.noise("shore", 25, 240, 2.2)
     silt = tile.zeros()
-    for depth, weight in ((0.75, 0.55), (1.0, 0.8), (1.18, 0.5), (1.42, 0.9), (1.8, 0.6)):
+    for depth, weight in ((0.85, 0.75), (1.12, 0.35), (1.5, 0.25)):
         silt += weight * np.exp(-((level - depth) / 0.035) ** 2) * smooth(-1.2, 1.0, tile.noise(f"tide{depth}", 60, 700, 1.6))
-        silt += weight * 0.16 * smooth(depth, depth + 0.5, level)
+        silt += 0.13 * smooth(depth - 0.05, depth + 0.5, level) * (1 + 0.5 * tile.noise("film", 4, 90, 1.2))
     against = np.exp(-np.minimum(v + 1500 * (v < 0), 1500 - v) / 9.0) * smooth(-0.7, 1.2, tile.noise("against", 20, 500, 1.5))
-    grime = 0.34 * rank(tile.noise("grime", 80, 2600, 1.9)) + 0.05 * tile.noise("mottle", 4, 60, 1.1)
+    grime = 0.34 * rank(tile.noise("grime", 80, 2600, 1.9)) + 0.085 * tile.noise("mottle", 3, 70, 1.1)
     dirt = np.clip(0.75 * silt + 0.65 * against + grime, 0, 0.85)
     colour = rgb("dfdeda") * (1 + 0.012 * tile.noise("sheet", 300, 3000, 2) + 0.012 * np.where(y % 3000 > 1500, 1, -1))[..., None]
     colour = mix(colour, rgb("8d8371"), dirt * 0.70)

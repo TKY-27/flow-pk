@@ -88,48 +88,56 @@ name = "granite_kerb"          # kerbs, steps, quay copings
 tile_m = 1.5
 res = 1024
 surface = "stone"
+detail = "stone_rough"
 [[material]]
 id = 12
 name = "tile_white_glazed"     # facade azulejo-format tile, crazed, slightly uneven
 tile_m = 1.2
 res = 1024
 surface = "tile"
+detail = "glaze"
 [[material]]
 id = 13
 name = "enamel_white"          # coated metal facade panel, faint oil-canning
 tile_m = 2.4
 res = 1024
 surface = "sheet_metal"
+detail = "paint_film"
 [[material]]
 id = 14
 name = "galvanised"            # spangle, white rust, ducts and gratings
 tile_m = 1.0
 res = 1024
 surface = "sheet_metal"
+detail = "zinc"
 [[material]]
 id = 15
 name = "steel_painted_white"   # rails, frames, chips to primer
 tile_m = 1.0
 res = 1024
 surface = "steel"
+detail = "paint_film"
 [[material]]
 id = 16
 name = "steel_painted_dark"    # graphite window frames, doors
 tile_m = 1.0
 res = 1024
 surface = "steel"
+detail = "paint_film"
 [[material]]
 id = 17
 name = "aluminium_brushed"
 tile_m = 1.0
 res = 1024
 surface = "steel"
+detail = "brushed"
 [[material]]
 id = 18
 name = "rust"                  # weathered bare steel, rebar
 tile_m = 1.0
 res = 1024
 surface = "steel"
+detail = "rust_fine"
 [[material]]
 id = 19
 name = "copper_patina"
@@ -142,18 +150,21 @@ name = "timber_oak"            # interior joinery, benches
 tile_m = 1.6
 res = 1024
 surface = "wood"
+detail = "wood_grain"
 [[material]]
 id = 21
 name = "timber_deck"           # weathered decking, scaffold boards
 tile_m = 2.0
 res = 1024
 surface = "wood"
+detail = "wood_grain"
 [[material]]
 id = 22
 name = "plywood_form"          # formwork and hoarding
 tile_m = 2.44
 res = 1024
 surface = "wood"
+detail = "wood_grain"
 [[material]]
 id = 23
 name = "terrazzo"
@@ -166,6 +177,7 @@ name = "plasterboard"          # painted interior wall, roller texture, scuffs
 tile_m = 2.4
 res = 1024
 surface = "plaster"
+detail = "roller"
 [[material]]
 id = 25
 name = "ceiling_tile"          # mineral fibre 600 mm grid
@@ -202,12 +214,14 @@ name = "fabric_awning"
 tile_m = 1.0
 res = 1024
 surface = "fabric"
+detail = "canvas"
 [[material]]
 id = 31
 name = "plastic_white"         # AC units, conduits, bins
 tile_m = 1.0
 res = 1024
 surface = "plastic"
+detail = "moulded"
 [[material]]
 id = 32
 name = "soil"
@@ -220,6 +234,7 @@ name = "brick_common"          # exposed party walls, lift shafts
 tile_m = 1.5
 res = 1024
 surface = "brick"
+detail = "cast_concrete"
 [[material]]
 id = 34
 name = "solar_glass"

@@ -2,8 +2,8 @@
 import numpy as np
 from numba import njit, prange
 
-from .core import mix, rank, rgb, smooth, solid_noise, unit, write, write_detail
-from .events import cracks, drag, lines, power_radii, runoff, scatter, spots
+from .core import mix, rank, rgb, smooth, solid_noise, write, write_detail
+from .events import power_radii, scatter, spots, weep
 from .registry import detail, surface
 
 
@@ -182,3 +182,141 @@ def calcada(tile, name):
     shine = smooth(-1.6, 0.8, face) * stone
     rough = mix(0.93, 0.70 - 0.24 * shine + 0.16 * grime, stone)
     return write(name, tile, np.clip(colour, 0.03, 0.75), h, np.clip(rough, 0.34, 0.97), reach=22, res=2048)
+
+
+# ---------------------------------------------------------------- masonry, tile and cut stone
+
+@surface("brick_common", scale=2)
+def brick_common(tile, name):
+    x, y = tile.grid()
+    rng = tile.rng("main")
+    L, H = 250.0, 75.0
+    row = np.minimum((y // H).astype(int), 19)
+    wob = rng.normal(0, 3.0, 20)[row]
+    xs = (x + (row % 2) * L / 2 + wob) % tile.size
+    col = np.minimum((xs // L).astype(int), 5)
+    who = row * 6 + col
+    n = 120
+    u, v = xs - (col + 0.5) * L, y - (row + 0.5) * H
+    pick = lambda a: np.asarray(a, np.float32)[who]
+    a = pick(rng.normal(0, 0.007, n))
+    u, v = u + a * v + pick(rng.normal(0, 1.4, n)), v - a * u + pick(rng.normal(0, 1.1, n))
+    hw, hh = pick(rng.normal(119, 1.6, n)), pick(rng.normal(32.3, 0.9, n))
+    corner = np.hypot(np.maximum(np.abs(u) - hw + 7, 0), np.maximum(np.abs(v) - hh + 7, 0))
+    side = np.where((np.abs(u) > hw - 7) & (np.abs(v) > hh - 7), 7 - corner, np.minimum(hw - np.abs(u), hh - np.abs(v)))
+    side = side + 1.3 * tile.noise("edge", 4, 40, 1.4) - np.clip(tile.noise("spall", 6, 70, 1.4) - 1.5, 0, 2) * 14
+    p = [u + pick(rng.uniform(0, 5000, n)), v + pick(rng.uniform(0, 5000, n)), pick(rng.uniform(0, 5000, n))]
+    # wire-cut face: drag marks and torn grit
+    drag_ = solid_noise(p[0] / 9, p[1], p[2], 4.0, 3, 5)
+    grit = solid_noise(p[0], p[1], p[2], 2.4, 3, 7)
+    crease = smooth(0.42, 0.62, solid_noise(p[0] / 3, p[1], p[2], 16.0, 3, 9))
+    face = pick(rng.normal(0, 1.3, n)) + u * pick(rng.normal(0, 0.012, n)) + 0.35 * drag_ + 0.4 * grit - 1.5 * crease
+    face = face - 2.6 * (1 - np.sqrt(np.clip(1 - np.clip(1 - side / 3.4, 0, 1) ** 2, 0, 1)))
+    # struck mortar, smeared over some brick edges and lost from other joints
+    mortar = -3.6 + 1.5 * tile.noise("joint", 12, 200, 1.5) + 0.5 * tile.noise("msand", 1.5, 5, 0.4)
+    brick = smooth(-0.4, 0.6, side) * smooth(-0.3, 0.5, face - mortar)
+    h = np.where(side > -0.2, np.maximum(face, mortar), mortar)
+    burn = pick(rng.normal(0, 1, n))
+    body = mix(rgb("a06a52"), rgb("774839"), smooth(-1.2, 1.6, burn))
+    body = mix(body, rgb("b98a66"), pick((rng.random(n) < 0.14) * 0.6))
+    body = body * np.exp(0.14 * grit + 0.10 * drag_ + 0.16 * solid_noise(p[0], p[1], p[2], 45.0, 3, 13))[..., None]
+    smear = smooth(0.7, 2.0, tile.noise("smear", 6, 120, 1.3) + 1.1 * np.exp(-np.maximum(side, 0) / 5))
+    lime = rgb("a8a094") * np.exp(0.08 * tile.noise("mtone", 2, 60, 0.9))[..., None]
+    colour = mix(lime, body, brick * (1 - 0.62 * smear))
+    white = smooth(0.8, 2.3, tile.noise("efflo", 20, 600, 1.6))
+    colour = mix(colour, rgb("cbc6bb"), 0.35 * white)
+    soot = 0.32 * rank(tile.noise("soot", 80, 1400, 1.8))
+    colour = mix(colour, rgb("463c34"), soot)
+    return write(name, tile, np.clip(colour, 0.02, 0.6), h, np.clip(0.90 - 0.05 * grit * 0.3, 0.7, 0.97), reach=20, res=1024)
+
+
+@detail("glaze", 150, scale=2)
+def glaze_detail(tile, name):
+    """Crazed glaze: a net of hairlines stained by a century of soot, pinholes, and the pull of the melt."""
+    net = tile.zeros()
+    for k, (cell, weight) in enumerate(((13, 1.0), (6.5, 0.55))):
+        f1, f2, _ = tile.worley(f"craze{k}", cell, 0.95)
+        net = np.maximum(net, tile.warp(np.exp(-((f2 - f1) / 0.16) ** 2), 1.2 * tile.noise(f"x{k}", 3, 20, 1.6), 1.2 * tile.noise(f"y{k}", 3, 20, 1.6)) * weight)
+    rng = tile.rng("pin")
+    x, y = scatter(tile, rng, 170)
+    pin = np.sqrt(np.clip(1 - spots(tile, x, y, power_radii(rng, 170, 0.12, 0.55), rng), 0, 1))
+    h = tile.noise("pull", 5, 40, 2.0) * 0.012 - 0.008 * net - 0.05 * pin
+    return write_detail(name, tile, h, 1 - 0.16 * net - 0.35 * pin, 0.10 * net + 0.2 * pin)
+
+
+@surface("tile_white_glazed", scale=2)
+def tile_white_glazed(tile, name):
+    x, y = tile.grid()
+    rng = tile.rng("main")
+    s = 150.0
+    ix, iy = np.minimum((x // s).astype(int), 7), np.minimum((y // s).astype(int), 7)
+    who = iy * 8 + ix
+    pick = lambda a: np.asarray(a, np.float32)[who]
+    a = pick(rng.normal(0, 0.004, 64))
+    u, v = x - (ix + 0.5) * s, y - (iy + 0.5) * s
+    u, v = u + a * v + pick(rng.normal(0, 0.35, 64)), v - a * u + pick(rng.normal(0, 0.35, 64))
+    side = 73.6 - np.maximum(np.abs(u), np.abs(v)) + 0.18 * tile.noise("edge", 6, 60, 1.6)
+    chip = np.clip(tile.noise("chip", 3, 26, 1.2) - 2.1, 0, 2) * 4
+    glazed = smooth(-0.15, 0.35, side - chip)
+    # hand-pressed biscuit warps in the kiln, and each tile is bedded by thumb
+    bow = pick(rng.normal(0.25, 0.3, 64)) * (1 - (u * u + v * v) / 5600)
+    top = pick(rng.normal(0, 0.35, 64)) + u * pick(rng.normal(0, 0.0065, 64)) + v * pick(rng.normal(0, 0.0065, 64)) + bow
+    top += 0.045 * tile.noise("wave", 18, 110, 2.0) - 1.2 * (1 - np.sqrt(np.clip(1 - np.clip(1 - side / 1.9, 0, 1) ** 2, 0, 1)))
+    grout = -1.7 + 0.22 * tile.noise("grout", 1.5, 14, 0.8)
+    h = np.where(side > 0, top, grout) - (1 - glazed) * (side > 0) * 0.9
+    colour = rgb("e2e2dc") * np.exp(pick(rng.normal(0, 0.030, 64)))[..., None]
+    colour = colour * (1 + pick(rng.normal(0, 1, 64))[..., None] * np.array([0.008, 0.0, -0.014], np.float32))
+    pool = smooth(6, 0.5, side) * 0.10
+    colour = mix(colour, rgb("b9bdb2"), pool)
+    run = weep(tile, "rain", h, 1000, (80, 900), 2.0, 220)
+    biscuit = mix(rgb("c9a88a"), rgb("8c8172"), smooth(-1, 1, tile.noise("bis", 2, 14, 0.7)))
+    colour = mix(biscuit, colour, np.where(side > 0, glazed, 1))
+    joint = mix(rgb("aaa59b"), rgb("757065"), rank(tile.noise("gdirt", 8, 500, 1.5)))
+    colour = mix(joint, colour, smooth(-0.2, 0.3, side))
+    colour = mix(colour, rgb("79715f"), 0.26 * run)
+    rough = mix(0.88, 0.10 + 0.30 * run + 0.02 * tile.noise("film", 40, 600, 1.7), glazed * (side > 0))
+    return write(name, tile, np.clip(colour, 0.05, 0.8), h, np.clip(rough, 0.06, 0.95), reach=8, res=1024)
+
+
+@surface("granite_kerb", scale=2)
+def granite_kerb(tile, name):
+    """Bush-hammered grey granite. Crystals crowd each other, so grains are Voronoi cells of three sizes."""
+    rng = tile.rng("main")
+    n = 120000
+    wall, who, u, v = cells(tile, *rng.uniform(0, tile.size, (2, n)))
+    who = tile.warp(who, 0.9 * tile.noise("fx", 2, 9, 0.8), 0.9 * tile.noise("fy", 2, 9, 0.8))
+    band = tile.noise("band", 80, 900, 1.7)
+    kind = rng.choice(4, n, p=(0.46, 0.30, 0.17, 0.07))[who]
+    minerals = np.stack([rgb("c3bdb3"), rgb("918f8c"), rgb("3a3937"), rgb("bfa390")])
+    colour = minerals[kind] * np.exp(rng.normal(0, 0.14, n)[who] + 0.05 * band + 0.05 * tile.noise("fine", 1.6, 4, 0.3))[..., None]
+    hammer = tile.noise("hammer", 5, 16, 0.9)
+    h = 0.45 * hammer + 0.35 * tile.noise("chisel", 2, 7, 0.4) + rng.normal(0, 0.07, n)[who] + tile.noise("dressed", 60, 700, 2.0) * 0.7
+    worn = smooth(-0.2, 1.4, tile.noise("worn", 60, 1000, 1.7))
+    h = mix(h, np.minimum(h, 0.15), worn * 0.8)
+    low = smooth(0.1, 1.1, tile.cavity(h, 7))
+    colour = mix(colour, rgb("5d574c"), np.clip(0.55 * low + 0.24 * rank(tile.noise("soil", 60, 1400, 1.9)), 0, 0.7))
+    return write(name, tile, np.clip(colour, 0.03, 0.7), h, np.clip(0.80 - 0.18 * worn + 0.08 * low, 0.4, 0.95), reach=12, res=1024)
+
+
+@surface("terrazzo", scale=2)
+def terrazzo(tile, name):
+    """Marble chips in white cement, ground flat: what the grinder cuts is a slice through real stones."""
+    from .stones import Pile
+    rng = tile.rng("main")
+    r = np.sort(np.clip(np.exp(rng.normal(np.log(3.4), 0.62, 90000)), 1.1, 13))[::-1]
+    pile = Pile(tile, base=-50.0).lay("chips", r, soft=0.03, level=rng.uniform(-0.55, 0.0, len(r)) * r * 0.5 - 0.2 * r, apart=0.35, faces=9, flat=(0.6, 1.0), long=(1.0, 1.9), cut=(0.45, 0.95), tilt=60)
+    inside = smooth(-0.2, 0.2, pile.h) * (pile.id >= 0)
+    n = len(pile.radius)
+    kind = rng.choice(5, n, p=(0.40, 0.25, 0.17, 0.10, 0.08))
+    body = np.stack([rgb(c) for c in ("ddd6c8", "b3aca0", "8c8880", "57544f", "b39a7c")])[kind] * np.exp(rng.normal(0, 0.09, (n, 1)))
+    p = [pile.local[..., c] + pile.pick(rng.uniform(0, 3000, n)) for c in range(3)]
+    stone = pile.pick(body) * np.exp(0.10 * solid_noise(*p, 5.0, 3, 61))[..., None]
+    matrix = rgb("cfcac0") * np.exp(0.03 * tile.noise("cement", 2, 60, 1.2))[..., None]
+    colour = mix(matrix, stone, inside)
+    hole = smooth(1.0, 0.6, spots(tile, *scatter(tile, rng, 700), power_radii(rng, 700, 0.35, 1.6), rng, wobble=0.25))
+    traffic = rank(tile.noise("traffic", 120, 1700, 1.9))
+    colour = mix(colour, rgb("8d8575"), 0.16 * traffic)
+    colour = mix(colour, rgb("5a5348"), 0.7 * hole)
+    h = 0.012 * inside + 0.02 * tile.noise("grind", 60, 900, 2.0) - 0.4 * hole
+    rough = 0.24 + 0.16 * traffic + 0.05 * (1 - inside) + 0.3 * hole + 0.015 * tile.noise("polish", 4, 60, 1.2)
+    return write(name, tile, np.clip(colour, 0.03, 0.78), h, np.clip(rough, 0.12, 0.8), reach=6, res=1024)

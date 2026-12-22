@@ -286,6 +286,14 @@ def runoff(tile, key, h, x, y, length, load=1.0, stray=0.05):
     return acc
 
 
+def weep(tile, key, h, count, length, width=2.2, reach=220):
+    """Rain streaks from random clustered sources, 0..1."""
+    rng = tile.rng(key)
+    x, y = scatter(tile, rng, count, density=np.clip(tile.noise(key + "src", 12, reach, 1.0) - 0.6, 0, 1))
+    acc = tile.blur(runoff(tile, key + "run", h, x, y, rng.uniform(*length, count)), width, width * 4)
+    return np.clip(acc / np.percentile(acc, 99.4), 0, 1)
+
+
 # ---------------------------------------------------------------- sawn timber
 
 @njit(parallel=True, fastmath=True, cache=True)
@@ -308,6 +316,7 @@ def _timber(u, v, ident, pith_v, pith_d, taper, wave, ring, knots, seed):
             a, c = u[i, j], v[i, j]
             c0 = c
             near = 0.0
+            ringed = -1.0
             for k in range(knots.shape[1]):
                 kx, ky, kr = knots[b, k, 0], knots[b, k, 1], knots[b, k, 2]
                 if kr <= 0:
@@ -319,10 +328,11 @@ def _timber(u, v, ident, pith_v, pith_d, taper, wave, ring, knots, seed):
                 r = np.sqrt((a - kx) ** 2 * 0.75 + (c0 - ky) ** 2) / kr
                 if r < 1.15:
                     near = max(near, 1.15 - r)
+                    ringed = r * kr / 1.7
             d = pith_d[b] + taper[b] * a + wave[b] * (smooth1(a / 380, b * 3) + 0.4 * smooth1(a / 90, b * 3 + 1))
             w = c - pith_v[b] + 5 * smooth1(a / 260, b * 3 + 2)
             r = np.sqrt(w * w + d * d)
-            phase[i, j] = r / ring[b]
+            phase[i, j] = r / ring[b] if ringed < 0 else ringed
             slip[i, j] = w
             knot[i, j] = min(near / 0.15, 1.0) if near > 0 else 0.0
     return phase, knot, slip

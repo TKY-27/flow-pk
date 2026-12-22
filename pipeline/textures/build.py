@@ -11,7 +11,7 @@ import time
 import tomllib
 import pathlib
 
-from . import aggregate, mineral, paving  # noqa: F401  registers surfaces
+from . import aggregate, interior, metal, mineral, paving, wood  # noqa: F401  registers surfaces
 from .core import OUT, Tile
 from .registry import DETAILS, SURFACES
 
