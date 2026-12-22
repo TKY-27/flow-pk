@@ -10,7 +10,7 @@ const at = (list, q) => (list.length ? list.toSorted((a, b) => a - b)[Math.min(l
 const cm = (x) => (x * 100).toFixed(1);
 
 await run(async (load) => {
-  const { play, rigOf } = await load('/tests/anim/measure.ts');
+  const { play, rigOf } = await load('/tests/anim/probe.ts');
   const { buildGym, buildRandomGym } = await load('/src/sim/gym.ts');
   const { CollisionWorld } = await load('/src/sim/collision.ts');
   const { Player } = await load('/src/sim/player.ts');

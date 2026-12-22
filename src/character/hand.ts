@@ -33,6 +33,15 @@ export const PISTOL = (() => {
 /** The other hand, wrapped over the fingers of the first. */
 export const SUPPORT = shape([14, 12, 6], [40, 66, 38], [0, 0, 0], [-2, 0, 0, 0, 0]);
 
+const exact = (...degrees: number[]): Shape => new Float32Array(degrees);
+/**
+ * Holding a flat round can, 10 cm across and 3 cm high: fingers under it, thumb on the rim. Solved on the rig, with the
+ * can's axis along the palm normal and its centre 6 cm beyond the knuckles, on the finger pads.
+ */
+export const CAN = exact(45, 17, 1, 7, 16, 8, 8, 18, 8, 9, 20, 8, 10, 22, 8, -9, 4, 1, -2, -5);
+/** A small device in the fist, the thumb on the key at its top. */
+export const KEY = exact(-13, 41, 55, 48, 74, 44, 52, 80, 48, 56, 82, 50, 60, 84, 50, 18, 0, 0, 0, 0);
+
 const LIMIT = [[-42, 45], [-5, 60], [-10, 70], [-22, 88], [0, 108], [-4, 72]] as const;
 
 export function mixShape(out: Shape, a: Shape, b: Shape, t: number): Shape {
