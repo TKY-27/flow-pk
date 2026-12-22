@@ -49,8 +49,11 @@ export function plausible(gap: number, rise: number): boolean {
   return rise > -5 && gap < 6 && (reach(rise) >= gap || reach(rise - 1.4) - 0.3 >= gap);
 }
 
-/** Tiles of connected cells, at most `tile` cells wide. The nodes of the coarse graph. */
-export function clusters(g: NavGrid, tile = 16): { of: Int32Array; count: number } {
+/**
+ * Tiles of connected cells, at most `tile` cells wide and a storey high. The nodes of the coarse graph: with a whole stair in one
+ * of them, the way up would cost nothing.
+ */
+export function clusters(g: NavGrid, tile = 16, storey = 1.7): { of: Int32Array; count: number } {
   const of = new Int32Array(g.count).fill(-1);
   let count = 0;
   const queue: number[] = [];
@@ -68,7 +71,7 @@ export function clusters(g: NavGrid, tile = 16): { of: Int32Array; count: number
     for (let i = 0; i < queue.length; i++) {
       for (let d = 0; d < 8; d += 2) {
         const n = g.next(queue[i] as number, d);
-        if (n < 0 || of[n]! >= 0 || tileOf(n) !== t) continue;
+        if (n < 0 || of[n]! >= 0 || tileOf(n) !== t || Math.abs(g.y[n]! - g.y[s]!) > storey) continue;
         of[n] = id;
         queue.push(n);
       }

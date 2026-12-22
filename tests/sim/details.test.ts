@@ -297,4 +297,23 @@ describe('never stuck, never left lying', () => {
       else expect(player.position.z, 'kicked off to the floor').toBeGreaterThan(-2);
     }
   });
+
+  it('does not step onto the railing of a landing in passing, however the stride falls', () => {
+    const steps = 5;
+    for (const pace of [0.5, 0.7, 1]) {
+      for (const back of [0, 0.11, 0.22, 0.33]) {
+        // A stair down to a landing 0.85 m deep; its railing has a bar at half height and a drop behind it.
+        const w = env.worldOf((g) => {
+          g.block(-3, 3, -0.4, 0, 0.85, 0);
+          for (let k = 1; k <= steps; k++) g.block(-3, 3, k * 0.19 - 0.05, k * 0.19, 0.85 + k * 0.25, 0.6 + k * 0.25);
+          g.block(-3, 3, -0.4, steps * 0.19, 9, 0.85 + steps * 0.25);
+          for (const h of [0.525, 1.05]) g.pipe({ x: -3, y: h, z: 0 }, { x: 3, y: h, z: 0 }, 0.018);
+          g.block(-9, 9, -13, -12, 12, -12);
+        });
+        const player = new Player(w, { at: { x: 0, y: steps * 0.19, z: 4.7 + back } });
+        for (let i = 0; i < 720; i++) player.step({ ...NO_INPUT, moveY: pace });
+        expect(player.position.z, `stick ${pace}, ${back} m further back`).toBeGreaterThan(-0.1);
+      }
+    }
+  });
 });

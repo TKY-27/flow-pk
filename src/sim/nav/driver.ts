@@ -222,10 +222,10 @@ export class Driver {
       this.shuffle = 0.55;
     }
 
-    // Landed somewhere else than the way says: whatever comes next was planned for another roof.
+    // Landed somewhere else than the way says: whatever comes next was planned for another roof. A stair goes down on the way.
     if (!this.stages[this.index]?.cross) {
       if (player.mode === 'air' || player.mode === 'path' || player.mode === 'hang') this.astray += DT;
-      else if (this.astray > 0.2 && Math.abs(p.y - BODY.stand - (this.stages[this.index] as Stage).at.y) > 0.9) {
+      else if (this.astray > 0.2 && Math.abs(p.y - BODY.stand - (this.stages[this.index] as Stage).at.y) > 0.9 + 0.7 * distH(p, (this.stages[this.index] as Stage).at)) {
         this.astray = 0;
         this.lose('off the way');
         return this.rest(player, null);
@@ -240,7 +240,7 @@ export class Driver {
       const last = this.index === this.stages.length - 1;
       const cross = this.stages[this.index + 1]?.cross;
       const exact = last || (cross && (cross.gap > 1 || cross.rise > 1));
-      const reach = exact ? 0.35 + speed * 0.06 : clamp(0.3 + speed * 0.09, 0.4, 0.95);
+      const reach = exact ? 0.35 + speed * 0.06 : s.tight ? clamp(0.2 + speed * 0.06, 0.25, 0.5) : clamp(0.3 + speed * 0.09, 0.4, 0.95);
       const before = this.stages[this.index - 1];
       const passed = before !== undefined && !exact && dot(sub(p, s.at), norm(v3(s.at.x - before.at.x, 0, s.at.z - before.at.z))) > 0 && distH(p, s.at) < 1.2;
       if (s.narrow ? distH(p, s.at) > 0.3 || speed > 0.8 : distH(p, s.at) > reach && !passed) break;
@@ -279,7 +279,8 @@ export class Driver {
     // Slow down in time for this corner and those behind it.
     const exit = stage === this.stages[this.index] ? Math.min(pace, this.arrive[this.index] ?? 0) : 0.4;
     const limit = Math.sqrt(exit * exit + 2 * 4.5 * Math.max(0, far - 0.3));
-    let want = Math.min(pace, stage.tight ? (stage.at.y < p.y - BODY.stand - 0.8 ? 2.6 : 3.2) : pace, Math.max(stage.narrow ? 0.5 : 1.2, limit));
+    // Down a steep stair at a walk: whoever runs flies over the landing and steps onto its railing.
+    let want = Math.min(pace, stage.tight ? (stage.at.y < p.y - BODY.stand - 0.8 ? 1.9 : 3.2) : pace, Math.max(stage.narrow ? 0.5 : 1.2, limit));
     // Turning on the spot beats running in a circle.
     const yaw = yawOf(to);
     const same = v > 1.5 ? dot(norm(v3(player.velocity.x, 0, player.velocity.z)), norm(to)) : 1;
@@ -289,6 +290,8 @@ export class Driver {
     this.turn(yaw, 9);
     const off = wrapAngle(yaw - this.yaw);
     player.assist = SAFE;
+    // The hands have taken hold of a rail in passing, and this way needs none: let go.
+    if (player.mode === 'swing' || player.mode === 'cable') return { ...NO_INPUT, yaw: this.yaw, crouch: this.tap() };
     // Held up at a rim that the way only runs along: let go of the stick, which says that it has been seen, then on with small steps.
     if (this.fresh && player.mode === 'ground') {
       this.fresh = false;

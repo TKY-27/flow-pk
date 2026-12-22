@@ -166,7 +166,9 @@ export class NavMap {
     const p = this.centre[a]!;
     const q = this.centre[b]!;
     const beam = this.beam[a]! || this.beam[b]! ? 3 : 1;
-    return (beam * Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)) / (FITNESS[mover].pace * 0.8);
+    // Steeper than a street is a stair: corners, short steps, and twice as long as from middle to middle.
+    const steep = Math.abs(p.y - q.y) > 0.3 * distH(p, q);
+    return (beam * Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)) / (FITNESS[mover].pace * (steep ? 0.25 : 0.8));
   }
 
   private linkTime(i: number, a: number, b: number, mover: Mover, dread: Dread): number {
@@ -311,10 +313,25 @@ export class NavMap {
       // A stair or a gangway: little room over its whole length.
       let wide = 0;
       for (let k = i; k <= j; k++) if (grid.room[cells[k]!]! > 1) wide++;
-      out.push({ at: grid.at(cells[j]!), cross: null, tight: room === 0 || wide * 3 < j - i, narrow: grid.narrow(cells[j]!), rim: grid.room[cells[j]!]! < 3 });
+      out.push({ at: j < cells.length - 1 ? this.centred(cells[j]!) : grid.at(cells[j]!), cross: null, tight: room === 0 || wide * 3 < j - i, narrow: grid.narrow(cells[j]!), rim: grid.room[cells[j]!]! < 3 });
       i = j;
     }
     return out;
+  }
+
+  /** A corner to walk to, half a cell away from the rim: on a flight of stairs two cells wide that is the middle, and the next flight begins right beside it. */
+  private centred(c: number): V3 {
+    const { grid } = this;
+    const at = grid.at(c);
+    for (const d of [0, 2]) {
+      const [a, b] = [grid.next(c, d), grid.next(c, d + 4)];
+      if (a >= 0 === b >= 0) continue;
+      const n = grid.at(Math.max(a, b));
+      if (Math.abs(n.y - at.y) > 0.1) continue;
+      at.x += (n.x - at.x) / 2;
+      at.z += (n.z - at.z) / 2;
+    }
+    return at;
   }
 
   /** The first cells of a run-up for a link, as far back as it deserves and the ground allows. */

@@ -38,7 +38,7 @@ export function squares<T extends { from: number }>(grid: NavGrid, found: readon
  * the only way across. `known` are the ways that were proved before.
  */
 export function verifier(world: CollisionWorld, grid: NavGrid): (found: readonly Candidate[], known?: readonly Link[]) => Link[] {
-  const floor = clusters(grid, grid.nx + grid.count).of;
+  const floor = clusters(grid, grid.nx + grid.count, Infinity).of;
   const tile = clusters(grid).of;
   const near = (p: V3, q: V3): boolean => distH(p, q) < SAME && Math.abs(p.y - q.y) < 0.6;
   return (found, known = []) => {

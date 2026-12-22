@@ -658,6 +658,12 @@ export class Stride implements ModeRun {
     b.plan(footLimb(this.foot), spot, first.normal, first.surface, eta);
   }
 
+  /** Thinner than a sole along the way: the railing of a landing, which nobody steps onto in passing. */
+  private isRail(b: Body, at: V3): boolean {
+    const way = b.speed > 0.5 ? b.heading : b.wish;
+    return [-0.07, 0.07].every((s) => !b.world.raycast({ x: at.x + way.x * s, y: at.y + 0.1, z: at.z + way.z * s }, { x: 0, y: -1, z: 0 }, 0.3));
+  }
+
   /**
    * Foothold for the swinging foot, or null while nothing is in reach. The foot goes where the step needs it
    * for the push to come, and searches around that spot when it is not solid.
@@ -688,6 +694,7 @@ export class Stride implements ModeRun {
         // The leg must be able to swing there: no wall between hip and foot.
         const knee = { x: hold.point.x, y: hold.point.y + 0.2, z: hold.point.z };
         if (!b.world.clear({ x: p.x, y: Math.max(knee.y, p.y - 0.3), z: p.z }, knee)) continue;
+        if (!this.launched && !this.aim && !this.beam && this.isRail(b, hold.point)) continue;
         if (hold.normal.y > 0.8) return hold;
         // Too steep to stand on, like the coved strip at the foot of a wall: only where there is nothing flatter beside it.
         steep ??= spanned(b, hold);
