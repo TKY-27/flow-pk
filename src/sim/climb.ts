@@ -156,9 +156,12 @@ function pullTo(b: Body, s: State, mount: State, time: number, l: Ledge, a0: V3,
   const ways = [[push('mixed', s, mount, time, a0, v3(0, -3, 0))]];
   const rise = l.point.y + 0.1 - s.p.y;
   if (rise > 0.15) {
-    const late = Math.min(0.3, time * 0.45);
-    const turn: State = { p: { ...mad(s.p, l.out, 0.26 - dot(sub(s.p, l.point), l.out)), y: l.point.y + 0.1 }, v: { ...mul(l.out, -0.9), y: clamp((rise / (time - late)) * 1.1, 1.1, 1.9) } };
-    ways.push([push('mixed', s, turn, time - late, a0, v3(0, -3, 0)), push('mixed', turn, mount, late, v3(0, -3, 0), v3(0, -3, 0))]);
+    // Close in front of the edge, or further out round a lip that is thicker than it looks.
+    for (const [away, last] of [[0.26, 0.3], [0.44, 0.45]] as const) {
+      const late = Math.min(last, time * 0.45);
+      const turn: State = { p: { ...mad(s.p, l.out, away - dot(sub(s.p, l.point), l.out)), y: l.point.y + 0.1 }, v: { ...mul(l.out, -0.9), y: clamp((rise / (time - late)) * 1.1, 1.1, 1.9) } };
+      ways.push([push('mixed', s, turn, time - late, a0, v3(0, -3, 0)), push('mixed', turn, mount, late, v3(0, -3, 0), v3(0, -3, 0))]);
+    }
   }
   for (const pull of ways) {
     const weak = pull.find((x) => !withinStrength(x, strength));

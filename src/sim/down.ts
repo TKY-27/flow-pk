@@ -107,6 +107,8 @@ export class Down implements ModeRun {
     }
     b.low = false;
     b.liftAll();
+    // Whoever has just got up looks where they are before they run off an edge.
+    b.heed();
     return new Stride('stand', { leg: 0.9 });
   }
 }

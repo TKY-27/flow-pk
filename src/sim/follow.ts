@@ -136,7 +136,7 @@ export class Follow implements ModeRun {
 /** A shoulder roll out of a fall, or null when there is no room for one. With a wall close ahead it is a short, slow one. */
 export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | null {
   // Rolled at the right moment a fall costs next to nothing, which is what a roll is for.
-  const full = Math.max(2.4, b.speed * (1.01 - 0.004 * impact - 0.07 * (1 - timing(b))));
+  const full = Math.max(b.wishSpeed > 3 ? 3.4 : 2.4, b.speed * (1.01 - 0.004 * impact - 0.07 * (1 - timing(b))));
   // What the legs can take alone they take, sooner than a short roll costs the run.
   const short = impact < FALL.legs * lerp(0.8, 1, b.condition) && b.speed > 3 ? [] : [Math.max(2.4, full * 0.6), 2];
   for (const speed of [full, ...short]) {

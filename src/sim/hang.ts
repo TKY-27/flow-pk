@@ -29,6 +29,10 @@ export class Hang implements ModeRun {
   private back = 0;
   /** Going along by itself to a place where the edge can be climbed over. */
   private way: -1 | 0 | 1 = 0;
+  /** What the stick asked for sideways when that began. */
+  private steer = 0;
+  /** Sides on which something stopped it. */
+  private barred: (-1 | 1)[] = [];
   private readonly moves = new Regrip();
 
   constructor(
@@ -92,11 +96,22 @@ export class Hang implements ModeRun {
     if (Math.max(dist(b.contacts.leftHand.point, b.p), dist(b.contacts.rightHand.point, b.p), dist(l.point, b.p) + 0.08) > BODY.reach + 0.12) return this.letGo(b);
 
     const wish = b.wishSpeed > 0 ? dot(b.wish, this.along) : 0;
-    if (Math.abs(wish) > 0.45 || b.crouchPressed) this.way = 0;
+    if (this.way === 0 || wantsUp) this.steer = wish;
+    // The stick as it was at the press does not speak against the way that was found. Moving it does.
+    else if (Math.abs(wish - this.steer) > 0.5 || b.crouchPressed) this.way = 0;
     const side = this.way || wish;
-    if (Math.abs(side) > 0.45 && !away) {
+    if (Math.abs(side) > 0.45 && (!away || this.way !== 0)) {
+      const before = this.travelled;
       const next = this.shimmy(b, Math.sign(side) as -1 | 1);
       if (next) return next;
+      if (this.way !== 0 && this.travelled === before) {
+        // Something is in the way there. The press still counts.
+        b.why?.(`hang: blocked to the ${this.way > 0 ? 'right' : 'left'}`);
+        this.barred.push(this.way);
+        this.way = 0;
+        const other = this.onward(b, inward, true);
+        if (other) return other;
+      }
     } else {
       this.travelled = 0;
       b.act('hang');
@@ -115,16 +130,16 @@ export class Hang implements ModeRun {
    * This edge cannot be climbed over from here. A press still leads somewhere: up to the next edge, along to a place where
    * there is room, off to something across, down to the ground or to the edge below, or at least along.
    */
-  private onward(b: Body, inward: V3): ModeRun | null {
-    const pressed = b.jumpPressed;
+  private onward(b: Body, inward: V3, pressed = b.jumpPressed): ModeRun | null {
     const tried = [...this.tried, this.ledge.point];
     const up = reachOn(b, this.ledge, tried);
     if (up) return up;
     const beside = (s: number, d: number): Ledge | null => this.near(b, mad(this.ledge.point, this.along, s * d), inward);
     for (let d = 0.35; d < 3.2; d += 0.35) {
       for (const s of [1, -1] as const) {
-        const l = beside(s, d);
+        const l = this.barred.includes(s) ? null : beside(s, d);
         if (l && leadsOn(b, l)) {
+          b.why?.(`hang: room to climb over ${d.toFixed(2)} m to the ${s > 0 ? 'right' : 'left'}`);
           this.way = s;
           return null;
         }
@@ -137,8 +152,10 @@ export class Hang implements ModeRun {
     if (leave) return leave;
     // To the side the player looks at, if the edge runs on there.
     const eye = dot(b.look, this.along) < 0 ? -1 : 1;
-    const run = (s: number): number => [0.4, 0.7, 1, 1.3, 1.6].filter((d) => beside(s, d)).length;
-    this.way = run(eye) >= Math.min(2, run(-eye)) ? eye : (-eye as -1 | 1);
+    const run = (s: -1 | 1): number => (this.barred.includes(s) ? 0 : [0.4, 0.7, 1, 1.3, 1.6].filter((d) => beside(s, d)).length);
+    const back = -eye as -1 | 1;
+    b.why?.(`hang: no way up or down; edge to the right ${run(1)}, to the left ${run(-1)} of 5`);
+    if (run(eye) + run(back) > 0) this.way = run(eye) >= Math.min(2, run(back)) ? eye : back;
     return null;
   }
 
@@ -204,7 +221,6 @@ export class Hang implements ModeRun {
         const run = beyond && change(b, l, beyond, this.tried);
         if (run) return run;
       }
-      this.way = 0;
       return null;
     }
     // Follow the edge as it bends or slopes, a little at a time.

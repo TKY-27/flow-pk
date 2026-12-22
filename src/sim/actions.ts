@@ -275,8 +275,9 @@ export function survey(b: Body, from: Launch): Option[] {
     break;
   }
   const best = flights[0];
-  // A hop into the wall in front helps nobody. In a tenth of a second the leg may be able to do better.
-  const futile = o && o.dist < 1 && best?.arc.kind === 'wall' && best.score < -0.5 && b.jumpPressAge < 0.14;
+  // A hop into the wall in front helps little. In a moment the leg may be able to do better. If not, a hop is still an answer,
+  // though not one that ends with the belly on a low wall: from a stand there is one on the spot.
+  const futile = o && o.dist < 1 && best?.arc.kind === 'wall' && best.score < -0.5 && (b.jumpPressAge < 0.07 || (o.height < 1.5 && !from.standing));
   if (best && !futile) options.push(jump(b, from, best, ahead));
   // What lies behind something in the way cannot be seen: a harmful drop there is not what the player asked for.
   // Springing off it at a sprint, with a landing that a roll takes, is the exception: that is the rhythm of roofs.

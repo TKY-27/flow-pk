@@ -220,7 +220,7 @@ export class Bot {
     const end = twin.snapshot();
     // Being on the way down to somewhere deep is worse than it looks from the height reached so far.
     const doom = end.mode === 'air' && end.altitude > 4 ? 6 + end.altitude : 0;
-    const pace = 0.12 * Math.hypot(end.velocity.x, end.velocity.z);
+    const pace = 0.35 * Math.hypot(end.velocity.x, end.velocity.z);
     const goal = this.heading;
     const depth = Math.max(0, goal.y - 3 - end.com.y) * 0.8;
     const gain = this.course ? this.progress(end.com) : -dist(end.com, goal) - depth;
