@@ -1,8 +1,41 @@
-/** Character materials: skin, cloth, hair and eyes, as three.js node materials the deferred renderer can draw. */
+/**
+ * Character materials: skin, cloth, shoes, hair and eyes, as three.js node materials the deferred renderer can draw.
+ * Only albedo, normal, roughness and metalness reach that renderer, so every effect here ends in one of those.
+ */
 import * as THREE from 'three/webgpu';
-import { float, normalMap, texture, uv, vec2, vec3 } from 'three/tsl';
+import {
+  Fn, attribute, bumpMap, cameraPosition, float, normalGeometry, normalMap, normalWorldGeometry, positionGeometry, positionWorld, select, texture, uniformArray, uv, vec2, vec3, vec4,
+} from 'three/tsl';
 
 export type TextureSource = (file: string) => Promise<THREE.Texture>;
+
+/** Per-character data written into the GLB by pipeline/characters/build.py. */
+export interface Look {
+  textures: Record<string, string>;
+  cloths: { kind: keyof typeof CLOTH; colour: [number, number, number] }[];
+}
+
+/**
+ * Fabric kinds: which channel of cloth.ktx2 holds the weave, how big its 1024 px tile is on the body (m), relief depth,
+ * roughness, and how much fuzz lightens the silhouette.
+ */
+const CLOTH = {
+  jersey: { channel: 0, tile: 0.05, depth: 0.00022, roughness: 0.88, fuzz: 0.35 },
+  knit: { channel: 0, tile: 0.13, depth: 0.0006, roughness: 0.92, fuzz: 0.5 },
+  twill: { channel: 1, tile: 0.055, depth: 0.00022, roughness: 0.82, fuzz: 0.12 },
+  denim: { channel: 1, tile: 0.075, depth: 0.0003, roughness: 0.86, fuzz: 0.15 },
+  nylon: { channel: 2, tile: 0.045, depth: 0.00012, roughness: 0.52, fuzz: 0.05 },
+  fleece: { channel: 3, tile: 0.06, depth: 0.0007, roughness: 0.96, fuzz: 0.7 },
+} as const;
+
+/** Half extent and centre of the position quantisation box, as in pipeline/characters/glb.py. */
+const SPAN = 1.15;
+const REST_CENTRE = vec3(0, 0.95, 0);
+
+/** The type of a uniform array element is lost in the three.js typings. */
+const row = (a: ReturnType<typeof uniformArray>, i: Parameters<typeof a.element>[0]): ReturnType<typeof vec4> => a.element(i) as unknown as ReturnType<typeof vec4>;
+
+const vertexColour = attribute<'vec4'>('color', 'vec4');
 
 /** Unpacks a tangent normal stored in red and green. */
 const unpackNormal = (map: THREE.Texture, strength: number): ReturnType<typeof normalMap> => {
@@ -11,23 +44,73 @@ const unpackNormal = (map: THREE.Texture, strength: number): ReturnType<typeof n
   return normalMap(vec3(xy, z).mul(0.5).add(0.5), vec2(strength, strength));
 };
 
-async function skin(files: Record<string, string>, load: TextureSource): Promise<THREE.Material> {
-  const [colour, detail] = await Promise.all([load(files.skin!), load('skin-detail.ktx2')]);
+/** 0 facing the camera, 1 at the silhouette. */
+const rim = float(1).sub(cameraPosition.sub(positionWorld).normalize().dot(normalWorldGeometry).abs());
+
+async function skin(look: Look, load: TextureSource): Promise<THREE.Material> {
+  const [colour, detail] = await Promise.all([load(look.textures.skin!), load('skin-detail.ktx2')]);
   colour.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0 });
-  m.colorNode = texture(colour, uv());
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  // Light leaves thin flesh and shaded folds redder than it entered.
+  const open = vertexColour.y;
+  const tint = vec3(1, open.mul(0.35).add(0.65), open.mul(0.45).add(0.55));
+  m.colorNode = texture(colour, uv()).rgb.mul(tint).mul(open.mul(0.35).add(0.65));
   m.normalNode = unpackNormal(detail, 1);
   m.roughnessNode = texture(detail, uv()).z;
-  m.ior = 1.4;
   return m;
 }
 
-/** `name` is the material name in the GLB: `skin`, `cloth`, `hair` or `eyes`. */
-export async function characterMaterial(name: string, files: Record<string, string>, load: TextureSource): Promise<THREE.Material> {
-  if (name === 'skin') {
-    const m = await skin(files, load);
-    m.name = name;
-    return m;
-  }
-  throw new Error(`Unknown character material "${name}"`);
+async function cloth(look: Look, load: TextureSource): Promise<THREE.Material> {
+  const weave = await load('cloth.ktx2');
+  weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
+  const kinds = look.cloths.map((c) => CLOTH[c.kind]);
+  const colours = uniformArray(look.cloths.map((c) => new THREE.Vector4(...c.colour, 0)), 'vec4');
+  const shape = uniformArray(kinds.map((k) => new THREE.Vector4(k.channel, 1 / k.tile, k.depth, k.roughness)), 'vec4');
+  const fuzz = uniformArray(kinds.map((k) => new THREE.Vector4(k.fuzz, 0, 0, 0)), 'vec4');
+  const id = vertexColour.y.mul(15).round().toInt().toVarying('v_cloth');
+  id.setInterpolation?.(THREE.InterpolationSamplingType.FLAT);
+  const s = row(shape, id);
+  const rest = positionGeometry.mul(SPAN).add(REST_CENTRE).toVarying('v_rest');
+  const facing = normalGeometry.abs().toVarying('v_restNormal');
+
+  /** Weave height in metres, projected along the dominant rest axis so it stays stuck to the moving cloth. */
+  const height = Fn(() => {
+    const p = rest.mul(s.y);
+    const w = facing.pow(vec3(6)).toVar();
+    w.divAssign(w.x.add(w.y).add(w.z));
+    const h = texture(weave, p.zy).mul(w.x).add(texture(weave, p.xz).mul(w.y)).add(texture(weave, p.xy).mul(w.z)).toVar();
+    const c = s.x;
+    return select(c.lessThan(0.5), h.x, select(c.lessThan(1.5), h.y, select(c.lessThan(2.5), h.z, h.w)));
+  })();
+
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, side: THREE.DoubleSide });
+  const open = vertexColour.x;
+  const ridge = vertexColour.z;
+  const base = row(colours, id).rgb;
+  const worn = base.mul(ridge.mul(0.5).add(0.88)).mul(height.sub(0.5).mul(0.5).add(1));
+  m.colorNode = vec4(worn.mul(open.mul(0.55).add(0.45)).mul(rim.pow(3).mul(row(fuzz, id).x).add(1)), 1);
+  m.roughnessNode = s.w;
+  m.normalNode = bumpMap(height, s.z.mul(1000));
+  return m;
+}
+
+async function shoes(look: Look, load: TextureSource): Promise<THREE.Material> {
+  const colour = await load(look.textures.shoes!);
+  colour.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  const c = texture(colour, uv()).rgb;
+  m.colorNode = c.mul(vertexColour.x.mul(0.5).add(0.5));
+  m.roughnessNode = float(0.85).sub(c.g.smoothstep(0.35, 0.6).mul(0.2));
+  return m;
+}
+
+const MAKERS: Record<string, (look: Look, load: TextureSource) => Promise<THREE.Material>> = { skin, cloth, shoes };
+
+/** `name` is the material name in the GLB. */
+export async function characterMaterial(name: string, look: Look, load: TextureSource): Promise<THREE.Material> {
+  const make = MAKERS[name];
+  if (!make) throw new Error(`Unknown character material "${name}"`);
+  const m = await make(look, load);
+  m.name = name;
+  return m;
 }

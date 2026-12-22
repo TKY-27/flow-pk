@@ -30,15 +30,16 @@ export interface HandShape {
   thumb: [flex: number, side: number, twist: number, middle: number, end: number];
 }
 
+/** The closed shapes come from pipeline/characters/solve_grips.py. */
 export const HANDS = {
   rest: { curl: [18, 24, 12], lean: 4, spread: 0, thumb: [8, 0, 0, 12, 14] },
   flat: { curl: [-8, 2, 0], spread: 5, thumb: [-6, 6, 0, 0, -4] },
   /** Fingertips and last pads over an edge. */
-  ledge: { curl: [38, 62, 28], lean: -2, spread: 1, thumb: [16, -4, 0, 18, 22] },
+  ledge: { curl: [26, 51, 26], lean: -3, spread: 1, thumb: [4, 4, 0, 10, 10] },
   /** Around a 4 cm bar. */
-  bar: { curl: [62, 78, 42], lean: 3, spread: 0, thumb: [34, -12, 0, 30, 34] },
-  fist: { curl: [80, 98, 62], lean: 3, spread: -1, thumb: [40, -14, 0, 38, 46] },
-  pistol: { curl: [58, 82, 44], lean: 4, spread: 0, thumb: [10, 2, 0, 8, 6] },
+  bar: { curl: [51, 85, 49], lean: -4, spread: 0, thumb: [22, -6, 0, 24, 11] },
+  fist: { curl: [73, 103, 67], lean: -1, spread: 0, thumb: [19, -8, -2, 41, 38] },
+  pistol: { curl: [49, 83, 48], lean: -4, spread: 0, thumb: [25, -6, 0, 21, 9] },
 } satisfies Record<string, HandShape>;
 
 export function shapeHand(who: Character, side: Side, h: HandShape): void {

@@ -3,7 +3,7 @@
  * ?cast=a,b,c  who stands in the line (default: everyone)   ?who=a  whose hands are shown   ?lod=0..3
  */
 import * as THREE from 'three/webgpu';
-import { color, mix, normalWorld, positionWorldDirection } from 'three/tsl';
+import { color, mix, positionWorldDirection } from 'three/tsl';
 import type { App, AppScene, View } from '../core/app';
 import worldToml from '../../pipeline/world.toml?raw';
 import { CastLoader, type Character } from '../character/assets/cast';
@@ -31,13 +31,15 @@ interface HandStation {
 
 const stations: HandStation[] = [
   { name: 'fp-rest', hand: HANDS.rest, wrist: [0.17, -0.27, -0.34], fingers: [-0.25, 0.25, -1], palm: [-0.8, -0.6, 0], pitch: -0.45 },
-  { name: 'fp-ledge', hand: HANDS.ledge, wrist: [0.19, -0.115, -0.33], fingers: [-0.05, 0.12, -1], palm: [0, -1, -0.1], pitch: -0.3, prop: 'ledge' },
+  { name: 'fp-ledge', hand: HANDS.ledge, wrist: [0.19, -0.2, -0.3], fingers: [-0.05, 0.5, -0.85], palm: [0, -0.85, -0.5], pitch: -0.3, prop: 'ledge' },
   { name: 'fp-wall', hand: HANDS.flat, wrist: [0.18, -0.1, -0.45], fingers: [-0.15, 1, -0.25], palm: [0, 0.2, -1], pitch: -0.05, prop: 'wall' },
   { name: 'fp-bar', hand: HANDS.bar, wrist: [0.2, 0.3, -0.24], fingers: [0, 0.95, -0.35], palm: [0, 0.2, -1], pitch: 0.75, prop: 'bar' },
   { name: 'fp-fist', hand: HANDS.fist, wrist: [0.15, -0.18, -0.36], fingers: [-0.3, 0.45, -1], palm: [-0.9, -0.3, 0.1], pitch: -0.3 },
   { name: 'fp-palms', hand: HANDS.rest, wrist: [0.13, -0.2, -0.3], fingers: [-0.1, 0.8, -0.7], palm: [0, 0.6, 0.8], pitch: -0.35 },
 ];
 const SPACING = 3;
+/** The line-up stands apart from the hand stations. */
+const LINE_Z = 40;
 const EYE = 0.09; // eye below the crown
 let app: App;
 const views: View[] = [];
@@ -78,34 +80,33 @@ function addProp(s: HandStation, eyeHeight: number, x: number): void {
   app.scene.add(mesh);
 }
 
-function lights(target: THREE.Vector3): void {
+const sun = new THREE.DirectionalLight(0xfff0dc, 5.2);
+
+function lights(): void {
   const { scene, renderer } = app;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 1.0;
-  const sun = new THREE.DirectionalLight(0xfff0dc, 5.2);
-  sun.position.copy(target).addScaledVector(toSun, 30);
-  sun.target.position.copy(target);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(8192, 4096);
+  sun.shadow.mapSize.set(4096, 4096);
   const s = sun.shadow.camera;
-  s.left = -14; s.right = 14; s.top = 4; s.bottom = -4; s.near = 1; s.far = 60;
-  sun.shadow.bias = -0.00015;
-  sun.shadow.normalBias = 0.004;
+  s.left = s.bottom = -4;
+  s.right = s.top = 4;
+  s.near = 1;
+  s.far = 60;
+  sun.shadow.bias = -0.0002;
+  sun.shadow.normalBias = 0.003;
   sun.shadow.radius = 2;
   scene.add(sun, sun.target);
   scene.add(new THREE.HemisphereLight(0x8fb6e8, 0x9a948a, 1.7));
-  const up = positionWorldDirection.y;
-  scene.backgroundNode = mix(color(0xb9cfe2), color(0x2f64a8), up.max(0).pow(0.5));
-  void normalWorld;
+  scene.backgroundNode = mix(color(0xb9cfe2), color(0x2f64a8), positionWorldDirection.y.max(0).pow(0.5));
 }
 
 const scene: AppScene = {
   async init(a) {
     app = a;
     const params = app.params;
-    const ids = (params.get('cast') ?? 'probe').split(',');
+    const ids = (params.get('cast') ?? 'ines').split(',');
     const who = params.get('who') ?? ids[0]!;
     const lod = Number(params.get('lod') ?? 0);
     const loader = new CastLoader(app.renderer);
@@ -123,6 +124,8 @@ const scene: AppScene = {
       c.group.position.x = x;
       app.scene.add(c.group);
       poseStation(c, s);
+      const head = c.mesh('head', lod);
+      if (head) head.visible = false;
       const eye = c.height - EYE;
       addProp(s, eye, x);
       views.push({ name: s.name, pos: [x, eye, 0], yaw: 0, pitch: s.pitch, fov: 74 });
@@ -131,11 +134,36 @@ const scene: AppScene = {
       const dir = hand.clone().sub(from).normalize();
       views.push({ name: `${s.name}-close`, pos: from.toArray() as [number, number, number], yaw: Math.atan2(-dir.x, -dir.z), pitch: Math.asin(dir.y), fov: 50 });
     }
-    lights(v(((stations.length - 1) * SPACING) / 2, 1.2, 0));
+    for (const [i, id] of ids.entries()) {
+      const c = await loader.load(id);
+      c.setLod(lod);
+      const x = i * 1.1;
+      c.group.position.set(x, 0, LINE_Z);
+      c.group.rotation.y = Math.PI; // towards the camera, which stands south of the line in the sun
+      app.scene.add(c.group);
+      c.update();
+      const h = c.height;
+      const add = (name: string, pos: [number, number, number], yaw: number, pitch: number, fov: number): void => void views.push({ name: `${id}-${name}`, pos, yaw, pitch, fov });
+      add('front', [x, h * 0.55, LINE_Z + 3.4], 0, 0, 36);
+      add('back', [x, h * 0.55, LINE_Z - 3.4], Math.PI, 0, 36);
+      add('side', [x - 3.4, h * 0.55, LINE_Z], -Math.PI / 2, 0, 36);
+      add('face', [x - 0.12, h - 0.1, LINE_Z + 0.75], -0.16, -0.04, 32);
+      add('feet', [x - 0.35, 0.55, LINE_Z + 0.75], -0.42, -0.58, 40);
+      add('torso', [x - 0.3, h * 0.74, LINE_Z + 1.0], -0.29, -0.05, 40);
+    }
+    views.push({ name: 'line', pos: [((ids.length - 1) * 1.1) / 2, 1.5, LINE_Z + 2.2 + ids.length * 0.9], yaw: 0, pitch: -0.12, fov: 50 });
+    lights();
     const first = views[0]!;
     app.camera.position.set(...first.pos);
     app.camera.rotation.set(first.pitch, first.yaw, 0, 'YXZ');
     app.camera.near = 0.02;
+  },
+  frame() {
+    // The shadow map covers 8 m around whatever is in front of the camera.
+    const c = app.viewOverride ? v(...app.viewOverride.pos) : app.camera.position;
+    const yaw = app.viewOverride?.yaw ?? app.camera.rotation.y;
+    sun.target.position.set(c.x - Math.sin(yaw) * 2, 1, c.z - Math.cos(yaw) * 2);
+    sun.position.copy(sun.target.position).addScaledVector(toSun, 30);
   },
   views: () => views,
 };

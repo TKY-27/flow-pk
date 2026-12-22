@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import transcoderScript from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
 import transcoderWasm from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
 import skeleton from './skeleton.json';
-import { characterMaterial, type TextureSource } from './materials';
+import { characterMaterial, type Look, type TextureSource } from './materials';
 
 const files = import.meta.glob<string>('./*.{glb,ktx2}', { query: '?url', import: 'default', eager: true });
 
@@ -135,14 +135,14 @@ export class CastLoader {
 
   async load(id: string): Promise<Character> {
     const file = await this.gltf.loadAsync(fileUrl(`${id}.glb`));
-    const extras = (file.parser.json as { extras: { height: number; textures: Record<string, string> } }).extras;
+    const extras = (file.parser.json as { extras: Look & { height: number } }).extras;
     const made = new Map<string, Promise<THREE.Material>>();
     const jobs: Promise<void>[] = [];
     file.scene.traverse((o) => {
       if (!(o instanceof THREE.SkinnedMesh)) return;
       const name = (o.material as THREE.Material).name;
       let material = made.get(name);
-      if (!material) made.set(name, (material = characterMaterial(name, extras.textures, this.texture)));
+      if (!material) made.set(name, (material = characterMaterial(name, extras, this.texture)));
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false; // the rest-pose bounds say nothing about a posed body
       jobs.push(material.then((m) => void (o.material = m)));

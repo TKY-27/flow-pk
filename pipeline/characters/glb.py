@@ -49,6 +49,18 @@ class Mesh:
                        c=pick(self.c), shapes={k: d[used] for k, d in self.shapes.items()})
 
 
+def merge(parts):
+    """Join meshes that share a material into one draw."""
+    if len(parts) == 1:
+        return parts[0]
+    off = np.cumsum([0] + [len(m.v) for m in parts])
+
+    def cat(k):
+        return None if getattr(parts[0], k) is None else np.concatenate([getattr(m, k) for m in parts])
+
+    return replace(parts[0], v=cat("v"), n=cat("n"), f=np.concatenate([m.f + o for m, o in zip(parts, off)]), uv=cat("uv"), w=cat("w"), t=cat("t"), c=cat("c"))
+
+
 def simplify(m: Mesh, triangles: int, uv_weight=0.6, lock_border=False) -> Mesh:
     if len(m.f) <= triangles:
         return m

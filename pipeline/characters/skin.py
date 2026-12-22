@@ -189,6 +189,12 @@ def palmar(tx):
     return out * smooth(0.3, 0.8, tx.reg["hand"])
 
 
+def finger_weight(tx):
+    m = tx.m
+    j = [i for i, n in enumerate(m.joints) if n[2:3] and any(g in n for g in ("thumb2", "thumb3", "index", "middle", "ring", "pinky1", "pinky2", "pinky3"))]
+    return tx.interp((np.isin(m.si.numpy(), j) * m.sw.numpy()).sum(1)[:, None])[:, 0]
+
+
 def detail(tx):
     slope, height = tx.hand_maps()
     nail, _ = tx.nails()
@@ -309,9 +315,10 @@ def tone(tx, spec):
     rgb = rgb * (1 + 0.035 * noise3(tx.P, 0.09, 23)[:, None] + 0.02 * noise3(tx.P, 0.04, 24)[:, None])
     # Veins on the back of the hand and the forearm: iso-lines of a slow noise.
     v = noise3(tx.P, 2.3, 31) + 0.35 * noise3(tx.P, 0.9, 32)
-    vein = smooth(0.09, 0.0, np.abs(v)) * (1 - palm) * (1 - face) * spec.get("veins", 0.6)
+    trunk = 1 - smooth(0.02, 0.3, finger_weight(tx))
+    vein = smooth(0.07, 0.0, np.abs(v)) * (1 - palm) * (1 - face) * trunk * spec.get("veins", 0.6)
     vein = tx.blur(vein, 5)[:, None]
-    rgb = rgb * (1 - vein * np.array([0.16, 0.05, 0.01]) * (1 - 0.5 * dark))
+    rgb = rgb * (1 - vein * np.array([0.12, 0.04, 0.01]) * (1 - 0.5 * dark))
     d1, d2 = cells(tx.P, 0.085, 3)
     furrow = (1 - smooth(0.0, 0.03, d2 - d1))[:, None]
     rgb = rgb * (1 - 0.05 * furrow)
@@ -333,9 +340,11 @@ def tone(tx, spec):
         along_arm = np.where(tx.P[:, :1] > 0, 1, -1) * np.array([[0.75, 0, 0]]) + np.array([[0, -0.6, 0.35]])
         mask = (1 - palm) * smooth(0.0, 0.5, tx.reg["forearm"] + 0.35 * hand * (nail < 0.01)) * (1 - face)
         mask = mask * np.clip(0.7 + 0.8 * noise3(tx.P, 2.0, 61), 0, 1)
-        hair = strokes(tx, mask, 34 * spec["arm_hair"], 7, 1, 62, along_arm.astype(float))
+        hair = strokes(tx, mask, 30 * spec["arm_hair"], 9, 1, 62, along_arm.astype(float), 0.22)
         c = np.array(spec["hair_colour"])
-        rgb = rgb * (1 - 0.42 * hair[:, None]) + c * 0.42 * hair[:, None]
+        # A hair is about 0.05 mm wide and a texel 0.15 to 0.25 mm, so a stroke only tints the texels it crosses.
+        hair = (hair * np.where(tx.kind == list(atlas.BLOCKS).index("arms"), 0.11, 0.2))[:, None]
+        rgb = rgb * (1 - hair) + c * hair
     if face.max() > 0.5:
         rgb = paint_face(tx, rgb, spec)
     out = atlas.fill((linear_to_srgb(tx.image(rgb)) * 255 + 0.5).astype(np.uint8), tx.ids)
