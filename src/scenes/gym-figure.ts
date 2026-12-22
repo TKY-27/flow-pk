@@ -99,6 +99,7 @@ export class DebugFigure {
       const shoulder = neck.clone().addScaledVector(right, side * 0.19).addScaledVector(up, -0.04);
       const armRest = shoulder.clone().addScaledVector(up, -0.32).addScaledVector(front, 0.2 + 0.22 * running * swing * side * -1 * -side).addScaledVector(right, side * 0.06).addScaledVector(up, 0.12 * running);
       if (s.mode === 'air' || s.mode === 'path') armRest.addScaledVector(up, 0.28).addScaledVector(right, side * 0.16).addScaledVector(front, 0.1);
+      armRest.addScaledVector(right, side * 0.42 * s.armSpread).addScaledVector(up, 0.26 * s.armSpread);
       const hand = this.follow(`${name}Hand`, s.contacts[`${name}Hand`], armRest, 0.28);
       const palm = hand.clone();
       const elbow = this.joint(shoulder, palm, UPPER_ARM, FOREARM + HAND * 0.5, right.clone().multiplyScalar(side * 0.7).addScaledVector(up, -1).addScaledVector(front, -0.5));

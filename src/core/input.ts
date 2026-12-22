@@ -5,7 +5,7 @@
 export type Action =
   | 'forward' | 'back' | 'left' | 'right'
   | 'jump' | 'crouch' | 'sprint' | 'walk'
-  | 'attack' | 'interact' | 'focus' | 'restart' | 'pause';
+  | 'attack' | 'interact' | 'focus' | 'lookBack' | 'restart' | 'pause';
 
 export interface ControlFrame {
   moveX: number;
@@ -15,6 +15,8 @@ export interface ControlFrame {
   jump: boolean;
   crouch: boolean;
   sprint: boolean;
+  /** Look over the shoulder, radians to the left of `yaw`. */
+  glance: number;
 }
 
 /** Inputs are `KeyboardEvent.code`, `Mouse0`..`Mouse4`, or `Pad0`..`Pad16` in the standard gamepad layout. */
@@ -32,6 +34,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   attack: ['Mouse0', 'Pad2'],
   interact: ['KeyE', 'Pad3'],
   focus: ['KeyQ', 'Mouse2', 'Pad4'],
+  lookBack: ['KeyV', 'Mouse1', 'Pad11'],
   restart: ['KeyR', 'Pad8'],
   pause: ['Escape', 'Pad9'],
 };
@@ -83,11 +86,17 @@ export function shapeStick(x: number, y: number, curve: StickCurve): { x: number
 
 const MAX_PITCH = 1.53;
 
+/** How far round a look back goes before the mouse adjusts it. */
+const BACK = 2.45;
+
 /** Combines the state of all devices. Pure, so bindings and curves can be tested without a browser. */
 export class ControlState {
   bindings: Bindings = structuredClone(DEFAULT_BINDINGS);
   settings: InputSettings = structuredClone(DEFAULT_SETTINGS);
   yaw = 0;
+  /** The look back while it is held, and the shoulder it goes over: the side of the last turn. */
+  private glance = BACK;
+  private side: -1 | 1 = 1;
   pitch = 0;
   private readonly down = new Set<string>();
   /** Pressed since the last frame was taken, so a tap shorter than a tick still counts. */
@@ -120,7 +129,12 @@ export class ControlState {
   }
 
   turn(dx: number, dy: number): void {
-    this.yaw -= dx;
+    if (this.held('lookBack')) this.glance = Math.max(-2.7, Math.min(2.7, this.glance - dx));
+    else {
+      this.yaw -= dx;
+      if (Math.abs(dx) > 0.002) this.side = dx > 0 ? -1 : 1;
+      this.glance = this.side * BACK;
+    }
     this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch - (this.settings.invertY ? -dy : dy)));
   }
   mouse(dx: number, dy: number): void {
@@ -160,6 +174,7 @@ export class ControlState {
       jump: this.held('jump'),
       crouch: button('crouch', settings.toggleCrouch),
       sprint: button('sprint', settings.toggleSprint),
+      glance: this.held('lookBack') ? this.glance : 0,
     };
     this.tapped.clear();
     return out;

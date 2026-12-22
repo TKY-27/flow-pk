@@ -56,6 +56,9 @@ export class Body {
   readonly roll = new Spring(0, 11);
   readonly stature = new Spring(1, 16);
   readonly sideways = new Spring(0, 14);
+  /** Turn of the head against the direction of movement, for a look back. */
+  readonly neck = new Spring(0, 11);
+  readonly arms = new Spring(0, 9);
   cadence = 0;
   /** The last landing worth feeling. */
   landed = { tick: -1e9, impact: 0 };
@@ -165,7 +168,9 @@ export class Body {
     const cap = fwd >= 0.45 ? top : fwd >= 0 ? lerp(RUN.strafe, RUN.run, fwd / 0.45) : lerp(RUN.strafe, RUN.back, -fwd);
     // Half stick is a walk; the outer half goes up to the chosen gait.
     const analog = size < 0.5 ? (size / 0.5) * RUN.walk : lerp(RUN.walk, cap, (size - 0.5) / 0.5);
-    this.wishSpeed = size > 0.05 ? Math.min(analog, cap) * this.can.speed : 0;
+    // Running with the head turned right round costs a little.
+    const back = Math.abs(this.neck.to(clamp(this.input.glance ?? 0, -2.7, 2.7))) > 1.2 ? 0.94 : 1;
+    this.wishSpeed = size > 0.05 ? Math.min(analog, cap) * this.can.speed * back : 0;
     const h = this.heeding;
     if (h && (this.wishSpeed === 0 || dot(this.wish, h.way) < 0.5 || (this.input.sprint && !this.before.sprint) || this.jumpAge === 0 || distH(this.p, h.at) > 3)) this.heeding = null;
   }
@@ -348,7 +353,8 @@ export class Body {
 
   /** Turns the chest towards `yaw` like something with inertia. */
   face(yaw: number, rate = 9): void {
-    const diff = wrapAngle(yaw - this.yaw);
+    // The shoulders follow the head some of the way.
+    const diff = wrapAngle(yaw + clamp(this.neck.value * 0.22, -0.55, 0.55) - this.yaw);
     this.yaw = wrapAngle(this.yaw + clamp(diff * rate, -7, 7) * DT);
   }
 

@@ -8,7 +8,7 @@ import { edgeAhead, edgeAt, footAt, type Foothold, type Ledge, type Obstacle, ty
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { BODY, G, JUMP } from './tuning';
-import { clamp, clamp01, dot, len, lenH, mad, mul, sub, v3, yawOf, yawRight, type V3 } from './vec';
+import { clamp, clamp01, dist, dot, len, lenH, mad, mul, sub, v3, yawOf, yawRight, type V3 } from './vec';
 import { palms, passable } from './vault';
 
 /** Centre of mass to wall face while hanging with the feet against it, and while climbing. */
@@ -301,7 +301,9 @@ export function lower(b: Body, from: Launch): ModeRun | null {
     const below = b.world.raycast({ ...mad(l.point, l.out, HANG_OUT), y: l.point.y - 0.05 }, v3(0, -1, 0), 2.1);
     if (below) continue;
     const grip = hands(b, l, 0.4, 9);
-    if (!grip) continue;
+    // A real edge for both hands with a wall under it, not the tip of a corner.
+    const face = b.world.raycast({ ...mad(l.point, l.out, 0.4), y: l.point.y - 0.12 }, mul(l.out, -1), 0.6);
+    if (!grip || !face || dot(face.face, l.out) < 0.9 || dist(grip[0]!.point, grip[1]!.point) < 0.15) continue;
     const at = (out: number, up: number, vOut: number, vUp: number): State => ({ p: { ...mad(l.point, l.out, out), y: l.point.y + up }, v: { ...mul(l.out, vOut), y: vUp } });
     const now = v3(b.force.x, b.force.y - G, b.force.z);
     const squat = at(-0.2, 0.52, 0.2, -0.25);

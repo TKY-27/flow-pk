@@ -1,0 +1,103 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ControlState } from '../../src/core/input';
+import type { PlayerSnapshot } from '../../src/sim/contract';
+import { MAT } from '../../src/sim/gym';
+import * as env from './envelope';
+
+vi.setConfig({ testTimeout: 60000 });
+const pace = (s: PlayerSnapshot): number => Math.hypot(s.velocity.x, s.velocity.z);
+
+describe('details a viewer would miss', () => {
+  it('a palm stays on the wall for about 1.2 m of a speed vault', () => {
+    for (let k = 0; k < 6; k++) {
+      const at = 6 + k * 0.3;
+      const w = env.worldOf((g) => {
+        g.block(-6, 6, -1, 0, 6, -60, MAT.asphalt);
+        g.block(-3, 3, 0, 0.95, -at, -at - 0.25, MAT.brick);
+      });
+      const { snapshots } = env.run(w, 3.6, (s) => ({ ...env.GO, jump: -s.com.z > at - 2.4 && -s.com.z < at }));
+      const down = snapshots.filter((s) => s.verb === 'speed-vault' && (s.contacts.leftHand.active || s.contacts.rightHand.active));
+      expect(down.length, `wall at ${at}`).toBeGreaterThan(0);
+      const metres = (down[0] as PlayerSnapshot).com.z - (down.at(-1) as PlayerSnapshot).com.z;
+      expect(metres).toBeGreaterThan(1.05);
+      expect(metres).toBeLessThan(1.35);
+    }
+  });
+
+  it('after a drop of two metres both palms are down 150 to 215 ms after the feet, and the runner goes on', () => {
+    const w = env.worldOf((g) => {
+      g.block(-3, 3, 0, 2.1, 4, -4, MAT.concrete);
+      g.block(-6, 6, -1, 0, 4, -60, MAT.asphalt);
+    });
+    const { snapshots, events } = env.run(w, 5, () => env.GO, { at: { x: 0, y: 2.1, z: 0 } });
+    const land = events.find((e) => e.type === 'landing' && e.point.y < 0.1);
+    const slaps = events.filter((e) => e.type === 'hand' && e.kind === 'slap').map((e) => ((e.tick - (land?.tick ?? 0)) / 120) * 1000);
+    expect(slaps).toHaveLength(2);
+    for (const ms of slaps) expect(ms).toSatisfy((x: number) => x >= 150 && x <= 215);
+    expect(pace(snapshots.at(-1) as PlayerSnapshot)).toBeGreaterThan(6);
+  });
+
+  it('ducks under a scaffold deck at a run without a press, and climbs stairs at a sprint without a trip', () => {
+    const deck = env.worldOf((g) => {
+      g.block(-6, 6, -1, 0, 6, -60, MAT.asphalt);
+      g.block(-3, 3, 1.32, 1.4, -10, -14, MAT.wood);
+    });
+    const under = env.run(deck, 6, () => env.GO);
+    expect(under.events.filter((e) => e.type === 'bump')).toEqual([]);
+    expect(Math.min(...under.snapshots.filter((s) => -s.com.z > 10 && -s.com.z < 14).map(pace))).toBeGreaterThan(3);
+    const flight = env.worldOf((g) => {
+      g.block(-6, 6, -1, 0, 6, -9, MAT.asphalt);
+      g.stairs(-2, 2, -9, 0, 16, 0.175, 0.29);
+      g.block(-2, 2, 0, 2.8, -9 - 16 * 0.29, -30, MAT.concrete);
+    });
+    const up = env.run(flight, 6, () => env.GO);
+    expect(up.events.filter((e) => e.type === 'stumble')).toEqual([]);
+    expect((up.snapshots.at(-1) as PlayerSnapshot).com.y).toBeGreaterThan(3.5);
+  });
+
+  it('a jump pressed in the dip of a landing is kept, not lost', () => {
+    for (const after of [0, 0.04, 0.08, 0.14]) {
+      let landed = -1;
+      const { events } = env.run(env.flat, 6, (s, t) => {
+        if (landed < 0 && t > 2.6 && s.mode === 'ground' && s.verb === 'land') landed = t;
+        return { ...env.GO, jump: (t > 2 && t < 2.1) || (landed > 0 && t > landed + after && t < landed + after + 0.1) };
+      });
+      expect(events.filter((e) => e.type === 'takeoff').length, `${after} s after touchdown`).toBe(2);
+    }
+  });
+
+  it('looking over the shoulder turns the view by more than 120 degrees and the way not at all', () => {
+    const { snapshots } = env.run(env.flat, 5, (_, t) => ({ ...env.GO, glance: t > 3 && t < 4 ? 2.45 : 0 }));
+    const back = snapshots.slice(3.6 * 120, 4 * 120);
+    expect(Math.min(...back.map((s) => s.viewYaw))).toBeGreaterThan(2.1);
+    expect(Math.max(...snapshots.map((s) => Math.abs(s.com.x)))).toBeLessThan(0.1);
+    expect(Math.min(...back.map(pace))).toBeGreaterThan(6);
+    expect(Math.abs((snapshots.at(-1) as PlayerSnapshot).viewYaw)).toBeLessThan(0.05);
+  });
+
+  it('the look back is a held button: the mouse then moves the glance, and letting go returns to the way', () => {
+    const c = new ControlState();
+    c.mouse(-50, 0);
+    const before = c.frame(1 / 120);
+    c.press('KeyV');
+    c.mouse(-40, 0);
+    const held = c.frame(1 / 120);
+    expect(held.yaw).toBe(before.yaw);
+    expect(Math.abs(held.glance)).toBeGreaterThan(2);
+    c.release('KeyV');
+    expect(c.frame(1 / 120)).toMatchObject({ yaw: before.yaw, glance: 0 });
+  });
+
+  it('knocked over without way on, the runner sits down and gets up sideways; at a run they go down forwards', () => {
+    const drop = (speed: number): string[] => {
+      const w = env.worldOf((g) => {
+        g.block(-3, 3, 0, 3.7, 3, -1, MAT.concrete);
+        g.block(-6, 6, -1, 0, 4, -60, MAT.asphalt);
+      });
+      const { events } = env.run(w, 6, (s) => (s.com.y > 4.5 ? { moveY: speed, sprint: true } : {}), { at: { x: 0, y: 3.7, z: 2 } });
+      return events.flatMap((e) => (e.type === 'verb' ? [e.verb] : []));
+    };
+    expect(drop(0.42)).toContain('back-fall');
+    expect(drop(1)).toContain('hard-landing');
+  });
+});

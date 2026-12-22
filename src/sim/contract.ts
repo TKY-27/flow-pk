@@ -21,6 +21,8 @@ export interface InputFrame {
   /** Down intent: slide, crouch, roll, drop off a ledge. */
   crouch: boolean;
   sprint: boolean;
+  /** Head turned away from `yaw`, radians, left positive: a look over the shoulder. Movement keeps following `yaw`. */
+  glance?: number;
 }
 
 export const NO_INPUT: Readonly<InputFrame> = Object.freeze({
@@ -122,6 +124,7 @@ export interface PlayerSnapshot {
 
   /** Direction the chest faces, radians. Follows the view with the inertia of a body. */
   yaw: number;
+  /** Where the eyes point: the view asked for plus the present turn of the neck in a glance. */
   viewYaw: number;
   viewPitch: number;
   /** Torso attitude relative to upright, radians: pitch forward (a roll passes through 2π) and roll to the right. */
@@ -147,6 +150,11 @@ export interface PlayerSnapshot {
   altitude: number;
   /** Width of the support across the direction of travel, capped at 1.2 m. Under 0.35 is a balance situation. */
   supportWidth: number;
+  /**
+   * How far the arms are held out for balance, 0 relaxed .. 1 wide open at both edges of the view: on narrow things,
+   * in flight, and over the steps that catch a landing gone slightly wrong. A hand with a contact ignores it.
+   */
+  armSpread: number;
   /** Sideways lean while balancing, −1 falls left, +1 falls right. */
   sway: number;
 

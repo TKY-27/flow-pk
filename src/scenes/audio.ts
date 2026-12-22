@@ -213,7 +213,7 @@ class Stage {
       force: { x: 0, y: 9.81, z: 0 }, yaw: -Math.PI / 2, viewYaw: this.yaw, viewPitch: 0, torsoPitch: 0, torsoRoll: 0, stature: 1,
       contacts: { leftHand: contact(false), rightHand: contact(false), leftFoot: contact(planted && left), rightFoot: contact(planted && !left) },
       eye: this.ear, head: { position: this.ear, yaw: 0, pitch: 0, roll: 0 }, surface: this.surface, normal: { x: 0, y: 1, z: 0 }, altitude: zone === 'ledge' ? 34 : height,
-      supportWidth: zone === 'ledge' ? 0.3 : 1.2, sway: 0, condition: 1, exertion: this.exertion, technique: null, offer: null, dead: false,
+      supportWidth: zone === 'ledge' ? 0.3 : 1.2, armSpread: 0, sway: 0, condition: 1, exertion: this.exertion, technique: null, offer: null, dead: false,
     };
   }
 }

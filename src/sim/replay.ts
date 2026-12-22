@@ -12,7 +12,7 @@ export interface Recording {
 }
 
 const same = (a: InputFrame, b: InputFrame): boolean =>
-  a.moveX === b.moveX && a.moveY === b.moveY && a.yaw === b.yaw && a.pitch === b.pitch && a.jump === b.jump && a.crouch === b.crouch && a.sprint === b.sprint;
+  a.moveX === b.moveX && a.moveY === b.moveY && a.yaw === b.yaw && a.pitch === b.pitch && a.jump === b.jump && a.crouch === b.crouch && a.sprint === b.sprint && a.glance === b.glance;
 
 export class Recorder {
   readonly recording: Recording;
