@@ -148,9 +148,9 @@ class PursuitScene implements AppScene {
     return ['hospital', 'pilot_tower'].map((id, i) => {
       const { time, order } = map.flood(from, 0, Infinity);
       const want = planned?.[i]?.at;
-      const roofs = order.filter((k) => map.size[k]! > 60 && map.centre[k]!.y > map.grid.bounds.min.y + 6);
+      const roofs = order.filter((k) => map.size[k]! > 60 && map.centre[k]!.y > map.grid.bounds.min.y + 7);
       const cost = (k: number): number => (want ? Math.hypot(map.centre[k]!.x - want.x, map.centre[k]!.z - want.z) : -time[k]!);
-      const best = roofs.sort((a, b) => cost(a) - cost(b)).find((k) => map.flood(map.rep[k]!, 0, 40).order.length > (want ? 60 : 8)) ?? order[order.length - 1]!;
+      const best = roofs.sort((a, b) => cost(a) - cost(b)).find((k) => map.flood(map.rep[k]!, 0, 40).order.length > 60) ?? roofs[0] ?? order[order.length - 1]!;
       from = map.rep[best]!;
       return { id, at: map.grid.at(from) };
     });

@@ -62,6 +62,8 @@ export interface Report {
   collisions: number;
   winded: number;
   speech: Record<string, number>;
+  strikes: Record<string, number>;
+  moments: Record<string, number>;
   events: Record<string, number>;
   msPerTick: number;
   worstMs: number;
@@ -79,7 +81,7 @@ export function runHunt(place: Place, seed: number, difficulty: Difficulty, skil
   const r: Report = {
     seed, difficulty, skill, outcome: 'time', seconds: 0, act: 1, pressure: 0, seen: 0, quiet: 0, health: 1, minHealth: 1, shots: 0, hits: 0, unwarned: 0, snap: 0,
     falls: 0, fatalFalls: 0, takedowns: 0, escapes: 0, grabs: 0, arrivals: 0, seenArrivals: 0, nearestArrival: Infinity, stuck: 0, unitSeconds: 0, noWay: 0, refusals: 0,
-    collisions: 0, winded: 0, speech: {}, events: {}, msPerTick: 0, worstMs: 0, peakUnits: 0, score: 0, kinds: {}, hash: 2166136261,
+    collisions: 0, winded: 0, speech: {}, strikes: {}, moments: {}, events: {}, msPerTick: 0, worstMs: 0, peakUnits: 0, score: 0, kinds: {}, hash: 2166136261,
   };
   const marks = new Map<number, { at: V3; tick: number }>();
   const warned = new Map<number, number>();
@@ -157,7 +159,9 @@ function count(r: Report, h: Hunt, e: HuntEvent, warned: Map<number, number>): v
       if (e.tick - (warned.get(e.by) ?? -1e9) > 5 * 120) r.unwarned++;
       warned.set(e.by, e.tick);
     }
-  } else if (e.type === 'hurt' && e.cause === 'round') {
+  } else if (e.type === 'strike') r.strikes[e.kind] = (r.strikes[e.kind] ?? 0) + 1;
+  else if (e.type === 'moment') r.moments[e.kind] = (r.moments[e.kind] ?? 0) + 1;
+  else if (e.type === 'hurt' && e.cause === 'round') {
     r.hits++;
   } else if (e.type === 'hold' && e.phase === 'start') r.grabs++;
   else if (e.type === 'reaction') {

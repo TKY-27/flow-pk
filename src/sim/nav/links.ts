@@ -89,8 +89,8 @@ function runUp(g: NavGrid, c: number, d: number, max = 14): number {
   return n * g.size * (d & 1 ? Math.SQRT2 : 1);
 }
 
-/** Wall tops as stepping stones. Off until a body can stop on one (docs/DEFECTS.md, MV-1). */
-const PERCHES: boolean = false;
+/** Wall tops as stepping stones. A trial on one must succeed every time. */
+const PERCHES: boolean = true;
 
 export interface Candidate {
   kind: LinkKind;
@@ -124,6 +124,18 @@ export function candidates(world: CollisionWorld, g: NavGrid, of: Int32Array): C
   return thin(g, of, found);
 }
 
+/** Highest thing between two places, by dropping rays every 12 cm. */
+function summit(world: CollisionWorld, a: V3, b: V3): number {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.12);
+  const from = Math.max(a.y, b.y) + 3;
+  let top = -Infinity;
+  for (let i = 1; i < n; i++) {
+    const hit = world.raycast({ x: a.x + ((b.x - a.x) * i) / n, y: from, z: a.z + ((b.z - a.z) * i) / n }, { x: 0, y: -1, z: 0 }, 8);
+    if (hit) top = Math.max(top, hit.point.y);
+  }
+  return top;
+}
+
 /** Up to three places straight ahead of a rim cell. */
 function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a: V3, d: number, found: Candidate[]): void {
   const [dx, dz] = DIRS[d] as readonly [number, number];
@@ -148,7 +160,12 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
       continue;
     }
     const over = Math.max(peak, b.y) + 0.45;
-    if (!world.clear({ x: a.x, y: over, z: a.z }, { x: b.x, y: over, z: b.z })) return;
+    if (!world.clear({ x: a.x, y: over, z: a.z }, { x: b.x, y: over, z: b.z })) {
+      // A railing or a coping thinner than the grid. Low enough, it is part of the crossing.
+      const top = summit(world, a, b);
+      if (top - a.y > 1.5 || !world.clear({ x: a.x, y: top + 0.3, z: a.z }, { x: b.x, y: top + 0.3, z: b.z })) return;
+      peak = Math.max(peak, top);
+    }
     // Walking gets there as well: not a link.
     if (Math.abs(rise) < STEP_UP && g.straight(c, best)) return;
     const knee = Math.max(a.y, b.y) + 0.4;

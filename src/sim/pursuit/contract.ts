@@ -121,7 +121,7 @@ export interface KestrelSnapshot {
 /** Where the runner is held by hands or by cable, for arms and camera. */
 export interface HoldSnapshot {
   by: number;
-  kind: 'grab' | 'tackle' | 'tether';
+  kind: 'grab' | 'tether';
   /** Point on the runner's body, world space. */
   at: V3;
   /** 1 firm .. 0 torn loose. */

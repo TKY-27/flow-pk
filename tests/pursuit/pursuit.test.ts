@@ -146,6 +146,59 @@ describe('fire', () => {
   });
 });
 
+describe('the gun in the runner\'s hand', () => {
+  const still = { ...NO_INPUT, yaw: WEST };
+  const none = { fire: false, aim: true, strike: false, use: false, reload: false };
+
+  it('kicks, runs dry, wounds, and makes people take cover', () => {
+    const h = smallHunt(v3(20, 9, 9), WEST, 6);
+    const near = join(h, 'warden', v3(13, 9, 9), EAST);
+    const far = join(h, 'warden', v3(5, 9, 6), EAST);
+    h.takeGun(3);
+    const events: GameEvent[] = [];
+    let highest = 0;
+    for (let i = 0; i < 360; i++) {
+      const to = near.com;
+      const from = h.player.eye;
+      const yaw = Math.atan2(-(to.x - from.x), -(to.z - from.z));
+      const pitch = Math.atan2(to.y + 0.2 - from.y, Math.hypot(to.x - from.x, to.z - from.z));
+      const off = h.gun.aimOffset;
+      highest = Math.max(highest, off.pitch);
+      // Somebody who aims takes the sway out as well as a hand can.
+      h.step({ ...still, yaw: yaw - off.yaw, pitch: pitch - off.pitch }, { ...none, fire: i > 60 && i % 40 < 4 });
+      events.push(...h.drain());
+    }
+    const mine = of(events, 'shot').filter((e) => e.by === 'runner');
+    expect(mine).toHaveLength(3);
+    expect(of(events, 'dry-fire').length).toBeGreaterThan(0);
+    expect(highest).toBeGreaterThan(0.015);
+    expect(of(events, 'wounded').some((e) => e.unit === near.id)).toBe(true);
+    expect(near.state === 'limp' || near.out || near.weapon === 'none').toBe(true);
+    expect(of(events, 'notice').some((e) => e.unit === far.id) || far.sees || far.own !== null).toBe(true);
+  });
+
+  it('can come out of the hand that points it, and the last instant is slow', () => {
+    const h = smallHunt(v3(14.9, 9, 5), WEST, 8);
+    const u = join(h, 'warden', v3(14, 9, 5), EAST);
+    u.act('aim', 3);
+    u.fireAt = 30;
+    u.busy = 5;
+    h.step(still, { ...none, strike: true });
+    const events = h.drain();
+    expect(of(events, 'strike').map((e) => e.kind)).toEqual(['disarm']);
+    expect(u.weapon).toBe('none');
+    expect(h.gun.held && h.gun.rounds > 0).toBe(true);
+    expect(of(events, 'moment')).toHaveLength(1);
+    let slowest = 1;
+    for (let i = 0; i < 120; i++) {
+      h.step(still);
+      slowest = Math.min(slowest, h.timeScale);
+    }
+    expect(slowest).toBeLessThan(0.45);
+    expect(h.timeScale).toBe(1);
+  });
+});
+
 describe('bodies', () => {
   it('a slide takes the legs away, and the fall is physical', () => {
     const h = smallHunt(v3(4, 9, 6), EAST, 2);

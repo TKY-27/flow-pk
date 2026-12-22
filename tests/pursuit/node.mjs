@@ -44,7 +44,7 @@ export async function place(load) {
   if (has('city')) {
     const { world, index, map } = await city(load);
     const at = ([x, y, z]) => ({ x, y, z });
-    const spawn = at((has('slice') ? index.sliceSpawn : index.spawn).pos);
+    const spawn = has('slice') ? widest(map) : at(index.spawn.pos);
     // Inside the slice there is no hospital: run to the far ends of what a runner can reach instead.
     const sites = has('slice') ? reachable(map, { spawn, sites: [{ id: 'hospital' }, { id: 'pilot_tower' }] }) : index.landingSites.map((s) => ({ id: s.id, at: at(s.pos) }));
     return { world, map, spawn, sites, lines: [], panes: [] };
@@ -61,6 +61,21 @@ export async function place(load) {
   return { ...quarter, world, map, sites: reachable(map, quarter) };
 }
 
+/** The roof from which a runner gets furthest. */
+function widest(map) {
+  const { grid } = map;
+  let best = null;
+  let most = 0;
+  for (let k = 0; k < map.count; k += 3) {
+    if (map.size[k] < 120 || map.centre[k].y < grid.bounds.min.y + 9 || !grid.sky[map.rep[k]]) continue;
+    const roofs = map.flood(map.rep[k], 0, 70).order.filter((q) => map.centre[q].y > grid.bounds.min.y + 9 && map.size[q] > 40).length;
+    if (roofs <= most) continue;
+    most = roofs;
+    best = map.centre[k];
+  }
+  return best;
+}
+
 /** The roof nearest to each planned landing site that a runner can get to from the place before. */
 function reachable(map, quarter) {
   const { grid } = map;
@@ -68,8 +83,9 @@ function reachable(map, quarter) {
   return quarter.sites.map(({ id, at }) => {
     const { time, order } = map.flood(from, 0, Infinity);
     const cost = (k) => (at ? Math.hypot(map.centre[k].x - at.x, map.centre[k].z - at.z) : -time[k]);
-    const back = (k) => map.flood(map.rep[k], 0, 40).order.length > 60;
-    const [k] = order.filter((k) => map.size[k] > 60 && map.centre[k].y > map.grid.bounds.min.y + 7 && time[k] < Infinity).sort((a, b) => cost(a) - cost(b)).slice(0, 12).filter(back);
+    // A landing roof that is a dead end would strand the second leg.
+    const roofs = order.filter((k) => map.size[k] > 60 && map.centre[k].y > map.grid.bounds.min.y + 7).sort((a, b) => cost(a) - cost(b));
+    const k = roofs.slice(0, 150).find((r) => map.flood(map.rep[r], 0, 40).order.length > 60) ?? roofs[0] ?? order.at(-1);
     from = map.rep[k];
     return { id, at: grid.at(from), seconds: time[k] };
   });
