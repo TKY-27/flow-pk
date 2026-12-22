@@ -14,7 +14,7 @@ First-person parkour thriller in the browser. The bar is a commercial release th
 
 ## Machine
 
-- Apple M5, 24 GB, shared by up to six agents. Wrap Cycles renders, bakes, local model inference and performance measurements in `tools/gpu-lock.sh <command>`. Never hold it while thinking or for longer than 20 minutes at a time.
+- Apple M5, 24 GB, shared by up to nine agents. Wrap Cycles renders, bakes, local model inference and performance measurements in `tools/gpu-lock.sh <command>`. Never hold it while thinking or for longer than 20 minutes at a time.
 - Use your assigned dev-server port. Stop every process you start, by pid. Never use `killall` or `pkill` on Chrome, node or Blender: other agents and the user are running them.
 - Close browsers after each script. Keep Blender headless: `/Applications/Blender.app/Contents/MacOS/blender -b --factory-startup -P script.py -- args`.
 - The shell hook rejects long heredocs. Create files with the Write tool.

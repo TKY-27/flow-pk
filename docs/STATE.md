@@ -28,6 +28,7 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | pursuit and combat | 5177 |
 | interface | 5178 |
 | cinema | 5179 |
+| narrative and voice | 5186 |
 | critics | 5180-5185 |
 
 ## Status
