@@ -23,7 +23,7 @@ Owner: cinema lead. Code: `src/cinema/`, `src/scenes/cinema.ts`, `tests/cinema/`
 
 **Skip** lands on shot 9 with lines 11 and 12. A second skip ends the film.
 
-**The last cut** follows the clock of the sound card: black when the second click leaves the loudspeaker. Without sound it follows the film clock.
+**The last cut** follows the clock of the sound card: black when the second click leaves the loudspeaker. Without sound it follows the film clock. Measured in the game three times: black is set between 17 ms before and 10 ms after the click; a frame then needs about 17 ms to reach the screen.
 
 **No third person in the helicopter.** 4,112 names, the pilot and the runner make 4,114.
 
@@ -33,27 +33,30 @@ Owner: cinema lead. Code: `src/cinema/`, `src/scenes/cinema.ts`, `tests/cinema/`
 npx vitest run tests/cinema
 node tools/cinema.mjs --seq intro --shot 5,8 --n 6 --out build/cinema/frames     # frames at exact times; --help
 node tools/cinema-play.mjs [--skip 20]                                         # the intro in the real game, hand-over measured
+node tools/cinema-check.mjs [--calm]                                           # every film in the real game: skips, restart, last cut, failure once
 node tools/shot.mjs --scene cinema --param seq=extraction --video 41 --sheet 16
 ```
 
-## Verdict, from stills only
+## Verdict
+
+From videos looked at as frame sheets, 2026-12-23, on the exported city. One sheet per film: `docs/evidence/cinema/`.
 
 | Shot | State |
 |------|-------|
-| 1 wall and shirt | Good. The shirt is a plain T-shape without collar or buttons. |
+| 1 wall and shirt | Good. The shirt is a plain shape without collar or buttons. |
 | 2 cafe | Good from above. The phone is readable as lit, not as text. |
 | 3 house door | Ringing reads. The door on its chain opens only 17 cm and is easy to miss. |
-| 4 coaches | Strong. The orange is small in the picture. |
-| 5 film can | Strong: label, wired glass, flue. Smoke was never seen in a still, because stills do not advance particles. |
-| 6 to 8 stair and door | Lift card, radio and speaker read. Much bare wall on the stair. |
-| 9 and 10 roof | Good. |
-| Extraction | The strongest. The pilot's face is mostly turned away. No glove, as his model has none. |
-| Turn | Flight checked in numbers, the dot never seen in a render. |
-| Failure | Reads. The officer's clothes were being rebuilt when it was shot. |
+| 4 coaches | Strong. The orange is a few pixels, seen when he bites. |
+| 5 film can | Strong: label, wired glass, smoke on "boiler". Half a second without hands before the cut, under the zip. |
+| 6 to 8 stair and door | Lift card, radio and speaker read. The first flights are mostly bare wall. |
+| 9 and 10 roof | Good, but the picture rests for eight seconds under the handler's words. |
+| Extraction | The strongest. The pilot reads the can in one picture with it. No glove, as his model has none. Hands look a little lilac in the cabin. |
+| Turn | The belly shows over the hospital. The machine is small at the play angle, and the dot is a spark. |
+| Failure | Reads. |
 
 ## Not done
 
-- No film has been watched as a moving picture, and nobody has heard it. Judged from frames, tests and logs.
-- The last cut has not been measured against real sound output. The extraction and the failure ending have not been played inside the game, only in the cutting room.
-- Lighting of the Annex and the streets was flat or stale; exposure needs another look after the bake.
-- Portrait and ultrawide windows, and all runners but Inês, were not checked.
+- Nobody has heard any of it, or watched it on a screen in real time.
+- Light: the bake was still running. Look again at the Annex stair, the house door and the cabin afterwards.
+- `course.json` still names a stand-in start and landing site, and a restart drops the runner there without a roof. The turn was staged by hand at the real hospital, and the extraction at the real tower only in the cutting room.
+- Portrait and ultrawide windows, and runners other than Inês, were not checked.

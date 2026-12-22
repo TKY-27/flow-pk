@@ -39,7 +39,7 @@ try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
   }
   const ends = [];
-  for (const skip of args.calm ? [30] : [3, 30, 63]) {
+  for (const skip of args.calm ? [30] : (args.skips ? args.skips.split(',').map(Number) : [3, 30, 63])) {
     await begin();
     const there = await until((s) => s.t === null || s.t >= Math.min(skip, 59), 70);
     if (skip > 60) await until((s) => s.t === null || s.t >= skip, 10);
@@ -96,7 +96,7 @@ try {
   await page.waitForFunction(() => window.__game.stage.playing === null, null, { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(600);
   s = await look();
-  check('  then the score', s.film === null && s.state === 'over' && s.fade === 0, `screen ${s.screen}`);
+  check('  then the score', s.film === null && s.screen === 'score' && s.fade === 0, `state ${s.state}, fade ${s.fade}, film ${s.film}`);
 
   for (const time of [1, 2]) {
     await send({ type: 'restart' });

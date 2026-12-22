@@ -174,6 +174,8 @@ export class Film implements Sequence {
     while (index + 1 < script.shots.length && script.shots[index + 1]!.at <= t) index++;
     if (index !== this.current) this.cut(index);
     for (const m of script.moments ?? []) if (m.at > this.done && m.at <= t) m.run();
+    // A moment may have ended the film. What play has back by then is no longer ours to change.
+    if (!this.script) return false;
     this.done = Math.max(this.done, t);
     return this.show(t, dt);
   }
@@ -184,7 +186,9 @@ export class Film implements Sequence {
 
   finish(_set: Set, skipped: boolean): void {
     if (this.set && this.optics) this.set.flow.optics = this.optics;
-    this.script?.finish?.(skipped);
+    const { script } = this;
+    this.script = null;
+    script?.finish?.(skipped);
     this.set?.flow.resetHistory();
   }
 

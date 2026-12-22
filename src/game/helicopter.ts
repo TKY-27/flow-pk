@@ -72,8 +72,9 @@ export class Helicopter {
         this.approach(first, runner);
         break;
       case 'waved-off':
-        // He holds his approach until the laser is on him. Then hard left, away from the rifle, belly to the roof he wanted.
-        if (this.clock < BREAK_OFF) this.approach(first, runner);
+        // He comes in over his roof until the laser is on him, where the runner cannot miss him. Then hard left, away from
+        // the rifle, belly to the roof he wanted.
+        if (this.clock < BREAK_OFF) this.seek(v3(first.x + 5, first.y + 13, first.z + 3), 16, 4.5, first);
         else if (this.clock < BREAK_OFF + 5) this.seek(v3(first.x + 220, first.y + 55, first.z + 290), 58, 9, null);
         else this.seek(v3(last.x + 220, last.y + 90, last.z - 60), 58, 9, null);
         break;

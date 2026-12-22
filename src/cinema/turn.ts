@@ -37,9 +37,9 @@ export function turn(): Overlay {
       // A rifle on a rest three hundred metres away: the dot is never still on the glass.
       const shake = 0.05 + 0.1 * along([[0, 1], [1.5, 0]], t - lit);
       dot.position.set(p.x + shake * Math.sin(t * 5.1) * Math.cos(t * 1.7), p.y + shake * Math.sin(t * 4.3 + 1), p.z);
-      // Glass scatters it. Far away it is a spark of about three pixels, whatever its size.
+      // Glass scatters it. Far away it is a spark of about five pixels, whatever its size.
       const far = camera.position.distanceTo(heli.group.position);
-      dot.scale.setScalar(Math.max(0.05, far * 0.0028) * (0.8 + 0.2 * Math.sin(t * 47)));
+      dot.scale.setScalar(Math.max(0.05, far * 0.005) * (0.8 + 0.2 * Math.sin(t * 47)));
     },
     finish: () => dot.removeFromParent(),
   };

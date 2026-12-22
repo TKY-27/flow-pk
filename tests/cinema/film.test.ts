@@ -12,11 +12,11 @@ function setUp(): { film: Film; stage: Stage; set: Set; log: string[]; act: Act;
   const log: string[] = [];
   const camera = new THREE.PerspectiveCamera(60, 16 / 9);
   const act: Act = { reset: () => log.push('act reset'), update: () => {} };
-  const eyes: Act = { reset: () => log.push('eyes reset'), update: () => {} };
+  const eyes: Act = { reset: () => log.push('eyes reset'), update: (t) => void (t > 0.985 && log.push('drawn at the end')) };
   const set = { camera, playFov: 64, flow: { optics: { shutter: 0.01 }, resetHistory: () => log.push('cut'), dynamic: new THREE.Scene() }, add: () => {}, end: () => stage.stop(false) } as unknown as Set;
   const film = new Film('test', () => Promise.resolve({
     shots: [{ name: 'a', at: 0, take: brief, acts: [act] }, { name: 'b', at: 1, take: brief, acts: [act] }, { name: 'c', at: 2, live: true, acts: [eyes] }],
-    moments: [{ at: 0, run: () => log.push('first') }, { at: 1.5, run: () => log.push('middle') }, { at: 3, run: () => set.end() }],
+    moments: [{ at: 0, run: () => log.push('first') }, { at: 1.5, run: () => log.push('middle') }, { at: 2.99, run: () => set.end() }],
     skip: { to: 2, run: () => log.push('landed') },
     finish: (skipped) => log.push(`finish ${skipped}`),
   }));
@@ -49,6 +49,8 @@ describe('a film', () => {
     expect(set.camera.fov).toBe(64);
     expect(log.filter((l) => l === 'first' || l === 'middle')).toEqual(['first', 'middle']);
     expect(await done).toBe(false);
+    // The moment that ends the film is the last thing it does, or it would paint over what play has back.
+    expect(log).not.toContain('drawn at the end');
     expect(log.slice(-3)).toEqual(['finish false', 'cut', 'clear']);
   });
 
