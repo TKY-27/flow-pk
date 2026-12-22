@@ -74,7 +74,7 @@ pipeline/bake/world.sh --only q14_2       these chunks
         --draft                           quick and noisy        WORLD=<folder> another world
 ```
 
-- Light belongs to chunks, not to pages. `plan.py` gives every chunk a key from its own triangles, its charts, its copies of props and everything within 40 m, whatever the order in the files or the page numbers. A chunk with the same key keeps its file. The same goes for probe zones and reflections.
+- Light belongs to chunks, not to pages. `plan.py` gives every chunk a key from its own triangles, its charts, its copies of props and everything within 40 m, whatever the order in the files or the page numbers. A chunk with the same key keeps its file. The same goes for probe zones and reflections. Uncharted triangles narrower than 6 cm (`THIN`: pipes, wires) do not count, nor does the corner at which the mesh compression starts a triangle.
 - Work is cut into blocks of 160 m. The bake runs on a frozen copy, in turns of about eight minutes at the GPU queue, and writes each block when it is done. Stop it and start it again at will.
 - Time and size on the M5: **30 to 47 s and 0.2 to 0.7 MB for a block of the far city, 7.5 minutes and 5.1 MB for the densest block of the slice** (8.5 M texels). At 1,024 samples 1 M texels take about 50 s and 0.6 MB. A district at 4 texels per metre is about 26 pages, 60 MB and 1.5 hours by this rule; that is a calculation, not a measurement.
 - Outdoor probe zones (60 m, a probe every 4 m) and one reflection above the roofs of each block are made by themselves. `world.json` lists only rooms, lanes and other places that need their own.

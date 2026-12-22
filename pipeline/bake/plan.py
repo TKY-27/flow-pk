@@ -23,6 +23,7 @@ REACH = 40.0      # a change further away than this does not light a surface aga
 SHEET = 2048      # texels; tiles are baked together because Blender syncs the scene once per image
 CELL = 16         # texels per cell of the scale map; tiles are whole cells
 ZONE = 60.0       # metres of one outdoor probe zone
+THIN = 0.06       # metres, half of the finest light texel: pipes and wires without a chart leave no trace in the light
 SPACING = 4.0
 PROBES = 16       # most probes per side of a zone
 AIR = 3.0         # metres of air above the highest roof that still belong to a zone
@@ -44,11 +45,16 @@ class Mesh:
         g = read_glb(path)
         f = g["index"]
         p = np.round(g["position"][f] * 2048).astype(np.int64)
+        # Mesh compression starts a triangle at any of its corners. Here the same one always goes first.
+        turn = (mix(*p.reshape(-1, 3).T).reshape(-1, 3).argmin(1)[:, None] + np.arange(3)) % 3
+        f, p = np.take_along_axis(f, turn, 1), np.take_along_axis(p, turn[..., None], 1)
         mat = g["mat"][f[:, 0]]
         self.lo, self.hi = g["position"][f].min(1), g["position"][f].max(1)
         self.hash = mix(*p.reshape(-1, 9).T, mat, tint_numbers(mats, mat, g["color"][f[:, 0], 2]))
         uv = g["uv1"][f].astype(float) * page
         lit = uv.any((1, 2))
+        e = g["position"][f].astype(float) - g["position"][f[:, [1, 2, 0]]]
+        self.hash[~lit & (np.linalg.norm(np.cross(e[:, 0], e[:, 1]), axis=1) < THIN * np.linalg.norm(e, axis=2).max(1))] = 0
         self.size, self.charts, self.density = (0, 0), 0, 0.0
         if lit.any():
             x, y, w, h = rect or [*np.floor(uv[lit].min((0, 1))).astype(int), *np.ceil(np.ptp(uv[lit], axis=(0, 1)) + 1).astype(int)]
