@@ -82,6 +82,8 @@ interface LegState extends LimbState {
   footing: { x: number; y: number; z: number } | null;
   yaw: number;
   stance: number;
+  /** This stance began with a step, not from standing. */
+  struck: boolean;
   /** Progress through the swing, 0 toe-off .. 1 touchdown. */
   swing: number;
   /** Seconds since a foot that the simulation still holds had to let go, −1 while it holds. */
@@ -185,7 +187,7 @@ export class Motion {
   private readonly standing = new Follow1();
 
   constructor(readonly rig: Rig, private readonly world: CollisionWorld, readonly style: Style = PLAIN, private readonly firstPerson = false) {
-    const legState = (side: Side): LegState => ({ ...limb(), free: newLeg(), rig: rig.legs[side], pin: new Vector3(), aim: new Vector3(), aimed: false, footing: null, yaw: 0, stance: 0, swing: 0, early: -1 });
+    const legState = (side: Side): LegState => ({ ...limb(), free: newLeg(), rig: rig.legs[side], pin: new Vector3(), aim: new Vector3(), aimed: false, footing: null, yaw: 0, stance: 0, struck: false, swing: 0, early: -1 });
     const armState = (side: Side): ArmState => ({
       ...limb(), free: newArm(), rig: rig.arms[side], grip: new Grip(rig.arms[side], rig.scale), gripped: false, shape: newShape(), swivel: new Follow1(),
       task: { weight: 0, wrist: new Vector3(), q: new Quaternion(), hinge: new Vector3(), shape: newShape() },
@@ -579,6 +581,8 @@ export class Motion {
       w = 1;
       contact = c;
       l.stance = stride ? clamp01((own + half) / (2 * half)) : 0;
+      // A foot that was standing there already has no heel strike ahead of it.
+      if (!l.struck) l.stance = Math.max(l.stance, 0.35);
     } else if (c.eta >= 0 && c.eta < REACH.leg) {
       w = this.onTheWay(l, c.eta, REACH.leg);
       contact = c;
@@ -591,6 +595,7 @@ export class Motion {
     l.touching = down;
     if (contact) {
       const point = t3.set(contact.point.x, contact.point.y, contact.point.z);
+      if (down && !wasTouching) l.struck = stride && this.started && this.speed > 0.5;
       if (down && !wasTouching && this.started) {
         // The foot stays where it came down when that is close to where the simulation put it.
         l.pin.copy(l.aimed || l.w > 0.85 ? l.aim : point).sub(point);
@@ -812,7 +817,7 @@ export class Motion {
       ankle(pitch);
     }
     const flex = pitch < 0 ? -pitch * 0.92 : 0;
-    this.toes[toeSide] = mix(this.toes[toeSide], Math.min(flex, 58 * DEG), 1 - Math.exp(-40 * dt));
+    this.toes[toeSide] = mix(this.toes[toeSide], Math.min(flex, 58 * DEG), 1 - Math.exp(-90 * dt));
     // Knees go over the toes; deep in a squat they open outward.
     const open = r.sign * (0.06 + 0.3 * (1 - clamp01((s.stature - 0.4) / 0.6)));
     boundHinge.copy(this.right).negate().addScaledVector(this.fwd, open);

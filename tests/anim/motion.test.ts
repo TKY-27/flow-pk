@@ -33,7 +33,7 @@ test('planted feet stay where they came down', () => {
   for (const name of ['steady-run', 'sprint', 'yard']) {
     const slides = reports[name]!.steps.map((s) => s.slide);
     expect(slides.length, name).toBeGreaterThan(8);
-    expect(share(slides, 0.9), name).toBeLessThan(0.04);
+    expect(share(slides, 0.9), name).toBeLessThan(0.02);
   }
 });
 
