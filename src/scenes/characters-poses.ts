@@ -124,3 +124,73 @@ export function handRotation(who: Character, side: Side, fingers: THREE.Vector3,
 export function resetPose(who: Character): void {
   for (const j of who.joints.values()) j.quaternion.identity();
 }
+
+/** Rotates a joint about model axes, degrees, in the order x, y, z. For spine, neck and legs in the full-body tests. */
+function bend(who: Character, joint: string, x: number, y = 0, z = 0): void {
+  who.joint(joint).quaternion.setFromEuler(new THREE.Euler(x * DEG, y * DEG, z * DEG, 'YXZ'));
+}
+
+const MIRROR: Record<Side, number> = { left: -1, right: 1 };
+
+/** Arm by wrist target, relative to the shoulder and in units of arm length: x outwards, y up, z backwards. */
+function arm(who: Character, side: Side, to: [number, number, number], elbow: [number, number, number], fingers: [number, number, number], palm: [number, number, number], h: HandShape): void {
+  const m = MIRROR[side];
+  who.group.updateMatrixWorld(true);
+  const s = who.group.worldToLocal(who.joint(`${side}UpperArm`).getWorldPosition(new THREE.Vector3()));
+  const length = who.joint(`${side}Forearm`).position.length() + who.joint(`${side}Hand`).position.length();
+  const v3 = (p: [number, number, number]): THREE.Vector3 => new THREE.Vector3(p[0] * m, p[1], p[2]);
+  reach(who, [`${side}UpperArm`, `${side}Forearm`, `${side}Hand`], v3(to).multiplyScalar(length).add(s), v3(elbow), handRotation(who, side, v3(fingers), v3(palm)));
+  shapeHand(who, side, h);
+}
+
+export const BODY_POSES: Record<string, (who: Character) => void> = {
+  stand(who) {
+    for (const side of ['left', 'right'] as const) arm(who, side, [0.16, -0.95, -0.12], [0.5, 0, 1], [0, -1, -0.15], [-1, 0, 0.1], HANDS.rest);
+  },
+  /** Sprint, right knee through. Lean and joint ranges follow docs/reference/motion-standard.md in spirit, not in number. */
+  sprint(who) {
+    bend(who, 'hips', -10, 8);
+    bend(who, 'spine2', -4, -6);
+    bend(who, 'chest', -3, -10);
+    bend(who, 'neck', 8, 6);
+    turn(who, 'rightThigh', -78);
+    turn(who, 'rightCalf', 98);
+    turn(who, 'leftThigh', 26);
+    turn(who, 'leftCalf', 22);
+    turn(who, 'leftFoot', -24);
+    arm(who, 'left', [0.1, -0.12, -0.62], [0.35, -1, 0.35], [-0.25, 0.75, -0.6], [-1, 0, 0], HANDS.fist);
+    arm(who, 'right', [0.24, -0.62, 0.3], [0.35, 0.25, 1], [0, -0.75, -0.6], [-1, 0, 0], HANDS.fist);
+  },
+  hang(who) {
+    for (const side of ['left', 'right'] as const) {
+      arm(who, side, [0.06, 0.985, -0.1], [1, 0, 0.3], [0, 1, -0.25], [0, 0.1, -1], HANDS.bar);
+      turn(who, `${side}Thigh`, -14);
+      turn(who, `${side}Calf`, 34);
+    }
+    for (const side of ['left', 'right']) bend(who, `${side}Shoulder`, 0, 0, side === 'left' ? -22 : 22);
+    bend(who, 'neck', 14);
+  },
+  aim(who) {
+    bend(who, 'chest', -4, 0);
+    arm(who, 'right', [-0.22, 0.02, -0.93], [0.6, -1, 0], [0, 0.05, -1], [-1, 0, 0], HANDS.pistol);
+    arm(who, 'left', [-0.42, -0.04, -0.85], [0.6, -1, 0], [-0.2, 0.05, -1], [-0.9, 0.3, 0.2], HANDS.pistol);
+    turn(who, 'leftThigh', -22);
+    turn(who, 'leftCalf', 26);
+    turn(who, 'rightThigh', 10);
+    turn(who, 'rightCalf', 18);
+  },
+  roll(who) {
+    bend(who, 'hips', -58);
+    bend(who, 'spine1', -14);
+    bend(who, 'spine2', -20);
+    bend(who, 'spine3', -20);
+    bend(who, 'chest', -18, 14);
+    bend(who, 'neck', -32, 12);
+    for (const side of ['left', 'right'] as const) {
+      turn(who, `${side}Thigh`, -108);
+      turn(who, `${side}Calf`, 122);
+    }
+    arm(who, 'right', [0.05, -0.5, -0.45], [1, 0.2, 0], [-0.8, -0.5, -0.3], [0, -0.4, 1], HANDS.rest);
+    arm(who, 'left', [0.1, -0.35, -0.75], [1, 0.2, 0], [-0.4, -0.8, -0.4], [0, -0.4, 1], HANDS.flat);
+  },
+};

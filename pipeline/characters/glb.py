@@ -76,6 +76,9 @@ def simplify(m: Mesh, triangles: int, uv_weight=0.6, lock_border=False) -> Mesh:
     out = np.zeros(len(idx), np.uint32)
     k = mo.simplify_with_attributes(out, idx, v.astype(np.float32).copy(), attr, weights, target_index_count=triangles * 3, target_error=1.0,
                                     options=1 if lock_border else 0)
+    if k > triangles * 3 * 1.25:
+        # Many loose shells (buckles, straps, laces) stop collapsing long before the target: cluster them for the far levels.
+        k = mo.simplify_sloppy(out, idx, v.astype(np.float32).copy(), target_index_count=triangles * 3, target_error=1.0)
     g = out[:k].reshape(-1, 3)
     return m.take(first[g])
 

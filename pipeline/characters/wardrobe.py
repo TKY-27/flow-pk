@@ -391,14 +391,14 @@ def unline(raw, donor, depth=1.8):
     lab = components(len(raw.v), raw.f)
     size = np.bincount(lab)
     raw.v, raw.f = compact(raw.v, raw.f[size[lab] > 150])
-    # What is left of the lining along seams sinks 4 mm, so simplification cannot bring it to the surface.
+    # What is left of the lining along seams sinks 6 mm, so simplification cannot bring it to the surface.
     out = donor.n[donor.tree.query(raw.v, k=8, workers=3)[1]].mean(1)
     out /= np.linalg.norm(out, axis=1, keepdims=True)
     tm = trimesh.Trimesh(raw.v, raw.f, process=False)
     loc, ray, _ = tm.ray.intersects_location(raw.v + out * 0.04, out, multiple_hits=False)
     under = np.zeros(len(raw.v))
     under[ray[np.linalg.norm(loc - raw.v[ray], axis=1) < 1.2]] = 1
-    raw.v = raw.v - out * (0.4 * under)[:, None]
+    raw.v = raw.v - out * (0.6 * under)[:, None]
     return raw
 
 
@@ -486,7 +486,7 @@ def clear(v, skin, gap, rounds=4):
         need = np.where((h < gap) & (h > -7), gap - h, 0)
         d, k = cKDTree(v).query(v, k=24, distance_upper_bound=1.0, workers=3)
         ok = np.isfinite(d)
-        lift = (np.where(ok, need[np.where(ok, k, 0)], 0) * np.where(ok, 1 - d ** 2, 0)).max(1)
+        lift = (np.where(ok, need[np.where(ok, k, 0)], 0) * np.where(ok, np.clip(2.5 - 2.5 * d, 0, 1), 0)).max(1)
         v = v + n * lift[:, None]
         most = max(most, float(lift.max()))
     return v, most

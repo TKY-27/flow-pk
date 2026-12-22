@@ -95,6 +95,15 @@ export class Character {
     return this.lods[level]?.children.find((c) => c.name.startsWith(name));
   }
 
+  /** Sets face shapes by name, 0..1, for example `{ blinkLeft: 1, jawOpen: 0.4 }`. Names not given return to rest. */
+  setFace(weights: Record<string, number>): void {
+    for (let level = 0; level < 2; level++) {
+      const head = this.mesh('head', level) as THREE.SkinnedMesh | undefined;
+      if (!head?.morphTargetDictionary || !head.morphTargetInfluences) continue;
+      for (const [name, i] of Object.entries(head.morphTargetDictionary)) head.morphTargetInfluences[i] = weights[name] ?? 0;
+    }
+  }
+
   /** Call after posing the primary joints and before rendering: spreads skin twist over the roll joints. */
   update(): void {
     for (const r of this.rolls) {

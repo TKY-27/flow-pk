@@ -13,7 +13,6 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import wardrobe  # noqa: E402
 from gltf_in import Glb  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -75,6 +74,8 @@ def shoe(source, colour):
     g = Glb(ROOT / "vendor-eval/objaverse" / source / "model.glb")
     index = next(p.images["color"] for p in g.parts())
     c = lin(np.asarray(g.image(index).convert("RGB"), np.float32) / 255)
+    import wardrobe  # needs torch, which the other textures do not
+
     c = wardrobe.shoe_texture(source, c)
     k = SHOES[colour]
     lum = c.mean(2, keepdims=True)

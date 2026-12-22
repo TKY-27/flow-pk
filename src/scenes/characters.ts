@@ -1,5 +1,6 @@
 /**
  * Character review: line-up and first-person hands on named viewpoints.
+ * ?pose=stand|sprint|hang|aim|roll  poses the line-up   ?face=jawOpen,smile  sets face shapes
  * ?cast=a,b,c  who stands in the line (default: everyone)   ?who=a  whose hands are shown   ?lod=0..3
  */
 import * as THREE from 'three/webgpu';
@@ -7,7 +8,7 @@ import { color, mix, positionWorldDirection } from 'three/tsl';
 import type { App, AppScene, View } from '../core/app';
 import worldToml from '../../pipeline/world.toml?raw';
 import { CastLoader, type Character } from '../character/assets/cast';
-import { HANDS, handRotation, reach, resetPose, shapeHand, type HandShape, type Side } from './characters-poses';
+import { BODY_POSES, HANDS, handRotation, reach, resetPose, shapeHand, type HandShape, type Side } from './characters-poses';
 
 const number = (key: string): number => Number(new RegExp(`^${key}\\s*=\\s*([-\\d.]+)`, 'm').exec(worldToml)?.[1]);
 const azimuth = THREE.MathUtils.degToRad(number('azimuth_deg'));
@@ -110,6 +111,8 @@ const scene: AppScene = {
     const who = params.get('who') ?? ids[0]!;
     const lod = Number(params.get('lod') ?? 0);
     const loader = new CastLoader(app.renderer);
+    const pose = params.get('pose');
+    const face = params.get('face')?.split(',') ?? [];
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardNodeMaterial({ color: 0xa8a39a, roughness: 0.95 }));
     ground.rotation.x = -Math.PI / 2;
@@ -143,7 +146,9 @@ const scene: AppScene = {
       c.group.position.set(x, 0, LINE_Z);
       c.group.rotation.y = Math.PI; // towards the camera, which stands south of the line in the sun
       app.scene.add(c.group);
+      if (pose) BODY_POSES[pose]?.(c);
       c.update();
+      c.setFace(Object.fromEntries(face.map((f) => [f, 1])));
       const h = c.height;
       const add = (name: string, pos: [number, number, number], yaw: number, pitch: number, fov: number): void => void views.push({ name: `${id}-${name}`, pos, yaw, pitch, fov });
       add('front', [x, h * 0.55, LINE_Z + 3.4], 0, 0, 36);

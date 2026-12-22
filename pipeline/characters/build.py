@@ -205,8 +205,8 @@ def hair(b, spec):
 
 # Where rigid gear sits: joint it follows, offset from that joint (cm: x to the wearer's left, y up, z forward), size, yaw.
 MOUNT = {
-    "helmet": ("head", (0.0, 9.6, 2.2), 1.0, 0), "headset": ("head", (0.0, 7.6, 1.6), 0.62, 0), "carrier": ("spine3", (0.0, 6.5, 1.5), 0.93, 0),
-    "belt": ("hips", (0.0, 5.0, 1.0), 0.78, 0), "radio": ("chest", (9.5, 1.5, 13.0), 0.62, 0), "holster": ("rightThigh", (-10.5, -9.0, 2.0), 0.85, 90),
+    "helmet": ("head", (0.0, 9.4, 2.0), 0.80, 0), "headset": ("head", (0.0, 7.6, 1.6), 0.62, 0), "carrier": ("spine3", (0.0, 8.5, 0.8), 0.76, 0),
+    "belt": ("hips", (0.0, 5.0, 1.0), 0.78, 0), "radio": ("chest", (9.0, 1.0, 13.5), 0.5, 0), "holster": ("rightThigh", (-10.5, -9.0, 2.0), 0.85, 90),
     "kneepad": (None, (0.0, -0.5, 1.5), 0.70, 0), "pouch": ("hips", (-15.5, 2.0, 4.0), 0.6, -60),
 }
 
@@ -228,7 +228,7 @@ def mounted(b, spec):
             p = v + joints[rig.INDEX[joint]] + offset + extra.get("shift", [0, 0, 0])
             if name in ("carrier", "belt"):  # soft enough to follow the torso
                 p, _ = wardrobe.clear(p, skin, 2.6 if name == "carrier" else 2.2, rounds=3)
-            out.append((p, f, hard, joint))
+            out.append((p, f, hard, joint, name))
     return out
 
 
@@ -244,15 +244,21 @@ def balaclava(b):
     window = (across ** 4 + np.abs(q[:, 1] / half) ** 4 < 1) & (b.cm[:, 2] > mid[2] - 6)
     ears = b.reg["head"] > 0.02
     base = b.cm[:, 1].max()
-    zone = (ears | (b.w[:, rig.INDEX["neck"]] > 0.2)) & (b.cm[:, 1] > base - 36) & ~window
+    zone = (ears | (b.w[:, rig.INDEX["neck"]] > 0.03)) & (b.cm[:, 1] > base - 38) & ~window
     f = m.faces[zone[m.faces].all(1)]
-    v = b.cm + b.cn * 0.45
+    v = b.cm + b.cn * 0.4
     A = wardrobe.neighbours(len(v), m.faces)
     s = v.copy()
-    for _ in range(14):  # cloth bridges the creases of lips, nostrils and ears
-        s = 0.5 * s + 0.5 * (A @ s)
-    h = ((s - v) * b.cn).sum(1)
-    return v + b.cn * np.clip(h, 0, 1.2)[:, None], f
+    # Cloth is stretched over the face: relax it, but never let it sink below the skin. That bridges lips, nostrils and ears.
+    n = b.cn
+    for _ in range(60):  # directions from the broad shape of the head, not from inside a lip
+        n = 0.5 * n + 0.5 * (A @ n)
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    for _ in range(260):
+        s = 0.4 * s + 0.6 * (A @ s)
+        s = s + n * np.maximum(0.25 - ((s - b.cm) * n).sum(1), 0)[:, None]
+    folds = 0.12 * np.sin(b.cm[:, 1] * 2.6 + 1.7 * np.sin(b.cm[:, 0] * 0.55) + 0.8 * b.cm[:, 2] * 0.4) * (b.cm[:, 1] < mid[1] - 9)
+    return s + b.cn * folds[:, None], f
 
 
 def garments(b, spec):
@@ -265,7 +271,8 @@ def garments(b, spec):
             raw.v, moved = raw.v + [0, *piece["shift"]], piece["shift"]
         else:
             raw, moved = wardrobe.settle(raw, donor, wardrobe.KIT[piece["cut"]][2] != 0)
-        raw = wardrobe.unline(raw, donor)
+        for _ in range(2):
+            raw = wardrobe.unline(raw, donor, piece.get("lining", 1.8))
         v, w = donor.dress(raw, b.cm)
         if piece.get("cinch"):
             v = wardrobe.cinch(v, raw.f, skin, piece["cinch"])
@@ -294,9 +301,17 @@ def build(name):
         v, f = balaclava(b)
         worn.append(({"cut": "balaclava", "cloth": "knit", "colour": spec["balaclava"]}, v, f, b.w))
     kit = mounted(b, spec)
+    if kit:
+        skin_ = wardrobe.Skin(b.cm, b.cn)
+        for v, f, _, _, item in kit:
+            if item in ("carrier", "belt"):
+                worn = [(q, wardrobe.press((x, g), v, skin_, room=0.9, fade=1.5), g, w) for q, x, g, w in worn]
+    if spec.get("gloves"):
+        on = b.reg["hand"] > 0.45
+        worn.append(({"cut": "gloves", "cloth": "leather", "colour": spec["gloves"]}, b.cm + b.cn * 0.13, b.m.faces[on[b.m.faces].all(1)], b.w))
     textured = spec.get("shoes") != "kit_boot"
     pieces = [(place(v), f) for _, v, f, _ in worn] + [(place(v), f) for v, f, _, _ in feet]
-    carried = [(place(v), f) for v, f, _, _ in kit]
+    carried = [(place(v), f) for v, f, *_ in kit]
 
     covered = covered_by(b, pieces)
     region = lambda *k: b.w[:, [i for i, n in enumerate(rig.NAMES) if any(q in n for q in k)]].sum(1)  # noqa: E731
@@ -321,13 +336,13 @@ def build(name):
         n = vertex_normals(v, f)
         c = np.stack([ambient(v, n, solid_v, solid_f), np.full(len(v), i / 15), ridges(v, n), np.ones(len(v))], 1)
         g = glb.Mesh("cloth", "cloth", v, n, f, np.zeros((len(v), 2)), w, None, c)
-        cloth.append(glb.simplify(g, budget.get(piece["cut"], 14000)))
+        cloth.append(glb.simplify(g, budget.get(piece["cut"], 26000 if piece["cut"] == "gloves" else 14000)))
     if (visible_sock := grow_mask(sock & ~covered, b.m.faces, 4) & (sock | shoe_line) & (b.v[:, 1] > (lift + 4) * 0.01 * b.grow)).any():
         keep = b.m.faces[visible_sock[b.m.faces].all(1)]
         v = b.v + b.n * 0.0025
         c = np.tile([0.8, len(worn) / 15, 0, 1.0], (len(v), 1))
         cloth.append(glb.Mesh("cloth", "cloth", v, b.n, keep, np.zeros((len(v), 2)), b.w, None, c).take(keep))
-    for (cm, f, hard, joint), (v, _) in zip(kit, carried):
+    for (cm, f, hard, joint, item), (v, _) in zip(kit, carried):
         n = vertex_normals(v, f)
         soft = len(worn) + 1
         c = np.stack([ambient(v, n, solid_v, solid_f, rays=24), (soft + hard) / 15, ridges(v, n), np.ones(len(v))], 1)
@@ -336,7 +351,7 @@ def build(name):
         if joint == "spine3":  # the carrier hangs from the shoulders and gives a little at the waist
             t = np.clip((v[:, 1] - b.joints[rig.INDEX["spine3"]][1]) / 0.16, 0, 1)
             w[:, rig.INDEX["spine3"]], w[:, rig.INDEX["chest"]] = 1 - t, t
-        cloth.append(glb.simplify(glb.Mesh("cloth", "cloth", v, n, f, np.zeros((len(v), 2)), w, None, c), 4500))
+        cloth.append(glb.simplify(glb.Mesh("cloth", "cloth", v, n, f, np.zeros((len(v), 2)), w, None, c), {"helmet": 11000, "carrier": 9000}.get(item, 3000)))
     if feet and not textured:
         for (cm, f, hard, w), (v, _) in zip(feet, pieces[len(worn):]):
             n = vertex_normals(v, f)
