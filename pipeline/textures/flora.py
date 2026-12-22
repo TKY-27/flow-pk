@@ -295,8 +295,8 @@ def terracotta(tile, name):
     h = 0.10 * ring + 0.05 * grog + tile.noise("thumb", 60, 700, 2.4) * 0.5
     fire = tile.noise("fire", 80, 1000, 1.9)
     colour = mix(rgb("b77a58"), rgb("a3623f"), smooth(-1.4, 1.4, fire)) * np.exp(0.05 * grog + 0.03 * ring)[..., None]
-    bloom = smooth(-0.6, 2.8, tile.noise("bloom", 14, 420, 2.0) + 0.35 * grog)
-    colour = mix(colour, rgb("d8c9b4"), 0.75 * bloom)
+    bloom = smooth(0.1, 3.2, tile.noise("bloom", 14, 420, 2.0) + 0.35 * grog)
+    colour = mix(colour, rgb("d8c9b4"), 0.6 * bloom)
     run = weep(tile, "run", h, 700, (80, 800), 3.0, 260)
     colour = mix(colour, rgb("5e5a48"), 0.35 * run + 0.18 * smooth(0.4, 1.8, tile.noise("algae", 20, 500, 1.6)))
     d, w = cracks(tile, "craze", 5, (60, 260), tile.noise("weak", 30, 300, 1.6))

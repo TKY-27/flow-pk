@@ -112,8 +112,8 @@ def soiled_glass(tile, name, colour, dirt_amount, wave, prints=0):
     drop = spots(tile, x, y, power_radii(rng, n, 0.7, 6, 2.3), rng, wobble=0.10)
     ring = np.exp(-((drop - 0.93) / 0.09) ** 2) * 0.8 + 0.2 * smooth(1, 0.9, drop)
     run = weep(tile, "run", tile.zeros(), 700, (100, 900), 1.8, 240)
-    film = rank(tile.noise("film", 60, 1500, 1.9))
-    dirt = np.clip((0.30 * ring + 0.45 * run + 0.35 * film ** 2 + 0.04 * tile.noise("mist", 2, 20, 0.8)) * dirt_amount, 0, 1)
+    film = rank(tile.noise("film", 20, 300, 1.5))
+    dirt = np.clip((0.30 * ring + 0.35 * run + 0.18 * film ** 2 + 0.04 * tile.noise("mist", 2, 20, 0.8)) * dirt_amount, 0, 1)
     if prints:
         fx, fy = scatter(tile, rng, prints)
         rho = spots(tile, fx, fy, rng.uniform(6, 9, prints), rng, squash=1.4, wobble=0.08)
