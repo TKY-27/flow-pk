@@ -42,7 +42,7 @@ export interface Toe {
   state: State;
 }
 
-const TOE_REACH = 0.5;
+const TOE_REACH = 0.55;
 /** With no ground ahead for another step, the runner stays on the last toe for longer. */
 const LAST_REACH = 0.62;
 

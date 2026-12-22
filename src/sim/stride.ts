@@ -93,6 +93,7 @@ export class Stride implements ModeRun {
     const next = this.phase === 'stand' ? this.stand(b) : this.phase === 'stance' ? this.stance(b) : this.flight(b);
     if (next) return next;
     if (b.coming) this.setOut(b, b.coming);
+    if (this.phase === 'stance' || (this.phase === 'flight' && !this.launched && this.airTime < 0.3)) this.aimFoot(b);
     if (this.balance(b)) return null;
     this.posture(b);
     this.name(b);
@@ -100,11 +101,37 @@ export class Stride implements ModeRun {
   }
 
   /** The hands set out for the holds of the manoeuvre that these strides lead to. */
-  private setOut(b: Body, { holds, short }: NonNullable<Body['coming']>): void {
-    for (const h of holds) {
-      const eta = (dot(sub(h.point, b.p), b.heading) - short) / Math.max(1, b.speed);
-      if (eta >= 0 && eta < 0.8) b.plan(h.limb, h.point, h.normal, h.surface, eta);
+  private setOut(b: Body, { holds, due }: NonNullable<Body['coming']>): void {
+    const eta = (due - b.tick) * DT;
+    if (eta < -0.1) b.coming = null;
+    else if (eta < 0.8) for (const h of holds) b.plan(h.limb, h.point, h.normal, h.surface, eta);
+  }
+
+  /** Where the swinging foot is going. Chosen in mid-stride and corrected until just before it lands. */
+  private goal: Foothold | null = null;
+
+  /** Picks the next foothold while the other leg still carries, so that the foot can be aimed at it. */
+  private aimFoot(b: Body): void {
+    const foot = other(this.foot);
+    const { x, z } = b.v;
+    let eta = this.contactTime - this.t + this.flightTime;
+    let y = b.p.y;
+    if (this.phase === 'flight') {
+      const high = b.p.y - (this.goal?.point.y ?? this.lastY) - this.legReach(b);
+      // Feet touch on a tick, so the body gets as far as the tick after.
+      eta = high <= 0 ? 0 : Math.ceil((b.v.y + Math.sqrt(b.v.y ** 2 + 2 * G * high)) / G / DT) * DT;
+      y -= high;
     }
+    if (!(eta < 0.5)) return;
+    if (!this.goal || (eta > 0.05 && b.tick % 3 === 0)) this.goal = this.findFoot(b, foot, BODY.stand * 1.05, { x: b.p.x + x * eta, y, z: b.p.z + z * eta });
+    if (this.goal) b.plan(footLimb(foot), this.goal.point, this.goal.normal, this.goal.surface, Math.max(0, eta));
+  }
+
+  /** The foothold for a foot that touches down now: the one it was aimed at, unless the body needs it elsewhere. */
+  private footfall(b: Body, foot: 0 | 1, reach: number): Foothold | null {
+    const now = this.findFoot(b, foot, reach);
+    const { goal } = this;
+    return now && goal && dist(goal.point, now.point) < 0.1 && b.p.y - goal.point.y <= reach + 0.01 ? goal : now;
   }
 
   /**
@@ -211,6 +238,7 @@ export class Stride implements ModeRun {
 
   private beginStance(b: Body, foot: 0 | 1, minSpeed = 0): void {
     this.phase = 'stance';
+    this.goal = null;
     this.foot = foot;
     this.t = 0;
     const v = Math.max(b.speed, minSpeed);
@@ -247,7 +275,7 @@ export class Stride implements ModeRun {
     const ask = b.jumpWanted && (!this.asked || b.jumpPressAge === 0 || (b.jumpPressed && b.plantAt === null && b.tick % 5 === 0));
     if (ask || !b.jumpWanted) {
       b.plantAt = null;
-      b.coming = null;
+      if (ask || b.tick % 4 === 0) b.coming = null;
       b.approach = Infinity;
     }
     if (ask) this.asked = true;
@@ -456,7 +484,7 @@ export class Stride implements ModeRun {
       return this.flight(b);
     }
     // Walking: the other foot comes down while this one still carries.
-    const next = this.findFoot(b, other(this.foot), BODY.leg + 0.12);
+    const next = this.footfall(b, other(this.foot), BODY.leg + 0.12);
     if (!next) {
       // Slow enough to stop at the edge: stay on this foot and bring the other one beside it.
       if (b.speed < 1.1 && this.care < 0.5) {
@@ -540,7 +568,7 @@ export class Stride implements ModeRun {
     const foot = other(this.foot);
     // While rising, only ground that comes up to meet the foot ends a stride.
     const reach = b.v.y > 0.05 ? BODY.stand * 0.86 : this.legReach(b);
-    const hold = this.aim ? this.aimed(b) : this.findFoot(b, foot, reach);
+    const hold = this.aim ? this.aimed(b) : this.footfall(b, foot, reach);
     if (hold) return this.land(b, foot, hold, Math.max(0, -dot(b.v, hold.normal)));
     // Too low for the feet to get under the body: with speed left it slides, without it is lying there and gets up.
     if (this.airTime > 0.3 && Math.abs(b.v.y) < 0.5 && b.tick % 6 === 0) {
@@ -564,7 +592,7 @@ export class Stride implements ModeRun {
     aim.ticks--;
     const limb = footLimb(other(this.foot));
     b.plan(limb, aim.point, aim.normal, aim.surface, aim.ticks * DT);
-    if (aim.stick) b.plan(footLimb(this.foot), aim.point, aim.normal, aim.surface, aim.ticks * DT);
+    if (aim.stick || b.speed < 2.5) this.beside(b, aim, aim.ticks * DT);
     const high = b.p.y - aim.point.y;
     if (b.v.y < 0.5 && high <= LAND_LEG + 0.012 && Math.sqrt((b.p.x - aim.point.x) ** 2 + (b.p.z - aim.point.z) ** 2) < 0.75) return aim;
     if (aim.ticks < -4) this.aim = null;
@@ -578,15 +606,24 @@ export class Stride implements ModeRun {
       const arc = fly(b.world, b.p, b.v, 1.2, 0.08);
       this.below = arc.kind === 'land' ? { ...arc, at: b.tick + Math.round(arc.time / DT) } : null;
     }
-    if (this.below) b.plan(footLimb(other(this.foot)), this.below.point, this.below.normal, this.below.surface, (this.below.at - b.tick) * DT);
+    if (!this.below) return;
+    const eta = (this.below.at - b.tick) * DT;
+    b.plan(footLimb(other(this.foot)), this.below.point, this.below.normal, this.below.surface, eta);
+    if (b.speed < 2.5) this.beside(b, this.below, eta);
+  }
+
+  /** The second foot of a landing on both, where `land` is going to put it. */
+  private beside(b: Body, first: Foothold, eta: number): void {
+    const spot = mad(first.point, yawRight(b.yaw), sideOf(this.foot) * 0.22);
+    b.plan(footLimb(this.foot), spot, first.normal, first.surface, eta);
   }
 
   /**
    * Foothold for the swinging foot, or null while nothing is in reach. The foot goes where the step needs it
    * for the push to come, and searches around that spot when it is not solid.
    */
-  private findFoot(b: Body, foot: 0 | 1, reach: number): Foothold | null {
-    if (b.v.y > 1.2) return null;
+  private findFoot(b: Body, foot: 0 | 1, reach: number, p: V3 = b.p): Foothold | null {
+    if (p === b.p && b.v.y > 1.2) return null;
     const v = b.speed;
     const pace = gait(v);
     const wish = mul(b.wish, Math.min(b.wishSpeed, this.care));
@@ -595,20 +632,21 @@ export class Stride implements ModeRun {
     const speeding = dot(change, b.heading) > 0;
     const accel = clampLen(change, speeding ? RUN.accel * Math.max(0.05, 1 - v / (RUN.sprint * 1.08)) : RUN.brake);
     let lead = add(mul(v3(b.v.x, 0, b.v.z), pace.contact / 2), mul(accel, -BODY.stand / G));
-    lead = clampLen(lead, 0.52);
+    // The hip rides too low at speed for the leg to touch down further ahead than this.
+    lead = clampLen(lead, 0.46);
     const right = yawRight(v > 0.5 ? yawOf(b.heading) : b.yaw);
     const spread = this.beam ? 0.015 : lerp(0.11, 0.035, clamp01(v / 5)) + 0.13 * this.wobble;
     // Cheap early out: nothing solid anywhere near the soles yet.
-    const top = b.p.y - BODY.fold + 0.08;
+    const top = p.y - BODY.fold + 0.08;
     for (const s of [1, 0.6, 0.2, -0.3]) {
       for (const w of [spread, spread - 0.09, spread + 0.1]) {
-        const x = b.p.x + lead.x * s + right.x * sideOf(foot) * w;
-        const z = b.p.z + lead.z * s + right.z * sideOf(foot) * w;
-        const hold = footAt(b.world, x, z, top, b.p.y - reach);
+        const x = p.x + lead.x * s + right.x * sideOf(foot) * w;
+        const z = p.z + lead.z * s + right.z * sideOf(foot) * w;
+        const hold = footAt(b.world, x, z, top, p.y - reach);
         if (!hold || hold.normal.y < 0.6) continue;
         // The leg must be able to swing there: no wall between hip and foot.
         const knee = { x: hold.point.x, y: hold.point.y + 0.2, z: hold.point.z };
-        if (!b.world.clear({ x: b.p.x, y: Math.max(knee.y, b.p.y - 0.3), z: b.p.z }, knee)) continue;
+        if (!b.world.clear({ x: p.x, y: Math.max(knee.y, p.y - 0.3), z: p.z }, knee)) continue;
         return hold;
       }
       if (v < 0.4) break;

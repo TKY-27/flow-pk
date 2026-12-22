@@ -86,7 +86,7 @@ export class Follow implements ModeRun {
         if (fresh) this.announce(b, c.limb, s.force);
       } else if (live.active && t >= c.from && (stretch || (t >= c.to && t - DT < c.to))) b.lift(c.limb);
       // Almost there: the hand stays on its way until the arm is long enough.
-      else if (t >= c.from && t < c.to && t - c.from < 0.12 && live.time > t - c.from) b.plan(c.limb, c.point, c.normal, c.surface, 0);
+      else if (t >= c.from && t < c.to && t - c.from < 0.3 && live.time > t - c.from) b.plan(c.limb, c.point, c.normal, c.surface, 0);
       else if (c.from > t && c.from - t < 0.8) b.plan(c.limb, c.point, c.normal, c.surface, c.from - t);
     }
     const pose = poseAt(this.plan.poses, t);

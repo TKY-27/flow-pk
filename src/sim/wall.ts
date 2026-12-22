@@ -27,6 +27,8 @@ export class WallRun implements ModeRun {
   private press: number;
   private lost = 0;
   private readonly entry: number;
+  /** Where the next foot goes. */
+  private next: ReturnType<Body['world']['raycast']> = null;
 
   constructor(
     b: Body,
@@ -93,12 +95,18 @@ export class WallRun implements ModeRun {
 
     // Alternate planted feet, a little longer on the wall than on flat ground.
     const cycle = 0.25;
-    if (this.stepT >= cycle && wall) {
+    const left = Math.max(0, cycle - this.stepT);
+    if (left > 0.05 ? b.tick % 3 === 0 : !this.next) {
+      const o = mad(mad(b.p, travel, clamp(speed * 0.06, 0.1, 0.45)), b.v, left);
+      o.y -= 0.62;
+      this.next = b.world.raycast(o, inward, 1.3);
+    }
+    if (this.next && left > 0) b.plan(footLimb(other(this.foot)), this.next.point, this.next.face, this.next.surface, left);
+    if (left === 0 && wall) {
+      const spot = this.next;
+      this.next = null;
       this.stepT = 0;
       this.foot = other(this.foot);
-      const o = mad(b.p, travel, clamp(speed * 0.06, 0.1, 0.45));
-      o.y -= 0.62;
-      const spot = b.world.raycast(o, inward, 1.3);
       if (spot && len(sub(spot.point, b.p)) < BODY.leg + 0.08) {
         b.touch(footLimb(this.foot), spot.point, spot.face, spot.surface, 1);
         b.surface = spot.surface;

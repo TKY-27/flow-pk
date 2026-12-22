@@ -108,8 +108,8 @@ export class Body {
   plantAt: number | null = null;
   /** Speed limit on the way to it. */
   approach = Infinity;
-  /** Holds of that manoeuvre, and how far short of them the body is when the hands land, metres. */
-  coming: { holds: Hold[]; short: number } | null = null;
+  /** Holds of what is about to be done, and the tick in which the hands land on them. */
+  coming: { holds: Hold[]; due: number } | null = null;
   /**
    * The way the player was pushing when a climb ended on a top with a deep far side. Until they ask again, that
    * push is a wish from before they could see the drop, and it does not carry them over it. Forgotten further on.

@@ -61,6 +61,8 @@ interface LimbState {
   from: Vector3;
   travel: number;
   travelTime: number;
+  /** Going straight from one hold to the next. */
+  hop: boolean;
   touching: boolean;
   /** The place it touches, to notice when the simulation moves a hold from one tick to the next. */
   held: Vector3;
@@ -103,7 +105,7 @@ interface ArmState extends LimbState {
 
 const limb = (): LimbState => ({
   rel: new Vector3(), relV: new Vector3(), relCarry: new Carry(), relQ: new Quaternion(), relTurn: new CarryTurn(), family: '', w: 0, carry: new Carry(), turn: new CarryTurn(),
-  shown: new Vector3(), at: new Vector3(), v: new Vector3(), q: new Quaternion(), hinge: new Vector3(1, 0, 0), hingeTurn: new CarryTurn(), shownHinge: new Vector3(1, 0, 0), bend: new Vector3(1, 0, 0), from: new Vector3(), travel: 1, travelTime: 0.2, touching: false, held: new Vector3(), miss: 0, reach: 0, plan: null,
+  shown: new Vector3(), at: new Vector3(), v: new Vector3(), q: new Quaternion(), hinge: new Vector3(1, 0, 0), hingeTurn: new CarryTurn(), shownHinge: new Vector3(1, 0, 0), bend: new Vector3(1, 0, 0), from: new Vector3(), travel: 1, travelTime: 0.2, hop: false, touching: false, held: new Vector3(), miss: 0, reach: 0, plan: null,
 });
 
 /** Lever of a blow from the middle of the chest: metres to the right and up. */
@@ -150,9 +152,6 @@ export class Motion {
   private started = false;
   private airTime = 0;
   private lastFoot: Side = 'left';
-  /** Horizontal push of the present stance, and for how long it has been added up. */
-  private readonly push = new Vector3();
-  private pushed = 0;
   private readonly bend = new Follow1();
   private readonly assist = [new Follow1(), new Follow1(), new Follow1()] as const;
   private readonly wanted = new Vector3();
@@ -173,7 +172,6 @@ export class Motion {
   /** Middle between the shoulder joints, from the chest joint. */
   private readonly between: Vector3;
   private readonly level = new Quaternion();
-  private accel = new Vector3();
   private speed = 0;
   private landing = -1;
   private heard = -1;
@@ -181,8 +179,8 @@ export class Motion {
   private stanceHalf = 0.18;
   /** Seconds since the body has been running or walking. */
   private striding = 0;
-  /** Height of the ground where the next foot is expected. */
-  private landY = 0;
+  /** Seconds until the next foot is down. */
+  private nextStep = 0.2;
   /** Metres by which a running body is carried lower than the simulation's, so that the legs can reach out in front. */
   readonly sink = new Follow1();
   private readonly tall = new Follow1();
@@ -213,20 +211,6 @@ export class Motion {
     if (leftFoot.active) this.lastFoot = 'left';
     if (rightFoot.active && (!leftFoot.active || rightFoot.time < leftFoot.time)) this.lastFoot = 'right';
     this.airTime = leftFoot.active || rightFoot.active ? 0 : Math.min(leftFoot.time, rightFoot.time);
-    // What the last push did to the speed is the best guess at where the next foot has to go.
-    const pushing = this.lastFoot === 'left' ? leftFoot : rightFoot;
-    if (pushing.active) {
-      if (pushing.time < this.pushed) {
-        this.push.set(0, 0, 0);
-        this.pushed = 0;
-      }
-      this.push.x += s.force.x * dt;
-      this.push.z += s.force.z * dt;
-      this.pushed += dt;
-      const share = clamp01(this.pushed / 0.06);
-      const mean = Math.min(1, 4 * this.stanceHalf) / this.pushed;
-      this.accel.lerp(t1.set(this.push.x * mean, 0, this.push.z * mean), 0.1 + 0.6 * share);
-    }
     this.striding = s.mode === 'ground' && s.cadence > 0 ? this.striding + dt : 0;
     // At a touchdown the phase tells how long this stance is going to be.
     if (s.mode === 'ground' && s.cadence > 0) {
@@ -236,6 +220,7 @@ export class Motion {
     }
     const known = [leftFoot, rightFoot].reduce((m, c) => (!c.active && c.eta >= 0 && (m < 0 || c.eta < m) ? c.eta : m), -1);
     if (known >= 0) this.heard = this.time;
+    this.nextStep = known >= 0 ? known : 0.5 / Math.max(1, s.cadence);
     this.landing = known >= 0 ? known : this.airTime > 0 && this.landing >= 0 && this.time - this.heard < 0.09 ? Math.max(0, this.landing - dt) : -1;
     this.loose.step(-s.force.x * 0.6, 9.81 - s.force.y, -s.force.z * 0.6, dt);
 
@@ -258,6 +243,7 @@ export class Motion {
       l.family = '';
       l.touching = false;
       l.travel = 1;
+      l.hop = false;
       l.w = 0;
       l.relV.set(0, 0, 0);
       l.v.set(0, 0, 0);
@@ -283,6 +269,18 @@ export class Motion {
     if (l.reach === 0) l.reach = Math.max(eta, 0.05);
     // Limbs are early: they get there with a quarter of the time to spare and wait for the body.
     return ease(clamp01((1 - eta / l.reach) * 1.33));
+  }
+
+  /** From one hold straight to the next: rungs, pipes, edges. The way in between does not lead through the free pose. */
+  private hopping(l: LimbState, c: Contact, held: boolean): boolean {
+    if (c.active || c.eta < 0) l.hop = false;
+    else if (held && c.eta > 0 && c.eta < 0.35 && this.started) {
+      l.hop = true;
+      l.from.copy(l.at);
+      l.travel = 0;
+      l.travelTime = Math.max(0.05, c.eta);
+    }
+    return l.hop;
   }
 
   /** Whether the limb was already on this very place in the last frame. */
@@ -425,7 +423,7 @@ export class Motion {
       eye.add(t2.copy(rig.offsets[from]!).applyQuaternion(q[parent]!));
       from = parent;
     }
-    const sink = this.sink.to(mix(0.03, 0.05, run) * striding, 7, dt) + biased.sink.to(bias.sink, bias.direct ? 60 : 7, dt);
+    const sink = this.sink.to(mix(0.03, mix(0.055, 0.075, ramp(this.speed, 4, 7)), run) * striding, 7, dt) + biased.sink.to(bias.sink, bias.direct ? 60 : 7, dt);
     const at = p[J.hips]!.set(s.eye.x, s.eye.y, s.eye.z);
     if (!this.firstPerson) {
       // Seen from outside, a lean moves the head and a tall person is tall.
@@ -542,16 +540,14 @@ export class Motion {
     const half = this.stanceHalf;
     if (l.early >= 0) l.early = c.active && this.sameSpot(l, c) ? l.early + dt : -1;
     const grounded = c.active && l.early < 0;
-    // In flight the foot that left last has a whole step more to go than the other one.
-    const turn = this.airTime > 0 && this.lastFoot === side ? 1 / Math.max(1, s.cadence) : 0;
-    const touchdown = stride && !c.active ? this.untilStep(s) + turn : -1;
+    // The foot that left last, or had to leave early, has a whole step more to go than the other one.
+    const left = c.eta >= 0 ? c.eta : this.nextStep + 1 / Math.max(1, s.cadence);
     // The swing takes as long as the other leg gives it, which changes while it lasts.
     if (grounded) l.swing = 0;
     else if (!stride) l.swing = clamp01((l.early >= 0 ? l.early : c.time) / 0.3);
     else {
       if (this.striding < dt * 1.5) l.swing = 0;
       const gone = Math.min(this.striding + 0.09, Math.max(c.active ? 0 : c.time, l.early >= 0 ? l.early : 0));
-      const left = c.active ? this.untilStep(s) + 0.1 : touchdown;
       l.swing = clamp(gone / Math.max(0.02, gone + left), l.swing, Math.min(1, l.swing + dt / 0.11));
     }
     const u = l.swing;
@@ -586,12 +582,10 @@ export class Motion {
       l.stance = stride ? clamp01((own + half) / (2 * half)) : 0;
       // A foot that was standing there already has no heel strike ahead of it.
       if (!l.struck) l.stance = Math.max(l.stance, 0.35);
-    } else if (c.eta >= 0 && c.eta < REACH.leg) {
-      w = this.onTheWay(l, c.eta, REACH.leg);
+    } else if (c.eta >= 0 && (stride ? u > 0.4 || c.eta < 0.13 : c.eta < REACH.leg)) {
+      // The curve of the swing leads the foot there; when a step comes sooner than a full swing takes, the clock does.
+      w = stride ? Math.max(ease((u - 0.4) / 0.6), ease(1 - c.eta / 0.13)) : this.hopping(l, c, l.touching) ? 1 : this.onTheWay(l, c.eta, REACH.leg);
       contact = c;
-    } else if (touchdown >= 0 && u > 0.4) {
-      this.foresee(l, s, touchdown, hip);
-      w = ease((u - 0.4) / 0.6);
     }
     // Getting up, the simulation says nothing about feet: they are set down under the hips and stay there.
     const rises = s.mode === 'down' && s.phase > 0.4 && s.stature > 0.38 && this.floor > -Infinity;
@@ -604,7 +598,7 @@ export class Motion {
       Object.assign(this.ground, { x: 0, y: 1, z: 0 });
       w = ease(l.prop / 0.15);
     }
-    if (contact !== c || down) l.reach = 0;
+    if (!contact || down || stride) l.reach = 0;
     const wasTouching = c.active ? this.holding(l, c) : l.touching;
     l.touching = down;
     if (contact) {
@@ -704,70 +698,6 @@ export class Motion {
     f.thigh += until((d) => knee(f.thigh + d), 130);
     f.knee = Math.min(150, f.knee + until((d) => foot(f.thigh, f.knee + d), 110));
     if (f.knee > 149) f.thigh += until((d) => foot(f.thigh + d, 150), 60);
-  }
-
-  /** Seconds until the next foot touches the ground in a stride. */
-  private untilStep(s: PlayerSnapshot): number {
-    const step = 1 / Math.max(1, s.cadence);
-    // Too low to leave the ground, the next foot is down as soon as this one is gone.
-    const flight = s.stature < 0.86 ? 0 : Math.max(0, 1 - 4 * this.stanceHalf) * step;
-    if (this.airTime > 0) {
-      // In the air it is a matter of falling: the foot is down when the hips are a leg's length over the ground.
-      const high = s.com.y - this.landY - BODY.stand;
-      const fall = high <= 0 ? 0 : (s.velocity.y + Math.sqrt(s.velocity.y ** 2 + 2 * 9.81 * high)) / 9.81;
-      return Math.min(fall, Math.max(0.02, flight - this.airTime));
-    }
-    const passed = wrapPhase(s.phase - (this.lastFoot === 'left' ? 0 : 0.5));
-    return Math.max(0, this.stanceHalf - passed) * 2 * step + flight;
-  }
-
-  /** Where a foot in mid-stride will come down, by the same rule the simulation uses when it gets there. */
-  private foresee(l: LegState, s: PlayerSnapshot, eta: number, hip: Vector3): void {
-    const v = this.speed;
-    const { velocity: vel } = s;
-    const a = this.accel;
-    const contact = gait(v).contact;
-    const lead = t3.set((vel.x * contact) / 2, 0, (vel.z * contact) / 2);
-    const push = a.length();
-    const most = RUN.brake;
-    lead.addScaledVector(a, (-BODY.stand / 9.81) * (push > most ? most / push : 1));
-    if (lead.length() > 0.52) lead.setLength(0.52);
-    const side = (this.isBeam(s) ? 0.015 : mix(0.11, 0.035, clamp01(v / 5))) * l.rig.sign * (v > 2 ? 1 : this.style.stepWidth);
-    const right = v > 0.5 ? t4.set(-vel.z / v, 0, vel.x / v) : this.right;
-    // Where there is nothing to stand on the foot comes down earlier, as the simulation looks for it.
-    let x = 0;
-    let z = 0;
-    let hit: ReturnType<CollisionWorld['raycast']> = null;
-    for (const part of [1, 0.6, 0.2, -0.3]) {
-      x = s.com.x + vel.x * eta + lead.x * part + right.x * side;
-      z = s.com.z + vel.z * eta + lead.z * part + right.z * side;
-      hit = this.world.raycast({ x, y: s.com.y - 0.2, z }, { x: 0, y: -1, z: 0 }, 1.15);
-      if (hit && hit.face.y > 0.6) break;
-    }
-    this.ground.x = 0;
-    this.ground.y = 1;
-    this.ground.z = 0;
-    if (hit) Object.assign(this.ground, hit.face);
-    const y = hit ? hit.point.y : s.position.y;
-    l.aim.set(x, y, z);
-    // No further ahead than the leg gets from the height the hip will have. The foot then simply lands a little earlier.
-    const { rig: r } = l;
-    const drop = BODY.stand - (s.com.y - hip.y) + r.ball.y + 0.02;
-    const span = Math.sqrt(Math.max(0.01, ((r.thighLength + r.calfLength) * 0.985) ** 2 - drop * drop)) - r.ball.z;
-    const ahead = t5.set(x - hip.x - vel.x * eta, 0, z - hip.z - vel.z * eta);
-    if (ahead.length() > span) {
-      ahead.multiplyScalar(span / ahead.length() - 1);
-      l.aim.add(ahead);
-      const nearer = this.world.raycast({ x: l.aim.x, y: s.com.y - 0.2, z: l.aim.z }, { x: 0, y: -1, z: 0 }, 1.3);
-      if (nearer) {
-        l.aim.y = nearer.point.y;
-        Object.assign(this.ground, nearer.face);
-      }
-    }
-    this.landY = l.aim.y;
-    l.aimed = true;
-    l.yaw = s.yaw + this.pelvisTurn.x;
-    l.stance = 0;
   }
 
   private isBeam(s: PlayerSnapshot): boolean {
@@ -975,7 +905,7 @@ export class Motion {
         if (c.active && this.detail > 0) a.grip.refine(this.world, true);
       } else if (moved) a.grip.shift(t1);
       if (this.detail > 0) a.grip.refine(this.world, c.active);
-      w = c.active ? 1 : this.onTheWay(a, c.eta, REACH.arm);
+      w = c.active || this.hopping(a, c, wasTouching) ? 1 : this.onTheWay(a, c.eta, REACH.arm);
       a.grip.place(shoulder, bound, boundQ);
       if (!c.active) {
         // Comes in from above the surface and only then presses.
@@ -993,7 +923,7 @@ export class Motion {
       mixShape(held, held, OPEN, spread);
       mixShape(held, held, a.grip.shape, c.active ? ramp(c.time, -0.02, 0.05) : ramp(w, 0.82, 1) * 0.8);
     }
-    this.blend(a, w, c.active && !wasTouching, wasTouching && !c.active, dt, 11, 6, length, 0.17, shoulder);
+    this.blend(a, w, c.active && !wasTouching, wasTouching && !c.active, dt, 11, 6, length, 0.14, shoulder);
 
     // Hands with a job of their own.
     const { task } = a;
@@ -1128,9 +1058,10 @@ export class Motion {
     const hinge = t2.copy(freeHinge).normalize();
     if (w > 0) hinge.multiplyScalar(1 - w).addScaledVector(boundHinge.normalize(), w);
 
-    if (this.started && landed && before > 0.55 && l.at.distanceTo(target) < 0.2) {
+    if (this.started && landed && before > 0.55 && l.at.distanceTo(target) < 0.35) {
       // It was on its way and only the last bit is missing: closes it in a few hundredths of a second.
-      l.carry.start(t3.copy(l.at).sub(target), t4.set(0, 0, 0), 50);
+      l.travel = 1;
+      l.carry.start(t3.copy(l.at).sub(target), t4.set(0, 0, 0), l.at.distanceTo(target) < 0.15 ? 50 : 34);
       l.turn.start(q2.copy(l.q).multiply(q3.copy(turn).invert()), 0.06);
     } else if (this.started && landed && l.at.distanceTo(target) > 0.03) {
       // A hold nobody announced: the limb still has to get there.
@@ -1147,6 +1078,7 @@ export class Motion {
       l.carry.start(t3, clampLength(t4, carried), omega);
       l.turn.start(q2.copy(l.q).multiply(q3.copy(turn).invert()), 0.24);
     }
+    if (l.hop && l.travel === 0) l.turn.start(q2.copy(l.q).multiply(q3.copy(turn).invert()), l.travelTime);
     if (l.travel < 1) {
       l.travel = Math.min(1, l.travel + dt / l.travelTime);
       const k = ease(l.travel);

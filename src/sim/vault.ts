@@ -1,5 +1,5 @@
 import { type Body, other, sideOf } from './body';
-import type { Verb } from './contract';
+import { DT, type Verb } from './contract';
 import { Follow, type Plan } from './follow';
 import { aimAt, bestPushOff, harms, type Launch, type Option, plantContact, pushOff, type Toe } from './launch';
 import { ballistic, type Path, type PathContact, peakForce, push, type Segment, segEnd, segState, type State, withinStrength } from './path';
@@ -119,7 +119,7 @@ function announce(b: Body, from: Launch, dir: V3, o: Obstacle, s: Style, stride:
   const holds = ([-1, 1] as const)
     .filter((k) => s.hands === 'both' || k === side)
     .map((k) => ({ limb: k < 0 ? ('leftHand' as const) : ('rightHand' as const), point: k < 0 ? grip.left : grip.right, normal: grip.normal, surface: grip.surface }));
-  return { holds, short: inset(s, o) - s.on };
+  return { holds, due: b.tick + Math.round((o.dist + s.on) / Math.max(1, b.speed) / DT) };
 }
 
 /** How far onto the top the palms go. Deep things are reached into, which keeps the hands in front of the eyes. */

@@ -5,6 +5,7 @@ import { Follow } from './follow';
 import { bestPushOff, type Launch, type Option, plantContact, pushOff } from './launch';
 import { ballistic, push, riseSpeed, segEnd, type State, withinStrength } from './path';
 import { onRod, rodDir } from './perceive';
+import { Regrip } from './regrip';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { BODY, G, JUMP } from './tuning';
@@ -103,6 +104,8 @@ export function underbar(b: Body, from: Launch, dir: V3): Option | null {
 /** How far a hand reaches on, and seconds per reach. */
 const REACH = 0.36;
 const BEAT = 0.42;
+/** Seconds of it in which the reaching hand holds nothing. */
+const FREE = 0.21;
 const UNDER = 1.02;
 
 /** Along a level pipe or cable by the hands. One hand always holds; the body sways under them. */
@@ -110,6 +113,7 @@ export class HandOverHand implements ModeRun {
   readonly mode: Mode = 'cable';
   private t = 0;
   private lead: 'leftHand' | 'rightHand' = 'rightHand';
+  private readonly moves = new Regrip();
   /** Distance along the rod of each hand. */
   private at: Record<'leftHand' | 'rightHand', number>;
 
@@ -141,16 +145,19 @@ export class HandOverHand implements ModeRun {
     const want = b.wishSpeed > 0 ? dot(b.wish, d) : 0;
     const going = Math.abs(want) > 0.4 ? Math.sign(want) : 0;
     const beat = BEAT / Math.max(0.5, b.can.power);
-    if (going !== 0 && this.t > beat) {
+    for (const limb of this.moves.tick(b) as ('leftHand' | 'rightHand')[]) {
+      this.at[limb] = dist(this.rod.a, b.contacts[limb].point);
+      b.handEvent(limb, 'grab', 0.9);
+      this.lead = limb;
+      this.t = 0;
+    }
+    if (going !== 0 && !this.moves.busy() && this.t > beat - FREE) {
       // The hand behind reaches past the one in front.
       const rear = (this.at.leftHand - this.at.rightHand) * going < 0 ? 'leftHand' : 'rightHand';
       const front = rear === 'leftHand' ? 'rightHand' : 'leftHand';
       const next = clamp(this.at[front] + going * REACH, 0.05, length - 0.05);
       if (Math.abs(next - this.at[front]) > 0.08) {
-        this.at[rear] = next;
-        this.grip(b, rear);
-        this.lead = rear;
-        this.t = 0;
+        this.moves.send(b, { limb: rear, point: mad(this.rod.a, d, next), normal: UP, surface: this.rod.surface }, 0.5, FREE);
       }
     }
     // Hang under the middle of the hands, a little behind the one that has just reached.

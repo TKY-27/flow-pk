@@ -90,9 +90,9 @@ export class Probe {
       if (c.active && !c.sliding && f.on) {
         const leg0 = motion.legs[side];
         // A foot still on its way, or one that had to leave early, is late or gone, not sliding.
-        if (leg0.travel < 1 || leg0.early >= 0) report.away.push(dt);
-        else f.since += dt;
-        const there = leg0.travel >= 1 && leg0.early < 0;
+        const there = leg0.early < 0 && ball.distanceTo(new Vector3(c.point.x, c.point.y, c.point.z).add(leg0.pin)) < 0.05 + leg0.miss;
+        if (there) f.since += dt;
+        else report.away.push(dt);
         // The sole counts from the moment it has arrived. The lower of heel and ball carries the weight.
         const onBall = ball.y <= heel.y + 0.004;
         const point = onBall ? ball : heel;

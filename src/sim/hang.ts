@@ -3,15 +3,18 @@ import type { Body, ModeRun } from './body';
 import { HANG_OUT, hangPoint, overLedge, upwards } from './climb';
 import { DT, type Mode } from './contract';
 import { Follow } from './follow';
-import { push } from './path';
+import { type PathContact, push } from './path';
 import { edgeAt, footAt, type Ledge, ledges } from './perceive';
+import { Regrip } from './regrip';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { BODY, G } from './tuning';
-import { passable } from './vault';
+import { palms, passable } from './vault';
 import { add, clamp, clampLen, cross, dist, dot, mad, mul, norm, sub, UP, v3, yawOf, type V3 } from './vec';
 
-const REGRAB = 0.26;
+/** How far a hand reaches on along an edge, and how long it is in the air. */
+const REGRAB = 0.38;
+const REACH = 0.19;
 
 /** Hanging from an edge by the hands, feet against the wall if there is one. */
 export class Hang implements ModeRun {
@@ -23,6 +26,7 @@ export class Hang implements ModeRun {
   private travelled = 0;
   /** Seconds the player has been pulling away from the wall. */
   private back = 0;
+  private readonly moves = new Regrip();
 
   constructor(
     b: Body,
@@ -41,7 +45,8 @@ export class Hang implements ModeRun {
     this.t += DT;
     const l = this.ledge;
     const inward = mul(l.out, -1);
-    if (!b.contacts.leftHand.active || !b.contacts.rightHand.active) this.grab(b);
+    for (const limb of this.moves.tick(b)) if (limb === 'leftHand' || limb === 'rightHand') b.handEvent(limb, 'grab', 0.6);
+    if (!this.moves.busy() && (!b.contacts.leftHand.active || !b.contacts.rightHand.active)) this.grab(b);
 
     // The body is a damped pendulum under the hands.
     const target = hangPoint(l);
@@ -110,11 +115,15 @@ export class Hang implements ModeRun {
     this.feet(b);
   }
 
-  private place(b: Body, s: -1 | 1, width: number): boolean {
+  private place(b: Body, s: -1 | 1, width: number, time = 0): boolean {
     const spot = mad(mad(this.ledge.point, this.along, s * width), this.ledge.out, -0.05);
     const hold = footAt(b.world, spot.x, spot.z, spot.y + 0.25, spot.y - 0.3);
     const limb = s < 0 ? 'leftHand' : 'rightHand';
     if ((!hold || dist(hold.point, b.p) > BODY.reach + 0.1) && b.contacts[limb].active) return false;
+    if (hold && time > 0) {
+      this.moves.send(b, { limb, point: hold.point, normal: hold.normal, surface: this.ledge.surface }, 0.48, time);
+      return true;
+    }
     b.lift(limb);
     const near = hold ?? b.world.closest(this.ledge.point, 0.1);
     b.touch(limb, near ? near.point : this.ledge.point, hold ? hold.normal : UP, this.ledge.surface, 0.48);
@@ -136,7 +145,7 @@ export class Hang implements ModeRun {
   /** Hand over hand along the edge, round corners when the edge turns. */
   private shimmy(b: Body, dir: -1 | 1): ModeRun | null {
     const l = this.ledge;
-    const speed = 0.95 * b.can.grip;
+    const speed = 0.8 * b.can.grip;
     const step = mul(this.along, dir * speed * DT);
     const inward = mul(l.out, -1);
     const ahead = mad(l.point, this.along, dir * (0.26 + speed * DT));
@@ -163,8 +172,10 @@ export class Hang implements ModeRun {
     const hand = this.lead === dir ? dir : (-dir as -1 | 1);
     const c = b.contacts[hand < 0 ? 'leftHand' : 'rightHand'];
     const offset = dot(sub(c.point, this.ledge.point), this.along) * dir;
-    if (offset < (hand === dir ? 0.22 : -0.22) - REGRAB / 2) {
-      this.place(b, hand, 0.22 + (hand === dir ? REGRAB / 2 : -REGRAB / 2));
+    if (!this.moves.busy() && offset < (hand === dir ? 0.22 : -0.22) - REGRAB / 2 + speed * REACH) {
+      // It lands where the body will need it by then.
+      const lead = REGRAB / 2 + speed * REACH;
+      this.place(b, hand, 0.22 + (hand === dir ? lead : -lead), REACH);
       this.lead = this.lead === 1 ? -1 : 1;
       if (this.lead === 1) this.feet(b);
     }
@@ -201,11 +212,22 @@ export class Hang implements ModeRun {
           ? [push('arms', from, via, time / 2, v3(), v3()), push('arms', via, to, time / 2, v3(), v3())]
           : [push('arms', from, to, time, v3(), v3())];
         if (!passable(b, segments, 0.12)) continue;
-        const hand = (limb: 'leftHand' | 'rightHand') => ({ limb, from: 0, to: time, point: b.contacts[limb].point, normal: UP, surface: l.surface, weight: 0.5 });
+        const grip = palms(b, l.point, inward, 0.05);
+        if (!grip) continue;
+        // The hand on the side of the corner goes round it first, the other follows.
+        const first = dot(sub(goal, b.p), this.along) > 0 ? 'rightHand' : 'leftHand';
+        const hand = (limb: 'leftHand' | 'rightHand'): PathContact[] => {
+          const [off, on] = limb === first ? [0.12, 0.4] : [0.5, 0.8];
+          const old = b.contacts[limb];
+          return [
+            { limb, from: 0, to: time * off, point: old.point, normal: UP, surface: l.surface, weight: 0.5 },
+            { limb, from: time * on, to: time + 1, point: limb === 'leftHand' ? grip.left : grip.right, normal: grip.normal, surface: grip.surface, weight: 0.5 },
+          ];
+        };
         return new Follow(b, {
           verb: 'corner',
           segments,
-          contacts: [hand('leftHand'), hand('rightHand')],
+          contacts: [...hand('leftHand'), ...hand('rightHand')],
           poses: [
             { t: 0, pitch: 0.05, roll: 0, stature: 0.95 },
             { t: time, pitch: 0.05, roll: 0, stature: 0.95 },
@@ -214,11 +236,7 @@ export class Hang implements ModeRun {
           quality: 1,
           error: 0,
           yaw: yawOf(inward),
-          then: (body) => {
-            body.lift('leftHand');
-            body.lift('rightHand');
-            return new Hang(body, l);
-          },
+          then: (body) => new Hang(body, l),
         });
       }
     }

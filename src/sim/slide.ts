@@ -115,7 +115,12 @@ export class Slide implements ModeRun {
       const s = mad(mad(b.p, f, forward), right, across);
       const hold = footAt(b.world, s.x, s.z, b.p.y + 0.1, b.p.y - 0.8);
       const arm = limb === 'leftHand' ? dist(hold?.point ?? s, b.shoulder(-1)) : limb === 'rightHand' ? dist(hold?.point ?? s, b.shoulder(1)) : 0;
-      if (hold && arm < BODY.arm) b.touch(limb, hold.point, hold.normal, hold.surface, weight, true);
+      // They come down as the hip does, not in the tick in which the slide begins.
+      const wait = (limb.endsWith('Hand') ? 0.24 : 0.12) - this.t;
+      if (wait > 0) {
+        b.lift(limb);
+        if (hold) b.plan(limb, mad(hold.point, v3(b.v.x, 0, b.v.z), wait), hold.normal, hold.surface, wait);
+      } else if (hold && arm < BODY.arm) b.touch(limb, hold.point, hold.normal, hold.surface, weight, true);
       else b.lift(limb);
     };
     place(side < 0 ? 'leftFoot' : 'rightFoot', 0.72, side * 0.08, 0.3);
