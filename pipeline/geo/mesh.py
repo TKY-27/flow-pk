@@ -85,6 +85,8 @@ class Builder:
         self.dropped = False
         #: A far chunk whose windows, clutter and stains are kept all the same, because a line runs past it.
         self.beside = False
+        #: Where `city.build.split` cuts this chunk, as (axis, position). None: in the middle, and only if it is too big.
+        self.cut: tuple[int, float] | None = None
         #: Position and texture steps per metre in the exported file. Distant chunks do not need half-millimetres.
         self.grid = 2048.0
         self.R, self.t = np.eye(3), np.zeros(3)
@@ -119,6 +121,30 @@ class Builder:
             self.rng.bit_generator.state = saved
             for name in ("chart", "hit", "rod", "end"):
                 del self.__dict__[name]
+
+    @contextmanager
+    def _muted(self, **instead):
+        saved = {k: self.__dict__[k] for k in instead if k in self.__dict__}
+        self.__dict__.update(instead)
+        try:
+            yield self
+        finally:
+            for k in instead:
+                del self.__dict__[k]
+            self.__dict__.update(saved)
+
+    def shape_only(self):
+        """What is built here is met but not seen: collision, rods and props. It draws the same random numbers as the whole."""
+        def put(P, N, T, F, mat, lods=(0, 1, 2), chart=NO_CHART, cuv=None, wear=0.0, el=None):
+            if el is None and self.el is None and len(F) and lods:
+                self.rng.random()
+        nothing = lambda *a, **k: None
+        return self._muted(put=put, chart=lambda *a: NO_CHART, end=nothing, decal=nothing)
+
+    def look_only(self):
+        """What is built here is seen but not met: another chunk holds its shape."""
+        nothing = lambda *a, **k: None
+        return self._muted(hit=nothing, rod=nothing, prop=nothing, fact=nothing)
 
     @contextmanager
     def element(self, value: float | None = None):

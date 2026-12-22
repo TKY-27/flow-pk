@@ -175,3 +175,22 @@ def test_the_finest_level_holds_thirty_metres_past_the_corner_of_a_long_roof():
     lo, hi = (0, 0, 0), (120, 20, 50)
     assert 45 + reach(lo, hi) == pytest.approx(np.hypot(60, 25) + 30)
     assert reach((0, 0, 0), (10, 5, 10)) == 0
+
+
+def test_a_thing_can_be_split_into_what_is_met_and_what_is_seen():
+    def build(b):
+        g.box(b, 0, 0, 0, 1, 2, 1, MAT["enamel_white"])
+        g.tube(b, [(0, 0, 1), (0, 2, 1)], 0.02, MAT["galvanised"])
+        b.prop("crate", 1, 1)
+        return b
+
+    whole, met, seen = build(Builder("x")), Builder("x"), Builder("x")
+    with met.shape_only():
+        build(met)
+    with seen.look_only():
+        build(seen)
+    assert [p[1].tolist() for p in met.col.parts] == [p[1].tolist() for p in whole.col.parts] and met.rods == whole.rods
+    assert met.instances == whole.instances  # down to the random number that picks a variant
+    assert not any(l.parts for l in met.lods) and not met.charts
+    assert not seen.col.parts and not seen.rods and not seen.instances and seen.tris() == whole.tris()
+    assert "put" not in vars(met) and "hit" not in vars(seen)

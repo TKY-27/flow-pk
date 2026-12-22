@@ -233,6 +233,32 @@ def dish(b):
 
 
 @prop
+def hatch_round(b):
+    """Round deck hatch with its lid thrown open. It is met like the prop `dish`, which once stood in its place on the ferry's
+    wheelhouse, so the navigation map holds."""
+    from . import objects
+
+    shape = Builder("dish", kind="prop")
+    objects.LIB["dish"](shape)
+    a = np.linspace(0, 2 * np.pi, 25)[:, None]
+    c, up, n = np.array([0, -0.30, 0.32]), np.array([0, 0.407, 0.914]), np.array([0, -0.914, 0.407])
+    lid = lambda q, out=0.0: c + 0.4 * q * np.cos(a) * (1.0, 0, 0) + 0.432 * q * np.sin(a) * up + (0.12 * q**2 + out) * n
+    with b.element():
+        sheet(b, np.stack([lid(q) for q in np.linspace(0.02, 1, 5)]), WHITE, lods=(0, 1, 2))
+        g.tube(b, lid(1.0), 0.022, WHITE, lods=(0, 1), caps=False)
+        g.tube(b, lid(0.42, 0.1), 0.013, GALV, lods=(0, 1), caps=False)  # handwheel
+        for i in (2, 10, 18):
+            g.beam(b, lid(0.02, 0.12)[i], lid(0.42, 0.1)[i], 0.016, 0.016, GALV, 0, lods=(0,), chart=False)
+        g.tube(b, [c, c + 0.13 * n], 0.022, GALV, lods=(0, 1))
+        g.lathe(b, [(0.47, 0), (0.47, 0.06), (0.41, 0.06), (0.41, 0)], WHITE, y=-0.95, flat=0.004)
+        g.lathe(b, [(0.41, 0.012), (0, 0.012)], RUBBER, y=-0.95)
+        g.tube(b, [(0.44, -0.95, 0.05), lid(0.98)[1]], 0.012, GALV, lods=(0, 1))  # the stay that holds it
+        for x in (-0.12, 0.12):
+            g.box(b, x - 0.025, -0.52, 0, x + 0.025, -0.42, 0.09, GALV, 0.004, "b", lods=(0, 1), chart=False)
+    b.col = shape.col
+
+
+@prop
 def yagi(b):
     """Old television aerial on a guyed pole in a concrete-filled bucket."""
     g.tube(b, [(0, 0, 0), (0.02, 0.01, 3.4)], 0.019, GALV)

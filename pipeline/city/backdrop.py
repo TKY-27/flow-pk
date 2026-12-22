@@ -455,7 +455,8 @@ def mole_harbour() -> Builder:
         f.close()
     escape_stair(b, px - 9.0, py - 3.0, px - 6.6, py + 3.0, 3.0, [6.8, 10.6, 14.4, 18.2, 21.1, 24.0])
     g.railing(b, [(px - 6.4, py + 6.4, 24.0), (px + 6.4, py + 6.4, 24.0), (px + 6.4, py - 6.4, 24.0), (px - 6.4, py - 6.4, 24.0)], 0.5, "bars", WHITE, plates=False)
-    ferry(b, 580.0, -8.4)
+    with b.shape_only():  # `ship.mole_ferry` shows her and the crane
+        ferry(b, 580.0, -8.4)
     rows = {n.id: n for n in structures()}
     for i in ("Q1", "Q2"):  # canopies over the rail tracks between the sheds
         n = rows[i]
@@ -471,7 +472,8 @@ def mole_harbour() -> Builder:
     L = yb - ya
     with b.at((xa + xb) / 2 - 3.0, ya, 0, 90), b.at(0, 0, n.lo, R=tilt((n.hi - n.lo) / L)):
         open_deck(b, float(np.hypot(L, n.hi - n.lo)), 3.0, "bars")
-    portal_crane(b, rows["Q7"], zq)
+    with b.shape_only():
+        portal_crane(b, rows["Q7"], zq)
     n = rows["Q8"]  # pilot boat's brow: a long ramp from the shed's gallery to a pontoon by the mole
     xa, ya, xb, yb = n.poly.bounds
     run = np.array([xb - 3.0 - (xa + 2.0), -(yb - ya - 3.0)])
@@ -521,7 +523,8 @@ def mole_harbour() -> Builder:
 
 
 def portal_crane(b, n, zq):
-    """Quay crane laid up with its jib raised: portal on four legs over the rails, machinery house, cabin, ladders."""
+    """The shape of the quay crane, laid up with its jib raised: portal on four legs over the rails, machinery house, cabin, ladder.
+    `ship.crane` shows it."""
     x0, y0, x1, y1 = n.poly.bounds
     y0 = max(y0, 1.2)
     top = n.hi
@@ -608,10 +611,10 @@ def ferry(b, x, y):
     main, prom, boat, roof = 5.2, 8.05, 10.9, 13.7
     rng = np.random.default_rng(1912)
     with b.at(x, y, 0.0, 180):
-        with b.element():
+        with b.element(), b.shape_only():
             xs, ws, _ = hull(b, 78.0, 13.0, 5.5, ENAMEL, ship=True)
             outline = shapely.Polygon([*zip(xs, ws * 0.97), *zip(xs[::-1], -ws[::-1] * 0.97)])
-            g.slab(b, outline, main - 0.2, main, kit.SCREED, side=WHITE, cell=5)
+            g.slab(b, outline, main - 0.2, main, kit.COLOUR, side=WHITE, cell=5)  # painted steel: it rings
         # Deckhouses, each smaller than the one below, so that every deck has its walk.
         for z, top, xa, xb, w, over in ((main, prom, -14.0, 31.0, 4.4, (-18.0, 31.6, 6.2)), (prom, boat, -7.0, 31.0, 3.6, (-10.0, 31.6, 6.0)), (boat, roof, 22.0, 31.0, 5.0, (21.4, 31.8, 5.4))):
             for f in kit.ring_faces(b, kit.box(xa, -w, xb, w), z, top - 0.14, ENAMEL):
@@ -624,8 +627,8 @@ def ferry(b, x, y):
                     else:
                         f.opening((i + 0.5) * f.len / n, z + 0.12, 0.85, 1.95, "door", 0.08, sill=False, frame=WHITE)
                 f.close(arris=0)
-            with b.element():
-                g.slab(b, kit.box(over[0], -over[2], over[1], over[2]), top - 0.14, top, kit.SCREED, side=WHITE, cell=4)
+            with b.element(), b.shape_only():
+                g.slab(b, kit.box(over[0], -over[2], over[1], over[2]), top - 0.14, top, kit.COLOUR, side=WHITE, cell=4)
         # Rails: open aft, where the way goes down, and at the stairs.
         for z, xa, xb, w in ((main, -36.0, 13.0, 6.1), (prom, -17.9, 31.4, 6.1), (boat, -9.9, 21.4, 5.9)):
             for s in (-1, 1):
@@ -689,14 +692,14 @@ def ferry(b, x, y):
         # Mast behind the wheelhouse.
         g.tube(b, [(21.0, 0, boat), (20.6, 0, boat + 9.0)], 0.13, WHITE)
         g.tube(b, [(20.8, -2.0, boat + 6.0), (20.8, 2.0, boat + 6.0)], 0.05, WHITE)
-        b.prop("dish", 27.0, 2.6, roof, yaw=60)
+        b.prop("hatch_round", 27.0, 2.6, roof, yaw=60)
         b.prop("vent_pipe", 25.0, -3.0, roof)
 
 
 def lifeboat(b, x, y, deck, side):
     """Boat of 7 m under its cover on two davits, keel 1.4 m over the deck: room to duck through, or a step up to somewhere."""
     z = deck + 1.4
-    with b.at(x, y, z), b.element():
+    with b.at(x, y, z), b.element(), b.shape_only():
         hull(b, 7.0, 2.3, 1.45, kit.COLOUR, touch=True)
         P = [(-3.2, -0.86, 1.28), (3.0, -0.7, 1.4), (3.0, 0.7, 1.4), (-3.2, 0.86, 1.28)]
         ridge = [(-3.0, 0, 1.62), (2.8, 0, 1.72)]

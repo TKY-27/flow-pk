@@ -32,6 +32,7 @@ uv run python -m city.preview --random 6 --seed 3   # Cycles, unselected viewpoi
 | `grow.py` | Turns zones into parcels with year, height, use, upkeep and wings |
 | `structures.tbl` | Bridges, arches, stairs, canopies, the deck of Linha 2, the mole. Each states why it exists. |
 | `plan.py` | Terrain, levels, courtyards, `load()` for all buildings |
+| `ship.py` | Ferry São Brandão and quay crane 3 as they are seen: hull, deck paint, lettering, machinery |
 
 The result, about 650 buildings, is listed in [buildings.csv](city/buildings.csv). It is deterministic.
 
@@ -103,6 +104,7 @@ Learnt from the first critique (`docs/evidence/critique/g1-round1.md`). Each one
 - **The first level of a chunk is sacred.** Light and navigation come from it. Coarser levels may change alone: `Builder.aside` puts stand-ins there without touching random numbers, charts or collision, `Face.skin` paints windows on the wall from 45 m on, `build.sift` drops parts smaller than a pixel. Chunks off the lines have no lod0: their `lod1` is the first level (`coarse_ships`). Compare first levels byte by byte before copying new coarse ones into a lit world.
 - **Levels switch by the distance to the middle of a chunk's box.** The index therefore adds each box's reach (`export.reach`) to 45 and 140 m. A chunk that spreads over hundreds of metres stays at its finest level for as long, so keep chunks compact.
 - **What you do not touch keeps its light.** `export.keep_places` leaves every chunk of unchanged size where the live `world.json` has it on its lightmap page, so its file stays the same to the byte. If you take something out of a house, take its random draws anyway (`Face.condenser`), or everything after it turns. Before a swap, `pipeline/bake/plan.py <new folder> public/assets/world <job folder>` lists the blocks that need new light; more than you touched means that one of these two rules is broken.
+- **The ferry and the quay crane are built twice.** `backdrop.ferry` and `backdrop.portal_crane` give the chunk `mole_harbour` their shape (`Builder.shape_only`), `ship.py` gives the chunk `mole_ferry` their look (`Builder.look_only`), without collision. The navigation map stores the number and order of collision triangles, so change looks in `ship.py` and leave the shapes and the cut of the harbour (`Builder.cut`) alone, or have the map built again.
 - **A crossing is walked.** `structures.tbl` rows `A > B` search a place where the span lands squarely on both roofs. `span.py` builds them, `House.landings` opens the parapets, `city.routes` walks every one.
 
 ## Budgets

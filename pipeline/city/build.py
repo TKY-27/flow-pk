@@ -23,7 +23,7 @@ from geo import export as ex
 from geo.mesh import NO_CHART, Builder
 from geo.weather import Rays, triangles
 
-from . import backdrop, fittings, flow, infra, marks, objects, plan, props, q01, q14, q15, q16, roof_life, span, street_life, views
+from . import backdrop, fittings, flow, infra, marks, objects, plan, props, q01, q14, q15, q16, roof_life, ship, span, street_life, views
 from .mass import fine_houses, massing
 from .streets import build_ground, build_town_ground, ground_tiles
 from .viaduct import build_viaduct
@@ -118,9 +118,11 @@ def recipes(everyone):
         b = backdrop.mole_harbour()
         flow.pace_decks(b, shapely.box(0, -300, 1000, 80))
         flow.pace_mole(b)
+        b.cut = (0, 623.3790283203125)  # the navigation map was made from these two halves
         return b
 
     out["mole_harbour"] = (backdrop, harbour)
+    out["mole_ferry"] = (ship, ship.mole_ferry)
     out |= {n: (backdrop, lambda n=n: quarters()[n]) for n in backdrop.QUARTERS}
     return out
 
@@ -145,6 +147,8 @@ def _base() -> str:
 def source_key(name: str, owner) -> str:
     f = HERE / f"{owner}.py" if isinstance(owner, str) else Path(owner.__file__)
     extra = [HERE / "q14.py", HERE / "infra.py", HERE / "streets.py"] if f.name in ("q16.py", "infra.py", "backdrop.py", "span.py", "street_life.py") else [HERE / "q14.py", HERE / "q15.py", HERE / "scenes.py"] if f.name in ("mass.py", "q01.py") else []
+    if f.name == "ship.py":
+        extra += [HERE / "backdrop.py", HERE / "props.py"]
     return _digest(name, _base(), f, *extra)
 
 
@@ -237,7 +241,7 @@ def assemble(names: set[str] | None = None, dev: bool = False, whole: bool = Fal
     for b in chunks:  # one placed name stands for several makes and ages
         for i in b.instances:
             i["prop"] = objects.pick(i["prop"], i["rand"])
-    return chunks, props.build_props({i["prop"] for b in chunks for i in b.instances}), {r.chunk + s: r.soil for r in everyone.values() for s in ("", "_b")}, keys
+    return chunks, props.build_props({i["prop"] for b in chunks for i in b.instances}), {r.chunk + s: r.soil for r in everyone.values() for s in ("", "_b")} | {"mole_ferry": 1.6}, keys
 
 
 # --- export ------------------------------------------------------------------------------------------------------------------
@@ -390,16 +394,16 @@ def split(b: Builder) -> list[Builder]:
     neither holds a piece of the other's wall.
     """
     a = b.finest().arrays()
-    if not a or len(a[0]) <= BIGGEST or b.kind == "water":
+    if not a or (len(a[0]) <= BIGGEST and not b.cut) or b.kind == "water":
         return [b]
     c = a[1][a[0]].mean(1)[:, :2]
     axis = int(np.argmax(np.ptp(c, axis=0)))
-    at = float(np.median(c[:, axis]))
+    axis, at = b.cut or (axis, float(np.median(c[:, axis])))
     out = []
     for k, sign in enumerate((1.0, -1.0)):
         p = Builder(b.name, kind=b.kind)
         for name, value in vars(b).items():
-            if name not in ("name", "lods", "col", "charts", "instances", "decals", "rods", "facts"):
+            if name not in ("name", "lods", "col", "charts", "instances", "decals", "rods", "facts", "cut"):
                 setattr(p, name, value)
         side = lambda q: (q[axis] - at) * sign <= 0 if k == 0 else (q[axis] - at) * sign < 0
         used: dict[int, int] = {}
