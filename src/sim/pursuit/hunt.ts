@@ -188,7 +188,11 @@ export class Hunt {
   private held(input: InputFrame): InputFrame {
     // Nobody sprints behind a raised gun.
     if (this.gun.raised > 0.4 && input.sprint) input = { ...input, sprint: false };
-    if (this.holds.length === 0) return input;
+    // A button hammered to get loose is not a wish to jump off the roof once loose.
+    if (this.holds.length === 0) {
+      this.heldJump &&= input.jump;
+      return this.heldJump ? { ...input, jump: false } : input;
+    }
     const grip = Math.max(...this.holds.map((h) => h.grip));
     const hands = this.holds.filter((h) => h.kind === 'grab').length;
     if (hands === 0) return input;

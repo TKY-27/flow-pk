@@ -227,6 +227,15 @@ export class Net {
           continue;
         }
       }
+      // Told to let go: out of sight, and ahead if that can be done.
+      if (this.hold && !(u.sees && mine < 1.5 && press < 1)) {
+        const cell = o?.kind === 'hide' ? o.cell : this.hide(u, f, now, taken);
+        if (cell >= 0) {
+          this.order(u, 'hide', cell, tick, 6);
+          taken.push(this.map.grid.at(cell));
+          continue;
+        }
+      }
       // While pressure builds, runners go alongside before anybody goes straight in.
       if (!this.hold && !warden && beside < this.flankers && mine > 1.5) {
         const cell = this.beside(u, f, now, taken);
@@ -304,6 +313,24 @@ export class Net {
       if (spare < -3 || taken.some((p) => distH(p, c) < 9)) return 0;
       return 1.5 - Math.abs(ahead - 16) * 0.025 - Math.abs(side - 14) * 0.03 + Math.min(1.5, spare) * 0.15 + (rise > -1.5 ? 0.25 : 0);
     }, (k) => this.open({ ...this.map.centre[k]!, y: this.map.centre[k]!.y + 1.5 }, mad({ ...now, y: now.y + 0.5 }, h, 6)));
+  }
+
+  /** A place near by that the runner cannot look into from where they are or will be next, rather in front of them than behind. */
+  private hide(u: Unit, f: Forecast, now: V3, taken: readonly V3[]): number {
+    const mine = this.floods.get(u.id)?.flood;
+    if (!mine) return -1;
+    const eye = { ...now, y: now.y + 0.6 };
+    const next = mad(eye, f.heading, 14);
+    return this.pick(mine.order, (k) => {
+      const c = this.map.centre[k]!;
+      const d = distH(c, now);
+      const time = this.reach(u, k);
+      if (d < 13 || d > 55 || time > 11 || this.map.size[k]! < 6 || taken.some((p) => distH(p, c) < 5)) return 0;
+      return 2 - time * 0.09 + this.along(f, k) * 0.7;
+    }, (k) => {
+      const at = { ...this.map.centre[k]!, y: this.map.centre[k]!.y + 1.5 };
+      return !this.open(at, eye) && !this.open(at, next);
+    });
   }
 
   /** A place from which somebody who cannot follow sees the way that the runner is going to take. */

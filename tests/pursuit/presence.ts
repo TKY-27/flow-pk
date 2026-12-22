@@ -31,7 +31,8 @@ export interface PresenceReport {
   face: number;
   far: number;
   sky: number;
-  /** Running along with the runner, in the picture, 6 to 45 m away. */
+  /** Somebody running in the picture, 5 to 45 m away, and running the way the runner runs. */
+  runs: number;
   beside: number;
   /** In the picture or within earshot. */
   felt: number;
@@ -58,7 +59,7 @@ export interface PresenceReport {
 
 export class Presence {
   private t = 0;
-  private readonly sum = { view: 0, read: 0, near: 0, face: 0, far: 0, sky: 0, beside: 0, felt: 0, nobody: 0, hidden: 0, behind: 0 };
+  private readonly sum = { view: 0, read: 0, near: 0, face: 0, far: 0, sky: 0, runs: 0, beside: 0, felt: 0, nobody: 0, hidden: 0, behind: 0 };
   private readonly known = new Map<number, Seen>();
   private inside = false;
   private away = 0;
@@ -115,9 +116,10 @@ export class Presence {
     const eye = h.player.eye;
     const f = v3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const v = h.player.velocity;
-    const flag = { view: false, read: false, near: false, face: false, far: false, sky: false, beside: false, felt: false };
+    const flag = { view: false, read: false, near: false, face: false, far: false, sky: false, runs: false, beside: false, felt: false };
     let some = false;
     let open = false;
+    let near_ = false;
     let nearest = 99;
     let threat = 99;
     for (const u of h.units) {
@@ -143,9 +145,15 @@ export class Presence {
         if (d < 7) flag.face = true;
         if (this.against(h, eye, u)) flag.sky = true;
         const w = u.velocity;
-        if (d > 6 && d < 45 && lenH(v) > 3 && lenH(w) > 3 && dot(norm(v3(v.x, 0, v.z)), norm(v3(w.x, 0, w.z))) > 0.75) flag.beside = true;
+        if (d > 5 && d < 45 && lenH(w) > 3) {
+          flag.runs = true;
+          if (lenH(v) > 3 && dot(norm(v3(v.x, 0, v.z)), norm(v3(w.x, 0, w.z))) > 0.6) flag.beside = true;
+        }
       }
-      if (steps) s.heard += DT;
+      if (steps) {
+        s.heard += DT;
+        near_ = true;
+      }
       if (s.shown > 0.2 || s.heard > 0.3) s.since += DT;
       if (shown && d < 60 || steps) flag.felt = true;
       if (u.able && u.intent !== 'post' && u.intent !== 'back') threat = Math.min(threat, d);
@@ -170,9 +178,10 @@ export class Presence {
     }
     this.touched = false;
 
-    const aware = h.units.some((u) => u.sees) || h.kestrels.some((k) => k.sees);
-    if (aware) this.started = true;
-    const peace = !aware && !flag.near && threat > 25 && !this.shot;
+    const watched = h.units.some((u) => u.laser !== null || (u.sees && dist(u.com, eye) < 45)) || h.kestrels.some((k) => k.sees);
+    if (h.units.some((u) => u.sees)) this.started = true;
+    // What a runner can tell: nobody to read in the picture, no steps, no rounds, nobody near who looks this way.
+    const peace = !watched && !flag.read && !near_ && threat > 6 && !this.shot;
     this.shot = false;
     if (peace && this.started) this.calm += DT;
     else this.rest();

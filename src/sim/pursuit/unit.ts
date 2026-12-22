@@ -14,7 +14,7 @@ import type { Track } from './senses';
 
 /** What an order means until the next one. Decided by the squad, carried out by the mind. */
 export interface Order {
-  kind: 'press' | 'flank' | 'cut' | 'cover' | 'watch' | 'search' | 'perch' | 'post' | 'leave';
+  kind: 'press' | 'hide' | 'flank' | 'cut' | 'cover' | 'watch' | 'search' | 'perch' | 'post' | 'leave';
   cell: number;
   /** Tick after which the order is stale. */
   until: number;

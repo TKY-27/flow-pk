@@ -25,8 +25,8 @@ function table(results, key) {
     const ended = (o) => pc(l.filter((r) => r.outcome === o).length / l.length);
     return [name, {
       n: l.length, won: ended('extracted'), caught: ended('caught'), shot: ended('shot'), fell: ended('fell'), late: ended('too_late'), s: Math.round(mean(l.map((r) => r.seconds))),
-      view: share('view'), '<35': share('read'), '<15': share('near'), '<7': share('face'), beside: share('beside'), sky: share('sky'), felt: share('felt'), nobody: share('nobody'), hidden: share('hidden'), behind: share('behind'),
-      'esc/min': (sum('escapes') / minutes).toFixed(2), 'grab/min': (sum('grabs') / minutes).toFixed(2), 'harm/min': (sum('damage') / minutes).toFixed(2), 'quiet/min': (quiet.length / minutes).toFixed(2), 'quiet s': Math.round(mean(quiet)), warned: pc(sum('told') / Math.max(1, sum('dangers'))),
+      view: share('view'), '<35': share('read'), '<15': share('near'), '<7': share('face'), runs: share('runs'), beside: share('beside'), sky: share('sky'), felt: share('felt'), nobody: share('nobody'), hidden: share('hidden'), behind: share('behind'),
+      'esc/min': (sum('escapes') / minutes).toFixed(2), 'caught/min': (l.filter((r) => ['caught', 'shot'].includes(r.outcome)).length / minutes).toFixed(2), 'grab/min': (sum('grabs') / minutes).toFixed(2), 'harm/min': (sum('damage') / minutes).toFixed(2), 'quiet/min': (quiet.length / minutes).toFixed(2), 'quiet s': Math.round(mean(quiet)), warned: pc(sum('told') / Math.max(1, sum('dangers'))),
       first: Math.round(mean(l.filter((r) => r.first >= 0).map((r) => r.first))),
     }];
   })));

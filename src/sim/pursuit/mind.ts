@@ -51,6 +51,10 @@ export function think(h: Hunt, u: Unit): void {
     if (!u.driver.crossing) u.halt();
     return;
   }
+  if (h.net.hold && u.order?.kind === 'hide' && t && dist(u.com, t.at) > 7) {
+    obey(h, u, t);
+    return;
+  }
   if (u.sees && u.own && h.tick >= u.readyAt) {
     if (u.kind === 'interceptor') hunter(h, u, u.own);
     else officer(h, u, u.own);
@@ -315,6 +319,7 @@ function obey(h: Hunt, u: Unit, t: Track | null): void {
       u.intent = 'chase';
       if (t && !same && h.tick - u.plannedAt > secs(1)) u.goTo(o.cell);
       break;
+    case 'hide':
     case 'flank':
       u.intent = u.arrived ? 'cover' : 'cut';
       if (!same && !u.arrived) u.goTo(o.cell);

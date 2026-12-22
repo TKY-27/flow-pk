@@ -83,6 +83,8 @@ export class Director {
       this.restFor = h.rng.range(d.rest[0], d.rest[1]) * (h.act === 3 ? 0.55 : 1);
       // A new wave has to earn its peak again.
       this.stress = Math.min(this.stress, 0.35);
+      // Half a minute at a sprint is what lungs have. Whoever looks back sees them bent over their knees.
+      for (const u of h.units) if (u.able && u.order?.kind === 'press' && u.intent !== 'grapple') u.breath = Math.min(u.breath, h.rng.range(0.03, 0.25));
     };
     if (this.phase === 'rest' && this.phaseT > this.restFor && !weak) turn('build');
     else if (this.phase === 'build' && (this.stress > 0.55 || (this.phaseT > 22 && h.net.alarm === 'contact'))) turn('peak');
@@ -90,7 +92,7 @@ export class Director {
     else if (this.phase === 'peak' && h.holds.length === 0 && (this.phaseT > d.peak || weak || (this.stress < 0.15 && this.phaseT > 12))) turn('rest');
     // First they run along, then they close in, then they let go and get into place for the next time.
     h.net.hold = this.phase === 'rest' && h.net.heardAt >= 0;
-    h.net.pressers = this.phase === 'peak' ? h.rules.guns + 1 : 1;
+    h.net.pressers = this.phase === 'peak' ? h.rules.guns : 1;
     h.net.flankers = this.phase === 'peak' ? 1 : h.rules.flankers;
   }
 

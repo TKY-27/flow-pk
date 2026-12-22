@@ -103,6 +103,8 @@ export class Driver {
   /** Seconds left of stepping back from whatever the body is caught on. */
   private shuffle = 0;
   private shuffles = 0;
+  /** Stuck in front of a gap and not of a wall. */
+  private rimmed = false;
   private mark: V3 = v3();
   private pulse = 0;
   private yaw = 0;
@@ -146,8 +148,9 @@ export class Driver {
     if (this.shuffle > 0) {
       this.shuffle -= DT;
       if (this.shuffle <= 0) this.shuffles++;
-      const side = [2.6, -2.2, 1.4, -1.4][this.shuffles % 4] as number;
-      return { ...input, moveX: M.sin(side), moveY: M.cos(side), jump: this.shuffle < 0.4 && this.shuffle > 0.3 };
+      // First over whatever is in the way, towards where the way goes. Then steps to the side, and never a jump into the unknown.
+      const side = [0, 2.6, -2.2, 0, 1.4, -1.4][this.shuffles % 6] as number;
+      return { ...input, moveX: M.sin(side) * 0.6, moveY: M.cos(side) * (side === 0 ? 1 : 0.6), jump: side === 0 && !this.rimmed && this.shuffle < 0.4 && this.shuffle > 0.3 };
     }
     return player.mode === 'ground' && lenH(player.velocity) > 1.2 ? this.brake(player) : input;
   }
@@ -181,6 +184,8 @@ export class Driver {
       this.stuck = 0;
     } else this.stuck += DT;
     if (this.stuck > 1.6) {
+      const cross = this.stages[this.index]?.cross;
+      this.rimmed = cross !== undefined && cross !== null && cross.gap > 0.8;
       this.state = 'lost';
       this.shuffle = 0.55;
     }
@@ -288,8 +293,9 @@ export class Driver {
     const level = link.gap < 0.8 && step > 0.4 && step < 0.9 ? step * 0.5 : 0.6;
     if (mode === 'ground' && Math.abs(feet - stage.at.y) < level && (beyond < 0.9 || (along > link.gap + 0.2 && beyond < (this.flown ? 9 : 3)))) {
       if (stage.narrow && lenH(v) > 0.6) {
+        // The top is as wide as a foot is long: stop on it, not behind it.
         player.assist = SAFE;
-        return { ...NO_INPUT, yaw: this.yaw };
+        return this.brake(player);
       }
       this.advance();
       return this.state === 'going' ? this.drive(player, pace) : this.rest(player, null);
@@ -332,6 +338,16 @@ export class Driver {
         this.committed = true;
       }
     }
+    // Stopped on the rim by a parapet, or past the place with the feet at another height: the way is not this way any more.
+    // Jumping from there, out of a standstill, is how people end up in the street.
+    const short = link.gap > 1.2 && this.committed && along > -1.8 && along < link.gap * 0.5 && speed < 0.55 * neededSpeed(link.gap, link.rise);
+    const past = this.flown && along > link.gap + 0.7 && link.gap < 0.8;
+    if (mode === 'ground' && (short || past)) {
+      this.state = 'lost';
+      this.shuffle = 0;
+      player.assist = SAFE;
+      return this.brake(player);
+    }
     const lowest = Math.min(link.off.y, stage.at.y);
     if ((mode === 'ground' && this.flown && feet < lowest - 0.9) || this.t > (link.kind === 'ladder' ? 14 : 7)) this.state = 'lost';
 
@@ -355,8 +371,9 @@ export class Driver {
     // Letting go of the stick in flight asks for a landing on the spot.
     if (stage.narrow && mode === 'air' && beyond < 2.4) return { ...input, moveX: 0, moveY: 0, sprint: false };
     // From a standstill a held button is not a wish to jump: press again.
-    if (perch) return along > -0.4 ? { ...input, sprint: false, jump: this.committed && this.tap() } : input;
+    if (perch) return along > -0.4 ? { ...input, sprint: false, jump: this.committed && (!this.flown || feet < stage.at.y - 0.35) && this.tap() } : input;
     const again = speed > 1.5 || mode !== 'ground' || this.tap();
-    return { ...input, jump: again && this.committed && !(mode === 'air' && v.y < 0 && link.gap < 0.8) };
+    const aimed = mode !== 'ground' || Math.abs(wrapAngle(yawOf(v3(stage.at.x - p.x, 0, stage.at.z - p.z)) - this.yaw)) < 0.5;
+    return { ...input, jump: again && aimed && this.committed && !(mode === 'air' && v.y < 0 && link.gap < 0.8) };
   }
 }
