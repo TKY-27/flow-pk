@@ -1,0 +1,108 @@
+"""A plan record turned into walls and clear roofs. The slice buildings are written on top of this."""
+from __future__ import annotations
+
+import numpy as np
+import shapely
+from shapely.geometry import LineString, Point, Polygon
+
+from geo.mesh import MAT, Builder
+
+from . import kit
+from .plan import Building, ground
+
+
+class Roof:
+    """One roof level: `z` is its surface, `clear` the area inside the parapets."""
+
+    def __init__(self, z, region, clear, what):
+        self.z, self.region, self.clear, self.what = z, region, clear, what
+
+
+class House:
+    def __init__(self, r: Building, everyone: dict[str, Building]):
+        self.r, self.all = r, everyone
+        self.b = Builder(r.slug)
+        self.mat = MAT[r.wall]
+        self.tone = float(self.b.rng.random())
+        self.faces: list[kit.Face] = []
+        self.roofs: list[Roof] = []
+        self._edges: list[tuple] = []
+
+    def shell(self, parapet=1.0, t=0.2, cap="stone", heights=None, mat=None, party=None):
+        """Cut every outline into runs with one neighbour each, then raise walls from that neighbour up."""
+        r = self.r
+        regions = r.regions()
+        others = [self.all[n] for n in r.neighbours]
+        for i, (poly, top, what) in enumerate(regions):
+            h = parapet if heights is None else heights.get(i, parapet)
+            ring = np.asarray(shapely.geometry.polygon.orient(poly, 1.0).exterior.coords)
+            open_edges = []
+            for p, q in zip(ring[:-1], ring[1:]):
+                line = LineString([p, q])
+                if line.length < 0.05:
+                    continue
+                d = (q - p) / line.length
+                out = np.array([d[1], -d[0]])
+                cuts = {0.0, line.length}
+                for shape in [g for g, *_ in regions if g is not poly] + [o.poly for o in others]:
+                    for c in np.asarray(shape.exterior.coords):
+                        s = float(np.dot(c - p, d))
+                        if abs(np.dot(c - p, out)) < 0.05 and 0.05 < s < line.length - 0.05:
+                            cuts.add(round(s, 3))
+                cuts = sorted(cuts)
+                for s0, s1 in zip(cuts[:-1], cuts[1:]):
+                    if s1 - s0 < 0.05:
+                        continue
+                    a, c = p + d * s0, p + d * s1
+                    m = Point((a + c) / 2 + out * 0.06)
+                    inner = next((z for g, z, _ in regions if g is not poly and g.contains(m)), None)
+                    party_z = next((o.top for o in others if o.poly.contains(m)), None)
+                    if inner is not None and inner > top:
+                        continue  # the higher part of the house owns this wall
+                    low = inner if inner is not None else r.low
+                    if party_z is not None:
+                        low = max(low, min(party_z, top) - 0.4)
+                    guard = True
+                    if party_z is not None and party_z > top + 0.1:
+                        guard = False
+                    f = kit.Face(self.b, a, c, low, top + (h if guard else 0.0), self.mat if mat is None else mat, self.tone)
+                    f.region, f.street, f.party, f.top = i, inner is None and party_z is None, party_z, top
+                    f.base = low if inner is not None else float(ground(0, m.y))
+                    self.faces.append(f)
+                    if guard:
+                        open_edges.append((tuple(a), tuple(c)))
+            self._edges.append((poly, top, what, open_edges, h, t, cap))
+        return self
+
+    def face(self, side: str, region: int = 0, near=None) -> kit.Face:
+        """The longest run on a side of a region, or the one nearest to a point."""
+        c = [f for f in self.faces if f.side == side and f.region == region]
+        if not c:
+            raise LookupError(f"{self.r.id}: no {side} face on region {region}; have {[(f.side, f.region) for f in self.faces]}")
+        if near is not None:
+            return min(c, key=lambda f: np.linalg.norm((f.p + f.q) / 2 - near))
+        return max(c, key=lambda f: f.len)
+
+    def close(self):
+        """Mesh the walls and parapets. Call after all openings are placed."""
+        for f in self.faces:
+            f.close()
+        for poly, top, what, edges, h, t, cap in self._edges:
+            clear = kit.parapet(self.b, poly, edges, top, h, t, self.mat, cap, self.tone) if edges and h > 0 else poly
+            self.roofs.append(Roof(top, poly, clear, what))
+        return self
+
+    def levels(self, f, first=1):
+        """Floor levels whose windows fit on this face."""
+        r = self.r
+        return [k for k in range(first, r.floors) if r.level(k) >= f.z0 - 0.05 and r.level(k + 1) <= f.top + 0.05]
+
+
+def bays(length, width, margin=0.6):
+    """Centres of equal bays that fill a wall."""
+    n = max(1, int(round((length - 2 * margin) / width)))
+    return margin + (np.arange(n) + 0.5) * (length - 2 * margin) / n
+
+
+def rect(x0, y0, x1, y1) -> Polygon:
+    return shapely.box(x0, y0, x1, y1)

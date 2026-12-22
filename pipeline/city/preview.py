@@ -49,7 +49,7 @@ def dump(chunks, props, soil, path: Path, quick: bool):
 
     for b in chunks:
         F, P, N, T, _, _, WE, M = b.lods[0].arrays()
-        da = np.tile([0.15, 1.0], (len(P), 1)) if quick else masks(P.astype(float), N.astype(float), F, rays, soil.get(b.name, 1), 10)
+        da = np.tile([0.15, 1.0], (len(P), 1)) if quick else masks(P.astype(float), N.astype(float), F, rays, soil.get(b.name, 1), 10, stains=b.stains)
         add(np.round(P * GRID) / GRID, N, T, np.column_stack([WE[:, 0], da[:, 0], WE[:, 1], da[:, 1]]).astype(np.float32), M, F)
     lib = {}
     for b in chunks:
