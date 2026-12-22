@@ -4,9 +4,17 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 
 | id | sev | area | what a player sees | repro | owner | status |
 |----|-----|------|--------------------|-------|-------|--------|
-| R-1 | S2 | render | The galvanised duct shows white specks and turns navy blue under a clear zenith. Texture data, reported to materials. | `node tools/shot.mjs --scene render-block --random 9 --seed 21`, frame 01 | materials | open |
+| R-6 | S2 | render | Interiors sit about a stop under what a camera would choose; the dark carpet loses its texture. | `shot.mjs --scene city --random 20 --seed 1`, frames 10, 18 | render | open |
+| R-7 | S2 | render | Few true blacks outdoors: L* p1 is 17-19, photographs 0.3-11.4. Lit whites, sky and chroma are in range. | `shot.mjs --scene city --random 20 --seed 1`, frames 04, 13 with `tools/reference/compare.py` | render | open |
+| R-8 | S2 | render | Props are copied into the vertex pools. About 12,000 instances is the practical limit, 65,536 parts the hard one. Needs GPU instancing. | docs/render.md, Props | render | open |
+| R-9 | S3 | render | No depth of field; cinema has asked for it. | `optics.focus`, `optics.aperture` do not exist | render | open |
+| CV-1 | S2 | city, materials | The white city reads beige. Nearly every wall is warm limewash, and streaks run evenly along whole facades. Photographs show mostly clean walls with dirt under its cause. | `shot.mjs --scene city --random 20 --seed 1`, frames 01, 09, 13, 14 | city, materials | open |
+| CV-2 | S2 | city | Large roofs are emptier than real ones: few aerials, dishes, cables, chairs, tools or repairs, and no small rubbish. | `shot.mjs --scene city --random 20 --seed 1`, frames 00, 05, 16, 17 against rooftops/111, 115 | city | open |
+| CV-3 | S2 | city, materials | Paving is a perfect grid: no lifted, cracked or replaced slab over 20 m. | `shot.mjs --scene city --random 20 --seed 1`, frames 03, 16, 17 | city, materials | open |
+| CV-4 | S2 | city | Tree and pot leaves are large flat triangles. Leaf cards are ready to use. | `shot.mjs --scene city --random 20 --seed 1`, frames 14, 15 | city | open |
+| CV-5 | S3 | city | The unfinished level (Obra 17) is one bare slab: no props, cables, dust piles or formwork. | `shot.mjs --scene city --random 20 --seed 1`, frame 18 | city | open |
+| CV-6 | S3 | city | Window rows on the far blocks repeat without curtains, plants or open sashes. | `shot.mjs --scene city --random 20 --seed 1`, frames 09, 14 | city | open |
 | R-2 | S2 | render | In a still view, a fast shadow on gravel leaves a few dark specks for some frames. | `--scene render-block --param props=1 --file` with pos 408.6,19.62,-264.2 yaw -0.6 | render | open |
-| R-3 | S2 | render | Open-roof shade reads slightly hard and blue: lit to shade 7.1 against 3.3-6.5, b* shift -14 against -5 to -12 in finished photographs. | `tools/reference/compare.py` on random seed 21, frame 08 | render | open |
 | R-4 | S3 | render | Reflected edges in the curtain wall show fine serration where screen-space hits meet the probe. | `--scene render-block --views glass` | render | open |
 | R-5 | S3 | render | Coated glass and shadows switch LOD without a dissolve. | move along a facade past an LOD distance | render | open |
 | CH-1 | S2 | characters | Faces within 1.5 m look like computer graphics: no light scattering in skin, eyes cannot turn, no teeth. | `--scene characters-world --views ines-face,kenji-face` | characters, render | open |

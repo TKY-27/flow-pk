@@ -90,6 +90,7 @@ How it works:
 
 - At most 8 probe volumes per world. A smaller box wins inside a larger one and blends over 0.7 m outside its edge, so put the boundary of an interior volume on the inner face of its walls.
 - All lightmaps share one size. All chunks load at start; there is no streaming yet.
+- Prop instances are copied into the pools: plan for at most 12,000, and count their triangles. The load stops at 65,536 chunk and prop levels.
 - LODs of opaque chunks and props dissolve over 7 % of their switch distance on either side. Coated glass, clear glass and shadows switch at once.
 - Decals and signs change colour and roughness, not normals. Signs are packed at 38 % of their source resolution to fit one 4096 page.
 - Clear glass does not cast a shadow and is not sorted.
