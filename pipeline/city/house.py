@@ -87,6 +87,10 @@ class House:
 
     def close(self):
         """Mesh the walls and parapets. Call after all openings are placed."""
+        if not self.b.far and self.r.year < 1976:
+            for f in self.faces:
+                if f.street and f.z0 < self.r.level(1) - 1.5:
+                    services(self, f)
         for f in self.faces:
             f.close()
         for poly, top, what, edges, h, t, cap in self._edges:
@@ -98,6 +102,34 @@ class House:
         """Floor levels whose windows fit on this face."""
         r = self.r
         return [k for k in range(first, r.floors) if r.level(k) >= f.z0 - 0.05 and r.level(k + 1) <= f.top + 0.05]
+
+
+def services(h: House, f: kit.Face):
+    """Fill the blank stretches of a ground floor with what a street wall carries: vents, meters, a small door, a downpipe."""
+    from .facades import lane_front
+
+    top = h.r.level(1)
+    busy = sorted([(q[0] - 0.25, q[2] + 0.25) for q in f.holes if q[1] < top - 0.6] + [(-1.0, 0.35), (f.len - 0.35, f.len + 1)])
+    rng = np.random.default_rng([int(f.p[0] * 7), int(f.p[1] * 7), int(f.len * 10)])
+    doors, vents, windows, meters = [], [], [], []
+    end = busy[0][1]
+    for a, c in busy[1:]:
+        gap = a - end
+        if gap > 2.2:
+            n = int(gap // 2.6) + 1
+            for i in range(n):
+                s = end + gap * (i + 0.5) / n
+                k = int(rng.integers(6))
+                if k == 0 and gap / n > 1.6:
+                    doors.append(s)
+                elif k in (1, 2):
+                    vents.append(s)
+                elif k == 3:
+                    windows.append(s)
+                else:
+                    meters.append(s)
+        end = max(end, c)
+    lane_front(h, f, doors, vents, windows, meters, conduit=f.len > 8)
 
 
 def bays(length, width, margin=0.6):

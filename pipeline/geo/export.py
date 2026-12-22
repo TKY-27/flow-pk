@@ -13,6 +13,7 @@ from .weather import Rays, masks
 
 PAGE = 2048
 PAD = 2
+SIGNS = ("sign_", "shop_", "street_", "number_", "office_", "place_", "metro_", "road_", "spray_", "chalk_", "paper_", "helipad_")
 #: Lightmap texels per metre at density 1.
 TEXELS = 8.0
 
@@ -261,7 +262,12 @@ def write_index(out: Path, chunks, regions, where, pages, props, results, facts,
         lib[n] = dict(lods=levels(r), **(dict(collision=r["collision"]) if r["collision"] else {}))
     inst = [dict(prop=i["prop"], chunk=b.name, pos=runtime(np.array(i["pos"])).round(4).tolist(), yaw=round(np.radians(i["yaw"]), 5), scale=round(i["scale"], 4),
                  tilt=np.radians(i["tilt"]).round(5).tolist(), rand=round(i["rand"], 4)) for b in chunks for i in b.instances]
-    doc = dict(version=1, lightmaps={f"lm{i}": dict(size=PAGE) for i in range(pages)}, **facts, chunks=entries, props=lib, instances=inst)
+    marks = [dict(name=d["name"], pos=runtime(np.array(d["pos"])).round(4).tolist(), normal=(runtime(np.array(d["normal"])) + 0.0).round(4).tolist(), up=(runtime(np.array(d["up"])) + 0.0).round(4).tolist(),
+                  size=np.round(d["size"], 3).tolist(), opacity=round(d["opacity"], 2), flip=d["flip"]) for b in chunks for d in b.decals]
+    # The renderer's atlas holds stains and repairs only. Signs wait in their own list until it takes them.
+    signs = [d for d in marks if d["name"].startswith(SIGNS)]
+    marks = [d for d in marks if not d["name"].startswith(SIGNS)]
+    doc = dict(version=1, lightmaps={f"lm{i}": dict(size=PAGE) for i in range(pages)}, **facts, chunks=entries, props=lib, instances=inst, decals=marks, signs=signs)
     (out / "world.json").write_text(json.dumps(doc, separators=(",", ":")))
     (out / "rods.json").write_text(json.dumps(rods, separators=(",", ":")))
     written = {f for r in results.values() for f in r["files"]}
@@ -275,4 +281,4 @@ def write_index(out: Path, chunks, regions, where, pages, props, results, facts,
     return dict(slice_lod0=tri(near, 0), slice_lod1=tri(near, 1), city_finest=sum(results[n]["lods"][0]["tris"] for n in names), city_lod2=tri(names, 2),
                 props_lod0=sum(results[f"prop:{i['prop']}"]["lods"][0]["tris"] for i in inst), collision=sum(results[n]["hits"] for n in names),
                 megabytes=round(sum(d["bytes"] for r in results.values() for d in r["lods"]) / 1e6, 1), pages=pages, texels=sum(r[1][0] * r[1][1] for r in regions),
-                rods=len(rods), instances=len(inst), chunks=len(entries), props=len(lib))
+                rods=len(rods), instances=len(inst), decals=len(marks), signs=len(signs), chunks=len(entries), props=len(lib))

@@ -13,14 +13,15 @@ EYE = 1.62
 def random_views(chunks: list[Builder], count: int, seed: int, region, roof_share=0.65) -> list[dict]:
     """Eye positions on walkable surfaces with head room and at least 2.5 m of view. Pipeline axes, degrees, yaw 0 = east."""
     rng = np.random.default_rng(seed)
-    tri, up = [], []
-    for b in chunks:
+    tri, up, owner = [], [], []
+    for k, b in enumerate(chunks):
         c = collision_arrays(b)
         if c is None:
             continue
         P, F, S = c
         tri.append(P[F])
         up.append(~np.isin(S, list(GLASS)))
+        owner.append(np.full(len(F), k))
     T = np.concatenate(tri).astype(float)
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
@@ -28,11 +29,12 @@ def random_views(chunks: list[Builder], count: int, seed: int, region, roof_shar
     x0, y0, x1, y1 = region
     c = T.mean(1)
     walk = (np.abs(n[:, 2]) > 0.9) & np.concatenate(up) & (c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1)
-    V = T[walk].reshape(-1, 3)
-    F = np.arange(len(V)).reshape(-1, 3)
+    # Pick a chunk first, then a point on it. By area alone, the nine floors of Obra 17 would win every draw.
+    by = {k: T[walk & (np.concatenate(owner) == k)].reshape(-1, 3) for k in np.unique(np.concatenate(owner)[walk])}
     out = []
     while len(out) < count:
-        X, _ = sample(V, F, 1, rng)
+        V = by[rng.choice(list(by))]
+        X, _ = sample(V, np.arange(len(V)).reshape(-1, 3), 1, rng)
         p = X[0]
         street = p[2] < 10.5
         if street == (rng.random() < roof_share) or not (x0 < p[0] < x1 and y0 < p[1] < y1):

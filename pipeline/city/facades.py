@@ -60,6 +60,7 @@ def lane_front(h, f, doors=(), vents=(), windows=(), meters=(), dado=None, condu
     for s in doors:
         f.opening(s, z, 0.95, 2.15, "door", 0.18, sill=False, frame=(GALV, DARK, OAK)[int(s) % 3])
         f.prop("lamp_bulkhead", s, z + 2.4)
+        h.b.decal(f"number_{(2, 5, 8, 11, 14, 17, 23, 38, 40)[int(s * 7) % 9]}", f.pt(s + 0.75, z + 1.9, 0.004), f.n, kit.UP, (0.14, 0.12))
     for s in windows:
         f.opening(s, z + 1.7, 1.0, 0.8, "casement", 0.16, frame=WHITE)
         f.blocks(s - 0.42 + np.arange(7) * 0.14, s - 0.408 + np.arange(7) * 0.14, z + 1.68, z + 2.52, -0.03, -0.018, DARK, 0, "tb", lods=(0, 1), chart=False)

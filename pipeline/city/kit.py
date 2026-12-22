@@ -33,6 +33,9 @@ class Face:
         self.el, self.holes, self.fill = el, [], []
         #: Floor levels behind the wall, for the rooms that show through coated glass.
         self.floors: list[float] = []
+        #: What the weathering pass needs to know. A house sets the first three for its own walls.
+        self.street, self.base, self.top = False, z0, z1
+        self.weeps: list[tuple[float, float]] = []
 
     def room(self, z):
         """Floor line and storey height behind windows whose lower edges are at heights z."""
@@ -82,6 +85,7 @@ class Face:
         b = self.b
         with b.element(self.el):
             g.wall(b, self.p, self.q, self.z0, self.z1, self.mat, self.holes, arris=arris, pane=GLASS)
+        b.walls.append(self)
         F = self.fill
         if not F:
             return self
@@ -95,7 +99,7 @@ class Face:
             if not fs:
                 continue
             s0, s1, z0, z1, dep = (col(k, fs) for k in ("s0", "s1", "z0", "z1", "depth"))
-            g.ring_frame(b, self.pt(s0, z0, 0.07 - dep), self.d, s1 - s0, z1 - z0, [(0, -0.06), (0, 0), (0.05, 0), (0.05, -0.03)], frame)
+            g.ring_frame(b, self.pt(s0, z0, 0.07 - dep), self.d, s1 - s0, z1 - z0, [(0, 0), (0.05, 0), (0.05, -0.03)], frame)
             leaves = []  # each sash: s0, z0, w, h, plane
             bars = []
             for f in fs:
@@ -123,7 +127,7 @@ class Face:
                     leaves.append((a, lo, c - a, hi - lo, out, f))
             L = np.array([l[:5] for l in leaves])
             rail = 0.035 if fs[0]["kind"] in ("fix", "shop") else 0.05
-            g.ring_frame(b, self.pt(L[:, 0], L[:, 1], L[:, 4]), self.d, L[:, 2], L[:, 3], [(0, -0.03), (0, 0), (rail, 0), (rail, -0.022)], frame, lods=(0,))
+            g.ring_frame(b, self.pt(L[:, 0], L[:, 1], L[:, 4]), self.d, L[:, 2], L[:, 3], [(0, 0), (rail, 0), (rail, -0.022)], frame, lods=(0,))
             for gm in {l[5]["col"] for l in leaves}:
                 m = np.array([l[5]["col"] == gm for l in leaves])
                 g.panes(b, self.pt(L[m, 0] + 0.03, L[m, 1] + 0.03, L[m, 4] - 0.018), self.d, L[m, 2] - 0.06, L[m, 3] - 0.06, gm, back=gm == CLEAR, floor=self.room(L[m, 1])[0], storey=self.room(L[m, 1])[1])
@@ -155,7 +159,7 @@ class Face:
                 self.leaf(f["s0"], f["s1"], f["z0"], f["z1"], -f["depth"], f["frame"])
         return self
 
-    def roller(self, s0, s1, top, drop, out, box_=0.16, pitch=0.045, mat=PLASTIC):
+    def roller(self, s0, s1, top, drop, out, box_=0.16, pitch=0.055, mat=PLASTIC):
         """Roller shutter: housing, guides and individual slats."""
         b = self.b
         with b.element():
@@ -201,6 +205,7 @@ class Face:
     def balcony(self, s0, s1, z, depth=1.05, rail="balusters", slab=PRECAST, th=0.16, mat=WHITE, h=1.05, dividers=()):
         """Slab with a drip nib, a drain spout and a guard on three sides."""
         b = self.b
+        self.weeps += [(s0 + 0.1, z - th), (s1 - 0.1, z - th)]
         with b.element():
             self.block(s0, s1, z - th, z, 0, depth, slab, 0.012, "k")
             self.block(s0 + 0.03, s1 - 0.03, z - th - 0.02, z - th, depth - 0.07, depth - 0.04, slab, 0, "tk", lods=(0,), chart=False)
@@ -253,6 +258,7 @@ class Face:
 
     def condenser(self, s, z, name="ac_small", drip=True):
         """Split unit on brackets with its insulated pipe pair into the wall and a condensate tail."""
+        self.weeps += [(s - 0.29, z), (s + 0.29, z)]
         self.prop(name, s, z, 0.06)
         g.tube(self.b, [self.pt(s + 0.36, z + 0.2, 0.2), self.pt(s + 0.47, z + 0.2, 0.16), self.pt(s + 0.47, z + 0.75, 0.03), self.pt(s + 0.47, z + 0.75, -0.02)], 0.02, PLASTIC, bend=0.05, lods=(0, 1), col=False)
         if drip:
@@ -365,6 +371,7 @@ def outlet(b: Builder, x, y, z):
 def roof_surface(b: Builder, poly, z, kind, outlets=(), cell=1.3):
     """Weathering layer with its edge detail. Kinds follow the roof programme in the plan."""
     rng = b.rng
+    b.surfaces.append((poly, z, kind))
     base = {"gravel": FELT, "felt": FELT, "membrane": MEMBRANE, "terrace": PAVER, "plant": MEMBRANE, "deck": MEMBRANE, "screed": SCREED, "tile": SCREED}[kind]
     with b.element():
         g.floor(b, poly, base, z, cell=cell, band=0.3)
@@ -547,7 +554,7 @@ CLOTHES = ("cloth_sheet", "cloth_shirt", "cloth_towel", "cloth_trousers", "cloth
 def washing(b: Builder, p, q, load=0.7, sag=0.06, seed=0):
     """A line between two points with things pegged to it, bunched the way people hang them."""
     p, q = np.asarray(p, float), np.asarray(q, float)
-    n = 9
+    n = 5
     t = np.linspace(0, 1, n)
     line = p + (q - p) * t[:, None] - np.array([0, 0, 1]) * (4 * sag * t * (1 - t))[:, None]
     g.tube(b, line, 0.0025, PLASTIC, lods=(0,), col=False, sides=3)

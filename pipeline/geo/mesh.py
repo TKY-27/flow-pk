@@ -69,6 +69,10 @@ class Builder:
         self.instances: list[dict] = []
         #: Tide marks and grime on horizontal faces: (x, y, radius, strength), world position.
         self.stains: list[tuple] = []
+        #: Printed or stained quads laid over a surface, and the walls and roofs that still wait for theirs.
+        self.decals: list[dict] = []
+        self.walls: list = []
+        self.surfaces: list[tuple] = []
         #: Far chunks are never seen from nearby and carry no LOD0. `small_props` off drops people's clutter.
         self.far, self.small_props = False, True
         #: Position and texture steps per metre in the exported file. Distant chunks do not need half-millimetres.
@@ -161,6 +165,12 @@ class Builder:
         base = np.degrees(np.arctan2(self.R[1, 0], self.R[0, 0]))
         self.instances.append(dict(prop=name, pos=p.tolist(), yaw=float(base + yaw), scale=float(scale),
                                    tilt=[float(tilt[0]), float(tilt[1])], rand=float(self.rng.random())))
+
+    def decal(self, name: str, pos, normal, up, size, opacity=1.0, flip=False):
+        """Mark centred on `pos`, a hand's width of texture on a surface that faces `normal`."""
+        p = self.R @ np.asarray(pos, float) + self.t
+        n, u = self.R @ np.asarray(normal, float), self.R @ np.asarray(up, float)
+        self.decals.append(dict(name=name, pos=p.tolist(), normal=n.tolist(), up=u.tolist(), size=[float(size[0]), float(size[1])], opacity=float(opacity), flip=bool(flip)))
 
     def pack(self):
         """Join the many small pieces into one block per layer."""

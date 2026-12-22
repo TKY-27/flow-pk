@@ -14,6 +14,8 @@ Everything is under `public/assets/world/`. All coordinates are runtime space: m
 | `landingSites` | `id`, `pos` |
 | `chunks[]` | `id`, `kind` (`building`, `ground`, `infra`, `interior`, `backdrop`), `min`, `max`, `lods[]`, `collision`, `lightmap` (name), `lightmapRect` [x, y, w, h] in texels |
 | `chunks[].lods[]` | `file`, `tris`, `distance` in metres at which this level takes over. All levels of a chunk use the same lightmap charts. |
+| `decals[]` | As in `src/render/world.ts`: `name`, `pos` (centre), `normal`, `up`, `size`, `opacity`, `flip`. Placed by cause in `pipeline/city/marks.py`. |
+| `signs[]` | Same layout, names from `build/textures/signs`. The renderer does not draw them yet. |
 | `props` | Name -> `lods[]` as above, optional `collision` |
 | `instances[]` | `prop`, `chunk`, `pos`, `yaw` (radians, about +Y), `tilt` [pitch, roll] in radians, `scale`, `rand` 0-1 |
 

@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import tomllib
 
 import numpy as np
@@ -180,17 +179,8 @@ def main():
     out = preview.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     files = [out / f"{v['name']}.jpg" for v in todo]
-    # Two forked workers share the finished ray-casting scene. More would crowd out the other agents.
-    kids = []
-    for k in range(min(2, len(todo))):
-        pid = os.fork()
-        if pid == 0:
-            for v, f in list(zip(todo, files))[k::2]:
-                c.render(v, tuple(map(int, a.size.split("x"))), a.spp).save(f, quality=90)
-            os._exit(0)
-        kids.append(pid)
-    if any(os.waitpid(pid, 0)[1] for pid in kids):
-        raise SystemExit("a render worker failed")
+    for v, f in zip(todo, files):
+        c.render(v, tuple(map(int, a.size.split("x"))), a.spp).save(f, quality=90)
     sheet(out / "sheet.jpg", 2, int(a.size.split("x")[0]), files)
     for v in todo:
         print(v["name"], v["eye"], round(v["yaw"]), round(v["pitch"]))

@@ -715,6 +715,56 @@ def cement_pallet(b):
 
 
 @prop
+def block_stack(b):
+    """Pallet of hollow concrete blocks, a corner already taken."""
+    pallet(b)
+    rng = np.random.default_rng(21)
+    for k in range(4):
+        for i in range(3):
+            for j in range(4):
+                if k == 3 and i + j > 3:
+                    continue
+                x, y = -0.4 + i * 0.4, -0.3 + j * 0.2
+                g.box(b, x - 0.195, y - 0.095, 0.146 + k * 0.2, x + 0.195, y + 0.095, 0.341 + k * 0.2, RAW, 0.006, "b", lods=(0, 1), el=float(rng.random()))
+
+
+@prop
+def site_box(b):
+    """Lockable tool chest with a dented lid."""
+    with b.element():
+        g.box(b, -0.9, -0.4, 0.08, 0.9, 0.4, 0.75, COLOUR, 0.015)
+        g.box(b, -0.93, -0.43, 0.75, 0.93, 0.43, 0.82, COLOUR, 0.02)
+        for x in (-0.7, 0.7):
+            g.box(b, x - 0.06, -0.38, 0, x + 0.06, 0.38, 0.08, DECK, 0.004, "bt", lods=(0, 1))
+        g.box(b, -0.08, -0.43, 0.58, 0.08, -0.4, 0.72, GALV, 0.004, "k", lods=(0,))
+
+
+@prop
+def saw_bench(b):
+    """Site circular saw with offcuts under it."""
+    for x in (-0.5, 0.5):
+        for y in (-0.32, 0.32):
+            g.beam(b, (x * 1.15, y * 1.2, 0), (x, y, 0.8), 0.04, 0.04, COLOUR, 0, lods=(0, 1))
+    g.box(b, -0.62, -0.42, 0.8, 0.62, 0.42, 0.83, GALV, 0.004)
+    g.box(b, -0.18, -0.02, 0.83, 0.2, 0.02, 0.98, COLOUR, 0.01, lods=(0, 1))
+    rng = np.random.default_rng(22)
+    for _ in range(14):
+        x, y, a = rng.normal() * 0.35, rng.normal() * 0.25, rng.uniform(0, 180)
+        with b.at(x, y, 0.01 + rng.random() * 0.06, a):
+            g.box(b, -0.2, -0.03, 0, 0.2 * rng.random(), 0.03, 0.04, MAT["plywood_form"] if rng.random() < 0.5 else DECK, 0.002, "", lods=(0,), col=False)
+
+
+@prop
+def site_lamp(b):
+    """Bulkhead lamp in a cage, one of a string. Hangs from z = 0."""
+    g.lathe(b, [(0, -0.2), (0.05, -0.18), (0.055, -0.09), (0.03, -0.05), (0, -0.05)], PLASTIC, col=False)
+    for a in (0, np.pi / 2):
+        t = np.linspace(-np.pi * 0.9, np.pi * 0.9, 9)
+        g.tube(b, np.column_stack([0.075 * np.sin(t) * np.cos(a), 0.075 * np.sin(t) * np.sin(a), -0.13 - 0.1 * np.cos(t)]), 0.0025, GALV, caps=False, lods=(0,), col=False, sides=3)
+    g.tube(b, [(0, 0, 0), (0, 0, -0.06)], 0.018, RUBBER, lods=(0, 1), col=False)
+
+
+@prop
 def barrow(b):
     with b.element():
         P = np.array([(-0.3, -0.22, 0.55), (0.35, -0.2, 0.62), (0.35, 0.2, 0.62), (-0.3, 0.22, 0.55)])

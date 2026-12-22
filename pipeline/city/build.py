@@ -20,7 +20,7 @@ from geo import export as ex
 from geo.mesh import NO_CHART, Builder
 from geo.weather import Rays, triangles
 
-from . import backdrop, infra, plan, props, q14, q15, q16
+from . import backdrop, infra, marks, plan, props, q14, q15, q16
 from .mass import massing
 from .streets import build_ground
 from .viaduct import build_viaduct
@@ -74,7 +74,7 @@ def recipes(everyone):
 
 
 # --- caching -----------------------------------------------------------------------------------------------------------------
-_COMMON = ("kit.py", "house.py", "facades.py", "plan.py", "buildings.tbl", "district.tbl", "parts.tbl")
+_COMMON = ("kit.py", "house.py", "facades.py", "marks.py", "plan.py", "buildings.tbl", "district.tbl", "parts.tbl")
 
 
 def _digest(*parts) -> str:
@@ -105,6 +105,12 @@ def _build_one(job):
     if _todo is None:
         _todo = recipes({b.id: b for b in plan.load()})
     b = _todo[name][1]()
+    if not b.far and b.kind == "building":
+        r = next(r for r in plan.load() if r.slug == name)
+        marks.apply(b, r.soil, r.year)
+    elif name == "ground_slice":
+        marks.weather_street(b, np.random.default_rng(1756), infra.gz, plan.ground)
+    b.walls, b.surfaces = [], []
     b.pack()
     tmp = Path(path).with_suffix(".tmp")
     tmp.write_bytes(pickle.dumps(b, protocol=5))
@@ -187,6 +193,8 @@ RING = 110.0
 
 def trim(b: Builder) -> Builder:
     """Leave out what cannot be seen or touched from the playable part."""
+    for k, v in vars(Builder(b.name)).items():  # chunks cached before a field existed
+        b.__dict__.setdefault(k, v)
     if b.kind in ("backdrop", "water"):
         b.grid = 64.0
         if b.lods[1].parts:  # nobody gets close enough for the finest level
@@ -198,6 +206,7 @@ def trim(b: Builder) -> Builder:
         b.grid = 256.0
         if away > RING and b.kind == "building":
             b.lods[1].parts, b.lods[1].count = [], 0
+            b.decals = []
             b.col.parts, b.rods, b.instances = [], [], [i for i in b.instances if i["prop"] in TALL]
     return b
 

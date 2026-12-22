@@ -571,17 +571,43 @@ def site_edges(b, r, zs, void):
         g.railing(b, [(x1 - 0.15, y1 - 0.2, z), (x1 - 0.15, y0 + 0.15, z), (x0 + 0.2, y0 + 0.15, z)], 1.1, "bars", GALV, plates=False, spacing=2.4)
         g.beam(b, (x1 - 0.12, y0 + 0.2, z + 0.09), (x1 - 0.12, y1 - 0.2, z + 0.09), 0.03, 0.18, DECK, 0, lods=(0, 1), chart=False)
     rng = np.random.default_rng(17)
-    stock = ("cement_pallet", "pallet", "rebar_bundle", "pallet", "barrow", "cement_pallet", "crate", "bucket")
+    # Material is landed near the hoist and the cores, in the order the trades need it, and never in the middle of a bay.
+    trades = {1: ("block_stack", "cement_pallet"), 2: ("block_stack", "cement_pallet", "barrow"), 3: ("block_stack", "block_stack", "saw_bench"), 4: ("block_stack", "site_box"), 5: ("block_stack", "cement_pallet", "barrow"),
+              6: ("pallet", "site_box", "crate"), 7: ("rebar_bundle", "pallet", "bucket"), 8: ("rebar_bundle", "pallet", "site_box")}
     for k, z in enumerate(zs[1:-1], 1):
-        for j in range(5):
-            b.prop(stock[int(rng.integers(len(stock)))], float(rng.uniform(x0 + 4, 494)), float(rng.uniform(y0 + 4, y1 - 4)), z, yaw=float(rng.uniform(0, 360)))
-    for k in (3, 5):  # blockwork has started here
-        z = zs[k]
-        for x in (485.4, 492.6):
-            f = kit.Face(b, (x, 240.0), (x, 255.0), z, z + (3.2 if x < 490 else 1.6), BRICK)
-            f.opening(5.0, z + 0.01, 1.0, 2.1, "void", 0.12, sill=False) if x < 490 else None
+        for cx, cy, n in ((502.0, 256.6, 5), (500.0, 219.6, 4), (524.4, 219.6, 4), (483.0, 250.0, 3), (538.0, 240.0, 3), (483.0, 206.0, 3)):
+            row = trades[k]
+            for j in range(n):
+                name = row[int(rng.integers(len(row)))]
+                b.prop(name, cx + (j - n / 2) * 1.9 + rng.normal() * 0.2, cy + rng.normal() * 0.35, z, yaw=float(rng.normal() * 9 + (90 if name == "rebar_bundle" else 0)))
+        for x, y in ((494.2, 234.0), (506.4, 226.0), (530.4, 230.0), (486.0, 222.0)):
+            b.prop(("bucket", "crate", "broom", "bucket")[int(rng.integers(4))], x + rng.normal(), y + rng.normal(), z, yaw=float(rng.uniform(0, 360)))
+        # Temporary lighting: one cable per floor looped from column to column, a lamp in every bay.
+        zc = zs[k + 1] - 0.3
+        ys = 229.0 if k % 2 else 214.0
+        P = [(x, ys, zc - (0.28 if i % 2 else 0.02)) for i, x in enumerate(np.linspace(x0 + 2, x1 - 2, 21))]
+        g.tube(b, P, 0.008, RUBBER, caps=False, lods=(0, 1), col=False, sides=4)
+        for p in P[1::2]:
+            b.prop("site_lamp", p[0], p[1], p[2])
+    for k in (1, 2, 3, 4, 5):  # corridor walls of the hotel, further along on the lower floors
+        z, done = zs[k], 6 - k
+        for y in (236.4, 238.2):
+            run = 6.5 * done
+            f = kit.Face(b, (478.0, y), (478.0 + run, y), z, z + 3.24, RAW) if y < 237 else kit.Face(b, (478.0 + run, y), (478.0, y), z, z + 3.24, RAW)
+            for s in np.arange(3.0, run - 1, 6.5):
+                f.opening(s, z + 0.01, 1.0, 2.1, "void", 0.14, sill=False)
             f.close(arris=0)
-            kit.Face(b, (x - 0.12, 255.0), (x - 0.12, 240.0), z, z + (3.2 if x < 490 else 1.6), BRICK).close(arris=0) if x > 490 else None
+            e = kit.Face(b, (478.0 + run, y + 0.14), (478.0, y + 0.14), z, z + 3.24, RAW) if y < 237 else kit.Face(b, (478.0, y - 0.14), (478.0 + run, y - 0.14), z, z + 3.24, RAW)
+            for s in np.arange(3.0, run - 1, 6.5):
+                e.opening(run - s, z + 0.01, 1.0, 2.1, "void", 0.001, sill=False)
+            e.close(arris=0)
+        for i in range(int(done)):  # room walls, half height where the masons stopped
+            x = 478.0 + 6.5 * (i + 1)
+            g.box(b, x - 0.07, 239.6 if i % 2 else 224.0, z, x + 0.07, 255.0 if i % 2 else 236.2, z + (3.24 if i < done - 1 else 1.4), RAW, 0.004, "b")
+    # Rubble chute down the south face.
+    for k in range(len(zs) - 2):
+        g.lathe(b, [(0.30, zs[k + 1] - 1.1), (0.42, zs[k + 1] + 0.95), (0.44, zs[k + 1] + 0.95), (0.32, zs[k + 1] - 1.15)], COLOUR, x=491.0, y=y0 - 0.6, sides=12, flat=0.2)
+        g.lathe(b, [(0.30, zs[k + 1] - 2.9), (0.40, zs[k + 1] - 1.2), (0.30, zs[k + 1] - 1.15)], COLOUR, x=491.0, y=y0 - 0.6, sides=12, flat=0.2)
 
 
 def top_deck(b, r, zs, X, Y, cores):
@@ -604,6 +630,30 @@ def top_deck(b, r, zs, X, Y, cores):
             for q in np.arange(0.35, 3.0, 0.6):
                 g.box(b, x - 0.42, y - 0.42, z + q, x + 0.42, y + 0.42, z + q + 0.09, COLOUR, 0.006, "", lods=(0, 1), chart=False)
             g.tube(b, [(x + 0.3, y - 0.3, z + 2.2), (x + 2.0, y - 1.6, z + 0.05)], 0.025, GALV)
+    # North-west third: plywood deck with the first mat of steel, waiting for concrete. The rest was cast last week.
+    form = shapely.box(x0 + 0.2, 236.0, 494.6, y1 - 0.2)
+    with b.element():
+        g.floor(b, form, PLY, z + 0.02, cell=2.44, band=0)
+        for p, q in (((x0 + 0.2, 236.0), (494.6, 236.0)), ((494.6, 236.0), (494.6, y1 - 0.2))):
+            g.beam(b, (*p, z + 0.13), (*q, z + 0.13), 0.05, 0.26, PLY, 0.003)
+    n = np.arange(x0 + 1.0, 487.0, 0.2)
+    m = np.arange(247.0, y1 - 0.8, 0.2)
+    g.boxes(b, np.column_stack([n, np.full(len(n), 254.0), np.full(len(n), z + 0.07)]), (0.006, 7.2, 0.006), RUST, 0, "b", lods=(0,), chart=False, col=False, el=0.4)
+    g.boxes(b, np.column_stack([np.full(len(m), 481.8), m, np.full(len(m), z + 0.083)]), (5.0, 0.006, 0.006), RUST, 0, "b", lods=(0,), chart=False, col=False, el=0.5)
+    # Concrete line from the pump: steel pipes with couplings on trestles.
+    line = [(495.4, 197.6, z + 0.45), (495.4, 233.0, z + 0.45), (490.0, 239.0, z + 0.45)]
+    g.pipe(b, line, 0.0625, GALV, bend=0.5, flange=3.0, foot=z)
+    for x, y, a, name in ((498.6, 250.2, 4, "site_box"), (500.4, 246.0, 92, "saw_bench"), (508.0, 240.4, 12, "block_stack"), (518.0, 236.6, 30, "pallet"), (532.0, 252.0, 80, "rebar_bundle"), (538.0, 240.4, 85, "rebar_bundle"), (514.6, 250.0, 6, "site_box"),
+                          (528.0, 214.4, 0, "pallet"), (540.6, 206.0, 90, "cement_pallet"), (520.4, 204.6, 14, "saw_bench"), (506.4, 220.4, 0, "bucket"), (506.9, 220.9, 0, "bucket"), (536.0, 226.0, 200, "barrow")):
+        b.prop(name, x, y, z, yaw=a)
+    for x, y in ((512.0, 244.0), (521.6, 246.4), (533.4, 218.0)):  # timber and bars left on bearers
+        with b.at(x, y, z, x * 13 % 40), b.element():
+            for q in (-1.4, 0.0, 1.4):
+                g.box(b, q - 0.04, -0.5, 0, q + 0.04, 0.5, 0.08, DECK, 0.003, "b", lods=(0, 1), chart=False)
+            for i in range(3):
+                for j in range(5):
+                    if i * 5 + j < 12:
+                        g.box(b, -2.0 + (j % 2) * 0.1, -0.45 + j * 0.19, 0.08 + i * 0.05, 2.0, -0.28 + j * 0.19, 0.127 + i * 0.05, DECK, 0, "b", lods=(0, 1), chart=False)
     # Stacks a runner has to read: ply, bars, props, a skip.
     for i, (x, y, a) in enumerate(((486.0, 252.0, 3), (488.8, 246.0, 92), (483.2, 238.0, -4))):
         with b.at(x, y, z, a):
