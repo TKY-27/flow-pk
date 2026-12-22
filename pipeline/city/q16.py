@@ -703,8 +703,11 @@ def scaffold(b, r, zs):
                     g.tube(b, [f.pt(s + jog, z0, o), f.pt(s, top + rng.uniform(-0.3, 0.5), o)], 0.024, GALV, caps=False, lods=(0, 1, 2), sides=6)
                     f.block(s - 0.1, s + 0.1, z0 - 0.03, z0, o - 0.1, o + 0.1, DECK, 0.004, "", lods=(0,), chart=False)
             for z in lifts:
+                # The hoist bay on Rua da Cordoaria stays open: panels come in over the landing.
+                bay = (524.0 - 504.2, 524.0 - 499.8) if f.side == "n" and abs(z + 0.5 - 23.9) < 1.3 else None
                 for dz, o in ((0, G), (0, G + W), (0.5, G + W + 0.03), (1.02, G + W + 0.03)):
-                    g.tube(b, [f.pt(0, z + dz, o), f.pt(f.len, z + dz, o)], 0.024, GALV, lods=(0, 1, 2) if dz != 0.5 else (0, 1), sides=6)
+                    for a, c in ((0, bay[0]), (bay[1], f.len)) if bay and dz else ((0, f.len),):
+                        g.tube(b, [f.pt(a, z + dz, o), f.pt(c, z + dz, o)], 0.024, GALV, lods=(0, 1, 2) if dz != 0.5 else (0, 1), sides=6)
                 for s in S:
                     g.tube(b, [f.pt(s, z - 0.03, G - 0.08), f.pt(s, z - 0.03, G + W + 0.08)], 0.024, GALV, lods=(0, 1), sides=6)
         for li, z in enumerate(lifts):  # boards in 2.4 m lengths, four abreast, never quite tight
@@ -715,7 +718,8 @@ def scaffold(b, r, zs):
                 o = G + 0.06 + j * 0.225
                 L = (S[1] - S[0]) + 0.06
                 f.blocks(a + rng.normal(size=len(a)) * 0.03, a + L, z + 0.022, z + 0.06, o, o + 0.215, DECK, 0, "", lods=(0, 1, 2) if j in (1, 2) else (0, 1), el=rng.random(len(a)), chart=False)
-            f.blocks(S[:-1], S[1:], z + 0.06, z + 0.21, G + W - 0.03, G + W, DECK, 0, "b", lods=(0, 1), chart=False)
+            shut = ~((f.side == "n") & (abs(z + 0.5 - 23.9) < 1.3) & (S[1:] > 19.8) & (S[:-1] < 24.2))
+            f.blocks(S[:-1][shut], S[1:][shut], z + 0.06, z + 0.21, G + W - 0.03, G + W, DECK, 0, "b", lods=(0, 1), chart=False)
         for i in range(0, len(S) - 2, 5):  # raking braces, the outside plane only
             for z in lifts[::3]:
                 g.tube(b, [f.pt(S[i], z, G + W + 0.05), f.pt(S[i + 2], min(z + 3 * lift, top), G + W + 0.05)], 0.024, GALV, lods=(0, 1), sides=6)

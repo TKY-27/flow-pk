@@ -5,13 +5,14 @@ import json
 import sys
 
 import numpy as np
+import shapely
 
 from bake.meshkit import read_glb
 from geo import check
 from geo.export import collision_arrays
 from geo.weather import Rays, instance_matrix, triangles
 
-from . import build
+from . import build, plan
 
 
 def slice_report(b, lib) -> dict:
@@ -40,6 +41,27 @@ def slice_report(b, lib) -> dict:
     return out
 
 
+def roof_holes(r, b) -> list[str]:
+    """Every roof of the plan must carry a foot. Returns the levels where more than 1 % of it does not."""
+    c = collision_arrays(b)
+    rays = Rays(c[0][c[1].astype(np.int64)])
+    out = []
+    for poly, z, what in r.regions():
+        x0, y0, x1, y1 = poly.bounds
+        g = np.stack(np.meshgrid(np.arange(x0 + 0.5, x1, 0.4), np.arange(y0 + 0.5, y1, 0.4)), -1).reshape(-1, 2)
+        g = g[shapely.contains_xy(poly.buffer(-0.45), g[:, 0], g[:, 1])]
+        if len(g):
+            t = rays.distance(np.column_stack([g, np.full(len(g), z + 14)]), np.tile([0, 0, -1.0], (len(g), 1)), 60)
+            lost = (t > 14.4).mean()
+            if lost > 0.01:
+                out.append(f"{what} at {z:.1f} m: {100 * lost:.0f} % open")
+    return out
+
+
+#: Openings the plan wants: the crane's atrium and the shafts of Obra 17.
+OPEN = {"Q16.2"}
+
+
 def main():
     chunks, lib, *_ = build.assemble(dev=True)
     near = [b for b in chunks if not b.far and b.kind not in ("backdrop", "water")]
@@ -50,6 +72,12 @@ def main():
         flags = [r["uv"] < 0.97, r["overlap"] > 0.002, False, r["invisible"] > 0.01, r["untouchable"] > 0.02]
         bad += any(flags)
         print(f"{b.name:18}" + "".join(f"{100 * v:{w}.2f}{'*' if f else ' '}" for v, f, w in zip(r.values(), flags, (7, 8, 6, 10, 12))))
+    named = {b.name: b for b in near}
+    for r in plan.load():
+        if r.slug in named and r.id not in OPEN:
+            for line in roof_holes(r, named[r.slug]):
+                bad += 1
+                print(f"{r.id}: hole in {line}")
     world = json.loads((build.OUT / "world.json").read_text())
     n = 0
     for e in world["chunks"] + [dict(id=k, min=None, max=None, **v) for k, v in world["props"].items()]:

@@ -20,7 +20,7 @@ from geo import export as ex
 from geo.mesh import NO_CHART, Builder
 from geo.weather import Rays, triangles
 
-from . import backdrop, infra, marks, plan, props, q14, q15, q16
+from . import backdrop, infra, marks, plan, props, q14, q15, q16, views
 from .mass import massing
 from .streets import build_ground
 from .viaduct import build_viaduct
@@ -215,27 +215,21 @@ def trim(b: Builder) -> Builder:
 TALL = {"yagi", "tank_round", "tank_steel", "solar_heater", "chiller", "ahu", "streetlamp"}
 
 
-def world_facts():
-    """Spawn, landing sites, probe volumes and review areas in runtime space."""
+def world_facts(chunks):
+    """Spawn, landing sites, probe volumes and review positions in runtime space."""
     p = lambda x, y, z: ex.runtime(np.array([x, y, z], float)).round(3).tolist()
 
     def span(x0, y0, z0, x1, y1, z1):
         a, c = np.array(p(x0, y0, z0)), np.array(p(x1, y1, z1))
         return dict(min=np.minimum(a, c).tolist(), max=np.maximum(a, c).tolist())
 
-    everyone = plan.load()
     x0, y0, x1, y1 = plan.SLICE
+    # Boxes of 0.4 m around places where a body can stand with a view, drawn by the seeded generator.
+    near = [b for b in chunks if not b.far and b.kind not in ("backdrop", "water")]
     review = []
-    for b in everyone:
-        if plan.in_slice(b) and b.roof not in ("sawtooth",):
-            for poly, z, _ in b.regions():
-                for g in getattr(poly, "geoms", [poly]):
-                    a = g.buffer(-0.9).bounds
-                    if len(a) == 4 and a[2] - a[0] > 1 and a[3] - a[1] > 1 and g.area / ((g.bounds[2] - g.bounds[0]) * (g.bounds[3] - g.bounds[1])) > 0.95:
-                        review.append(span(a[0], a[1], z, a[2], a[3], z + 2))
-    for a in ((424.6, 200, 427.0, 322), (388, 262.8, 466, 265.2), (468.6, 252, 469.4, 322), (386, 326.6, 540, 328.9)):
-        z = float(plan.ground(0, a[1]))
-        review.append(span(a[0], a[1], z, a[2], a[3], z + 2))
+    for v in views.random_views(near, 160, 1755, plan.SLICE):
+        x, y, z = v["eye"]
+        review.append(span(x - 0.2, y - 0.2, z - views.EYE, x + 0.2, y + 0.2, z + 0.3))
     return dict(
         sliceSpawn=dict(pos=p(394, 320.6, 28.32), yaw=-90.0),
         spawn=dict(pos=p(60, 430, 34.35), yaw=-90.0),
@@ -284,7 +278,7 @@ def export_world(out: Path, chunks, lib, soil, keys):
                 results[name] = new[name] = r | dict(key=key)
     if out == OUT:
         record.write_text(json.dumps(new))
-    stats = ex.write_index(out, chunks, regions, where, pages, lib, results, world_facts())
+    stats = ex.write_index(out, chunks, regions, where, pages, lib, results, world_facts(chunks))
     return stats | dict(rebuilt=len(jobs), key=world_key)
 
 

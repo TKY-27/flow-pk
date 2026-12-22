@@ -46,6 +46,11 @@ def random_views(chunks: list[Builder], count: int, seed: int, region, roof_shar
         if np.abs(rays.distance(ring, np.tile([0, 0, -1.0], (4, 1)), 3.0) - 1.0).max() > 0.06:
             continue
         eye = p + (0, 0, EYE)
+        # A sealed volume, such as a stair head, shows walls in every direction.
+        a = np.linspace(0, 2 * np.pi, 13)[:-1]
+        around = np.concatenate([np.column_stack([np.cos(a) * c, np.sin(a) * c, 0 * a + s]) for c, s in ((1, 0), (0.8, 0.6))])
+        if (rays.distance(np.tile(eye, (24, 1)), around, 12.0) > 11.9).sum() < 2:
+            continue
         for _ in range(8):
             yaw, pitch = rng.uniform(0, 360), rng.normal(-6, 9)
             fan = np.radians(yaw + np.array([-30, -15, 0, 15, 30]))

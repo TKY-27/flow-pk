@@ -143,7 +143,7 @@ def slice_structures(name: str) -> Builder:
     evacuation_stair(b, 461.0, 329.2, 464.0, 335.4, "s")
     sign_gantry(b, 400.0, 326.0, 403.0, 356.0, 25.0, 31.0)
     iron_bridge(b, 372.0, 236.0, 386.0, 238.5, 15.6)
-    foot_bridge(b, 410.0, 184.0, 413.0, 198.0, 20.0)
+    foot_bridge(b, 410.0, 184.0, 413.0, 198.0, 18.98)
     scaffold_bridge(b, 496.0, 184.0, 499.0, 194.8, 20.5)
     workshop_stair(b, 404.0, 286.0, 406.0, 290.0, 7.7, 17.8)
     levels = [7.66 + 4.5 + 3.7 * k for k in range(4)]

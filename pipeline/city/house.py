@@ -58,8 +58,8 @@ class House:
                     m = Point((a + c) / 2 + out * 0.06)
                     inner = next((z for g, z, _ in regions if g is not poly and g.contains(m)), None)
                     party_z = next((o.top for o in others if o.poly.contains(m)), None)
-                    if inner is not None and inner > top:
-                        continue  # the higher part of the house owns this wall
+                    if inner is not None and inner > top - 0.01:
+                        continue  # the higher part of the house owns this wall, and terraces of one level run through
                     low = inner if inner is not None else r.low
                     if party_z is not None:
                         low = max(low, min(party_z, top) - 0.4)

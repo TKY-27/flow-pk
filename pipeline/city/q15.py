@@ -193,6 +193,8 @@ def q15_4(r, everyone):
             hh = r.level(k + 1) - r.level(k)
             for i, s in enumerate(bays(f.len, 2.5, 0.0)):
                 rng, _ = fc.household(h, k, i + 20 * "nesw".index(f.side))
+                if f.side == "s" and k == 4 and abs(f.pt(s, 0)[0] - 411.5) < 2.2:
+                    continue  # the footbridge lands here
                 if k == 0 and f.side == "s":
                     f.opening(s, zf + (0.0 if i == 3 else 0.35), 2.0, 2.7 if i == 3 else 2.4, "shop", 0.3, sill=False, frame=DARK)
                     continue
@@ -210,6 +212,12 @@ def q15_4(r, everyone):
                             f.blocks(c - 0.58, c + 0.58, np.array([zf + 0.25, zf + hh - 0.75]), np.array([zf + 0.31, zf + hh - 0.69]), 0.015, 0.03, DECK, 0, "kb", lods=(0,), chart=False, col=False)
                             f.block(c - 0.56, c + 0.56, zf + 0.05, zf + hh - 0.45, 0.04, 0.06, DECK, 0, "", lods=(1, 2), chart=False, col=False)
                             b.hit([f.pt(c - 0.56, zf + 0.05, 0.07), f.pt(c + 0.56, zf + 0.05, 0.07), f.pt(c + 0.56, zf + hh - 0.45, 0.07), f.pt(c - 0.56, zf + hh - 0.45, 0.07)], [(0, 1, 2), (0, 2, 3)], DECK, infill=True)
+            if f.side == "s" and k == 4:
+                f.opening(411.5 - f.p[0], zf + 0.02, 1.9, 2.35, "void", 0.9, sill=False)
+                back = kit.Face(b, f.pt(411.5 - f.p[0] - 0.95, 0, -0.9)[:2], f.pt(411.5 - f.p[0] + 0.95, 0, -0.9)[:2], zf + 0.02, zf + 2.37, DARK)
+                back.leaf(0.05, 1.0, zf + 0.02, zf + 2.3, 0.0, DECK, panels=0)
+                g.panes(b, back.pt([1.04], [zf + 0.05], [0.0]), back.d, [0.82], [2.25], GLASS)
+                back.close(arris=0)
             f.block(0.0, f.len, zf + hh - 0.42, zf + hh - 0.36, 0, 0.09, ALU, 0.004, "k", lods=(0, 1), chart=False)
             f.block(0.0, f.len, zf - 0.02, zf + 0.0, 0, 0.004, DARK, 0, "k", lods=(0,), chart=False, col=False)  # open panel joint
         s = np.arange(2.5, f.len - 1, 5.0)
