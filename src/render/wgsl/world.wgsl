@@ -38,22 +38,12 @@ struct Material {
 @group(0) @binding(21) var<storage, read> decals: array<Decal>;
 @group(0) @binding(22) var<storage, read> tints: array<vec4f>;
 @group(0) @binding(23) var lightPeak: texture_2d_array<f32>;
-@group(0) @binding(24) var<storage, read> parts: array<Part>;
-@group(0) @binding(25) var leafColor: texture_2d_array<f32>;
-@group(0) @binding(26) var leafNormal: texture_2d_array<f32>;
-@group(0) @binding(27) var leafSurface: texture_2d_array<f32>;
-@group(0) @binding(28) var<storage, read> cards: array<Decal>;  // pos: stem; up.w: random
-struct Part { anchor: vec3f, range: u32 }  // one LOD of one chunk or prop: where its distance is measured, near and far limit
+@group(0) @binding(24) var leafColor: texture_2d_array<f32>;
+@group(0) @binding(25) var leafNormal: texture_2d_array<f32>;
+@group(0) @binding(26) var leafSurface: texture_2d_array<f32>;
+@group(0) @binding(27) var<storage, read> cards: array<Decal>;  // pos: stem; up.w: random
 struct Decal { pos: vec4f, right: vec4f, up: vec4f, rect: vec4f }  // w: width, height, opacity + 2 x atlas page
 
-struct VIn {
-  @location(0) pos: vec3f,
-  @location(1) normal: vec2f,
-  @location(2) uv: vec2f,
-  @location(3) uv1: vec2f,
-  @location(4) color: vec4f,
-  @location(5) ids: vec4u,
-}
 struct VOut {
   @builtin(position) clip: vec4f,
   @location(0) pos: vec3f,
@@ -61,7 +51,7 @@ struct VOut {
   @location(2) uv: vec2f,
   @location(3) uv1: vec2f,
   @location(4) color: vec4f,
-  @location(5) @interpolate(flat, either) ids: vec3u,
+  @location(5) @interpolate(flat, either) ids: vec4u,  // material, light page, part, instance
 }
 struct GBuffer {
   @location(0) albedo: vec4f,    // sqrt(albedo or F0), a: metalness
@@ -70,15 +60,23 @@ struct GBuffer {
   @location(3) extra: vec4f,     // baked sun visibility, micro occlusion, micro sun visibility inside relief, light passed through thin sheets
 }
 
-@vertex fn vs(v: VIn) -> VOut {
+const GLASS_FACADE = 28u;  // its colour channels hold room data
+
+@vertex fn vs(@builtin(vertex_index) index: u32) -> VOut {
+  let c = corner(index);
   var o: VOut;
-  o.clip = F.rasterProj * vec4f(v.pos, 1.);
-  o.pos = v.pos;
-  o.normal = octDecode(v.normal);
-  o.uv = v.uv;
-  o.uv1 = v.uv1;
-  o.color = v.color;
-  o.ids = vec3u(v.ids.xy, v.ids.z | (v.ids.w << 8u));
+  o.clip = F.rasterProj * vec4f(c.pos, 1.);
+  o.pos = c.pos;
+  o.normal = cornerNormal(c);
+  o.uv = cornerUv(c);
+  o.uv1 = cornerLightUv(c);
+  o.color = cornerColor(c);
+  o.ids = vec4u(cornerMaterial(c), gInstances[c.instance].layer, c.part, c.instance);
+  if ((gInstances[c.instance].flags & 1u) != 0u && o.ids.x != GLASS_FACADE) {
+    let r = f32(gInstances[c.instance].look >> 24u) / 255.;
+    o.color.b = r;
+    o.color.g = saturate(o.color.g + (fract(r * 7.31) - .5) * .2);  // no two copies are equally dirty
+  }
   return o;
 }
 
@@ -172,13 +170,21 @@ fn encode(albedo: vec3f, metal: f32, n: vec3f, rough: f32, class_: f32, light: v
   return g;
 }
 
+fn rgb9e5(w: u32) -> vec3f { return vec3f(f32(w & 511u), f32((w >> 9u) & 511u), f32((w >> 18u) & 511u)) * exp2(f32(w >> 27u) - 24.); }
+
 struct Baked { e: vec3f, dir: vec2f, sun: f32 }
-fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
+fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32, instance: u32) -> Baked {
   if (uv1.x + uv1.y <= 0.) {
     let q = p + n * .25;
     let v = sampleProbes(&zones, probes, smooth_, q, n);
-    let far = lightScale[1].rgb * (.62 + .38 * n.y) + lightScale[2].rgb * (.5 - .5 * n.y);
-    return Baked(mix(far, v.light, v.inside), vec2f(0.), mix(1., v.sun, v.inside));
+    var far = vec4f(lightScale[1].rgb * (.62 + .38 * n.y) + lightScale[2].rgb * (.5 - .5 * n.y), 1.);
+    if ((gInstances[instance].flags & 2u) != 0u) {
+      let side = select(vec3u(0u), vec3u(1u), n < vec3f(0.));
+      far = vec4f(rgb9e5(gInstances[instance].cube[side.x]) * n.x * n.x + rgb9e5(gInstances[instance].cube[2u + side.y]) * n.y * n.y
+                + rgb9e5(gInstances[instance].cube[4u + side.z]) * n.z * n.z, bitcast<f32>(gInstances[instance].cube[6]));
+    }
+    let all = mix(far, vec4f(v.light, v.sun), v.inside);
+    return Baked(all.rgb, vec2f(0.), all.a);
   }
   let l = textureSampleLevel(lightmaps, smooth_, uv1, layer, 0.).rgb;
   let d = textureSampleLevel(lightDirs, smooth_, uv1, layer, 0.).rgb;
@@ -187,18 +193,23 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
 
 @fragment fn fs(v: VOut) -> GBuffer { return surface(v); }
 
-// Between two LODs: both are drawn, and one dither pattern gives each pixel to exactly one of them.
-@fragment fn fsDissolve(v: VOut) -> GBuffer {
-  const BAND = .07;
-  let part = parts[v.ids.z];
-  let d = distance(F.cam, part.anchor) * F.flags.z;
-  let near = f32(part.range & 0xffffu);
-  let far = f32(part.range >> 16u);
+// Between two levels: both are drawn, and one dither pattern gives each pixel to exactly one of them.
+fn gone(v: VOut) -> bool {
+  let it = &gInstances[v.ids.w];
+  let d = distance(F.cam, (*it).pos + turn((*it).turn, gParts[v.ids.z].anchor) * (*it).scale) * F.flags.z;
+  let near = gParts[v.ids.z].near;
   let pattern = ign(v.clip.xy, F.index);
-  let coming = select(1., saturate((d / max(near, 1.) - 1. + BAND) / (2. * BAND)), near > 0.);
-  let going = select(saturate((d / max(far, 1.) - 1. + BAND) / (2. * BAND)), 0., far >= 65535.);
+  let coming = select(1., saturate((d / max(near, 1.) - 1. + LOD_BAND) / (2. * LOD_BAND)), near > 0.);
+  return pattern >= coming || pattern < saturate((d / max(gParts[v.ids.z].far, 1.) - 1. + LOD_BAND) / (2. * LOD_BAND));
+}
+@fragment fn fsDissolve(v: VOut) -> GBuffer {
   let g = surface(v);
-  if (pattern >= coming || pattern < going) { discard; }
+  if (gone(v)) { discard; }
+  return g;
+}
+@fragment fn fsGlassDissolve(v: VOut) -> GBuffer {
+  let g = coated(v);
+  if (gone(v)) { discard; }
   return g;
 }
 
@@ -240,6 +251,10 @@ fn surface(v: VOut) -> GBuffer {
   // Large slow variation breaks up what tiling is left; nothing in a city is one flat colour for ten metres.
   let wide = textureSampleLevel(noise, aniso, v.uv * .021 + v.color.b * 3., 0.).x + textureSampleLevel(noise, aniso, v.uv.yx * .073, 0.).y - 1.;
   var albedo = t.albedo * (1. + .10 * wide);
+  if ((gInstances[v.ids.w].flags & 1u) != 0u) {
+    let look = unpack4x8unorm(gInstances[v.ids.w].look);
+    albedo *= look.rgb * (255. / 128.) * (.95 + .1 * fract(look.a * 3.7));
+  }
   if (m.tintCount > 0.) { albedo *= tints[u32(m.tintFirst + min(floor(v.color.b * m.tintCount), m.tintCount - 1.))].rgb; }
   var rough = t.rough + .05 * wide;
   var nxy = t.normal;
@@ -274,7 +289,7 @@ fn surface(v: VOut) -> GBuffer {
 
   let metal = select(m.metal, m.metal * t.mask, (flags & 2u) != 0u);
   let micro = select(t.mask, 1., (flags & 2u) != 0u) * mix(1., v.color.a, .6);
-  let b = baked(v.pos, N, v.uv1, v.ids.y);
+  let b = baked(v.pos, N, v.uv1, v.ids.y, v.ids.w);
   let tb = lightmapFrame(N);
   let shape = clamp(dot(N, n) + dot(b.dir, vec2f(dot(tb[0], n), dot(tb[1], n))), .08, 2.2);
   var light = b.e * shape;
@@ -352,7 +367,9 @@ fn interior(uv: vec2f, V: vec3f, T: vec3f, B: vec3f, N: vec3f, storey: f32, widt
   return c;
 }
 
-@fragment fn fsGlass(v: VOut) -> GBuffer {
+@fragment fn fsGlass(v: VOut) -> GBuffer { return coated(v); }
+
+fn coated(v: VOut) -> GBuffer {
   let N = normalize(v.normal);
   let V = normalize(F.cam - v.pos);
   let px = length(fwidth(v.uv));
@@ -372,7 +389,7 @@ fn interior(uv: vec2f, V: vec3f, T: vec3f, B: vec3f, N: vec3f, storey: f32, widt
   let n = normalize(N + T * bend.x + B * bend.y);
   let rough = filterRoughness(.045, n, dpdx(N), dpdy(N));
 
-  let b = baked(v.pos, N, v.uv1, v.ids.y);
+  let b = baked(v.pos, N, v.uv1, v.ids.y, v.ids.w);
   let dirt = textureSampleLevel(noise, aniso, v.uv * vec2f(.6, .09), 0.).x;
   let nv = saturate(dot(n, V));
   let spandrel = v.color.r > .99;  // opaque back-painted panel between floors
@@ -445,7 +462,7 @@ struct CardOut { @builtin(position) clip: vec4f, @location(0) pos: vec3f, @locat
   let N = select(-v.normal, v.normal, front);
   let up = cross(N, v.right);
   let n = normalize(v.right * t.x + up * t.y + N * sqrt(saturate(1. - dot(t, t))));
-  let b = baked(v.pos, n, vec2f(0.), 0u);
+  let b = baked(v.pos, n, vec2f(0.), 0u, 0u);
   if (a < .15 + .7 * ign(v.clip.xy, F.index)) { discard; }
   let albedo = c.rgb * c.rgb * (.82 + .36 * v.look.x);
   return encode(albedo, 0., n, max(s.x, .35), 0., b.e, b.sun, .8, 1., .5);

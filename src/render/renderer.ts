@@ -10,10 +10,11 @@ import { DynamicPass } from './dynamic';
 import { Effects } from './effects';
 import { MOVING_SIZE, SunShadows } from './shadows';
 import { TextureLoader, noiseTexture, type DecalKind, type MaterialSet } from './textures';
-import { World, frustumPlanes, instanceMatrix, worldVertexLayout, type LightFile, type PlacedDecal, type WorldFile } from './world';
+import { World, frustumPlanes, instanceMatrix, type LightFile, type PlacedDecal, type WorldFile } from './world';
 import aoCode from './wgsl/ao.wgsl?raw';
 import cameraCode from './wgsl/camera.wgsl?raw';
 import forwardCode from './wgsl/forward.wgsl?raw';
+import geometryCode from './wgsl/geometry.wgsl?raw';
 import { ClearPass } from './clear';
 import lightingCode from './wgsl/lighting.wgsl?raw';
 import prefilterCode from './wgsl/prefilter.wgsl?raw';
@@ -72,6 +73,7 @@ export const PLAIN_CAMERA: Optics = { distortion: 0, shutter: 0, glare: 0, noise
 export type DebugView = 'none' | 'albedo' | 'normal' | 'irradiance' | 'occlusion' | 'roughness' | 'reflection' | 'bakedSun' | 'lightmap' | 'direction' | 'weathering';
 const DEBUG: DebugView[] = ['none', 'albedo', 'normal', 'irradiance', 'occlusion', 'roughness', 'reflection', 'bakedSun', 'lightmap', 'direction', 'weathering'];
 
+const FORWARD = `${shadowCode}\n${probeCode}\n${geometryCode}\n${forwardCode}`;
 const FRAME_BYTES = 5 * 64 + 4 * 16 + 3 * 16 + 4 * 16;
 const NEAR = 0.04;
 const CLEAR_MOTION = 8;
@@ -157,7 +159,7 @@ export class FlowRenderer {
   private skySampler!: GPUSampler;
   private groups: Record<string, Bound> = {};
   private pipes: Record<string, GPUComputePipeline> = {};
-  private worldPipes: { opaque: GPURenderPipeline; glass: GPURenderPipeline; dissolve: GPURenderPipeline; decals: GPURenderPipeline; cards: GPURenderPipeline } | null = null;
+  private worldPipes: { opaque: GPURenderPipeline; glass: GPURenderPipeline; dissolve: GPURenderPipeline; glassDissolve: GPURenderPipeline; decals: GPURenderPipeline; cards: GPURenderPipeline } | null = null;
   private presentPipe: GPURenderPipeline | null = null;
   private forward: { glass: GPURenderPipeline; particles: GPURenderPipeline } | null = null;
   private index = 0;
@@ -218,7 +220,7 @@ export class FlowRenderer {
     this.assets.noise = noiseTexture(gpu);
     this.materials = materials;
     this.sunDirection.set(...this.sky.sunDirection);
-    this.shadows = new SunShadows(gpu, this.sunDirection, this.quality.shadowSize);
+    this.shadows = new SunShadows(gpu, this.world, this.sunDirection, this.quality.shadowSize);
     this.dynamicPass = new DynamicPass(this.app.renderer, gpu, this.dynamic, MOVING_SIZE);
     this.clear = new ClearPass(gpu, () => this.dynamicPass.shadowMap);
     this.skySampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat' });
@@ -449,13 +451,12 @@ export class FlowRenderer {
     const arr = { dim: '2d-array' as const };
     const dep = { type: 'depth' as const };
     g.world = gpu.bind('world', [
-      { uniform: this.frame }, { sampler: gpu.repeat }, { sampler: gpu.linear }, { read: this.materials.table },
+      { uniform: this.frame }, { sampler: gpu.repeat }, { sampler: gpu.linear }, { read: this.materials.table, at: GPUShaderStage.FRAGMENT },
       { tex: ca, ...arr }, { tex: na, ...arr }, { tex: sa, ...arr }, { tex: cb, ...arr }, { tex: nb, ...arr }, { tex: sb, ...arr },
       { tex: v(a.noise!) }, { tex: v(a.lightmaps!, { dimension: '2d-array' }), ...arr }, { tex: v(a.lightDirs!, { dimension: '2d-array' }), ...arr },
-      { read: this.lightScale }, { uniform: this.zones! }, { tex: v(a.probes!), dim: '3d' },
+      { read: this.lightScale, at: GPUShaderStage.FRAGMENT }, { uniform: this.zones! }, { tex: v(a.probes!), dim: '3d' },
       ...[...this.materials.details, this.materials.reliefs, ...this.materials.decals].map((x) => ({ tex: v(x, { dimension: '2d-array' }), ...arr })),
-      { read: this.decals!.buffer }, { read: this.materials.tints }, { tex: v(a.lightPeak!, { dimension: '2d-array' }), ...arr },
-      { read: this.world.parts ?? this.lightScale },
+      { read: this.decals!.buffer }, { read: this.materials.tints, at: GPUShaderStage.FRAGMENT }, { tex: v(a.lightPeak!, { dimension: '2d-array' }), ...arr },
       ...this.materials.leaves.map((x) => ({ tex: v(x, { dimension: '2d-array' }), ...arr })), { read: this.cards!.buffer },
     ], GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT);
     g.lightCommon = gpu.bind('light common', [
@@ -524,11 +525,11 @@ export class FlowRenderer {
       ...Object.fromEntries(['expose', 'tiles', 'spread', 'blur', 'shrink', 'grow'].map((e) => [e, camPipe(e)])),
       ...Object.fromEntries(['splat', 'gather', 'soften'].map((e) => [e, gpu.compute(e, cameraModule, e, [g.camera!, g.down1!, g.grid0!])])),
     };
-    const worldModule = gpu.shader('world', worldCode);
-    const layout = gpu.device.createPipelineLayout({ bindGroupLayouts: [g.world.layout] });
+    const worldModule = gpu.shader('world', `${geometryCode}\n${worldCode}`);
+    const layout = gpu.device.createPipelineLayout({ bindGroupLayouts: [g.world.layout, this.world.geometryLayout] });
     const pipe = (label: string, entryPoint: string): GPURenderPipeline => gpu.device.createRenderPipeline({
       label, layout,
-      vertex: { module: worldModule, entryPoint: 'vs', buffers: [worldVertexLayout] },
+      vertex: { module: worldModule, entryPoint: 'vs' },
       fragment: { module: worldModule, entryPoint, targets: [{ format: 'rgba8unorm' }, { format: 'rgb10a2unorm' }, { format: 'rg11b10ufloat' }, { format: 'rgba8unorm' }] },
       primitive: { cullMode: 'back' },
       depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: true },
@@ -545,25 +546,24 @@ export class FlowRenderer {
       primitive: { topology: 'triangle-strip', cullMode: 'back' },
       depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: false },
     });
-    this.worldPipes = { opaque: pipe('world', 'fs'), glass: pipe('glass', 'fsGlass'), dissolve: pipe('dissolve', 'fsDissolve'), decals, cards: gpu.device.createRenderPipeline({
+    this.worldPipes = { opaque: pipe('world', 'fs'), glass: pipe('glass', 'fsGlass'), dissolve: pipe('dissolve', 'fsDissolve'), glassDissolve: pipe('glass dissolve', 'fsGlassDissolve'), decals, cards: gpu.device.createRenderPipeline({
       label: 'leaf cards', layout,
       vertex: { module: worldModule, entryPoint: 'vsCard' },
       fragment: { module: worldModule, entryPoint: 'fsCard', targets: [{ format: 'rgba8unorm' }, { format: 'rgb10a2unorm' }, { format: 'rg11b10ufloat' }, { format: 'rgba8unorm' }] },
       primitive: { topology: 'triangle-strip', cullMode: 'none' },
       depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: true },
     }) };
-    const forwardModule = gpu.shader('forward', `${shadowCode}\n${probeCode}\n${forwardCode}`);
-    const forwardLayout = gpu.device.createPipelineLayout({ bindGroupLayouts: [g.forward.layout] });
-    const seeThrough = (label: string, vs: string, fs: string, buffers: GPUVertexBufferLayout[], topology: GPUPrimitiveTopology): GPURenderPipeline => gpu.device.createRenderPipeline({
-      label, layout: forwardLayout,
-      vertex: { module: forwardModule, entryPoint: vs, buffers },
+    const forwardModule = gpu.shader('forward', FORWARD);
+    const seeThrough = (label: string, vs: string, fs: string, topology: GPUPrimitiveTopology, ...more: GPUBindGroupLayout[]): GPURenderPipeline => gpu.device.createRenderPipeline({
+      label, layout: gpu.device.createPipelineLayout({ bindGroupLayouts: [g.forward!.layout, ...more] }),
+      vertex: { module: forwardModule, entryPoint: vs },
       fragment: { module: forwardModule, entryPoint: fs, targets: [{ format: 'rgba16float', blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] },
       primitive: { topology, cullMode: 'none' },
       depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: false },
     });
     this.forward = {
-      glass: seeThrough('clear glass', 'vsGlass', 'fsGlass', [{ ...worldVertexLayout, attributes: [...worldVertexLayout.attributes].filter((x) => [0, 1, 2, 4].includes(x.shaderLocation)) }], 'triangle-list'),
-      particles: seeThrough('particles', 'vsParticle', 'fsParticle', [], 'triangle-strip'),
+      glass: seeThrough('clear glass', 'vsGlass', 'fsGlass', 'triangle-list', this.world.geometryLayout),
+      particles: seeThrough('particles', 'vsParticle', 'fsParticle', 'triangle-strip'),
     };
     this.presentPipe = gpu.device.createRenderPipeline({
       label: 'present',
@@ -591,7 +591,7 @@ export class FlowRenderer {
     this.budget = { over: 0, under: 0 };
     if (quality.shadowSize !== old.shadowSize) {
       this.shadows.staticMap.destroy();
-      this.shadows = new SunShadows(this.gpu, this.sunDirection, quality.shadowSize);
+      this.shadows = new SunShadows(this.gpu, this.world, this.sunDirection, quality.shadowSize);
       if (this.cards) this.shadows.setCards(this.cards.buffer, this.cards.count, this.materials.leaves[2]);
       if (this.targets) this.bindTargets(this.targets);
     }
@@ -656,7 +656,7 @@ export class FlowRenderer {
       1, Math.atan2(this.sunDirection.x, -this.sunDirection.z), Math.max(dt, 1e-4), NEAR,
     ], 80);
     device.queue.writeBuffer(this.frame, 0, f);
-const fixed = o.exposure ?? (o.autoExposure ? null : 0);
+    const fixed = o.exposure ?? (o.autoExposure ? null : 0);
     const [darkest, brightest] = fixed === null ? [0.6, 10] : [1.05 * 2 ** fixed, 1.05 * 2 ** fixed];
     device.queue.writeBuffer(this.cameraBuffer, 0, new Float32Array([
       dt > 0 ? Math.min(o.shutter / Math.max(dt, 1e-3), 1) : 0, o.glare, o.noise, o.sharpen,
@@ -672,7 +672,7 @@ const fixed = o.exposure ?? (o.autoExposure ? null : 0);
     const g = this.groups;
     let encoder = device.createCommandEncoder({ label: 'scene' });
     this.shadows.movingLive = this.dynamicPass.hasCasters();
-    this.shadows.update(encoder, this.world, position, this.cut, lodScale);
+    this.shadows.update(encoder, position, this.cut, lodScale);
     const movingMatrices = this.shadows.placeMoving(position);
     this.shadows.writeUniform();
 
@@ -689,7 +689,7 @@ const fixed = o.exposure ?? (o.autoExposure ? null : 0);
       depthStencilAttachment: { view: t.depth.createView(), depthClearValue: 0, depthLoadOp: first ? 'clear' as const : 'load' as const, depthStoreOp: 'store' as const },
     });
     const drawWorld = (pass: GPURenderPassEncoder): void => {
-      if (!this.world.vertices) return;
+      if (this.world.empty) return;
       pass.setBindGroup(0, g.world!.group);
       pass.setPipeline(this.worldPipes!.opaque);
       this.world.draw(pass, 0);
@@ -697,6 +697,8 @@ const fixed = o.exposure ?? (o.autoExposure ? null : 0);
       this.world.draw(pass, 1);
       pass.setPipeline(this.worldPipes!.dissolve);
       this.world.draw(pass, 3);
+      pass.setPipeline(this.worldPipes!.glassDissolve);
+      this.world.draw(pass, 4);
     };
     const drawDecals = (pass: GPURenderPassEncoder): void => {
       if (!this.decals?.count) return;
@@ -748,7 +750,7 @@ const fixed = o.exposure ?? (o.autoExposure ? null : 0);
         pass.setPipeline(this.forward!.glass);
         this.world.draw(pass, 2);
       }
-      this.clear.draw(pass, g.forward!, `${shadowCode}\n${probeCode}\n${forwardCode}`, position);
+      this.clear.draw(pass, g.forward!, FORWARD, position);
       pass.setBindGroup(0, g.forward!.group);
       if (this.effects.count) {
         pass.setPipeline(this.forward!.particles);

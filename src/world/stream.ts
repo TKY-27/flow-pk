@@ -4,50 +4,52 @@ import type { Done, Job } from './pack.worker';
 
 /** Metres before the distance at which a level is needed that it is asked for. At a sprint, 60 m are eight seconds. */
 const AHEAD = 60;
-/** Small things further off than this are left out until the first view stands. */
+/** A finer level goes when the runner is this much further away than where it was asked for. */
+const BEHIND = 60;
+/** Props further off than this are left out until the first view stands. */
 const SMALL = 220;
 const WORKERS = 3;
 /** Requests under way at once, and bytes handed to the GPU per frame. */
 const FLYING = 9;
 const PER_FRAME = 5e6;
 
-/** One mesh with its levels, finest first: a chunk, or all copies of one prop that stand on a chunk. */
+type Box = Pick<WorldFile['chunks'][number], 'min' | 'max'>;
+
+/** A model of the world with the places it stands at: one box for a chunk, one per chunk its copies stand on for a prop. */
 export interface Stack {
-  min: Triple;
-  max: Triple;
-  anchor: Triple;
-  lightmap: number;
+  model: number;
+  prop: boolean;
+  boxes: Box[];
+  /** Finest first. */
   levels: { file: string; distance: number }[];
-  instances: Job['instances'];
-  /** Parts in the pool per level, once there. */
-  parts: ({ first: number; count: number } | null)[];
   asked: boolean[];
 }
 
-export function stacksOf(file: Pick<WorldFile, 'chunks' | 'instances' | 'props' | 'lightmaps'>): Stack[] {
-  const lightmaps = Object.keys(file.lightmaps);
-  const make = (min: Triple, max: Triple, anchor: Triple, lightmap: number, levels: Stack['levels'], instances: Stack['instances']): Stack =>
-    ({ min, max, anchor, lightmap, levels, instances, parts: levels.map(() => null), asked: levels.map(() => false) });
-  const stacks = file.chunks.map((c) => make(c.min, c.max, [0, 1, 2].map((k) => (c.min[k]! + c.max[k]!) / 2) as Triple, lightmaps.indexOf(c.lightmap), c.lods, null));
-  const groups = Map.groupBy((file.instances ?? []) as (NonNullable<WorldFile['instances']>[number] & { chunk?: string })[], (i) => `${i.chunk ?? ''}/${i.prop}`);
-  for (const list of groups.values()) {
-    const { prop } = list[0]!;
-    const lods = file.props?.[prop]?.lods;
-    if (!lods) throw new Error(`world.json places unknown prop "${prop}"`);
-    const of = (f: (...n: number[]) => number): Triple => [0, 1, 2].map((k) => f(...list.map((i) => i.pos[k]!))) as Triple;
-    stacks.push(make(of(Math.min), of(Math.max), of(Math.min), 0, lods, list));
+/** In the order of `World.models`: chunks, then props. Props nobody placed have no boxes and are never loaded. */
+export function stacksOf(file: Pick<WorldFile, 'chunks' | 'instances' | 'props'>): Stack[] {
+  const groups = new Map<string, Map<string, Box>>();
+  for (const { prop, chunk = '', pos } of file.instances ?? []) {
+    let boxes = groups.get(prop);
+    if (!boxes) groups.set(prop, (boxes = new Map()));
+    const box = boxes.get(chunk);
+    if (!box) boxes.set(chunk, { min: [...pos], max: [...pos] });
+    else for (const k of [0, 1, 2] as const) [box.min[k], box.max[k]] = [Math.min(box.min[k], pos[k]), Math.max(box.max[k], pos[k])];
   }
-  return stacks;
+  const make = (model: number, prop: boolean, boxes: Box[], levels: Stack['levels']): Stack => ({ model, prop, boxes, levels, asked: levels.map(() => false) });
+  return [
+    ...file.chunks.map((c, i) => make(i, false, [c], c.lods)),
+    ...Object.entries(file.props ?? {}).map(([name, p], i) => make(file.chunks.length + i, true, [...(groups.get(name)?.values() ?? [])], p.lods)),
+  ];
 }
 
-/** Metres from a point to the nearest side of a stack's box. */
-export function away(s: Pick<Stack, 'min' | 'max'>, p: V3): number {
+/** Metres from a point to the nearest side of the nearest box. */
+export function away(boxes: readonly Box[], p: V3): number {
   const d = (v: number, lo: number, hi: number): number => Math.max(lo - v, 0, v - hi);
-  return Math.hypot(d(p.x, s.min[0], s.max[0]), d(p.y, s.min[1], s.max[1]), d(p.z, s.min[2], s.max[2]));
+  return boxes.reduce((least, s) => Math.min(least, Math.hypot(d(p.x, s.min[0], s.max[0]), d(p.y, s.min[1], s.max[1]), d(p.z, s.min[2], s.max[2]))), Infinity);
 }
 
-/** Whether any of a stack may stand in a picture of up to 118 degrees. Generous: the box counts as a ball. */
-export function inView(s: Pick<Stack, 'min' | 'max'>, view: { pos: Triple; yaw: number }): boolean {
+/** Whether anything in a box may stand in a picture of up to 118 degrees. Generous: the box counts as a ball. */
+export function inView(s: Box, view: { pos: Triple; yaw: number }): boolean {
   const x = (s.min[0] + s.max[0]) / 2 - view.pos[0];
   const z = (s.min[2] + s.max[2]) / 2 - view.pos[2];
   const d = Math.hypot(x, z);
@@ -57,25 +59,15 @@ export function inView(s: Pick<Stack, 'min' | 'max'>, view: { pos: Triple; yaw: 
   return Math.min(off, 2 * Math.PI - off) < 1.1 + Math.asin(r / d);
 }
 
-/** Distances between which each level that has arrived is drawn, so that together they cover everything once. */
-export function ranges(s: Pick<Stack, 'levels' | 'parts'>): ([number, number] | null)[] {
-  const here = s.levels.map((_, i) => i).filter((i) => s.parts[i]);
-  return s.levels.map((level, i) => {
-    const at = here.indexOf(i);
-    if (at < 0) return null;
-    return [at === 0 ? 0 : level.distance, here[at + 1] === undefined ? 65535 : s.levels[here[at + 1]!]!.distance];
-  });
-}
-
 /**
  * Brings the city in as it is needed: the coarsest level of every chunk and all that is near the first view before play,
  * the rest ahead of the runner. A level always arrives while a coarser one covers its place, and normally long before
- * the distance at which the two change, so nothing appears in the picture.
+ * the distance at which the two change, so nothing appears in the picture. Finer levels of chunks left behind are given back.
  */
 export class Streamer {
   private readonly workers: Worker[] = [];
   private readonly jobs = new Map<number, { stack: Stack; level: number; done: () => void }>();
-  private readonly arrived: { stack: Stack; level: number; parts: Packed[] }[] = [];
+  private readonly arrived: { stack: Stack; level: number; packed: Packed }[] = [];
   private next = 1;
   private world!: World;
   private stacks: Stack[] = [];
@@ -107,11 +99,11 @@ export class Streamer {
     const behind: { stack: Stack; level: number; near: number }[] = [];
     let done = 0;
     for (const stack of this.stacks) {
-      const near = Math.min(...eyes.map((e) => away(stack, e)));
-      const seen = near < 160 || inView(stack, view);
+      const near = Math.min(...eyes.map((e) => away(stack.boxes, e)));
+      const seen = near < 160 || stack.boxes.some((b) => inView(b, view));
       stack.levels.forEach((_, i) => {
         const until = stack.levels[i + 1]?.distance;
-        if (until === undefined ? stack.instances && near > SMALL : near > until + 25) return;
+        if (until === undefined ? stack.prop && near > SMALL : near > until + 25) return;
         if (seen) now.push(this.ask(stack, i).then(() => onProgress?.(++done, now.length)));
         else behind.push({ stack, level: i, near });
       });
@@ -135,15 +127,14 @@ export class Streamer {
     const id = this.next++;
     return new Promise((done) => {
       this.jobs.set(id, { stack, level, done });
-      const { anchor, lightmap, instances } = stack;
-      this.workers[id % this.workers.length]!.postMessage({ id, url: `${this.base}/${stack.levels[level]!.file}`, anchor, lightmap, instances } satisfies Job);
+      this.workers[id % this.workers.length]!.postMessage({ id, url: `${this.base}/${stack.levels[level]!.file}`, anchor: this.world.anchorOf(stack.model) } satisfies Job);
     });
   }
 
   private receive(data: Done): void {
     const job = this.jobs.get(data.id)!;
     this.jobs.delete(data.id);
-    if ('parts' in data) this.arrived.push({ stack: job.stack, level: job.level, parts: data.parts });
+    if ('packed' in data) this.arrived.push({ stack: job.stack, level: job.level, packed: data.packed });
     else {
       // The coarser level stays. The next look asks again.
       this.failed = true;
@@ -157,18 +148,12 @@ export class Streamer {
   private take(limit: number): void {
     let bytes = 0;
     while (this.arrived.length > 0 && bytes < limit) {
-      const { stack, level, parts } = this.arrived.shift()!;
-      if (parts.length === 0) continue;
-      bytes += parts.reduce((n, p) => n + p.vertices.byteLength + p.indices.byteLength, 0);
-      const first = this.world.append(parts);
+      const { stack, level, packed } = this.arrived.shift()!;
+      bytes += packed.vertices.byteLength + packed.indices.byteLength;
+      this.world.put(stack.model, level, packed);
       this.grown = true;
-      stack.parts[level] = { first, count: parts.length };
-      ranges(stack).forEach((r, i) => {
-        const own = stack.parts[i];
-        if (r && own) this.world.setRange(own.first, own.count, r[0], r[1]);
-      });
       const until = stack.levels[level + 1]?.distance;
-      if (until !== undefined && away(stack, this.eye) < until * 0.93) this.late++;
+      if (until !== undefined && away(stack.boxes, this.eye) < until * 0.93) this.late++;
     }
   }
 
@@ -187,11 +172,16 @@ export class Streamer {
       this.clock = 0.4;
       const list: { stack: Stack; level: number; urgency: number }[] = [];
       for (const stack of this.stacks) {
-        const d = away(stack, eye);
+        const d = away(stack.boxes, eye);
+        const { held } = this.world.models[stack.model]!;
         stack.levels.forEach((_, i) => {
-          if (stack.asked[i]) return;
           const until = stack.levels[i + 1]?.distance ?? Infinity;
-          if (d < until + AHEAD) list.push({ stack, level: i, urgency: until === Infinity ? 400 + d : d - until });
+          if (!stack.asked[i]) {
+            if (d < until + AHEAD) list.push({ stack, level: i, urgency: until === Infinity ? 400 + d : d - until });
+          } else if (held[i] && !stack.prop && d > until + AHEAD + BEHIND) {
+            this.world.drop(stack.model, i);
+            stack.asked[i] = false;
+          }
         });
       }
       this.wanted = list.sort((a, b) => a.urgency - b.urgency);
@@ -204,7 +194,7 @@ export class Streamer {
   }
 
   state(): Record<string, number> {
-    const levels = this.stacks.flatMap((s) => s.parts);
+    const levels = this.world.models.flatMap((m) => m.held);
     return { levels: levels.length, here: levels.filter(Boolean).length, flying: this.jobs.size, late: this.late, gpuMB: Math.round(this.world.bytes / 1048576), trianglesM: Math.round(this.world.triangles / 1e4) / 100 };
   }
 

@@ -1,6 +1,7 @@
 /**
  * The built world from pipeline/city, for review. Viewpoints at random come from `reviewArea` in world.json.
  * ?quality=low|medium|high|ultra  ?optics=plain  ?view=normal|irradiance|...
+ * ?world=/build/stress   another world folder, for example the one pipeline/bake/stress.py writes
  */
 import type { App, AppScene, View } from '../core/app';
 import { Rng } from '../core/rng';
@@ -42,7 +43,7 @@ const scene: AppScene = {
     flow = await FlowRenderer.create(app, quality);
     if (p.get('optics') === 'plain') flow.optics = { ...PLAIN_CAMERA };
     flow.debugView = (p.get('view') ?? 'none') as DebugView;
-    await flow.loadWorld('/assets/world');
+    await flow.loadWorld(p.get('world') ?? '/assets/world');
     const first = views[0]!;
     app.camera.position.set(...first.pos);
     app.camera.rotation.set(first.pitch, first.yaw, 0, 'YXZ');
@@ -72,7 +73,7 @@ const scene: AppScene = {
       };
     });
   },
-  state: () => ({ worldTriangles: flow.world.triangles, drawnTriangles: flow.world.drawn.triangles }),
+  state: () => ({ worldTriangles: flow.world.triangles, drawnTriangles: flow.world.drawn.triangles, poolMB: Math.round(flow.world.bytes / 1048576) }),
 };
 
 export default scene;

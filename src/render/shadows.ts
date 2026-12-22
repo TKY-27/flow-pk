@@ -4,11 +4,12 @@
  */
 import { Matrix4, Vector3 } from 'three/webgpu';
 import type { Gpu } from './gpu';
-import { frustumPlanes, worldVertexLayout, type World } from './world';
+import geometryCode from './wgsl/geometry.wgsl?raw';
+import { frustumPlanes, type World } from './world';
 
-const DEPTH_CODE = /* wgsl */ `
+const DEPTH_CODE = /* wgsl */ `${geometryCode}
 @group(0) @binding(0) var<uniform> M: mat4x4f;
-@vertex fn vs(@location(0) p: vec3f) -> @builtin(position) vec4f { return M * vec4f(p, 1.); }`;
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return M * vec4f(corner(i).pos, 1.); }`;
 
 /** Leaf cards in the sun maps: the coverage decides which texels cast. */
 const CARD_CODE = /* wgsl */ `
@@ -58,7 +59,7 @@ export class SunShadows {
   private readonly matrixLayout: GPUBindGroupLayout;
   private readonly matrices: { buffer: GPUBuffer; group: GPUBindGroup }[] = [];
 
-  constructor(private readonly gpu: Gpu, readonly sun: Vector3, readonly size: number) {
+  constructor(private readonly gpu: Gpu, private readonly world: World, readonly sun: Vector3, readonly size: number) {
     this.right.set(0, 1, 0).cross(sun).normalize();
     this.up.crossVectors(sun, this.right).normalize();
     this.staticMap = gpu.device.createTexture({ label: 'static shadow', size: [size, size, HALF.length], format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
@@ -70,8 +71,8 @@ export class SunShadows {
     const module = gpu.shader('shadow depth', DEPTH_CODE);
     this.pipeline = gpu.device.createRenderPipeline({
       label: 'static shadow',
-      layout: gpu.device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      vertex: { module, buffers: [{ ...worldVertexLayout, attributes: [[...worldVertexLayout.attributes][0]!] }] },
+      layout: gpu.device.createPipelineLayout({ bindGroupLayouts: [layout, world.geometryLayout] }),
+      vertex: { module },
       primitive: { cullMode: 'back', unclippedDepth: gpu.device.features.has('depth-clip-control') },
       depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: true },
     });
@@ -123,8 +124,9 @@ export class SunShadows {
     for (const c of this.cascades) c.old = true;
   }
 
-  update(encoder: GPUCommandEncoder, world: World, camera: Vector3, all: boolean, lodScale: number): void {
-    if (!world.vertices) return;
+  update(encoder: GPUCommandEncoder, camera: Vector3, all: boolean, lodScale: number): void {
+    const { world } = this;
+    if (world.empty) return;
     const stale = this.cascades
       .map((c, i) => ({ c, i, drift: c.center ? Math.max(Math.abs(camera.clone().sub(c.center).dot(this.right)), Math.abs(camera.clone().sub(c.center).dot(this.up))) / (c.half * MARGIN) : Infinity }))
       .map((e) => (e.c.old ? { ...e, drift: Math.max(1.2, e.drift) } : e))
@@ -139,7 +141,7 @@ export class SunShadows {
       this.gpu.device.queue.writeBuffer(m.buffer, 0, new Float32Array(c.matrix.elements));
       const planes = frustumPlanes(c.matrix);
       planes.set([0, 0, 0, 1], 16); // no plane towards the sun: anything there can cast
-      world.cull(encoder, `sun ${i}`, { planes, eye: this.sun, perspective: false, lodEye: camera, pixelsPerTangent: 1000, lodScale });
+      world.cull(encoder, `sun ${i}`, { planes, eye: this.sun, perspective: false, lodEye: camera, pixelsPerTangent: 1000, lodScale, minRadius: c.half / this.size });
       this.gpu.renderPass(encoder, `shadow ${i}`, {
         colorAttachments: [],
         depthStencilAttachment: { view: this.staticMap.createView({ dimension: '2d', baseArrayLayer: i, arrayLayerCount: 1 }), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },

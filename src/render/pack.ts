@@ -1,21 +1,31 @@
 /** Turns chunk and prop meshes into the pools' format. No GPU and no page, so that a worker can do it. */
-import { Matrix4, type Vector3 } from 'three';
+import { Matrix4, type Mesh, Quaternion, Vector3 } from 'three';
+import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export type Triple = [number, number, number];
 
-export const VERTEX_BYTES = 36;
+export const VERTEX_WORDS = 6;
 const CLUSTER_TRIANGLES = 128;
-export const CLUSTER_WORDS = 16;
+export const CLUSTER_WORDS = 8;
 const GLASS_FACADE = 28;
 const GLASS_CLEAR = 29;
 
+/** One level of a chunk or prop, ready for the pools. */
 export interface Packed {
-  vertices: ArrayBuffer;
-  indices: Uint32Array;
+  vertices: Uint32Array<ArrayBuffer>;
+  /** Vertex number in the low 23 bits, first corner of the cluster that uses the same vertex above them. */
+  indices: Uint32Array<ArrayBuffer>;
   clusters: ArrayBuffer;
   anchor: Triple;
-  near: number;
-  far: number;
+  /** Of everything, around the anchor. */
+  radius: number;
+  /** Positions are `origin` + whole numbers x `step`; the same for texture coordinates. */
+  origin: Triple;
+  step: number;
+  uvOrigin: [number, number];
+  uvStep: number;
+  /** Holds panes that are drawn after the light. */
+  clear: boolean;
 }
 
 function octahedral(x: number, y: number, z: number): [number, number] {
@@ -30,11 +40,15 @@ function octahedral(x: number, y: number, z: number): [number, number] {
   return [u, v];
 }
 
-/** Turns one contract primitive into pool format. `anchor` is where LOD distance is measured from. */
-export function pack(
-  geometry: import('three').BufferGeometry, matrix: Matrix4, lightmap: number, vertexBase: number, indexBase: number,
-  anchor: Vector3, near: number, far: number, part = 0,
-): Packed {
+/** The finest power-of-two step that covers `extent` with `bits`, at most 2^-limit. Coordinates the exporter snapped to a coarser one stay exact. */
+function stepFor(extent: number, bits: number, limit: number): number {
+  let k = limit;
+  while (extent * 2 ** k > 2 ** bits - 1) k--;
+  return 2 ** -k;
+}
+
+/** Turns one contract primitive into pool format, see `geometry.wgsl`. LOD distances are measured from `anchor`. */
+export function pack(geometry: import('three').BufferGeometry, matrix: Matrix4, anchor: Triple): Packed {
   geometry.applyMatrix4(matrix);
   const attribute = (name: string) => {
     const a = geometry.getAttribute(name);
@@ -44,30 +58,36 @@ export function pack(
   const [p, n, uv, uv1, mat, color] = ['position', 'normal', 'uv', 'uv1', '_mat', 'color'].map(attribute) as [
     ReturnType<typeof attribute>, ReturnType<typeof attribute>, ReturnType<typeof attribute>, ReturnType<typeof attribute>, ReturnType<typeof attribute>, ReturnType<typeof attribute>];
   const count = p.count;
-  const vertices = new ArrayBuffer(count * VERTEX_BYTES);
-  const f32 = new Float32Array(vertices);
-  const i16 = new Int16Array(vertices);
-  const u16 = new Uint16Array(vertices);
-  const u8 = new Uint8Array(vertices);
+  if (count > 2 ** 23) throw new Error('A mesh level holds more than 8 million vertices');
+  const lo = [Infinity, Infinity, Infinity, Infinity, Infinity];
+  const hi = lo.map(() => -Infinity);
+  const P = new Float64Array(count * 5); // x, y, z, u, v
   for (let i = 0; i < count; i++) {
-    const w = i * 9;
-    f32[w] = p.getX(i);
-    f32[w + 1] = p.getY(i);
-    f32[w + 2] = p.getZ(i);
-    const o = octahedral(n.getX(i), n.getY(i), n.getZ(i));
-    i16[w * 2 + 6] = Math.round(o[0] * 32767);
-    i16[w * 2 + 7] = Math.round(o[1] * 32767);
-    f32[w + 4] = uv.getX(i);
-    f32[w + 5] = uv.getY(i);
-    u16[w * 2 + 12] = Math.round(uv1.getX(i) * 65535);
-    u16[w * 2 + 13] = Math.round(uv1.getY(i) * 65535);
-    u8[w * 4 + 28] = Math.round(color.getX(i) * 255);
-    u8[w * 4 + 29] = Math.round(color.getY(i) * 255);
-    u8[w * 4 + 30] = Math.round(color.getZ(i) * 255);
-    u8[w * 4 + 31] = Math.round(color.getW(i) * 255);
-    u8[w * 4 + 32] = mat.getX(i);
-    u8[w * 4 + 33] = lightmap;
-    u16[w * 2 + 17] = part;
+    P.set([p.getX(i), p.getY(i), p.getZ(i), uv.getX(i), uv.getY(i)], i * 5);
+    for (let k = 0; k < 5; k++) {
+      lo[k] = Math.min(lo[k]!, P[i * 5 + k]!);
+      hi[k] = Math.max(hi[k]!, P[i * 5 + k]!);
+    }
+  }
+  const step = stepFor(Math.max(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!), 21, 13);
+  const uvStep = stepFor(Math.max(hi[3]! - lo[3]!, hi[4]! - lo[4]!), 16, 12);
+  const origin = lo.map((v, k) => Math.floor(v / (k < 3 ? step : uvStep)) * (k < 3 ? step : uvStep));
+  const vertices = new Uint32Array(count * VERTEX_WORDS);
+  let radius = 0;
+  for (let i = 0; i < count; i++) {
+    const q = (k: number): number => Math.round((P[i * 5 + k]! - origin[k]!) / (k < 3 ? step : uvStep));
+    const [x, y, z] = [q(0), q(1), q(2)];
+    const o = octahedral(n.getX(i), n.getY(i), n.getZ(i)).map((v) => Math.round((v * 0.5 + 0.5) * 4095)) as [number, number];
+    const byte = (v: number): number => Math.round(v * 255);
+    vertices.set([
+      x | (y << 21),
+      (y >>> 11) | (z << 10),
+      o[0] | (o[1] << 12) | (mat.getX(i) << 24),
+      q(3) | (q(4) << 16),
+      Math.round(uv1.getX(i) * 65535) | (Math.round(uv1.getY(i) * 65535) << 16),
+      byte(color.getX(i)) | (byte(color.getY(i)) << 8) | (byte(color.getZ(i)) << 16) | (byte(color.getW(i)) << 24),
+    ], i * VERTEX_WORDS);
+    radius = Math.max(radius, Math.hypot(P[i * 5]! - anchor[0], P[i * 5 + 1]! - anchor[1], P[i * 5 + 2]! - anchor[2]));
   }
 
   const index = geometry.getIndex();
@@ -87,22 +107,27 @@ export function pack(
     start = end;
   }
   const indices = new Uint32Array(src.length);
-  for (let i = 0; i < src.length; i++) indices[i] = (src[i] as number) + vertexBase;
   const clusters = new ArrayBuffer(ranges.length * CLUSTER_WORDS * 4);
   const cf = new Float32Array(clusters);
   const cu = new Uint32Array(clusters);
+  let clear = false;
+  const corner = new Map<number, number>();
   ranges.forEach(([start, end], c) => {
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, ax = 0, ay = 0, az = 0;
     const normals: number[] = [];
+    corner.clear();
+    const X = (v: number, k: number): number => P[v * 5 + k] as number;
     for (let t = start; t < end; t++) {
-      const [a, b, d] = [src[t * 3] as number * 9, src[t * 3 + 1] as number * 9, src[t * 3 + 2] as number * 9];
-      const P = (v: number, k: number): number => f32[v + k] as number;
-      for (const v of [a, b, d]) {
-        x0 = Math.min(x0, P(v, 0)); y0 = Math.min(y0, P(v, 1)); z0 = Math.min(z0, P(v, 2));
-        x1 = Math.max(x1, P(v, 0)); y1 = Math.max(y1, P(v, 1)); z1 = Math.max(z1, P(v, 2));
-      }
-      const ux = P(b, 0) - P(a, 0), uy = P(b, 1) - P(a, 1), uz = P(b, 2) - P(a, 2);
-      const vx = P(d, 0) - P(a, 0), vy = P(d, 1) - P(a, 1), vz = P(d, 2) - P(a, 2);
+      const [a, b, d] = [src[t * 3] as number, src[t * 3 + 1] as number, src[t * 3 + 2] as number];
+      [a, b, d].forEach((v, k) => {
+        x0 = Math.min(x0, X(v, 0)); y0 = Math.min(y0, X(v, 1)); z0 = Math.min(z0, X(v, 2));
+        x1 = Math.max(x1, X(v, 0)); y1 = Math.max(y1, X(v, 1)); z1 = Math.max(z1, X(v, 2));
+        const own = (t - start) * 3 + k;
+        if (!corner.has(v)) corner.set(v, own);
+        indices[t * 3 + k] = ((corner.get(v)! << 23) | v) >>> 0;
+      });
+      const ux = X(b, 0) - X(a, 0), uy = X(b, 1) - X(a, 1), uz = X(b, 2) - X(a, 2);
+      const vx = X(d, 0) - X(a, 0), vy = X(d, 1) - X(a, 1), vz = X(d, 2) - X(a, 2);
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       const l = Math.hypot(nx, ny, nz);
       if (l < 1e-12) continue;
@@ -110,61 +135,53 @@ export function pack(
       ax += nx / l; ay += ny / l; az += nz / l;
     }
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    let radius = 0;
+    let r = 0;
     for (let i = start * 3; i < end * 3; i++) {
-      const v = (src[i] as number) * 9;
-      radius = Math.max(radius, Math.hypot((f32[v] as number) - cx, (f32[v + 1] as number) - cy, (f32[v + 2] as number) - cz));
+      const v = src[i] as number;
+      r = Math.max(r, Math.hypot(X(v, 0) - cx, X(v, 1) - cy, X(v, 2) - cz));
     }
     const l = Math.hypot(ax, ay, az) || 1;
     ax /= l; ay /= l; az /= l;
     let narrow = 1;
     for (let i = 0; i < normals.length; i += 3) narrow = Math.min(narrow, ax * (normals[i] as number) + ay * (normals[i + 1] as number) + az * (normals[i + 2] as number));
     const o = c * CLUSTER_WORDS;
-    cf.set([cx, cy, cz, radius, ax, ay, az, narrow > 0.1 ? Math.sqrt(1 - narrow * narrow) : 2, anchor.x, anchor.y, anchor.z, 0], o);
-    cu.set([indexBase + start * 3, (end - start) * 3, bin(start), Math.min(65535, Math.round(near)) | (Math.min(65535, Math.round(far)) << 16)], o + 12);
+    const [ox, oy] = octahedral(ax, ay, az).map((v) => Math.round(v * 32767) & 0xffff) as [number, number];
+    // The slack covers the rounding of positions and of the axis.
+    cf.set([cx, cy, cz, r + step], o);
+    cu[o + 4] = (ox | (oy << 16)) >>> 0;
+    cf[o + 5] = narrow > 0.1 ? Math.sqrt(1 - narrow * narrow) + 3e-4 : 2;
+    cu[o + 6] = start * 3;
+    cu[o + 7] = end - start | (bin(start) << 8);
+    clear ||= bin(start) === 2;
   });
-  return { vertices, indices, clusters, anchor: anchor.toArray(), near, far };
+  return { vertices, indices, clusters, anchor, radius: radius + step, origin: origin.slice(0, 3) as Triple, step, uvOrigin: origin.slice(3) as [number, number], uvStep, clear };
 }
 
-/** Placement of a prop, as docs/city/export-format.md defines it. */
-export function instanceMatrix(it: { pos: Triple; yaw?: number; tilt?: [number, number]; scale?: number }): Matrix4 {
-  const [pitch, roll] = it.tilt ?? [0, 0];
-  const s = it.scale ?? 1;
-  return new Matrix4().makeTranslation(...it.pos).multiply(new Matrix4().makeRotationY(it.yaw ?? 0)).multiply(new Matrix4().makeRotationZ(-roll)).multiply(new Matrix4().makeRotationX(pitch)).multiply(new Matrix4().makeScale(s, s, s));
+interface Placement {
+  pos: Triple;
+  yaw?: number;
+  tilt?: [number, number];
+  scale?: number;
+}
+const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
+
+/** Ry(yaw) Rz(-roll) Rx(pitch), as docs/city/export-format.md defines it. */
+export function instanceTurn({ yaw = 0, tilt: [pitch, roll] = [0, 0] }: Pick<Placement, 'yaw' | 'tilt'>): Quaternion {
+  return new Quaternion().setFromAxisAngle(Y, yaw).multiply(new Quaternion().setFromAxisAngle(Z, -roll)).multiply(new Quaternion().setFromAxisAngle(X, pitch));
 }
 
-/** A placed copy of a packed prop: moves positions, normals, culling bounds and the LOD anchor. */
-export function place(p: Packed, m: Matrix4, rand: number | undefined, vertexShift: number, indexBase: number, part = 0): Packed {
-  const e = m.elements;
-  const scale = Math.hypot(e[0]!, e[1]!, e[2]!);
-  const point = (x: number, y: number, z: number): [number, number, number] => [e[0]! * x + e[4]! * y + e[8]! * z + e[12]!, e[1]! * x + e[5]! * y + e[9]! * z + e[13]!, e[2]! * x + e[6]! * y + e[10]! * z + e[14]!];
-  const direction = (x: number, y: number, z: number): [number, number, number] => [(e[0]! * x + e[4]! * y + e[8]! * z) / scale, (e[1]! * x + e[5]! * y + e[9]! * z) / scale, (e[2]! * x + e[6]! * y + e[10]! * z) / scale];
-  const vertices = p.vertices.slice(0);
-  const f32 = new Float32Array(vertices);
-  const i16 = new Int16Array(vertices);
-  const u8 = new Uint8Array(vertices);
-  const u16 = new Uint16Array(vertices);
-  for (let w = 0; w < f32.length; w += VERTEX_BYTES / 4) {
-    f32.set(point(f32[w]!, f32[w + 1]!, f32[w + 2]!), w);
-    const u = i16[w * 2 + 6]! / 32767;
-    const v = i16[w * 2 + 7]! / 32767;
-    const z = 1 - Math.abs(u) - Math.abs(v);
-    const t = Math.max(-z, 0);
-    const o = octahedral(...direction(u + (u >= 0 ? -t : t), v + (v >= 0 ? -t : t), z));
-    i16[w * 2 + 6] = Math.round(o[0] * 32767);
-    i16[w * 2 + 7] = Math.round(o[1] * 32767);
-    u16[w * 2 + 17] = part;
-    if (rand !== undefined) u8[w * 4 + 30] = Math.round(rand * 255);
-  }
-  const clusters = p.clusters.slice(0);
-  const cf = new Float32Array(clusters);
-  const cu = new Uint32Array(clusters);
-  for (let o = 0; o < cf.length; o += CLUSTER_WORDS) {
-    cf.set(point(cf[o]!, cf[o + 1]!, cf[o + 2]!), o);
-    cf[o + 3]! *= scale;
-    cf.set(direction(cf[o + 4]!, cf[o + 5]!, cf[o + 6]!), o + 4);
-    cf.set([e[12]!, e[13]!, e[14]!], o + 8);
-    cu[o + 12]! += indexBase;
-  }
-  return { vertices, indices: p.indices.map((i) => i + vertexShift), clusters, anchor: [e[12]!, e[13]!, e[14]!], near: p.near, far: p.far };
+export function instanceMatrix(it: Placement): Matrix4 {
+  return new Matrix4().compose(new Vector3(...it.pos), instanceTurn(it), new Vector3().setScalar(it.scale ?? 1));
+}
+
+/** Decodes and packs one file of the contract: one node, one mesh, one primitive. */
+export async function packFile(loader: GLTFLoader, data: ArrayBuffer, anchor: Triple): Promise<Packed> {
+  const gltf = await loader.parseAsync(data, '');
+  gltf.scene.updateMatrixWorld(true);
+  const meshes: Mesh[] = [];
+  gltf.scene.traverse((o) => {
+    if ('isMesh' in o) meshes.push(o as Mesh);
+  });
+  if (meshes.length !== 1) throw new Error(`A chunk or prop file must hold one primitive, this one has ${meshes.length}`);
+  return pack(meshes[0]!.geometry, meshes[0]!.matrixWorld, anchor);
 }

@@ -1,17 +1,18 @@
 /**
- * The static city on the GPU: every chunk in one vertex and one index pool, split into clusters of 128 triangles.
- * A compute pass per view decides which clusters survive and packs their indices, so each view costs two indirect draws.
+ * The static city on the GPU. Every level of every chunk and prop is stored once, in pools, split into clusters of 128 triangles.
+ * A table of instances says where they stand: one per chunk, one per copy of a prop. Compute passes per view decide which levels
+ * and clusters are visible and write one index buffer, so a view costs five indirect draws, whatever the city holds.
  */
-import { Matrix4, Vector3 } from 'three/webgpu';
+import type { Matrix4, Vector3 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Bound, Gpu } from './gpu';
-import { CLUSTER_WORDS, instanceMatrix, pack, type Packed, place, type Triple, VERTEX_BYTES } from './pack';
+import { FreeList } from './free-list';
+import { CLUSTER_WORDS, instanceTurn, packFile, type Packed, type Triple, VERTEX_WORDS } from './pack';
 import { fetchAsset } from '../core/fetch';
 import cullCode from './wgsl/cull.wgsl?raw';
 
-export { instanceMatrix, pack, type Packed, place, type Triple } from './pack';
-
+export { instanceMatrix, pack, type Packed, type Triple } from './pack';
 
 /** `pos` is the centre; `size` in metres defaults to the decal's own. */
 export interface PlacedDecal {
@@ -24,13 +25,25 @@ export interface PlacedDecal {
   flip?: boolean;
 }
 
+/** `rand` and `tint` (a factor on the base colour, up to 2) tell copies apart. */
+export interface PlacedProp {
+  prop: string;
+  chunk?: string;
+  pos: Triple;
+  yaw?: number;
+  tilt?: [number, number];
+  scale?: number;
+  rand?: number;
+  tint?: Triple;
+}
+
 export interface WorldFile {
   version: number;
   chunks: { id: string; kind?: string; lightmap: string; lods: { file: string; distance: number }[]; min: Triple; max: Triple; offset?: Triple }[];
   lightmaps: Record<string, { size: number }>;
   /** Meshes placed many times by `instances`. Lit by the probe volume. */
   props?: Record<string, { lods: { file: string; distance: number }[]; cards?: PlacedDecal[] }>;
-  instances?: { prop: string; pos: Triple; yaw?: number; tilt?: [number, number]; scale?: number; rand?: number }[];
+  instances?: PlacedProp[];
   probeVolumes: { id: string; min: Triple; max: Triple; spacing: number }[];
   reflectionProbes: { id: string; pos: Triple; min: Triple; max: Triple }[];
   /** Stains and repairs from build/textures/decals, laid 2.5 mm over a flat surface. */
@@ -49,20 +62,42 @@ export interface LightFile {
   reflectionProbes: Record<string, { size: number }>;
 }
 
-const DRAW_BYTES = 80;
+const STATE_BYTES = 5 * 20 + 5 * 4;
 const VIEW_BYTES = 240;
+const PART_WORDS = 16;
+const INSTANCE_WORDS = 24;
+/** Room for one view: clusters to test, clusters and triangles to draw. What does not fit is left out and reported. */
+const PAIRS = 262144;
+const MOST_TRIANGLES = 5e6;
+/** A prop is no longer drawn at this many times its radius, when it is about two pixels wide at High. */
+const PROP_REACH = 500;
+const CHUNK_REACH = 1e9;
 
-export const worldVertexLayout: GPUVertexBufferLayout = {
-  arrayStride: VERTEX_BYTES,
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x3' },
-    { shaderLocation: 1, offset: 12, format: 'snorm16x2' },
-    { shaderLocation: 2, offset: 16, format: 'float32x2' },
-    { shaderLocation: 3, offset: 24, format: 'unorm16x2' },
-    { shaderLocation: 4, offset: 28, format: 'unorm8x4' },
-    { shaderLocation: 5, offset: 32, format: 'uint8x4' },
-  ],
-};
+export interface Model {
+  prop: boolean;
+  /** Index of its finest level in the table of parts; the others follow. */
+  first: number;
+  levels: { file: string; distance: number }[];
+  held: (Held | null)[];
+}
+/** Where a level lies in the pools. */
+interface Held {
+  vertices: [at: number, size: number];
+  indices: [at: number, size: number];
+  clusters: [at: number, size: number];
+  radius: number;
+  clear: boolean;
+}
+
+/** Distances between which each level that is loaded is drawn, so that together they cover everything up to `reach` once. */
+export function ranges(levels: readonly { distance: number }[], held: readonly unknown[], reach: number): ([number, number] | null)[] {
+  const here = levels.map((_, i) => i).filter((i) => held[i]);
+  return levels.map((level, i) => {
+    const at = here.indexOf(i);
+    if (at < 0) return null;
+    return [at === 0 ? 0 : level.distance, here[at + 1] === undefined ? Math.max(reach, level.distance) : levels[here[at + 1]!]!.distance];
+  });
+}
 
 export interface CullView {
   planes: Float32Array;
@@ -73,267 +108,288 @@ export interface CullView {
   pixelsPerTangent: number;
   /** Multiplies distances for LOD choice: below 1 for a long lens, which enlarges what is far away. */
   lodScale: number;
+  /** Chooses levels as if everything were this far away. */
+  lodDistance?: number;
+  /** Parallel views leave out chunks and props smaller than this. */
+  minRadius?: number;
   /** Set when a depth pyramid may be used; the view-projection the pyramid was drawn with. */
   pyramid?: { viewProj: Matrix4; width: number; height: number; mips: number };
 }
 
-const packRange = (near: number, far: number): number => (Math.min(65535, Math.round(near)) | (Math.min(65535, Math.round(far)) << 16)) >>> 0;
+type Pool = 'vertices' | 'indices' | 'clusters';
+const POOL_BYTES: Record<Pool, number> = { vertices: VERTEX_WORDS * 4, indices: 4, clusters: CLUSTER_WORDS * 4 };
 
 export class World {
   file: WorldFile | null = null;
-  vertices: GPUBuffer | null = null;
-  /** LOD anchor and range of every chunk and prop level, for the dissolve. */
-  parts: GPUBuffer | null = null;
-  triangles = 0;
-  clusterCount = 0;
-  hasClearGlass = false;
-  /** Statistics of the last main view, read back a few frames late. */
-  drawn = { triangles: 0, clusters: 0 };
+  /** Chunks in the order of the file, then props in the order of `props`. */
+  models: Model[] = [];
+  /** Statistics of the last main view, read back a few frames late. `lost` counts what found no room. */
+  drawn = { triangles: 0, clusters: 0, lost: 0 };
+  readonly geometryLayout: GPUBindGroupLayout;
 
-  private indices: GPUBuffer | null = null;
-  private clusters: GPUBuffer | null = null;
-  private output: GPUBuffer | null = null;
-  private survivors: GPUBuffer | null = null;
-  private rejected: GPUBuffer | null = null;
-  /** Where each bin starts in the output buffer. */
-  private binStart = [0, 0, 0, 0];
-  /** For measurements only: cull whole 64 m chunks instead of clusters. */
-  chunkCulling = false;
-  private readonly draws: GPUBuffer;
-  private readonly counters: GPUBuffer;
+  private readonly pools: Record<Pool, { buffer: GPUBuffer; list: FreeList }>;
+  private instances: GPUBuffer;
+  private parts: GPUBuffer;
+  private table = new Float32Array(0);
+  private instanceCount = 0;
+  private readonly output: GPUBuffer;
+  private readonly visible: GPUBuffer;
+  private readonly pairs: GPUBuffer;
+  private readonly state: GPUBuffer;
   private readonly sizes: GPUBuffer;
   private readonly sizesGroup: Bound;
   private readonly stats: GPUBuffer;
   private statsBusy = false;
   private readonly module: GPUShaderModule;
-  private pipelines: Record<'reset' | 'resetLate' | 'cull' | 'cullLate' | 'finish' | 'copy', GPUComputePipeline> | null = null;
-  private readonly views = new Map<string, { buffer: GPUBuffer; group: Bound; pyramid: GPUTextureView | null }>();
+  private pipelines: Record<'reset' | 'place' | 'placed' | 'cull' | 'finish' | 'copy' | 'resetLate' | 'cullLate', GPUComputePipeline> | null = null;
+  private readonly views = new Map<string, { buffer: GPUBuffer; group: Bound; pyramid: GPUTextureView }>();
+  private geometry: GPUBindGroup | null = null;
   private readonly noPyramid: GPUTextureView;
 
   constructor(private readonly gpu: Gpu) {
     this.module = gpu.shader('cull', cullCode);
-    this.draws = gpu.buffer('draws', DRAW_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC);
-    this.counters = gpu.buffer('cull counters', 16, GPUBufferUsage.STORAGE);
-    this.sizes = gpu.buffer('dispatch sizes', 32, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT);
+    const pool = (name: Pool): { buffer: GPUBuffer; list: FreeList } => ({ buffer: gpu.buffer(`world ${name}`, 0, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC), list: new FreeList() });
+    this.pools = { vertices: pool('vertices'), indices: pool('indices'), clusters: pool('clusters') };
+    this.instances = gpu.buffer('instances', INSTANCE_WORDS * 4, GPUBufferUsage.STORAGE);
+    this.parts = gpu.buffer('parts', PART_WORDS * 4, GPUBufferUsage.STORAGE);
+    this.output = gpu.buffer('visible indices', MOST_TRIANGLES * 12, GPUBufferUsage.STORAGE | GPUBufferUsage.INDEX);
+    this.visible = gpu.buffer('visible clusters', PAIRS * 16, GPUBufferUsage.STORAGE);
+    this.pairs = gpu.buffer('cluster pairs', PAIRS * 16, GPUBufferUsage.STORAGE);
+    this.state = gpu.buffer('cull state', STATE_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC);
+    this.sizes = gpu.buffer('dispatch sizes', 48, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT);
     this.sizesGroup = gpu.bind('dispatch sizes', [{ write: this.sizes }]);
-    this.stats = gpu.device.createBuffer({ size: DRAW_BYTES, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    this.stats = gpu.device.createBuffer({ size: STATE_BYTES, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     this.noPyramid = gpu.target('no pyramid', 1, 1, 'r32float').createView();
+    // Fragment shaders look up the copy and the level they belong to; the rest is for vertices only.
+    this.geometryLayout = gpu.device.createBindGroupLayout({
+      label: 'geometry',
+      entries: [0, 1, 2, 3, 4, 5].map((binding) => ({ binding, visibility: binding < 4 ? GPUShaderStage.VERTEX : GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage' as const } })),
+    });
   }
 
-  async load(base: string, file: WorldFile, onProgress?: (done: number, total: number) => void): Promise<void> {
+  get empty(): boolean {
+    return this.pools.clusters.list.used === 0;
+  }
+  /** Stored triangles. Copies of props do not count. */
+  get triangles(): number {
+    return this.pools.indices.list.used / 3;
+  }
+  get hasClearGlass(): boolean {
+    return this.models.some((m) => m.held.some((h) => h?.clear));
+  }
+  /** Bytes all buffers of the static world take on the GPU. */
+  get bytes(): number {
+    return [...Object.values(this.pools).map((p) => p.buffer), this.instances, this.parts, this.output, this.visible, this.pairs].reduce((n, b) => n + b.size, 0);
+  }
+
+  /** Starts an empty city. `put` brings in its levels. */
+  open(file: WorldFile): void {
     this.file = file;
     file.chunks = file.chunks.filter((c) => c.kind !== 'water'); // the lighting pass draws the sea
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const lightmapIds = Object.keys(file.lightmaps);
-    const parts: Packed[] = [];
-    let done = 0;
-    const total = file.chunks.reduce((s, c) => s + c.lods.length, 0) + [...new Set(file.instances?.map((i) => i.prop))].reduce((s, p) => s + (file.props?.[p]?.lods.length ?? 0), 0);
-    const read = async (name: string): Promise<{ geometry: import('three').BufferGeometry; matrix: Matrix4 }[]> => {
-      const response = await fetchAsset(`${base}/${name}`);
-      const gltf = await loader.parseAsync(await response.arrayBuffer(), '');
-      gltf.scene.updateMatrixWorld(true);
-      const meshes: { geometry: import('three').BufferGeometry; matrix: Matrix4 }[] = [];
-      gltf.scene.traverse((o) => {
-        if ('isMesh' in o) meshes.push({ geometry: (o as import('three').Mesh).geometry, matrix: o.matrixWorld });
-      });
-      onProgress?.(++done, total);
-      return meshes;
+    for (const pool of Object.values(this.pools)) pool.list = new FreeList();
+    let first = 0;
+    const model = (levels: Model['levels'], prop: boolean): Model => {
+      const m: Model = { prop, first, levels, held: levels.map(() => null) };
+      first += levels.length;
+      return m;
     };
-    // Fetch and decode everything at once, then pack in file order so buffers do not depend on network timing.
-    const chunkMeshes = file.chunks.map((c) => Promise.all(c.lods.map((lod) => read(lod.file))));
-    for (const [index, chunk] of file.chunks.entries()) {
-      const anchor = new Vector3().fromArray(chunk.min).add(new Vector3().fromArray(chunk.max)).multiplyScalar(0.5);
-      const move = new Matrix4().makeTranslation(...(chunk.offset ?? [0, 0, 0]));
-      anchor.applyMatrix4(move);
-      const meshes = await chunkMeshes[index]!;
-      chunk.lods.forEach((lod, i) => {
-        for (const { geometry, matrix } of meshes[i]!) {
-          parts.push(pack(geometry, matrix.clone().premultiply(move), lightmapIds.indexOf(chunk.lightmap), 0, 0, anchor, i === 0 ? 0 : lod.distance, chunk.lods[i + 1]?.distance ?? 65535));
-          geometry.dispose();
-        }
-      });
-    }
-    const placed = Map.groupBy(file.instances ?? [], (i) => i.prop);
-    const propMeshes = [...placed].map(([name, instances]) => {
-      const lods = file.props?.[name]?.lods;
-      if (!lods) throw new Error(`world.json places unknown prop "${name}"`);
-      return { instances, lods, meshes: Promise.all(lods.map((lod) => read(lod.file))) };
+    const props = Object.entries(file.props ?? {});
+    this.models = [...file.chunks.map((c) => model(c.lods, false)), ...props.map(([, p]) => model(p.lods, true))];
+    if (first > 65536) throw new Error('More than 65,536 levels of chunks and props');
+
+    const placed = file.instances ?? [];
+    const count = this.instanceCount = file.chunks.length + placed.length;
+    if (count >= 2 ** 24) throw new Error('More than 16 million instances');
+    const data = new Float32Array(Math.max(1, count) * INSTANCE_WORDS);
+    const u32 = new Uint32Array(data.buffer);
+    const u8 = new Uint8Array(data.buffer);
+    const lightmaps = Object.keys(file.lightmaps);
+    const head = (i: number, m: Model): void => {
+      u32[i * INSTANCE_WORDS + 8] = m.first | (m.levels.length << 24);
+    };
+    file.chunks.forEach((c, i) => {
+      const o = i * INSTANCE_WORDS;
+      data.set([...(c.offset ?? [0, 0, 0]), 1, 0, 0, 0, 1], o);
+      head(i, this.models[i]!);
+      u32.set([0x808080, 0, Math.max(0, lightmaps.indexOf(c.lightmap))], o + 9);
+      data.set([1, 1, 0, 0], o + 12);
     });
-    for (const { instances, lods, meshes } of propMeshes) {
-      for (const [i, lod] of lods.entries()) {
-        for (const { geometry, matrix } of (await meshes)[i]!) {
-          const local = pack(geometry, matrix, 0, 0, 0, new Vector3(), i === 0 ? 0 : lod.distance, lods[i + 1]?.distance ?? 65535);
-          for (const it of instances) {
-            parts.push(place(local, instanceMatrix(it), it.rand, 0, 0));
-          }
-          geometry.dispose();
-        }
+    const numbers = new Map(props.map(([name], i) => [name, file.chunks.length + i]));
+    placed.forEach((it, k) => {
+      const number = numbers.get(it.prop);
+      if (number === undefined) throw new Error(`world.json places unknown prop "${it.prop}"`);
+      const i = file.chunks.length + k;
+      const o = i * INSTANCE_WORDS;
+      data.set([...it.pos, it.scale ?? 1, ...instanceTurn(it).toArray()], o);
+      head(i, this.models[number]!);
+      (it.tint ?? [1, 1, 1]).forEach((v, c) => (u8[(o + 9) * 4 + c] = Math.min(255, Math.round(v * 128))));
+      u8[(o + 9) * 4 + 3] = Math.round((it.rand ?? 0) * 255);
+      u32[o + 10] = it.rand === undefined ? 0 : 1;
+    });
+    this.instances.destroy();
+    this.instances = this.gpu.upload('instances', data, GPUBufferUsage.STORAGE);
+    this.table = new Float32Array(Math.max(1, first) * PART_WORDS);
+    this.parts.destroy();
+    this.parts = this.gpu.upload('parts', this.table, GPUBufferUsage.STORAGE);
+    this.rebind();
+  }
+
+  /** Loads every level of everything. Games stream instead, see src/world/stream.ts. */
+  async load(base: string, file: WorldFile, onProgress?: (done: number, total: number) => void): Promise<void> {
+    this.open(file);
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    let done = 0;
+    const used = new Set(file.instances?.map((i) => i.prop));
+    const names = Object.keys(file.props ?? {});
+    const wanted = this.models.map((m, i) => ({ m, i })).filter(({ m, i }) => !m.prop || used.has(names[i - file.chunks.length]!));
+    const total = wanted.reduce((n, { m }) => n + m.levels.length, 0);
+    // A browser refuses requests when thousands wait at once.
+    const queue = wanted.flatMap(({ m, i }) => m.levels.map((level, l) => ({ i, l, file: level.file })));
+    await Promise.all(Array.from({ length: 24 }, async () => {
+      for (let next = queue.pop(); next; next = queue.pop()) {
+        const response = await fetchAsset(`${base}/${next.file}`);
+        this.put(next.i, next.l, await packFile(loader, await response.arrayBuffer(), this.anchorOf(next.i)));
+        onProgress?.(++done, total);
       }
-    }
-    this.clear();
-    this.append(parts);
+    }));
+  }
+
+  /** Where the distance of a model's levels is measured from, in its own space. */
+  anchorOf(model: number): Triple {
+    const chunk = this.file!.chunks[model];
+    return chunk ? ([0, 1, 2].map((k) => (chunk.min[k]! + chunk.max[k]!) / 2 - (chunk.offset?.[k] ?? 0)) as Triple) : [0, 0, 0];
   }
 
   // Pools ------------------------------------------------------------------------------------------------------------
 
-  private readonly used = { vertices: 0, indices: 0, clusters: 0, parts: 0 };
-  private readonly bins = [0, 0, 0];
-  /** What the cluster pool and the part table hold, kept here because distances change when finer levels arrive. */
-  private mirror = new Uint32Array(0);
-  private table = new Float32Array(0);
-  /** First cluster of every part. */
-  private starts: number[] = [];
-
-  private clear(): void {
-    for (const b of [this.vertices, this.indices, this.clusters, this.output, this.survivors, this.rejected]) b?.destroy();
-    this.vertices = this.indices = this.clusters = this.output = this.survivors = this.rejected = null;
-    Object.assign(this.used, { vertices: 0, indices: 0, clusters: 0, parts: 0 });
-    this.bins.fill(0);
-    this.starts = [];
-    this.table = new Float32Array(65536 * 4);
-    this.parts ??= this.gpu.buffer('LOD parts', this.table.byteLength, GPUBufferUsage.STORAGE);
-  }
-
-  /** Starts an empty city that `append` fills. */
-  open(file: WorldFile): void {
-    this.file = file;
-    file.chunks = file.chunks.filter((c) => c.kind !== 'water');
-    this.clear();
-  }
-
-  /** A buffer that can hold `bytes`, with the content of the old one. */
-  private room(old: GPUBuffer | null, label: string, bytes: number, usage: GPUBufferUsageFlags, keep: number): GPUBuffer {
-    if (old && old.size >= bytes) return old;
-    const next = this.gpu.buffer(label, old ? Math.max(bytes, old.size * 1.4) : bytes, usage | GPUBufferUsage.COPY_SRC);
-    if (old && keep > 0) {
-      const encoder = this.gpu.device.createCommandEncoder({ label: `grow ${label}` });
-      encoder.copyBufferToBuffer(old, 0, next, 0, keep);
-      this.gpu.device.queue.submit([encoder.finish()]);
+  /** Writes into a pool, which grows if it has to. */
+  private store(name: Pool, data: ArrayBuffer | Uint32Array<ArrayBuffer>, count: number, prepare?: (at: number) => void): [number, number] {
+    const pool = this.pools[name];
+    const { device } = this.gpu;
+    const before = pool.list.end;
+    const at = pool.list.take(count);
+    const bytes = POOL_BYTES[name];
+    if (pool.list.end * bytes > pool.buffer.size) {
+      const old = pool.buffer;
+      pool.buffer = this.gpu.buffer(`world ${name}`, Math.max(pool.list.end * bytes, old.size * 1.3), GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
+      const encoder = device.createCommandEncoder({ label: `grow ${name}` });
+      encoder.copyBufferToBuffer(old, 0, pool.buffer, 0, Math.min(old.size, before * bytes));
+      device.queue.submit([encoder.finish()]);
+      old.destroy();
+      this.rebind();
     }
-    old?.destroy();
-    for (const v of this.views.values()) v.pyramid = null; // their bind groups hold the old one
-    return next;
+    prepare?.(at);
+    if (data instanceof ArrayBuffer) device.queue.writeBuffer(pool.buffer, at * bytes, data);
+    else device.queue.writeBuffer(pool.buffer, at * bytes, data.buffer, data.byteOffset, data.byteLength);
+    return [at, count];
   }
 
-  /** Adds packed levels, each numbered from zero, to the pools. Returns the number of the first part. */
-  append(parts: readonly Packed[]): number {
-    const { used, bins, gpu } = this;
-    const { queue } = gpu.device;
-    const first = used.parts;
-    if (first + parts.length > 65536) throw new Error('More than 65,536 chunk and prop levels; the vertex format holds 16 bits');
-    const sum = (f: (p: Packed) => number): number => parts.reduce((n, p) => n + f(p), 0);
-    const [v, i, c] = [sum((p) => p.vertices.byteLength), sum((p) => p.indices.length), sum((p) => p.clusters.byteLength / (CLUSTER_WORDS * 4))];
-    this.vertices = this.room(this.vertices, 'world vertices', used.vertices * VERTEX_BYTES + v, GPUBufferUsage.VERTEX, used.vertices * VERTEX_BYTES);
-    this.indices = this.room(this.indices, 'world indices', (used.indices + i) * 4, GPUBufferUsage.STORAGE, used.indices * 4);
-    this.clusters = this.room(this.clusters, 'world clusters', (used.clusters + c) * CLUSTER_WORDS * 4, GPUBufferUsage.STORAGE, used.clusters * CLUSTER_WORDS * 4);
-    if (this.mirror.length < (used.clusters + c) * CLUSTER_WORDS) {
-      const more = new Uint32Array(Math.ceil((used.clusters + c) * CLUSTER_WORDS * 1.4));
-      more.set(this.mirror);
-      this.mirror = more;
-    }
-    const ranges = new Uint32Array(this.table.buffer);
-    for (const p of parts) {
-      const u16 = new Uint16Array(p.vertices);
-      for (let w = 17; w < u16.length; w += VERTEX_BYTES / 2) u16[w] = used.parts;
-      for (let k = 0; k < p.indices.length; k++) p.indices[k]! += used.vertices;
-      const u = new Uint32Array(p.clusters);
-      for (let o = 0; o < u.length; o += CLUSTER_WORDS) {
-        u[o + 12]! += used.indices;
-        bins[u[o + 14]!]! += u[o + 13]!;
+  /** Bind groups hold buffers, so they are made again after a buffer was replaced. */
+  private rebind(): void {
+    this.geometry = null;
+    for (const v of this.views.values()) v.group.group = this.cullGroup(v.buffer, v.pyramid).group;
+  }
+
+  /** Brings in one level of a model. */
+  put(model: number, level: number, p: Packed): void {
+    const m = this.models[model]!;
+    if (m.held[level]) throw new Error('This level is already loaded');
+    const part = m.first + level;
+    const vertices = this.store('vertices', p.vertices, p.vertices.length / VERTEX_WORDS);
+    const indices = this.store('indices', p.indices, p.indices.length);
+    const u32 = new Uint32Array(p.clusters);
+    const clusters = this.store('clusters', p.clusters, u32.length / CLUSTER_WORDS, () => {
+      for (let o = 0; o < u32.length; o += CLUSTER_WORDS) {
+        u32[o + 6]! += indices[0];
+        u32[o + 7]! |= part << 16;
       }
-      queue.writeBuffer(this.vertices, used.vertices * VERTEX_BYTES, p.vertices);
-      queue.writeBuffer(this.indices, used.indices * 4, p.indices.buffer as ArrayBuffer, p.indices.byteOffset, p.indices.byteLength);
-      queue.writeBuffer(this.clusters, used.clusters * CLUSTER_WORDS * 4, p.clusters);
-      this.mirror.set(u, used.clusters * CLUSTER_WORDS);
-      this.table.set(p.anchor, used.parts * 4);
-      ranges[used.parts * 4 + 3] = packRange(p.near, p.far);
-      this.starts.push(used.clusters);
-      used.vertices += p.vertices.byteLength / VERTEX_BYTES;
-      used.indices += p.indices.length;
-      used.clusters += u.length / CLUSTER_WORDS;
-      used.parts++;
-    }
-    if (parts.length > 0) queue.writeBuffer(this.parts!, first * 16, this.table, first * 4, parts.length * 4);
-    this.clusterCount = used.clusters;
-    this.triangles = used.indices / 3;
-    this.hasClearGlass = bins[2]! > 0;
-    // Clusters between two LODs go to a fourth bin. It can hold half of the opaque world, far more than ever dissolves at once.
-    this.binStart = [0, bins[0]!, bins[0]! + bins[1]!, used.indices];
-    this.output = this.room(this.output, 'visible indices', (used.indices + bins[0]! / 2) * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.INDEX, 0);
-    this.survivors = this.room(this.survivors, 'visible clusters', used.clusters * 8, GPUBufferUsage.STORAGE, 0);
-    this.rejected = this.room(this.rejected, 'hidden clusters', used.clusters * 4, GPUBufferUsage.STORAGE, 0);
-    return first;
+    });
+    m.held[level] = { vertices, indices, clusters, radius: p.radius, clear: p.clear };
+    const o = part * PART_WORDS;
+    this.table.set([...p.anchor, p.radius, ...p.origin, p.step, ...p.uvOrigin, p.uvStep], o);
+    new Uint32Array(this.table.buffer).set([vertices[0], clusters[0]], o + 11);
+    this.arrange(m);
   }
 
-  /** Changes the distances between which `count` parts from `first` on are drawn. */
-  setRange(first: number, count: number, near: number, far: number): void {
-    const range = packRange(near, far);
-    const from = this.starts[first]!;
-    const to = this.starts[first + count] ?? this.used.clusters;
-    for (let c = from; c < to; c++) this.mirror[c * CLUSTER_WORDS + 15] = range;
-    const ranges = new Uint32Array(this.table.buffer);
-    for (let p = first; p < first + count; p++) ranges[p * 4 + 3] = range;
-    const { queue } = this.gpu.device;
-    queue.writeBuffer(this.clusters!, from * CLUSTER_WORDS * 4, this.mirror, from * CLUSTER_WORDS, (to - from) * CLUSTER_WORDS);
-    queue.writeBuffer(this.parts!, first * 16, this.table, first * 4, count * 4);
+  /** Gives the memory of one level back. The levels that remain take over its distances. */
+  drop(model: number, level: number): void {
+    const m = this.models[model]!;
+    const held = m.held[level];
+    if (!held) return;
+    for (const name of ['vertices', 'indices', 'clusters'] as const) this.pools[name].list.give(held[name][0], held[name][1]);
+    m.held[level] = null;
+    this.arrange(m);
   }
 
-  /** Bytes the pools take on the GPU. */
-  get bytes(): number {
-    return [this.vertices, this.indices, this.clusters, this.output, this.survivors, this.rejected].reduce((n, b) => n + (b?.size ?? 0), 0);
+  private arrange(m: Model): void {
+    const u32 = new Uint32Array(this.table.buffer);
+    const reach = m.prop ? Math.max(...m.held.map((h) => h?.radius ?? 0)) * PROP_REACH : CHUNK_REACH;
+    ranges(m.levels, m.held, reach).forEach((r, i) => {
+      const o = (m.first + i) * PART_WORDS;
+      u32[o + 13] = r ? m.held[i]!.clusters[1] : 0;
+      this.table.set(r ?? [0, 0], o + 14);
+    });
+    this.gpu.device.queue.writeBuffer(this.parts, m.first * PART_WORDS * 4, this.table, m.first * PART_WORDS, m.levels.length * PART_WORDS);
+  }
+
+  // Views ------------------------------------------------------------------------------------------------------------
+
+  private cullGroup(view: GPUBuffer, pyramid: GPUTextureView): Bound {
+    const { vertices: _, indices, clusters } = this.pools;
+    return this.gpu.bind('cull', [
+      { uniform: view }, { read: this.instances }, { read: this.parts }, { read: clusters.buffer }, { read: indices.buffer },
+      { write: this.output }, { write: this.state }, { write: this.visible }, { write: this.pairs }, { tex: pyramid, type: 'unfilterable-float' },
+    ]);
   }
 
   private view(name: string, pyramid: GPUTextureView): { buffer: GPUBuffer; group: Bound } {
     const known = this.views.get(name);
     if (known && known.pyramid === pyramid) return known;
     const buffer = known?.buffer ?? this.gpu.buffer(`cull view ${name}`, VIEW_BYTES, GPUBufferUsage.UNIFORM);
-    const group = this.gpu.bind('cull', [
-      { uniform: buffer },
-      { read: this.clusters as GPUBuffer },
-      { read: this.indices as GPUBuffer },
-      { write: this.output as GPUBuffer },
-      { write: this.draws },
-      { write: this.survivors as GPUBuffer },
-      { write: this.counters },
-      { write: this.rejected as GPUBuffer },
-      { tex: pyramid, type: 'unfilterable-float' },
-    ]);
+    const group = this.cullGroup(buffer, pyramid);
     const made = { buffer, group, pyramid };
     this.views.set(name, made);
+    const pipe = (entry: string, ...groups: Bound[]): GPUComputePipeline => this.gpu.compute(`cull: ${entry}`, this.module, entry, [group, ...groups]);
     this.pipelines ??= {
-      reset: this.gpu.compute('cull reset', this.module, 'reset', [group, this.sizesGroup]),
-      resetLate: this.gpu.compute('cull reset late', this.module, 'resetLate', [group, this.sizesGroup]),
-      cull: this.gpu.compute('cull', this.module, 'cull', [group]),
-      cullLate: this.gpu.compute('cull late', this.module, 'cullLate', [group]),
-      finish: this.gpu.compute('cull finish', this.module, 'finish', [group, this.sizesGroup]),
-      copy: this.gpu.compute('cull copy', this.module, 'copy', [group]),
+      reset: pipe('reset'), place: pipe('place'), placed: pipe('placed', this.sizesGroup), cull: pipe('cull'), finish: pipe('finish', this.sizesGroup), copy: pipe('copy'),
+      resetLate: pipe('resetLate', this.sizesGroup), cullLate: pipe('cullLate'),
     };
     return made;
   }
 
   /** Fills the visible index buffer for one view. Must be followed by its draw before the next cull. */
   cull(encoder: GPUCommandEncoder, name: string, v: CullView, pyramid?: GPUTextureView, late = false): void {
-    if (!this.clusters) return;
+    if (this.empty) return;
     const { buffer, group } = this.view(name, pyramid ?? this.noPyramid);
     const data = new Float32Array(VIEW_BYTES / 4);
     const useful = v.pyramid && pyramid;
     if (useful) data.set(v.pyramid!.viewProj.elements, 0);
     data.set(v.planes, 16);
     data.set([v.eye.x, v.eye.y, v.eye.z, v.perspective ? 1 : 0], 40);
-    data.set(useful ? [v.pyramid!.width, v.pyramid!.height, v.pyramid!.mips - 1, 1] : [1, 1, 0, this.chunkCulling ? 2 : 0], 44);
+    data.set(useful ? [v.pyramid!.width, v.pyramid!.height, v.pyramid!.mips - 1, 1] : [1, 1, 0, 0], 44);
     data.set([v.lodEye.x, v.lodEye.y, v.lodEye.z, v.pixelsPerTangent], 48);
-    new Uint32Array(data.buffer).set([...this.binStart, this.clusterCount], 52);
-    data[57] = v.lodScale;
+    data.set([v.lodScale, v.lodDistance ?? -1, v.minRadius ?? 0], 52);
+    new Uint32Array(data.buffer).set([this.instanceCount, PAIRS, MOST_TRIANGLES * 3], 56);
     this.gpu.device.queue.writeBuffer(buffer, 0, data);
     const p = this.pipelines!;
     this.gpu.computePass(encoder, `cull ${name}`, (pass) => {
       pass.setBindGroup(0, group.group);
       pass.setBindGroup(1, this.sizesGroup.group);
-      pass.setPipeline(late ? p.resetLate : p.reset);
-      pass.dispatchWorkgroups(1);
-      pass.setPipeline(late ? p.cullLate : p.cull);
-      if (late) pass.dispatchWorkgroupsIndirect(this.sizes, 16);
-      else pass.dispatchWorkgroups(Math.min(1024, Math.ceil(this.clusterCount / 64)), Math.ceil(this.clusterCount / 65536));
+      if (late) {
+        pass.setPipeline(p.resetLate);
+        pass.dispatchWorkgroups(1);
+        pass.setPipeline(p.cullLate);
+        pass.dispatchWorkgroupsIndirect(this.sizes, 16);
+      } else {
+        pass.setPipeline(p.reset);
+        pass.dispatchWorkgroups(1);
+        pass.setPipeline(p.place);
+        pass.dispatchWorkgroups(Math.ceil(this.instanceCount / 64));
+        pass.setPipeline(p.placed);
+        pass.dispatchWorkgroups(1);
+        pass.setPipeline(p.cull);
+        pass.dispatchWorkgroupsIndirect(this.sizes, 32);
+      }
       pass.setPipeline(p.finish);
       pass.dispatchWorkgroups(1);
       pass.setPipeline(p.copy);
@@ -341,23 +397,28 @@ export class World {
     });
   }
 
-  /** Draws the opaque clusters (0), coated glass (1), clear glass (2) or dissolving opaque clusters (3) of the last culled view. */
-  draw(pass: GPURenderPassEncoder, bin: 0 | 1 | 2 | 3): void {
-    if (!this.vertices || !this.output) return;
-    pass.setVertexBuffer(0, this.vertices);
+  /** Draws the opaque clusters (0), coated glass (1), clear glass (2) or the first two while they dissolve (3, 4) of the last culled view. Binds group 1. */
+  draw(pass: GPURenderPassEncoder, bin: 0 | 1 | 2 | 3 | 4): void {
+    if (this.empty) return;
+    this.geometry ??= this.gpu.device.createBindGroup({
+      label: 'geometry', layout: this.geometryLayout,
+      entries: [this.pools.vertices.buffer, this.pools.indices.buffer, this.pools.clusters.buffer, this.visible, this.instances, this.parts].map((buffer, binding) => ({ binding, resource: { buffer } })),
+    });
+    pass.setBindGroup(1, this.geometry);
     pass.setIndexBuffer(this.output, 'uint32');
-    pass.drawIndexedIndirect(this.draws, bin * 20);
+    pass.drawIndexedIndirect(this.state, bin * 20);
   }
 
   /** Copies the draw arguments of the current view so `drawn` can report them. */
   readStats(encoder: GPUCommandEncoder): () => void {
     if (this.statsBusy) return () => {};
-    encoder.copyBufferToBuffer(this.draws, 0, this.stats, 0, DRAW_BYTES);
+    encoder.copyBufferToBuffer(this.state, 0, this.stats, 0, STATE_BYTES);
     this.statsBusy = true;
     return () => {
       void this.stats.mapAsync(GPUMapMode.READ).then(() => {
         const u = new Uint32Array(this.stats.getMappedRange());
-        this.drawn.triangles = ((u[0] as number) + (u[5] as number) + (u[10] as number) + (u[15] as number)) / 3;
+        this.drawn = { triangles: [0, 1, 2, 3, 4].reduce((n, i) => n + u[i * 5]!, 0) / 3, clusters: u[27]!, lost: u[29]! };
+        if (this.drawn.lost > 0) console.warn(`The view holds more than fits: ${this.drawn.lost} clusters or triangles were left out`);
         this.stats.unmap();
         this.statsBusy = false;
       }, () => {});

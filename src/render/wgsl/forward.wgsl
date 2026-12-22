@@ -37,10 +37,10 @@ fn sunAt(p: vec3f, fallback: f32) -> f32 {
 }
 
 // --- Clear glass --------------------------------------------------------------------------------------------------
-struct GlassIn { @location(0) pos: vec3f, @location(1) normal: vec2f, @location(2) uv: vec2f, @location(4) color: vec4f }
 struct GlassOut { @builtin(position) clip: vec4f, @location(0) pos: vec3f, @location(1) normal: vec3f, @location(2) uv: vec2f, @location(3) color: vec4f }
-@vertex fn vsGlass(v: GlassIn) -> GlassOut {
-  return GlassOut(F.rasterProj * vec4f(v.pos, 1.), v.pos, octDecode(v.normal), v.uv, v.color);
+@vertex fn vsGlass(@builtin(vertex_index) index: u32) -> GlassOut {
+  let c = corner(index);
+  return GlassOut(F.rasterProj * vec4f(c.pos, 1.), c.pos, cornerNormal(c), cornerUv(c), cornerColor(c));
 }
 @fragment fn fsGlass(v: GlassOut) -> @location(0) vec4f {
   let V = normalize(F.cam - v.pos);

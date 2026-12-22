@@ -95,6 +95,32 @@ fn envBrdf(rough: f32, nv: f32) -> vec2f {
   return vec2f(-1.04, 1.04) * a + r.zw;
 }
 
+// --- Tables of the static world, written by world.ts ---------------------------------------------------------------
+struct Cluster {
+  sphere: vec4f,
+  axis: u32, cut: f32,  // cone of facings: octahedral axis, cosine cutoff (above 1: never cull)
+  first: u32,           // first index in the source pool
+  info: u32,            // triangles, at most 128 | kind << 8 (0 opaque, 1 coated glass, 2 clear glass) | part << 16
+}
+struct Part {  // one level of detail of one chunk or prop
+  anchor: vec3f, radius: f32,                             // where its distance is measured from, and a sphere around everything
+  origin: vec3f, step_: f32,                              // grid of its positions
+  uvOrigin: vec2f, uvStep: f32, firstVertex: u32,
+  firstCluster: u32, clusters: u32, near: f32, far: f32,  // drawn between these distances; no clusters while it is not loaded
+}
+struct Instance {  // a chunk, or one copy of a prop
+  pos: vec3f, scale: f32,
+  turn: vec4f,         // quaternion
+  parts: u32,          // first level | number of levels << 24
+  look: u32,           // tint / 2, random
+  flags: u32,          // 1: a copy, takes its random value from here and varies a little; 2: has a light cube
+  layer: u32,          // page of the light atlas
+  light: vec4f,        // lightmap coordinate to atlas: scale, offset
+  cube: array<u32, 8>, // light at its place: rgb9e5 irradiance / pi along +X -X +Y -Y +Z -Z, then sun visibility as a float
+}
+fn turn(q: vec4f, v: vec3f) -> vec3f { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+const LOD_BAND = .07;  // levels dissolve over this share of their switch distance, on both sides
+
 // Probe volumes, smallest first, share one texture. Each holds six slabs along z: irradiance / pi arriving along
 // +X -X +Y -Y +Z -Z; alpha is sun visibility.
 struct ProbeZone { lo: vec4f, hi: vec4f, dims: vec4f }  // dims.w: first z texel in the shared texture

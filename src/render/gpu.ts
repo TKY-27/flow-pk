@@ -4,13 +4,14 @@
  */
 import common from './wgsl/common.wgsl?raw';
 
-export type Binding =
+/** `at` narrows the stages one binding is visible to. The number of storage buffers per stage is limited to 8 or 10. */
+export type Binding = { at?: GPUShaderStageFlags } & (
   | { uniform: GPUBuffer }
   | { read: GPUBuffer | GPUBufferBinding }
   | { write: GPUBuffer | GPUBufferBinding }
   | { tex: GPUTextureView; type?: GPUTextureSampleType; dim?: GPUTextureViewDimension }
   | { store: GPUTextureView; format: GPUTextureFormat; access?: GPUStorageTextureAccess; dim?: GPUTextureViewDimension }
-  | { sampler: GPUSampler; type?: GPUSamplerBindingType };
+  | { sampler: GPUSampler; type?: GPUSamplerBindingType });
 
 export interface Bound {
   layout: GPUBindGroupLayout;
@@ -89,7 +90,7 @@ export class Gpu {
     const layoutEntries: GPUBindGroupLayoutEntry[] = [];
     const entries: GPUBindGroupEntry[] = [];
     bindings.forEach((b, binding) => {
-      const entry: GPUBindGroupLayoutEntry = { binding, visibility };
+      const entry: GPUBindGroupLayoutEntry = { binding, visibility: b.at ?? visibility };
       let resource: GPUBindingResource;
       if ('uniform' in b) {
         entry.buffer = { type: 'uniform' };

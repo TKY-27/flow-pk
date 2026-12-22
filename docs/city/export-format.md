@@ -15,11 +15,35 @@ Everything is under `public/assets/world/`. All coordinates are runtime space: m
 | `chunks[]` | `id`, `kind` (`building`, `ground`, `infra`, `interior`, `backdrop`), `min`, `max`, `lods[]`, `collision`, `lightmap` (name), `lightmapRect` [x, y, w, h] in texels |
 | `chunks[].lods[]` | `file`, `tris`, `distance` in metres at which this level takes over. All levels of a chunk use the same lightmap charts. |
 | `decals[]` | As in `src/render/world.ts`: `name`, `pos` (centre), `normal`, `up`, `size`, `opacity`, `flip`. Placed by cause in `pipeline/city/marks.py`. |
-| `signs[]` | Same layout, names from `build/textures/signs`. The renderer does not draw them yet. |
+| `signs[]` | Same layout, names from `build/textures/signs`. The renderer draws them. |
 | `props` | Name -> `lods[]` as above, optional `collision` |
 | `instances[]` | `prop`, `chunk`, `pos`, `yaw` (radians, about +Y), `tilt` [pitch, roll] in radians, `scale`, `rand` 0-1 |
 
+Optional in `instances[]`: `tint` [r, g, b], a factor of 0 to 2 on the base colour. Every copy with a `rand` also varies by 5 % in brightness and a little in dirt.
+
 A chunk is one building, one piece of ground or one viaduct section, never a grid cell, so an LOD switch cannot open a crack inside a building.
+
+## Limits (renderer, 2026-12-22)
+
+Props are instanced on the GPU: a mesh is stored once, a copy costs 96 bytes.
+
+| What | Limit | Why |
+|------|-------|-----|
+| Prop instances | plan for 60,000, tested. 100,000 should work but is not tested. | 0.35 ms of culling at 60,000 |
+| Levels of all chunks and props together | 65,536 | 16 bits in a cluster |
+| Stored triangles, all levels of chunks and props | 60 bytes each on the GPU | the game streams, so only what is near counts |
+| One file | one node, one mesh, one primitive. The load stops otherwise. | |
+| Triangles of one chunk at LOD0 | 80,000. Split larger buildings where a joint would be. | one chunk is one upload, one LOD decision |
+| Extent of one chunk | 1,000 m at 1/2048 m, 32 km at 1/64 m | positions have 21 bits per axis |
+| Texture coordinates of one level | 128 m of range at 2 mm. Longer surfaces lose precision, so restart the coordinate at a joint. | 16 bits |
+| One view, after LOD and frustum | 262,144 clusters and 5 M triangles. More is left out, with a warning in the console. | fixed buffers |
+
+Rules for props:
+
+- **Last level of 128 triangles or fewer.** A cluster holds up to 128 triangles of one kind (opaque, coated, clear), and a copy costs at least one cluster per kind. Several hundred copies of a prop are in view at once.
+- **Put the origin at the foot, in the middle.** A copy dissolves away at 500 times its radius, measured from the origin to the farthest vertex: a 0.3 m pot at 150 m, a 2 m tank at 1,000 m.
+- `scale` is uniform and does not move the LOD distances. Stay between 0.5 and 2.
+- A material with `glass_facade` keeps its colour channels: `rand` does not change it.
 
 Instance matrix: `T(pos) * Ry(yaw) * Rz(-roll) * Rx(pitch) * scale`. Roll is about +Y north in the pipeline, which is -Z here.
 
