@@ -90,7 +90,7 @@ async function work() {
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     try {
       await page.goto(`http://127.0.0.1:${args.port}/?scene=ui&auto=1&bg=${args.bg ?? 'still'}&lang=${lang}&${SCREENS[screen]}`);
-      await page.waitForFunction(() => document.documentElement.dataset.ready || document.documentElement.dataset.error, null, { timeout: 40000 });
+      await page.waitForFunction(() => document.documentElement.dataset.posed || document.documentElement.dataset.error, null, { timeout: 40000 });
       await page.evaluate(async (wait) => {
         await new Promise((r) => setTimeout(r, wait));
         await document.fonts.ready;

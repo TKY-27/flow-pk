@@ -6,7 +6,7 @@ const KEYS: Record<string, NavKey> = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   Enter: 'choose', Space: 'choose', Escape: 'back', Backspace: 'back', KeyQ: 'previous', KeyE: 'next', KeyR: 'reset',
 };
-const PAD: Partial<Record<number, NavKey>> = { 0: 'choose', 1: 'back', 3: 'reset', 4: 'previous', 5: 'next', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const PAD: Partial<Record<number, NavKey>> = { 0: 'choose', 1: 'back', 3: 'reset', 4: 'previous', 5: 'next', 9: 'back', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 const REPEATS: ReadonlySet<NavKey> = new Set(['up', 'down', 'left', 'right']);
 
 /**

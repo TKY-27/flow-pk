@@ -333,7 +333,8 @@ export class FlowUi implements Ui, Shell {
 
   /** Keys that belong to the interface while the player has control. */
   private runKey(e: KeyboardEvent): void {
-    if (e.repeat || this.modal || this.capturing) return;
+    // A key the menu has used is spent: the Escape that resumes a run must not pause it again.
+    if (e.repeat || e.defaultPrevented || this.modal || this.capturing) return;
     this.held.keys.add(e.code);
     this.held.shown = performance.now() + 2500;
     const { desk } = this.settings.bindings;
@@ -344,7 +345,7 @@ export class FlowUi implements Ui, Shell {
   }
 
   private padKeys(fresh: readonly number[]): void {
-    if (this.modal || this.capturing || !fresh.length) return;
+    if (!fresh.length) return;
     this.held.shown = performance.now() + 2500;
     const { pad } = this.settings.bindings;
     if (this.phase === 'ended') {
@@ -378,6 +379,7 @@ export class FlowUi implements Ui, Shell {
 
   frame(f: UiFrame): void {
     const now = performance.now();
+    const menu = this.modal;
     const fresh = this.nav.poll(now);
     if (this.capturing) {
       const left = (this.captureUntil - now) / 1000;
@@ -386,7 +388,7 @@ export class FlowUi implements Ui, Shell {
       else if (Number.isFinite(left)) this.captureTick?.(Math.ceil(left));
       return;
     }
-    this.padKeys(fresh);
+    if (!menu) this.padKeys(fresh);
     if (f.runTime !== null) this.runTime = f.runTime;
     const live = this.phase === 'run' || this.phase === 'cinematic';
     this.el.classList.toggle('live', this.phase === 'run');

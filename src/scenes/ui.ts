@@ -144,8 +144,8 @@ const scene: AppScene = {
     }
     await document.fonts.ready;
     // The scene is reviewed as `ready`, so nothing here may wait for the player.
-    void pose(p.get('screen') ?? 'title', p);
     Object.assign(window, { __ui: { ui, log, begin, host } });
+    void pose(p.get('screen') ?? 'title', p).then(() => { document.documentElement.dataset.posed = 'true'; });
   },
   frame(dt) {
     lastDt = dt;
