@@ -22,6 +22,8 @@ export interface Aim {
 }
 
 const LANDING_FORCE = 90;
+/** Seconds after the feet at which the palms go down in a deep landing, and by which they have left. */
+const SLAP = { at: 0.165, until: 0.37 } as const;
 
 /**
  * Everything done on the feet. Standing, walking, running, landing and falling are one mechanism: a foot is
@@ -73,7 +75,8 @@ export class Stride implements ModeRun {
 
   constructor(start: 'stand' | 'flight', launch: { aim?: Aim | null; foot?: 0 | 1; launched?: boolean; leg?: number } = {}) {
     this.phase = start;
-    this.aim = launch.aim ?? null;
+    // Its own copy: the plan it comes from is shared between a player and the clones that try out inputs.
+    this.aim = launch.aim ? { ...launch.aim } : null;
     this.foot = launch.foot ?? 0;
     this.launched = launch.launched ?? false;
     this.leg = this.duck = launch.leg ?? 1;
@@ -89,10 +92,19 @@ export class Stride implements ModeRun {
     if (b.tick % 6 === 0 && this.phase !== 'flight') this.duck = headroom(b);
     const next = this.phase === 'stand' ? this.stand(b) : this.phase === 'stance' ? this.stance(b) : this.flight(b);
     if (next) return next;
+    if (b.coming) this.setOut(b, b.coming);
     if (this.balance(b)) return null;
     this.posture(b);
     this.name(b);
     return null;
+  }
+
+  /** The hands set out for the holds of the manoeuvre that these strides lead to. */
+  private setOut(b: Body, { holds, short }: NonNullable<Body['coming']>): void {
+    for (const h of holds) {
+      const eta = (dot(sub(h.point, b.p), b.heading) - short) / Math.max(1, b.speed);
+      if (eta >= 0 && eta < 0.8) b.plan(h.limb, h.point, h.normal, h.surface, eta);
+    }
   }
 
   /**
@@ -235,6 +247,7 @@ export class Stride implements ModeRun {
     const ask = b.jumpWanted && (!this.asked || b.jumpPressAge === 0 || (b.jumpPressed && b.plantAt === null && b.tick % 5 === 0));
     if (ask || !b.jumpWanted) {
       b.plantAt = null;
+      b.coming = null;
       b.approach = Infinity;
     }
     if (ask) this.asked = true;
@@ -377,6 +390,8 @@ export class Stride implements ModeRun {
     const low = b.input.crouch ? RUN.crouch / RUN.run : lerp(0.42, 1, clamp01((this.duck - 0.55) / 0.35));
     let wish = mul(b.wish, Math.min(b.wishSpeed * grade * low, this.care, b.approach));
     if (b.shaken > 0) wish = mul(wish, 0.6);
+    // Hands on the ground do not go with speeding up.
+    if (this.palms >= 0) wish = clampLen(wish, Math.max(2, v * 0.97));
     if (this.wall && dot(wish, this.wall) < 0) wish = reject(wish, this.wall);
     if (this.dodge) wish = add(wish, this.dodge);
     if (this.beam) {
@@ -532,7 +547,7 @@ export class Stride implements ModeRun {
       const floor = footAt(b.world, b.p.x, b.p.z, b.p.y - 0.02, b.p.y - 0.55);
       if (floor) return b.speed > 1.5 ? new Slide(this.foot) : new Down(0, floor.point.y);
     }
-    if (this.launched && !this.aim && b.tick % 6 === 0) this.foresee(b);
+    if ((this.launched || this.airTime > 0.22) && !this.aim) this.foresee(b);
     if (b.p.y < -200) b.dead = true;
     return null;
   }
@@ -556,11 +571,14 @@ export class Stride implements ModeRun {
     return null;
   }
 
+  private below: { point: V3; normal: V3; surface: number; at: number } | null = null;
   /** While falling freely, tells the presentation where the feet will meet the ground. */
   private foresee(b: Body): void {
-    const arc = fly(b.world, b.p, b.v, 1.2, 0.08);
-    if (arc.kind !== 'land') return;
-    b.plan(footLimb(other(this.foot)), arc.point, arc.normal, arc.surface, arc.time);
+    if (b.tick % 6 === 0 || !this.below) {
+      const arc = fly(b.world, b.p, b.v, 1.2, 0.08);
+      this.below = arc.kind === 'land' ? { ...arc, at: b.tick + Math.round(arc.time / DT) } : null;
+    }
+    if (this.below) b.plan(footLimb(other(this.foot)), this.below.point, this.below.normal, this.below.surface, (this.below.at - b.tick) * DT);
   }
 
   /**
@@ -635,8 +653,8 @@ export class Stride implements ModeRun {
       const palms = impact > FALL.hands;
       this.contactTime = clamp(stop * (both ? 2.1 : 1.7), 0.12, Math.max(0.14, under));
       const finished = clamp01(this.contactTime / (stop * 1.7));
-      this.leg = clamp(1 - (depth / BODY.stand) * (1.25 - finished) * (palms ? 1.5 : 1), palms ? 0.46 : 0.62, 1);
-      this.flightTime = b.wishSpeed > 2 && !both ? Math.max(0.06, this.flightTime * 0.7) : 0;
+      this.leg = palms ? 0.52 : clamp(1 - (depth / BODY.stand) * (1.25 - finished), 0.62, 1);
+      this.flightTime = b.wishSpeed > 2 && !both && !palms ? Math.max(0.06, this.flightTime * 0.7) : 0;
       this.limit = LANDING_FORCE;
       this.ay = -G;
       const hard = clamp01((impact - FALL.soft) / (FALL.legs - FALL.soft));
@@ -664,8 +682,10 @@ export class Stride implements ModeRun {
     } else {
       // A bent leg straightens over several steps, a little faster while climbing.
       const bent = (b.p.y - hold.point.y) / BODY.stand;
-      this.leg = clamp(bent + (this.palms >= 0 ? -0.07 : hold.point.y > this.lastY + 0.1 ? 0.13 : 0.05), this.palms >= 0 ? 0.5 : 0.55, 1);
+      this.leg = clamp(bent + (this.palms >= 0 ? -0.13 : hold.point.y > this.lastY + 0.1 ? 0.16 : 0.14), this.palms >= 0 ? 0.47 : 0.55, 1);
       this.ay = clamp(this.ay, -G, 0);
+      // Nobody hops off the ground with both hands on it.
+      if (this.palms >= 0) this.flightTime = 0;
       const cycle = this.contactTime + this.flightTime;
       b.step(foot, 'step', this.flightTime > 0 ? (cycle / this.contactTime) * 1.45 : 1.15);
     }
@@ -796,10 +816,10 @@ export class Stride implements ModeRun {
     const lat = dot(b.force, r) / load;
     const air = this.mode === 'air';
     const crouch = this.phase === 'flight' ? 0 : b.input.crouch ? 0.45 : (1 - this.duck) * 1.3;
-const down = this.palms >= 0 && this.palms < 0.31;
-    if (down) b.pitch.to(1.38, 24);
+    const down = this.palms >= 0 && this.palms < 0.33;
+    if (down) b.pitch.to(1.38, 30);
     // Falling deep, the body folds at the hips before the feet touch.
-    else b.pitch.to(air ? 0.16 + 0.5 * clamp01((-b.v.y - 3.8) / 2) : clamp(0.03 + v * 0.013 + fwd * 0.5 + crouch + (1 - this.leg) * 0.9, -0.3, 0.9));
+    else b.pitch.to(air ? 0.16 + 0.6 * clamp01((-b.v.y - 3.8) / 2) : clamp(0.03 + v * 0.013 + fwd * 0.5 + crouch + (1 - this.leg) * 0.9, -0.3, 0.9));
     b.roll.to(air ? 0 : clamp(lat * 0.55, -0.4, 0.4) + b.sway * 0.35);
     const foot = b.contacts[footLimb(this.foot)];
     if (this.phase !== 'flight') b.stature.to(clamp((b.p.y - foot.point.y) / BODY.stand, 0.4, 1.05));
@@ -822,28 +842,30 @@ const down = this.palms >= 0 && this.palms < 0.31;
     if (this.palms < 0) return;
     this.palms += DT;
     const { palms } = this;
+    const foot = b.contacts[footLimb(this.foot)];
     for (const [limb, s] of [['leftHand', -1], ['rightHand', 1]] as const) {
       const c = b.contacts[limb];
-      if (palms > 0.36 || this.phase === 'flight' || (c.active && dist(c.point, b.shoulder(s)) > BODY.arm + 0.05)) {
+      if (palms > SLAP.until || this.phase === 'flight' || (c.active && dist(c.point, b.shoulder(s)) > BODY.arm + 0.05)) {
         // Down once. A palm that has left does not slap again.
-        if (c.active) this.palms = 0.37;
+        if (c.active) this.palms = SLAP.until + 0.01;
         b.lift(limb);
         continue;
       }
       if (c.active) continue;
       // As far ahead of the shoulder as the arm reaches at this height, since the body travels on over the palm.
-      const shoulder = b.shoulder(s);
-      const high = shoulder.y - (b.contacts[footLimb(this.foot)].active ? b.contacts[footLimb(this.foot)].point.y : b.p.y - 0.6);
-      const at = mad(shoulder, b.facing, Math.min(0.3, Math.sqrt(Math.max(0, (BODY.arm - 0.02) ** 2 - high * high))));
+      const wait = Math.max(0, SLAP.at - palms);
+      const shoulder = mad(b.shoulder(s), v3(b.v.x, 0, b.v.z), wait);
+      const high = wait > 0 ? 0.62 : Math.min(BODY.arm - 0.03, shoulder.y - (foot.active ? foot.point.y : b.p.y - 0.6));
+      const at = mad(shoulder, b.facing, Math.sqrt((BODY.arm - 0.02) ** 2 - high * high));
       const spot = footAt(b.world, at.x, at.z, b.p.y, b.p.y - 1);
       if (!spot) continue;
-      if (palms < 0.165) b.plan(limb, spot.point, spot.normal, spot.surface, 0.17 - palms);
-      else if (palms < 0.3 && dist(spot.point, shoulder) < BODY.arm) {
+      if (wait > 0 || (palms < SLAP.at + 0.1 && dist(spot.point, shoulder) >= BODY.arm)) b.plan(limb, spot.point, spot.normal, spot.surface, wait);
+      else if (dist(spot.point, shoulder) < BODY.arm) {
         b.touch(limb, spot.point, spot.normal, spot.surface, 0.2);
         b.handEvent(limb, 'slap', 1.2);
       }
     }
-    if (palms > 0.4) this.palms = -1;
+    if (palms > SLAP.until + 0.04) this.palms = -1;
   }
 
   private name(b: Body): void {
