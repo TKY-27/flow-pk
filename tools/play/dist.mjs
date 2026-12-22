@@ -48,7 +48,7 @@ if (args.measure) {
     if (size < 0) return void res.writeHead(404).end();
     const text = ['.html', '.js', '.css'].includes(extname(file));
     const body = text ? await zip(await readFile(file)) : null;
-    res.writeHead(200, { 'content-type': type[extname(file)] ?? 'application/octet-stream', 'content-length': body ? body.length : size, ...(text && { 'content-encoding': 'gzip' }) });
+    res.writeHead(200, { 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', 'content-type': type[extname(file)] ?? 'application/octet-stream', 'content-length': body ? body.length : size, ...(text && { 'content-encoding': 'gzip' }) });
     const entry = [path, body ? body.length : size, Math.round(performance.now() - began), 0];
     log.push(entry);
     for await (const chunk of body ? [body] : createReadStream(file, { highWaterMark: 65536 })) {

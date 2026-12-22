@@ -1,5 +1,5 @@
 import * as M from '../core/exact';
-import { CollisionWorld, type Rod, type TriMesh } from './collision';
+import { buildChunk, type Chunk, CollisionWorld, type Rod, type TriMesh } from './collision';
 import type { V3 } from './vec';
 
 type P3 = [number, number, number];
@@ -40,59 +40,79 @@ export function parseCollision(data: ArrayBuffer): Arrays {
 
 const at = (p: P3): V3 => ({ x: p[0], y: p[1], z: p[2] });
 
-/** Loads collision, rods and placed props through `read`, which takes a path below the world folder. */
-export async function loadWorld(read: (path: string) => Promise<ArrayBuffer>, region?: Region): Promise<{ world: CollisionWorld; index: WorldIndex; meshes: TriMesh[] }> {
+/** Strips from west to east into which the placed props are divided: one tree over all of them would be slow to build. */
+const STRIPS = 6;
+type Part = { id: string; chunk: Chunk | null; rods?: readonly Rod[] };
+
+/** Collision, rods and placed props, or every `of`-th piece of them. `read` takes a path below the world folder. */
+export async function loadParts(read: (path: string) => Promise<ArrayBuffer>, region?: Region, n = 0, of = 1): Promise<{ parts: Part[]; index: WorldIndex; meshes: TriMesh[] }> {
   const json = async <T>(path: string): Promise<T> => JSON.parse(new TextDecoder().decode(await read(path))) as T;
   const [index, rows] = await Promise.all([json<WorldIndex>('world.json'), json<RodRow[]>('rods.json')]);
   const inside = (min: P3, max: P3): boolean => !region || (max[0] > region.x[0] && min[0] < region.x[1] && max[2] > region.z[0] && min[2] < region.z[1]);
+  // The backdrop is out of reach.
+  const chunks = index.chunks.filter((c) => c.collision && c.kind !== 'backdrop' && inside(c.min, c.max)).filter((_, i) => i % of === n);
+  const mine = new Set(chunks.map((c) => c.id));
   const rods = new Map<string, Rod[]>();
   for (const r of rows) {
-    if (!inside(r.a, r.a) && !inside(r.b, r.b)) continue;
+    if (!mine.has(r.chunk) || (!inside(r.a, r.a) && !inside(r.b, r.b))) continue;
     const list = rods.get(r.chunk) ?? [];
     list.push({ a: at(r.a), b: at(r.b), radius: r.radius, surface: r.surface });
     rods.set(r.chunk, list);
   }
-  const world = new CollisionWorld();
   const meshes: TriMesh[] = [];
-  // The backdrop is out of reach.
-  const chunks = index.chunks.filter((c) => c.collision && c.kind !== 'backdrop' && inside(c.min, c.max));
   // Always added in the same order: equal hits are settled by it, and replays must not depend on the network.
   const files = await Promise.all(chunks.map((c) => read(c.collision as string)));
-  chunks.forEach((c, i) => {
+  const parts: Part[] = chunks.map((c, i) => {
     const mesh = parseCollision(files[i] as ArrayBuffer);
     meshes.push(mesh);
-    world.addChunk(c.id, mesh, rods.get(c.id));
+    return { id: c.id, chunk: buildChunk(mesh), rods: rods.get(c.id) ?? [] };
   });
 
-  const placed = index.instances.filter((i) => index.props[i.prop]?.collision && inside(i.pos, i.pos));
-  const shapes = new Map<string, Arrays>();
-  await Promise.all([...new Set(placed.map((i) => i.prop))].map(async (name) => shapes.set(name, parseCollision(await read(index.props[name]!.collision as string)))));
-  const positions: number[] = [];
-  const indices: number[] = [];
-  const surfaces: number[] = [];
-  for (const i of placed) {
-    const mesh = shapes.get(i.prop) as Arrays;
-    const [pitch, roll] = i.tilt ?? [0, 0];
-    const [cy, sy, cr, sr, cp, sp] = [M.cos(i.yaw), M.sin(i.yaw), M.cos(-roll), M.sin(-roll), M.cos(pitch), M.sin(pitch)];
-    const base = positions.length / 3;
-    for (let k = 0; k < mesh.positions.length; k += 3) {
-      // T(pos) * Ry(yaw) * Rz(-roll) * Rx(pitch) * scale
-      const x = (mesh.positions[k] as number) * i.scale;
-      const y = (mesh.positions[k + 1] as number) * i.scale;
-      const z = (mesh.positions[k + 2] as number) * i.scale;
-      const y1 = y * cp - z * sp;
-      const z1 = y * sp + z * cp;
-      const x2 = x * cr - y1 * sr;
-      const y2 = x * sr + y1 * cr;
-      positions.push(i.pos[0] + x2 * cy + z1 * sy, i.pos[1] + y2, i.pos[2] - x2 * sy + z1 * cy);
-    }
-    for (const n of mesh.indices) indices.push(base + n);
-    for (const s of mesh.surfaces) surfaces.push(s);
-  }
-  if (surfaces.length > 0) {
-    const mesh = { positions: Float32Array.from(positions), indices: Uint32Array.from(indices), surfaces: Uint8Array.from(surfaces) };
+  const solid = index.instances.filter((i) => index.props[i.prop]?.collision);
+  const [west, east] = solid.reduce(([lo, hi], i) => [Math.min(lo, i.pos[0]), Math.max(hi, i.pos[0])], [Infinity, -Infinity]);
+  const shapes = new Map<string, Promise<Arrays>>();
+  const shape = (name: string): Promise<Arrays> => {
+    let s = shapes.get(name);
+    if (!s) shapes.set(name, (s = read(index.props[name]!.collision as string).then(parseCollision)));
+    return s;
+  };
+  for (let strip = n; strip < STRIPS; strip += of) {
+    const placed = solid.filter((i) => Math.min(STRIPS - 1, Math.floor(((i.pos[0] - west) / Math.max(1, east - west)) * STRIPS)) === strip && inside(i.pos, i.pos));
+    const of_ = await Promise.all(placed.map((i) => shape(i.prop)));
+    const mesh = { positions: new Float32Array(of_.reduce((t, m) => t + m.positions.length, 0)), indices: new Uint32Array(of_.reduce((t, m) => t + m.indices.length, 0)), surfaces: new Uint8Array(of_.reduce((t, m) => t + m.surfaces.length, 0)) };
+    let [v, k3, t] = [0, 0, 0];
+    placed.forEach((i, m) => {
+      const { positions, indices, surfaces } = of_[m]!;
+      const [pitch, roll] = i.tilt ?? [0, 0];
+      const [cy, sy, cr, sr, cp, sp] = [M.cos(i.yaw), M.sin(i.yaw), M.cos(-roll), M.sin(-roll), M.cos(pitch), M.sin(pitch)];
+      const base = v / 3;
+      for (let k = 0; k < positions.length; k += 3) {
+        // T(pos) * Ry(yaw) * Rz(-roll) * Rx(pitch) * scale
+        const x = (positions[k] as number) * i.scale;
+        const y = (positions[k + 1] as number) * i.scale;
+        const z = (positions[k + 2] as number) * i.scale;
+        const y1 = y * cp - z * sp;
+        const z1 = y * sp + z * cp;
+        const x2 = x * cr - y1 * sr;
+        mesh.positions[v++] = i.pos[0] + x2 * cy + z1 * sy;
+        mesh.positions[v++] = i.pos[1] + x * sr + y1 * cr;
+        mesh.positions[v++] = i.pos[2] - x2 * sy + z1 * cy;
+      }
+      for (const c of indices) mesh.indices[k3++] = base + c;
+      mesh.surfaces.set(surfaces, t);
+      t += surfaces.length;
+    });
+    if (t === 0) continue;
     meshes.push(mesh);
-    world.addChunk('props', mesh);
+    parts.push({ id: `props_${strip}`, chunk: buildChunk(mesh) });
   }
+  return { parts, index, meshes };
+}
+
+/** The whole collision world, on this thread. */
+export async function loadWorld(read: (path: string) => Promise<ArrayBuffer>, region?: Region): Promise<{ world: CollisionWorld; index: WorldIndex; meshes: TriMesh[] }> {
+  const { parts, index, meshes } = await loadParts(read, region);
+  const world = new CollisionWorld();
+  world.addBuilt(parts);
   return { world, index, meshes };
 }

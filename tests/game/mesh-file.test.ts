@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 import { packFile, type Packed } from '../../src/render/pack';
 import { packLevel } from '../../src/world/level';
 import { decodeLevel, WIDTH } from '../../src/world/mesh-file';
+import { packSolid, unpackSolid } from '../../src/world/solid-file';
 import { storeLevel } from '../../tools/release/level.mjs';
 
 const DIR = 'public/assets/world/chunks/';
@@ -32,4 +33,18 @@ it('refuses a file that is cut short', async () => {
   const file = await storeLevel(readFileSync(DIR + near), 140);
   expect(decodeLevel(bytes(file)).values.length % WIDTH).toBe(0);
   expect(() => decodeLevel(bytes(file.subarray(0, file.length - 1000)))).toThrow('cut short');
+});
+
+it('gives back every triangle of a collision mesh to the bit', () => {
+  const dir = 'public/assets/world/collision/';
+  const file = readFileSync(dir + readdirSync(dir).sort()[3]!);
+  const corners = (b: ArrayBuffer): { at: number[]; surfaces: number[] } => {
+    const [, , v, t] = new Uint32Array(b, 0, 4) as unknown as [number, number, number, number];
+    const positions = new Float32Array(b, 16, v * 3);
+    return { at: Array.from(new Uint32Array(b, 16 + v * 12, t * 3)).flatMap((i) => [...positions.subarray(i * 3, i * 3 + 3)]), surfaces: [...new Uint8Array(b, 16 + v * 12 + t * 12, t)] };
+  };
+  const small = packSolid(file);
+  expect(corners(unpackSolid(bytes(small)))).toEqual(corners(bytes(file)));
+  expect(unpackSolid(bytes(file)).byteLength).toBe(file.length);
+  expect(() => unpackSolid(bytes(small.subarray(0, small.length - 50)))).toThrow('cut short');
 });

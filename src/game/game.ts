@@ -13,7 +13,7 @@ import { DT, type InputFrame, NO_INPUT } from '../sim/contract';
 import { loadNav } from '../sim/nav/file';
 import type { NavMap } from '../sim/nav/graph';
 import type { CollisionWorld } from '../sim/collision';
-import { loadWorld, type WorldIndex } from '../sim/load';
+import type { WorldIndex } from '../sim/load';
 import { Player } from '../sim/player';
 import { type ActionFrame, NO_ACTION } from '../sim/pursuit/contract';
 import { grasped } from '../sim/pursuit/grasp';
@@ -23,6 +23,7 @@ import { DIFFICULTIES, type Difficulty, type DifficultyFacts, type LoadStage, ty
 import { explain } from '../ui/boot';
 import { FlowUi } from '../ui/index';
 import { prefersReducedMotion, type Settings } from '../ui/settings';
+import { loadCollision } from '../world/collision';
 import { districtOf, layoutOf, soundSources, streetLevel } from '../world/places';
 import { inView, Streamer } from '../world/stream';
 import { Controls } from './controls';
@@ -192,7 +193,10 @@ export class Game implements UiHost {
     };
     // The title stands. Whoever presses Run now waits for this behind the wall.
     this.ready = (async () => {
-      const [loaded, nav, script] = await Promise.all([loadWorld(get), get('nav.bin'), (scripts['./story/lines.json'] ?? scripts['./lines-draft.json'])!()]);
+      this.cast = new CastLoader(app.renderer);
+      // The runner's files come while the ground is built; `wear` finds them in the cache of the browser.
+      this.cast.load(this.memoryRunner()).catch(() => {});
+      const [loaded, nav, script] = await Promise.all([loadCollision(DATA), get('nav.bin'), (scripts['./story/lines.json'] ?? scripts['./lines-draft.json'])!()]);
       this.world = loaded.world;
       this.index = loaded.index;
       this.map = loadNav(nav).map;
@@ -208,15 +212,15 @@ export class Game implements UiHost {
       this.audio?.setWorld(this.world, soundSources(this.index));
       this.standing = new Player(this.world, { at: this.course.spawn }).snapshot();
       mark('collision');
-      this.cast = new CastLoader(app.renderer);
       this.people = new People(this.cast, this.world);
       await this.people.wear(this.memoryRunner());
+      this.props = new Props();
+      await this.streamer.coarse;
+      playable();
       // Pursuers need a while to arrive on foot; a person at the keys does not wait for their files.
       const others = this.people.load().then(() => mark('people'));
-      this.props = new Props();
       const things = this.props.load(this.flow).then(() => mark('props'));
-      await Promise.all([options.automatic && Promise.all([others, things]), this.streamer.coarse]);
-      playable();
+      if (options.automatic) await Promise.all([others, things]);
       this.people.group.visible = this.props.group.visible = false;
       this.flow.dynamic.add(this.people.group, this.props.group);
       mark('ready');

@@ -6,6 +6,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { assetUrl } from '../../core/fetch';
 import transcoderScript from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
 import transcoderWasm from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
 import { Cloth, type ClothModel, ClothSolver } from './cloth';
@@ -13,6 +14,8 @@ import skeleton from './skeleton.json';
 import { CLOTH, type Wear, characterMaterial, type Look, type TextureSource } from './materials';
 
 const files = import.meta.glob<string>(['./*.{glb,ktx2,avif}'], { query: '?url', import: 'default', eager: true });
+
+const BASIS = '/assets/basis.worker.js';
 
 /** URL of a shipped character file by bare name, such as `skin-olive.ktx2`. */
 function fileUrl(name: string): string {
@@ -222,12 +225,19 @@ export class CastLoader {
   private readonly solver: ClothSolver;
   private readonly gltf: GLTFLoader;
   private readonly ktx2: KTX2Loader;
+  private readonly decoder: Promise<void>;
   private readonly textures = new Map<string, Promise<THREE.Texture>>();
 
   constructor(renderer: THREE.WebGPURenderer) {
     const manager = new THREE.LoadingManager();
     manager.setURLModifier((url) => (url.endsWith('basis_transcoder.js') ? transcoderScript : url.endsWith('basis_transcoder.wasm') ? transcoderWasm : url));
     this.ktx2 = new KTX2Loader(manager).detectSupport(renderer);
+    // three.js starts its decoder from a blob, which inherits the policy of the page, and the decoder needs `eval`. A release has it as a
+    // file with a policy of its own (tools/release/assets.mjs), so that the page can go without.
+    const own = assetUrl(BASIS);
+    this.decoder = (this.ktx2 as unknown as { init(): Promise<void> }).init().then(() => {
+      if (own !== BASIS) (this.ktx2 as unknown as { workerSourceURL: string }).workerSourceURL = own;
+    });
     this.solver = new ClothSolver(renderer);
     this.gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   }
@@ -235,7 +245,7 @@ export class CastLoader {
   private readonly texture: TextureSource = (name) => {
     let t = this.textures.get(name);
     if (!t) {
-      t = (name.endsWith('.avif') ? image(fileUrl(name)) : this.ktx2.loadAsync(fileUrl(name))).then((texture) => {
+      t = (name.endsWith('.avif') ? image(fileUrl(name)) : this.decoder.then(() => this.ktx2.loadAsync(fileUrl(name)))).then((texture) => {
         texture.anisotropy = 8;
         if (name.startsWith('cloth')) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
         return texture as THREE.Texture;

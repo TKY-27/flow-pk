@@ -38,7 +38,8 @@ export interface Overlap {
 const LEAF = 4;
 const SKIN = 1e-4;
 
-interface Chunk {
+/** A tree of boxes over the triangles of one mesh. Plain arrays, so that a worker can build it. */
+export interface Chunk {
   /** 9 floats per triangle, in BVH order. */
   tri: Float32Array;
   surface: Uint16Array;
@@ -50,7 +51,7 @@ interface Chunk {
   count: Uint8Array;
 }
 
-function buildChunk(mesh: TriMesh): Chunk | null {
+export function buildChunk(mesh: TriMesh): Chunk | null {
   const { positions: p, indices } = mesh;
   const total = Math.floor(indices.length / 3);
   const src = new Float32Array(total * 9);
@@ -344,12 +345,19 @@ export class CollisionWorld {
   private rodGrid = new Map<number, Rod[]>();
 
   addChunk(id: string, mesh: TriMesh, rods: readonly Rod[] = []): void {
-    this.chunks.delete(id);
-    const chunk = buildChunk(mesh);
-    if (chunk) this.chunks.set(id, chunk);
-    const before = this.rodChunks.get(id)?.length ?? 0;
-    this.rodChunks.set(id, rods);
-    this.refresh(before + rods.length > 0);
+    this.addBuilt([{ id, chunk: buildChunk(mesh), rods }]);
+  }
+
+  /** Many chunks at once, built elsewhere: the index over all rods is made only once. */
+  addBuilt(list: readonly { id: string; chunk: Chunk | null; rods?: readonly Rod[] }[]): void {
+    let changed = false;
+    for (const { id, chunk, rods = [] } of list) {
+      this.chunks.delete(id);
+      if (chunk) this.chunks.set(id, chunk);
+      changed ||= (this.rodChunks.get(id)?.length ?? 0) + rods.length > 0;
+      this.rodChunks.set(id, rods);
+    }
+    this.refresh(changed);
   }
 
   removeChunk(id: string): void {

@@ -122,13 +122,15 @@ export function headers(scripts, styles) {
     `script-src 'self' 'wasm-unsafe-eval' ${quote(scripts)}`, // mesh and texture decoders are WebAssembly
     `style-src 'self' ${quote(styles)}`,
     "img-src 'self' blob: data:", "font-src 'self'", "connect-src 'self' blob: data:", "media-src 'self' blob:",
-    "worker-src 'self' blob:", // three.js starts its texture decoder from a blob
+    "worker-src 'self' blob:",
     "manifest-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
   ].join('; ');
   const lines = [
     ['/*', [['Content-Security-Policy', policy], ['X-Content-Type-Options', 'nosniff'], ['Referrer-Policy', 'strict-origin-when-cross-origin'], ['Cross-Origin-Opener-Policy', 'same-origin'], ['Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()']]],
     // Their names change with their content.
     ['/assets/*', [['! Cache-Control'], ['Cache-Control', 'public, max-age=31536000, immutable']]],
+    // Only the texture decoder may build code from text, in its own worker, which can reach nothing.
+    ['/assets/basis.worker.*', [['! Content-Security-Policy'], ['Content-Security-Policy', "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'"]]],
     // Licences and pictures keep their names.
     ['/assets/*.txt', [['! Cache-Control'], ['Cache-Control', 'public, max-age=3600']]],
     ['/social.jpg', [['! Cache-Control'], ['Cache-Control', 'public, max-age=86400']]],
