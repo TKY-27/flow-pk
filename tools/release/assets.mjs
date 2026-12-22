@@ -11,8 +11,8 @@ import { storeLevel, VERSION } from './level.mjs';
 import { files as pageFiles, headers, PAGES, pageFor } from './pages.mjs';
 
 const zip = promisify(gzip);
-/** Worlds of test scenes, and records of builds. */
-const STAYS = /^assets\/(block|world-stub)\/|(^|\/)\.DS_Store$|\.map$/;
+/** Worlds of test scenes, and objects of src/props that no scene of the game uses. Take one off the list when you load it. */
+const STAYS = /^assets\/(block|world-stub)\/|^assets\/hero\/(bodyradio|canister|column|cuffs|grille|holster|van)\.|(^|\/)\.DS_Store$|\.map$/;
 /** Pages link to these by name. */
 const NAMED = /\.txt$/;
 /** Small files that everything else waits for: asked for by the page itself, where the browser can run the game. */

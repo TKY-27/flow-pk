@@ -103,7 +103,8 @@ try {
     const page = await chrome.newPage({ viewport: { width: 1280, height: 720 } });
     watch(page);
     await page.goto(`${url}/?auto=0`);
-    await page.waitForFunction(() => window.__game?.timing.textures || document.documentElement.dataset.error, null, { timeout: 120000 });
+    await page.waitForFunction(() => window.__game?.timing.textures || document.documentElement.dataset.error, null, { timeout: 120000 })
+      .catch(async (e) => { throw new Error(`${e.message} ${JSON.stringify(await page.evaluate(() => window.__game?.timing))} ${[...new Set(errors)].slice(0, 6).join(' | ')}`); });
     await page.keyboard.press('Enter');
     await page.waitForTimeout(300);
     await page.keyboard.press('Enter');
