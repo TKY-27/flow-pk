@@ -295,3 +295,8 @@ res = 1024
 surface = "steel"
 tint = true
 detail = "paint_film"
+
+# Muted sRGB hues for tint = true, chosen by floor(COLOR_0.b * length). No red: the bible rations it.
+[tint]
+fabric_awning = ["#ece9e0", "#d8cfb8", "#b9c4c6", "#7f97a6", "#4f6b7d", "#8d9a7e", "#56695a", "#c9a86c", "#b98d74", "#5d5a63"]
+paint_colour = ["#dfddd5", "#2f4f63", "#5f7f8c", "#3f5b4a", "#7e8c70", "#c2a04f", "#a8714d", "#4b4e52", "#8a8d8f", "#6d5a4c"]

@@ -187,15 +187,15 @@ def bitumen_mineral(tile, name):
     h -= 0.7 * shed
     mask = np.clip(bead + 0.85 * shed, 0, 1)
 
-    mineral = rgb("92918b") * np.exp(0.05 * tile.noise("batch", 200, 1200, 1.8) + 0.10 * fleck + 0.045 * tile.noise("mix", 5, 60, 1.0))[..., None]
+    mineral = rgb("73736f") * np.exp((0.035 * np.where(y % 2000 > 1000, 1, -1)) + 0.05 * tile.noise("batch", 200, 1200, 1.8) + 0.10 * fleck + 0.045 * tile.noise("mix", 5, 60, 1.0))[..., None]
     mineral = mineral * (1 - 0.06 * lapped)[..., None]
     colour = mix(mineral, rgb("2b2927") * np.exp(0.2 * tile.noise("bit", 3, 30, 1))[..., None], mask * 0.9)
     # stray granules pressed in the bead
     stray = (tile.noise("stray", 2, 4, 0) > 1.25) * bead
-    colour = mix(colour, rgb("8f908c"), stray * 0.8)
+    colour = mix(colour, rgb("73736f"), stray * 0.8)
     pond = smooth(0.2, 1.6, -tile.noise("bow", 200, 1800, 2.4) + 0.3 * tile.noise("silt", 20, 400, 1.7))
     silt = np.clip(0.55 * pond + 0.7 * np.exp(-((v - 6) / 14) ** 2) * smooth(-0.8, 1, tile.noise("ledge", 20, 300, 1.4)), 0, 0.85)
-    colour = mix(colour, rgb("9b958a"), silt * 0.55 * (1 - 0.6 * bead))
+    colour = mix(colour, rgb("85807a"), silt * 0.42 * (1 - 0.6 * bead))
     rough = np.where(mask > 0.5, 0.52, 0.93) + 0.1 * silt * mask
     return write(name, tile, np.clip(colour, 0.02, 0.7), h, rough, reach=25)
 
@@ -206,8 +206,14 @@ def membrane_detail(tile, name):
     f1, f2, _ = tile.worley("emboss", 1.9, 0.85)
     h = 0.075 * smooth(0.0, 1.0, f2 - f1) + 0.012 * tile.noise("skin", 0.5, 3, 0.6)
     h, _, _ = drag(tile, "scuff", h, 130, (0.3, 0.9), (8, 90), (200, 4000), (0.3, 0.8), 0.0, 0.004, base=tile.blur(h, 1.5) - 0.02)
-    dust = smooth(0.6, 0.0, f2 - f1)
-    return write_detail(name, tile, h, 1 - 0.07 * dust + 0.012 * tile.noise("tone", 2, 40, 1.2), 0.07 * dust)
+    x, y = tile.grid()
+    p = tile.size / 28
+    near = lambda a: np.abs((a + p / 2) % p - p / 2)
+    # the polyester scrim shows through as a square net
+    net = np.maximum(np.exp(-(near(x + 0.5 * tile.noise("sx", 20, 200, 2)) / 0.9) ** 2), np.exp(-(near(y + 0.5 * tile.noise("sy", 20, 200, 2)) / 0.9) ** 2))
+    h += 0.045 * net
+    dust = np.clip(smooth(0.6, 0.0, f2 - f1) + 0.9 * (1 - net) * smooth(-0.6, 1.4, tile.noise("held", 8, 120, 1.5)) - 0.3, 0, 1.4)
+    return write_detail(name, tile, h, 1 - 0.075 * dust + 0.012 * tile.noise("tone", 2, 40, 1.2), 0.07 * dust)
 
 
 @surface("membrane_white")
@@ -238,11 +244,16 @@ def membrane_white(tile, name):
     for depth, weight in ((0.85, 0.75), (1.12, 0.35), (1.5, 0.25)):
         silt += weight * np.exp(-((level - depth) / 0.035) ** 2) * smooth(-1.2, 1.0, tile.noise(f"tide{depth}", 60, 700, 1.6))
         silt += 0.13 * smooth(depth - 0.05, depth + 0.5, level) * (1 + 0.5 * tile.noise("film", 4, 90, 1.2))
-    against = np.exp(-np.minimum(v + 1500 * (v < 0), 1500 - v) / 9.0) * smooth(-0.7, 1.2, tile.noise("against", 20, 500, 1.5))
-    grime = 0.30 * rank(tile.noise("grime", 40, 600, 1.5)) + 0.085 * tile.noise("mottle", 3, 70, 1.1)
+    below = 1500 - v
+    against = (np.exp(-below / 7.0) + 0.42 * np.exp(-below / 85.0)) * smooth(-0.9, 1.2, tile.noise("against", 30, 700, 1.6))
+    grime = 0.42 * rank(tile.noise("grime", 60, 900, 1.6)) + 0.12 * tile.noise("mottle", 3, 70, 1.1)
     dirt = np.clip(0.6 * silt + 0.65 * against + grime, 0, 0.85)
     colour = rgb("dfdeda") * (1 + 0.012 * tile.noise("sheet", 300, 3000, 2) + 0.012 * np.where(y % 3000 > 1500, 1, -1))[..., None]
-    colour = mix(colour, rgb("8d8371"), dirt * 0.70)
+    colour = mix(colour, rgb("8d8371"), dirt * 0.66)
     colour = mix(colour, rgb("b9b2a4"), 0.25 * track)
+    m = 260
+    cx, cy = scatter(tile, rng, m)
+    crumb = smooth(1.05, 0.9, spots(tile, cx, cy, power_radii(rng, m, 1.0, 6, 2.6), rng, squash=rng.uniform(1, 2.5, m), wobble=0.3))
+    colour = mix(colour, rgb("4f473b"), 0.75 * crumb)
     rough = 0.50 + 0.30 * dirt - 0.10 * track + 0.03 * tile.noise("sheen", 100, 900, 1.8)
     return write(name, tile, np.clip(colour, 0.05, 0.8), h, np.clip(rough, 0.3, 0.92), reach=25)

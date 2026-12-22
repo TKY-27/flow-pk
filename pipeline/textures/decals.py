@@ -326,6 +326,25 @@ def trench(tile, i):
     return dict(colour=colour, alpha=np.maximum(inside, seal), height=h, rough=0.86 - 0.35 * seal)
 
 
+@decal("patch_membrane_a patch_membrane_b", 1000, 1024, surface="membrane")
+def patch_membrane(tile, i):
+    """A new sheet welded over a hole: clean white, round corners, a pressed weld track and a grey rim of old silt."""
+    x, y = tile.grid()
+    rng = tile.rng("main")
+    w, h_ = rng.uniform(200, 380), rng.uniform(170, 330)
+    a = rng.uniform(-0.12, 0.12)
+    u, v = x - 500 + a * (y - 500), y - 500 - a * (x - 500)
+    r = 45.0
+    q = np.hypot(np.maximum(np.abs(u) - w + r, 0), np.maximum(np.abs(v) - h_ + r, 0)) - r + np.minimum(np.maximum(np.abs(u) - w + r, np.abs(v) - h_ + r), 0)
+    inside = smooth(0.8, -0.8, q)
+    track = smooth(-46, -42, q) * smooth(-6, -10, q)
+    rim = np.exp(-np.maximum(q, 0) / 11) * (1 - inside) * smooth(-1.0, 0.8, tile.noise("rim", 12, 200, 1.5))
+    colour = rgb("e4e4e0") * (1 - 0.05 * track + 0.01 * tile.noise("tone", 10, 200, 1.5))[..., None]
+    colour = mix(rgb("6f6757"), colour, inside)
+    h = 1.5 * smooth(1.5, -1.5, q) - 0.2 * track + 0.15 * tile.noise("lay", 60, 500, 2.4) * inside
+    return dict(colour=np.minimum(colour, 0.79), alpha=np.maximum(inside, 0.6 * rim), height=h, rough=0.45 + 0.4 * (1 - inside))
+
+
 @decal("moss_edge_a moss_edge_b", 1000, 1024, (1000, 140), "strip", "floor")
 def moss_edge(tile, i):
     """Moss, grit and leaf crumbs along the foot of an upstand. Repeats along x."""

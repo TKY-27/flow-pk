@@ -11,7 +11,7 @@ import numpy as np
 from .core import OUT
 from .preview import agx, load
 
-UNDER = {"wall": "render_white", "floor": "concrete_screed", "any": "concrete_raw", "road": "asphalt"}
+UNDER = {"wall": "render_white", "floor": "concrete_screed", "any": "concrete_raw", "road": "asphalt", "membrane": "membrane_white"}
 
 
 def cell(folder, box=300):

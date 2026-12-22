@@ -1,0 +1,87 @@
+# Materials
+
+Owner: materials lead. Code in `pipeline/textures/`, table in `pipeline/materials.toml`, output in `build/textures/` (ignored by git). Every pixel is synthesised. Photoscans and photographs in `reference/media/` are for comparison and no build step reads them.
+
+## Build
+
+```sh
+cd pipeline
+uv run python -m textures.build                    # everything
+uv run python -m textures.build calcada asphalt    # named sets
+uv run python -m textures.build precast_white@b    # same surface, another seed
+uv run python -m textures.check --seeds            # contract check, plus two byte-for-byte rebuilds
+```
+
+BUILDTIME The same code and seed give identical files. `--jobs` sets the number of processes (default 3, about 2.5 GB each at the peak). The first run after an edit also compiles numba kernels.
+
+## Output
+
+```
+build/textures/
+  <name>/            albedo.png (sRGB)  normal.png (OpenGL, +Y up)  orm.png (occlusion, roughness, metalness)  height.png (16 bit)  meta.json
+  <name>@<variant>/  same, another seed or colourway
+  detail/<layer>.png + .json
+  decals/<name>/  signs/<name>/  foliage/<name>/     albedo.png (RGBA, straight alpha)  normal.png  orm.png  meta.json (size_m, anchor, surface)
+  manifest.json      every meta.json in one file
+```
+
+- Image row 0 is the top of the texture, so v grows upwards from the last row. On walls, +v is up: streaks, runs and board joints rely on it.
+- Heights are real. `height_mm = height_min_mm + value * (height_max_mm - height_min_mm)`. Normals come from the same millimetres, so no material needs a strength setting.
+- Normal detail that downsampling removes is added to roughness. Mips made at runtime need the same treatment.
+- In `foliage/`, `orm.r` is transmission (0 at veins, 1 in thin lamina), not occlusion.
+- `anchor`: `top` hangs from the edge that caused it (coping, sill, bolt). `strip` repeats along x. `bottom` is a stem. `centre` has faded edges.
+
+## Table flags in materials.toml
+
+| Key | Meaning |
+|---|---|
+| `detail` | Close-range layer. RG = tangent normal xy, B = albedo gain / 2, A = roughness offset + 0.5. All four average to neutral, so it fades by mip. **Repeat size differs per layer (0.1 to 0.5 m): read `tile_m` in its json.** Add its normal xy to the base, multiply the albedo, add the roughness. Fade out by about 2 to 3 m. |
+| `relief = "parallax"` | The height map is deep enough to need parallax and a marched sun shadow: gravel, ballast, setts, pavers. |
+| `pattern = true` | Joints, laps or courses line up across the tile. Stochastic tiling would cut them. Use the `@b` seed on the neighbouring building instead. |
+| `tint = true` | Neutral albedo, multiplied by a hue from the `[tint]` table, index `floor(COLOR_0.b * length)`. |
+
+At 0.4 m a 1080p frame resolves about 0.4 mm. A 3 m tile at 2048 holds 1.5 mm. The detail layer closes that gap, and without it every wall goes soft at arm's length. It is part of the material, not an extra.
+
+## How it is made
+
+`core.py` holds the periodic domain in millimetres: band-limited Gaussian fields, warp, blur, horizon occlusion, normals and the writer. `events.py` holds what happens to a surface:
+
+- `drag`: a tool swept along an arc. It flattens to the local mean, scores the surface with its own edge profile and leaves a ridge. It makes floats, trowels, brushes, rollers, power-float blades and scratches.
+- `cracks`: tips that grow through a weakness field, keep a heading, fork and stop against older cracks.
+- `spots`: voids, chips, drips and lichen, with a power-law size distribution.
+- `runoff`, `weep`: water released at a point follows gravity and relief and deposits less as it goes.
+- `timber`: rings of a log cut by a plane, with fibres that part round knots. It feeds oak, decking, plywood and the boards pressed into concrete.
+
+`stones.py` drops rounded convex polyhedra onto a pile. Each slides to a local pocket and rests on what is below, and keeps its own block of 3D rock for colour. Gravel, ballast and soil use the drop; asphalt, terrazzo and sand set stones at a level in a binder. `paving.cells` gives exact distances to the walls of arbitrary periodic Voronoi cells: setts, granite crystals, zinc spangle.
+
+Colour, roughness, normal and height always come from the same event fields. When you add a mark, change all four.
+
+Signs read their wording from `src/game/story/world.json`. A new sign needs an entry there and, for a notice, a row in `signs.STYLE`. Fonts are under the SIL Open Font License, with the licence beside each file. The municipal mark and all pictograms are drawn in code. Red is used only for the hydrant sign and prohibition rings.
+
+## Looking at it
+
+```sh
+uv run python -m textures.preview concrete_raw --scans --photos 2   # CPU, seconds, no GPU lock
+uv run python -m textures.sheet concrete_raw                        # Blender Cycles under the GPU lock
+uv run python -m textures.decal_sheet decals|signs|foliage [names]
+uv run python -m textures.fetch_scans                               # comparison scans, 270 MB, CC0
+```
+
+Sheets land in `build/textures/_sheets/`. `sheet` is the evidence: sun and sky from `world.toml`, exposure set so a white sunlit floor reads 1.0, views at 0.4 m, 1.5 m, grazing, and 8 m over a 12 m stretch, with photoscans in the same light and photographs below. Walls are lit from 52 degrees off their normal to rake the relief. `preview` shades like the game (parallax, marched shadow, one bounce) and is close enough to iterate on, but darker and less warm than Cycles.
+
+VERDICTS
+
+## Discarded approaches
+
+- **Bark from merged Voronoi columns.** It gave scribbled contour lines. Zero lines of a field stretched up the trunk close into lens-shaped plates, which is what bark does.
+- **Paint chips with strong outline harmonics.** They look like flowers. Use weak harmonics plus a broken edge.
+- **Slow hue variation in concrete and white paint.** Anything above about 1 % reads as pink and blue clouds. Vary value, not hue.
+- **Smooth albedo in 8 bits without dither.** A near-uniform white splits into pink and green contours one step apart. `to_srgb8` dithers.
+- **Fractal shorelines for puddles.** Drying water has a smooth edge. Use a steep spectrum.
+
+## Adding or changing a material
+
+1. Collect photographs and a scan of known size. Add them to `SCANS` in `fetch_scans.py` and `PHOTOS` in `sheet.py`.
+2. Write a function with `@surface("name", scale)`. `scale` supersamples. Use it for anything with cliffs, such as stones, chips and joints.
+3. Add the row to `materials.toml`. Ids are dense and never change.
+4. Iterate with `preview`, confirm with `sheet`, then run `check`.

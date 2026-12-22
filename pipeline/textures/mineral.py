@@ -68,10 +68,10 @@ def render_white(tile, name):
     wash = tile.blur(runoff(tile, "wash", h, sx0, sy0, rng.uniform(150, 1300, 2600)), 2.2, 9)
     wash = np.clip(wash / np.percentile(wash, 99.5), 0, 1)
     haze = rank(tile.noise("haze", 250, 2600, 2.2))
-    dirt = 0.10 * ledge + 0.16 * hollow + 0.17 * wash * (0.35 + haze) + 0.09 * haze + 0.05 * tile.noise("speck", 3, 40, 0.8)
+    dirt = 0.10 * ledge + 0.16 * hollow + 0.25 * wash * (0.35 + haze) + 0.14 * haze + 0.05 * tile.noise("speck", 3, 40, 0.8)
     dirt = np.clip(dirt, 0, 0.7)
     white = mix(rgb("e3e0d9"), rgb("e0dfd9"), smooth(-1, 1, tile.noise("batch", 400, 3000, 1.5)))
-    colour = white * (1 + 0.013 * coat)[..., None]
+    colour = white * (1 + 0.018 * coat)[..., None]
     colour = mix(colour, rgb("a59d8e"), dirt * 0.62)
     colour = mix(colour, rgb("6e665b"), np.clip(open_ * 0.75, 0, 0.6))
     rough = 0.74 + 0.03 * coat + 0.16 * dirt
