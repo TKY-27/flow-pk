@@ -12,7 +12,7 @@ import { Cloth, type ClothModel, ClothSolver } from './cloth';
 import skeleton from './skeleton.json';
 import { CLOTH, type Wear, characterMaterial, type Look, type TextureSource } from './materials';
 
-const files = import.meta.glob<string>(['./*.{glb,ktx2,avif}', '!./skin-detail.ktx2', '!./hair-*.ktx2'], { query: '?url', import: 'default', eager: true });
+const files = import.meta.glob<string>(['./*.{glb,ktx2,avif}'], { query: '?url', import: 'default', eager: true });
 
 /** URL of a shipped character file by bare name, such as `skin-olive.ktx2`. */
 function fileUrl(name: string): string {
