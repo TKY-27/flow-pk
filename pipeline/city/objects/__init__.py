@@ -16,7 +16,7 @@ from pathlib import Path
 
 from geo.mesh import Builder
 
-from . import bikes, roof, site, cars as v
+from . import bikes, leaves, plants, roof, site, cars as v  # noqa: F401  leaves registers its cards
 
 HERE = Path(__file__).parent
 CACHE = HERE.parents[2] / "build/cache/objects"
@@ -63,8 +63,32 @@ LIB = {
     "dish_b": f(roof.dish, r=.30, old=True),
     "meter_box": roof.meter_box,
     "meter_box_b": f(roof.meter_box, two=True),
+    "shrub": plants.shrub,
+    "shrub_b": f(plants.shrub, seed=18),
+    "pot_lemon": plants.potted_citrus,
+    "pot_agave": plants.agave,
+    "pot_agave_b": f(plants.agave, r=.30, count=20, seed=9, kind="tin"),
+    "pot_geranium": plants.geranium,
+    "pot_geranium_b": f(plants.geranium, kind="tin", seed=16, flowers=3),
+    "pot_fern": plants.fern,
+    "ficus": plants.ficus,
+    "grass_tuft": plants.weeds,
+    "grass_tuft_b": f(plants.weeds, seed=19),
+    "vine": plants.vine,
+    "bougainvillea": plants.climber,
+    "ivy": f(plants.climber, kind="ivy", w=2.0, h=2.6, cards=430, seed=13),
+    "tree_olive": plants.olive_tree,
+    "tree_street": plants.plane_tree,
+    "tree_street_b": f(plants.plane_tree, seed=23),
+    "tree_orange": plants.orange_tree,
+    "tree_cypress": plants.cypress,
 }
 VARIANTS = {
+    "shrub": ("shrub", "shrub_b"),
+    "pot_agave": ("pot_agave", "pot_agave_b"),
+    "pot_geranium": ("pot_geranium", "pot_geranium_b", "pot_geranium", "pot_fern"),
+    "grass_tuft": ("grass_tuft", "grass_tuft_b"),
+    "tree_street": ("tree_street", "tree_street_b"),
     "ac_small": ("ac_small", "ac_small_b", "ac_small_c", "ac_small", "ac_old"),
     "ac_twin": ("ac_twin", "ac_twin_b"),
     "vent_pipe": ("vent_pipe", "vent_pipe_b", "vent_pipe_c"),

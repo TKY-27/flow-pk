@@ -394,6 +394,8 @@ class Thing:
                 if lod not in p.levels:
                     continue
                 k = reduce(p.skin, self.errors[lod] * p.rate, bend=p.bend)
+                g = np.cross(k.V[k.F[:, 1]] - k.V[k.F[:, 0]], k.V[k.F[:, 2]] - k.V[k.F[:, 0]])
+                k = k.take(np.linalg.norm(g, axis=1) > 2e-7)
                 if not len(k.F):
                     continue
                 ao = occlusion(k, rays, 32 if lod == 0 else 20) if p.ao is None else np.full(len(k.V), p.ao)
@@ -405,6 +407,8 @@ class Thing:
                 if p.mat in BOARD:
                     uv = one_board(F, uv, BOARD[p.mat])
                 b.put(k.V[vm], k.N[vm], uv, F, p.mat, (lod,), cuv=np.stack([d, ao], 1)[vm], wear=p.wear, el=0.5)
+        while len(b.lods) > 1 and not b.lods[-1].parts:  # nothing left at this distance: the level before stays
+            b.lods.pop()
         return b
 
 

@@ -111,11 +111,11 @@ def tyre(R, w, rim, load=9.0, sides=40, grooves=3) -> Skin:
         tread += [(R, g - .025), (R - 7, g - .018), (R - 7, g + .018), (R, g + .025)]
     prof = [(rim - 4, .16), (rim + 6, .06), (rim + (R - rim) * .35, -.025), (R - 32, -.02), *crown, *tread, (R, .82), (R - 1.5, .9), (R - 7, .98), (R - 32, 1.02), (rim + 6, .94), (rim - 4, .84)]
     k = lathe([(r / 1000, y * w / 1000) for r, y in prof], sides, axis="y", flat=.9)
-    V = k.V * (1, -1, 1) if False else k.V.copy()
+    V = k.V.copy()
     z = V[:, 2] * 1000
     low = -(R - load)
     press = np.clip(low - z, 0, None)
-    side = smoothstep(-(R - load * 4.5), low, z) if False else smoothstep(-R * .62, -R, z)
+    side = smoothstep(-R * .62, -R, z)
     mid = np.abs(V[:, 1]) * 1000
     V[:, 1] += (np.where(mid > b, 1, -1) * side * 7 * (np.hypot(V[:, 0], V[:, 2]) * 1000 < R - 5)) / 1000 * np.sign(V[:, 1] + 1e-9)
     V[:, 2] = (z + press + R - load) / 1000
@@ -141,8 +141,7 @@ def hubcap(rim, style=0):
         slot = s.around(s.cyl((0, -10, rim * .74), (0, 60, rim * .74), rim * .065, 1), "y", n)
     else:
         a = .30 if style % 3 == 0 else .42
-        slot = s.around(s.prism([(rim * .40, -rim * a * .28), (rim * .40, rim * a * .28), (rim * .80, rim * a * .72), (rim * .80, -rim * a * .72)], "y", -10, 60, 1, 9) if False else
-                        (lambda p: np.maximum(np.maximum(rim * .42 - p[:, 2], p[:, 2] - rim * .80), np.abs(p[:, 0]) - p[:, 2] * a * .62) * .85), "y", n)
+        slot = s.around(lambda p: np.maximum(np.maximum(rim * .42 - p[:, 2], p[:, 2] - rim * .80), np.abs(p[:, 0]) - p[:, 2] * a * .62) * .85, "y", n)
     return mesh(s.join(s.cut(dome, slot, r=2.5), s.lathe([(0, -3), (rim * .13, -2), (rim * .15, 6), (0, 6)], (0, 0, 0), (0, 1, 0), 2)), (-rim, -4, -rim), (rim, 40, rim), 5, 1.2, bend=1.0)
 
 

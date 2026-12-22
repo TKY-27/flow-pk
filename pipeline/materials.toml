@@ -342,6 +342,13 @@ res = 2048
 surface = "foliage"
 pattern = true
 
+[[material]]
+id = 46
+name = "bark@plane"            # flaking jigsaw bark of the street planes
+tile_m = 1.0
+res = 1024
+surface = "wood"
+
 # Muted sRGB hues for tint = true, chosen by floor(COLOR_0.b * length). No red: the bible rations it.
 [tint]
 fabric_awning = ["#ece9e0", "#d8cfb8", "#b9c4c6", "#7f97a6", "#4f6b7d", "#8d9a7e", "#56695a", "#c9a86c", "#b98d74", "#5d5a63"]
