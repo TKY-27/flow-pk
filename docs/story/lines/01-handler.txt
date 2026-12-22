@@ -1,0 +1,396 @@
+// The handler: retired municipal building inspector. She drops subjects, speaks in nouns, storeys and materials,
+// and says what a thing is, not how to feel about it. Never "run", never "hurry", never a compliment longer than two words.
+
+# first_jump speaker=handler prio=60 once=1
+@ First landing after a gap of 3 m or more over a drop.
+- a  Already looking at the next one.
+en Good. They get wider.
+ja いい 次からもっと広い
+cn 行 后面更宽
+tw 可以，後面更寬
+- b  Instruction, level.
+en Fine. Look at the far edge, / not the lane.
+ja それでいい / 下じゃなく 向こうの縁を見ろ
+cn 可以 盯着对面的边 / 别看巷子
+tw 可以，盯著對面的邊緣 / 別看巷子
+- c  Teaching without teaching.
+en That's one. Keep your speed, / it does half the work.
+ja まず１つ 速度を落とすな / 半分は勢いが運ぶ
+cn 第一个 保持速度 / 一半靠它
+tw 第一個，保持速度 / 一半靠它
+
+# first_sighting speaker=handler prio=70 once=1
+@ The first time any pursuer acquires the player.
+- a  Matter of fact, half a tone quicker.
+en They've seen you. They'll want stairs. | Don't give them any.
+ja 見つかった 連中は階段で来る | 階段から離れろ
+cn 被看见了 他们要走楼梯 | 别给他们楼梯
+tw 被看到了，他們要走樓梯 | 別給他們樓梯
+- b  Calm.
+en That's you seen. Wardens don't jump. | Put a gap behind you.
+ja 見られたな 巡視官は跳ばない | 間に隙間を１つ挟め
+cn 被发现了 巡查员不会跳 | 跳过一道缝就行
+tw 被發現了，巡查員不會跳 | 跳過一道間隙就行
+- c  Calm, precise.
+en Seen. Change your height. / They lose people upwards.
+ja 見つかった 高さを変えろ / 上に逃げれば見失う
+cn 暴露了 换个高度 / 往上他们就跟丢
+tw 曝光了，換個高度 / 往上他們就跟丟
+
+# shot_at speaker=handler prio=80 cd=25
+@ Shots land within 3 m of the player.
+- a  Clipped. A list of materials.
+en Get something solid between you. / Brick. Not glass.
+ja 硬い物を間に挟め / 煉瓦だ ガラスはだめだ
+cn 找硬东西挡着 / 砖墙 别用玻璃
+tw 找硬的東西擋著 / 磚牆，別用玻璃
+- b  Clipped.
+en Handguns. Distance is as good / as a wall.
+ja 拳銃だ / 離れれば壁と同じだ
+cn 是手枪 / 拉开距离就等于有墙
+tw 是手槍 / 拉開距離就等於有牆
+- c  Clipped, urgent for her.
+en Go across them, not away.
+ja まっすぐ逃げるな 横に走れ
+cn 横着跑 别直着跑
+tw 橫著跑，別直直跑
+- d  She knows what is under the paint.
+en Chimneys. Brick stops it. / Render won't.
+ja 煙突に隠れろ 煉瓦なら止まる / 漆喰は抜ける
+cn 躲烟囱后面 砖挡得住 / 灰泥不行
+tw 躲煙囪後面，磚擋得住 / 灰泥不行
+
+# hard_landing speaker=handler prio=65 cd=40
+@ The player survives a fall of 5 m or more.
+- a  She heard it. A pause between the sentences, waiting for the clicks.
+en What was that? | Two clicks.
+ja 今の音は？ | ２回鳴らせ
+cn 什么声音？ | 按两下
+tw 什麼聲音？ | 按兩下
+- b  Dry, brisk.
+en Can you stand? | Stand somewhere else.
+ja 立てるか？ | なら そこを離れろ
+cn 站得起来吗？ | 那就换个地方站
+tw 站得起來嗎？ | 那就換個地方站
+- c needs=fall>6  Stated as a load limit.
+en That was two floors. / There isn't a third in you.
+ja 今のは２階分だ / ３階分は体がもたない
+cn 刚才是两层楼 / 三层你撑不住
+tw 剛才是兩層樓 / 三層你撐不住
+- d  Correcting technique.
+en Roll the next one. / Don't take it in the knees.
+ja 次は転がれ / 膝で受けるな
+cn 下次要滚翻 / 别用膝盖硬扛
+tw 下次要滾翻 / 別用膝蓋硬撐
+
+# street speaker=handler prio=55 cd=60
+@ The player has been at street level for 4 s.
+- a  Even.
+en Street level. Vans can reach you there. | Get back up.
+ja 地上か そこは車が来る | 上に戻れ
+cn 到街上了 车开得到你那里 | 回上面去
+tw 到街上了，車開得到你那裡 | 回上面去
+- b  The image unsettles her a little. She does not say so.
+en Everyone's indoors. / You're the only one walking.
+ja 誰も外にいない / 歩いてるのは お前だけだ
+cn 所有人都在屋里 / 路上只有你一个
+tw 所有人都在屋裡 / 路上只有你一個
+- c  Directions.
+en They have the pavement. / Any stair door, then up.
+ja 歩道は押さえられてる / どこでもいい 階段で上がれ
+cn 人行道归他们 / 随便找个楼梯间 上去
+tw 人行道是他們的 / 隨便找個樓梯間，上去
+- d  Directions.
+en Look for scaffolding. / It's a staircase nobody locks.
+ja 足場を探せ / 鍵のない階段だ
+cn 找脚手架 / 那是没人上锁的楼梯
+tw 找鷹架 / 那是沒人上鎖的樓梯
+
+# inside speaker=handler prio=50 cd=75
+@ The player enters a building.
+- a  The proudest thing she will ever say, said flat.
+en Every stair in this city goes to the roof. | I made sure of it.
+ja この街の階段は 全部屋上に出る | 私がそうさせた
+cn 这城里每座楼梯都通屋顶 | 我一座一座盯出来的
+tw 這城裡每座樓梯都通頂樓 | 我一座一座盯出來的
+- b  Useful.
+en Good. The Kestrels can't follow you in.
+ja いい判断だ / ケストレルは中まで来られない
+cn 好 红隼进不来
+tw 好，紅隼進不來
+- c  Useful.
+en Lifts are dead. Follow the pipes. | They go where the stairs go.
+ja エレベーターは動かない / 配管をたどれ | 階段と同じ所を通ってる
+cn 电梯停了 跟着管道走 | 楼梯就在管道旁边
+tw 電梯停了，跟著管線走 | 樓梯就在管線旁邊
+- d needs=residential  Lower. For the people behind the doors.
+en People live here. Go through quietly.
+ja 人が住んでる 静かに抜けろ
+cn 这里住着人 轻点过去
+tw 這裡住著人，輕聲通過
+
+# height speaker=handler prio=45 cd=90
+@ The player stands more than 40 m above the street.
+- a  Granting ten seconds.
+en That's high enough to see the route. / Take ten seconds. Look.
+ja そこなら道筋が見える / 10秒やる 見ておけ
+cn 那里看得清路线 / 给你十秒 看清楚
+tw 那裡看得清路線 / 給你十秒，看清楚
+- b  A measured fact.
+en The wind starts at forty metres. / Stay off the corners.
+ja 40メートルから風が変わる / 角には立つな
+cn 四十米以上风就起来了 / 别站墙角
+tw 四十公尺以上風就起來了 / 別站在轉角
+- c act=1,2  Idle on the surface. It pays off at the turn.
+en You'll see the harbour from there. | Remember where it is.
+ja そこから港が見えるはずだ | 場所を覚えておけ
+cn 你那里看得见港口 | 记住它的位置
+tw 你那裡看得到港口 | 記住它的位置
+
+# fast speaker=handler prio=40 cd=70
+@ Mean speed over 20 s in the top fifth of the player's own run.
+- a  As near to praise as she gets.
+en That's the pace. Keep that.
+ja その調子だ 維持しろ
+cn 就这个速度 保持
+tw 就這個速度，保持
+- b needs=net_lag>40m  Reading their radio.
+en They're calling you in / two streets behind.
+ja 無線じゃ お前はまだ / 通り２つ後ろだ
+cn 他们报的位置 / 比你慢了两条街
+tw 他們回報的位置 / 比你慢了兩條街
+- c needs=net_lag>40m  Quiet satisfaction, well hidden.
+en They're still on the last building.
+ja 連中はまだ さっきの建物だ
+cn 他们还在上一栋楼
+tw 他們還在上一棟樓
+
+# stuck speaker=handler prio=60 cd=45
+@ Less than 12 m of progress in 35 s, and no pursuer in contact.
+- a  Patient. She has stood in front of many locked doors.
+en There's a service ladder. / There's always a service ladder.
+ja 点検用の梯子がある / 必ずどこかにある
+cn 有检修梯 / 总会有检修梯
+tw 有檢修梯 / 一定會有檢修梯
+- b  Useful.
+en Look for what the plumbers use. / Pipes. Brackets. Hatches.
+ja 配管工の道を探せ / 管 金具 点検口だ
+cn 看水管工走哪儿 / 管子 支架 检修口
+tw 看水電工走哪裡 / 管線，支架，檢修口
+- c  Useful.
+en Down a floor and through. / Quicker than over.
+ja １階下りて中を抜けろ / 越えるより早い
+cn 下一层 从里面穿 / 比翻过去快
+tw 下一層樓，從裡面穿 / 比翻過去快
+- d  Useful.
+en Stop looking ahead. Left and right. | There'll be a lower roof.
+ja 前ばかり見るな 左右を見ろ | 低い屋根があるはずだ
+cn 别光看前面 看左右 | 总有矮一点的屋顶
+tw 別只看前面，看左右 | 總有矮一點的屋頂
+
+# low_health speaker=handler prio=80 cd=40
+@ Health below 30 %.
+- a  Quiet order.
+en I can hear your breathing. | Get behind something and wait.
+ja 息が荒い | 何かの陰で休め
+cn 你喘得厉害 | 找个地方躲着 等一下
+tw 你喘得很厲害 | 找個地方躲著，等一下
+- b needs=unseen  Exact.
+en Ten seconds, sitting down. / You have ten seconds.
+ja 10秒座れ / その余裕はある
+cn 坐十秒 / 十秒你还有
+tw 坐十秒 / 十秒你還有
+- c  Almost gentle, by leaving words out.
+en Sit down somewhere they aren't.
+ja 連中のいない所で 座れ
+cn 找个没他们的地方 坐下
+tw 找個沒有他們的地方，坐下
+
+# lost_them speaker=handler prio=50 cd=45
+@ All pursuers have dropped from pursuit to search for 6 s.
+- a  Exhale.
+en They've lost you. Walk a bit.
+ja 撒いた 少し歩け
+cn 甩掉了 走一会儿吧
+tw 甩掉了，走一會兒吧
+- b needs=net_lag>40m  Listening on their channel.
+en Quiet. They're searching the wrong roof.
+ja 静かに / 連中は別の屋根を探してる
+cn 安静 他们搜错屋顶了
+tw 安靜，他們搜錯屋頂了
+- c  Listening. Something like amusement, two floors down.
+en They're asking each other where you are.
+ja 互いに お前の居場所を訊いてる
+cn 他们在互相问你去哪儿了
+tw 他們在互問你去哪裡了
+- d  Low.
+en Nobody's calling you in. / Get your breath, then go.
+ja 誰もお前を報告してない / 息を整えて行け
+cn 没人在报你的位置 / 喘口气再走
+tw 沒人在回報你的位置 / 喘口氣再走
+
+# marksman speaker=handler prio=90 cd=30
+@ A marksman's laser finds the player, or his glint is in view for 1 s.
+- a  Fast and flat.
+en Laser. Somebody's set up high. | Put a building in the way.
+ja レーザーだ 高所に狙撃手がいる | 建物を間に入れろ
+cn 激光 高处有人架枪 | 用楼挡住他
+tw 雷射，高處有人架槍 | 用大樓擋住他
+- b  Fast and flat.
+en Marksman. Stay off the open roof. | Use the plant rooms.
+ja 狙撃手だ 開けた屋根は避けろ | 機械室を伝え
+cn 狙击手 别走空旷的屋顶 | 贴着机房走
+tw 狙擊手，別走空曠的屋頂 | 貼著機房走
+- c  A rule. She got it by listening.
+en He needs two seconds of you. | Don't give him two together.
+ja 狙いに２秒かかる | 続けて２秒 姿を見せるな
+cn 他瞄准要两秒 | 别让他连着看见你两秒
+tw 他瞄準要兩秒 | 別讓他連續看到你兩秒
+- d  Geometry.
+en See the glint? That's him. | Go where he'd have to lean out.
+ja 光ったのが奴だ | 身を乗り出さないと / 撃てない所へ行け
+cn 看见反光没有？就是他 | 去他得探身才打得到的地方
+tw 看到反光沒有？就是他 | 去他得探身才打得到的地方
+
+# drone speaker=handler prio=75 cd=45
+@ A Kestrel starts to track the player.
+- a  Technical dislike.
+en Kestrel above you. It hates wind. / Get to an edge.
+ja 上にケストレルだ 風に弱い / 縁へ出ろ
+cn 头顶有红隼 它怕风 / 往边上靠
+tw 頭上有紅隼，它怕風 / 往邊緣靠
+- b  Quick.
+en That's a drone. Get under something, / or through a door.
+ja ドローンだ 何かの下に入れ / 扉の中でもいい
+cn 无人机 找东西遮住 / 或者进门
+tw 無人機，找東西遮住 / 或進門
+- c needs=near_glass  Quick.
+en Go past the glass. / It can't read glass.
+ja ガラスの脇を抜けろ / あれはガラスに弱い
+cn 从玻璃幕墙边过 / 它认不出玻璃
+tw 從玻璃帷幕旁邊過 / 它認不出玻璃
+
+# foam speaker=handler prio=65 cd=60
+@ Setfoam closes an opening within 15 m of the player.
+- a  A material she disapproves of.
+en Setfoam. Give it a minute, / it goes to crumbs.
+ja 硬化フォームだ / １分待てば崩れる
+cn 速凝泡沫 / 等一分钟就碎了
+tw 速凝泡沫 / 等一分鐘就碎了
+- b  Useful.
+en They've done the door. / They never do the windows.
+ja 扉は塞がれた / 窓は いつも手つかずだ
+cn 门封了 / 他们从来不封窗
+tw 門封了 / 他們從來不封窗
+- c  Warning.
+en Don't touch it wet. Go round.
+ja 固まる前に触るな 回り込め
+cn 没干别碰 绕过去
+tw 還沒乾別碰，繞過去
+
+# weapon speaker=handler prio=60 once=1
+@ The player takes a handgun.
+- a  Disapproval as information.
+en That's loud. | Everyone in three streets / will come to it.
+ja それは響くぞ | 通り３つ分の人数が / 集まってくる
+cn 那东西很响 | 三条街内的人 / 都会过来
+tw 那東西很響 | 三條街內的人 / 都會過來
+- b  Inventory.
+en Count the rounds. / Nobody's bringing you more.
+ja 弾を数えておけ / 補充は来ない
+cn 数着子弹 / 没人给你送
+tw 算好子彈 / 沒人會幫你補
+
+# heading_east speaker=handler prio=35 cd=120 act=1,2
+@ No other line for 40 s, or the player has headed away from the hospital for 15 s.
+- a  Navigation by daylight.
+en Sun behind you. / If it's in your eyes, you've turned round.
+ja 太陽を背にしろ / 目に入るなら 逆を向いてる
+cn 让太阳在你背后 / 晃眼就是走反了
+tw 讓太陽在你背後 / 刺眼就是走反了
+- b needs=north_of_viaduct  Navigation.
+en Keep the viaduct on your right. / It runs the way you're going.
+ja 高架を右に見て進め / 行き先は同じだ
+cn 高架桥保持在右手边 / 它跟你同路
+tw 高架橋保持在右手邊 / 它跟你同路
+- c needs=halfway_east  Navigation.
+en Halfway. The hospital's the one / with a deck on its roof.
+ja 半分来た / 屋上に離着陸台があるのが病院だ
+cn 走了一半 / 楼顶有停机坪的就是医院
+tw 走了一半 / 頂樓有停機坪的就是醫院
+
+# heading_south speaker=handler prio=35 cd=90 act=3
+@ No other line for 40 s in Act 3, before the "silence" scene.
+- a  Navigation.
+en Into the sun now. / South is downhill.
+ja 今度は太陽に向かえ / 南は下りだ
+cn 现在迎着太阳走 / 往南是下坡
+tw 現在迎著太陽走 / 往南是下坡
+- b  A survey note.
+en Customs sheds next. / Long roofs, no cover.
+ja 次は税関倉庫だ / 屋根は長い 隠れ場所はない
+cn 接下来是海关仓库 / 屋顶很长 没有遮挡
+tw 接下來是海關倉庫 / 屋頂很長，沒有遮蔽
+- c  She will not dress it up.
+en The mole's the only way out there. | Two hundred and sixty metres. / Nothing to hide behind.
+ja 防波堤しか道はない | 260メートル / 隠れる物は何もない
+cn 只有防波堤这一条路 | 二百六十米 / 没地方躲
+tw 只有防波堤這一條路 | 兩百六十公尺 / 沒地方躲
+
+# time_low speaker=handler prio=70 cd=50
+@ The helicopter's remaining time is short and the player is still far from it.
+- a  Pressure, as arithmetic.
+en He's burning fuel / he'll need to get home.
+ja 奴は帰りの燃料を / 使い始めてる
+cn 他在烧回程的油了
+tw 他在燒回程的油了
+- b needs=time<240  Exact.
+en Four minutes. / The straightest way you can see.
+ja あと４分 / 見える中で一番まっすぐ行け
+cn 四分钟 / 挑看得见最直的路
+tw 四分鐘 / 挑看得到最直的路
+- c needs=time<120  Exact.
+en Two minutes.
+ja あと２分
+cn 两分钟
+tw 兩分鐘
+
+# story_window speaker=handler prio=90 once=1 act=1
+@ Quiet beat: no pursuer aware, player walking or still, 20 s since the last line. Story beats play in file order, one per quiet beat.
+- a  Why she trusts a stranger. She is not sentimental about it.
+en Thirty years I queued at your window. | You stamped things the same day.
+ja 30年 お前の窓口に並んだ | 判はいつも その日のうちだった
+cn 我在你窗口排了三十年队 | 你总是当天就盖章
+tw 我在你的窗口排了三十年隊 | 你總是當天就蓋章
+
+# story_coat speaker=handler prio=90 once=1 act=1,2
+@ Quiet beat, after story_window.
+- a  Reporting what she heard through the floor. Long gap before the second sentence.
+en The man downstairs asked / if he needed a coat. | They said yes.
+ja 下の階の男が / 上着は要るかと訊いた | 要ると言われた
+cn 楼下的男人问 / 要不要带件外套 | 他们说要
+tw 樓下的男人問 / 要不要帶件外套 | 他們說要
+
+# story_name speaker=handler prio=90 once=1 act=2
+@ Quiet beat, after story_coat.
+- a  The only request she makes for herself.
+en You'll have looked for my name. | Don't tell me.
+ja 私の名前も探しただろう | 言わなくていい
+cn 你肯定找过我的名字 | 别告诉我
+tw 你一定找過我的名字 | 別告訴我
+
+# he_found_us speaker=handler prio=95 once=1
+@ Directly after the controller's first call on the runner's channel ("on_channel.a").
+- a  Unimpressed. Also a fact worth having.
+en He's found the channel. / He hasn't found you.
+ja 回線は見つかった / 居場所はまだだ
+cn 他找到的是频道 / 不是你
+tw 他找到的是頻道 / 不是你
+
+# fell speaker=handler prio=100 needs=handler_on
+@ The run ends in a fall. No reply comes.
+- a  She waits. Then the only "please" she ever uses.
+en Two clicks. | Two clicks, please.
+ja ２回鳴らせ | 頼む ２回
+cn 按两下 | 请你 按两下
+tw 按兩下 | 請你，按兩下

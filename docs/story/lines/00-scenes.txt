@@ -1,0 +1,219 @@
+// FlowPK line source. Format is described in docs/story/voice.md.
+// # context key=value...   @ trigger   - id speaker  direction   ~ seconds   ! event
+// In text: " | " starts a new subtitle, " / " breaks a line inside one.
+
+# intro scene=1 prio=100
+@ Shot by shot in docs/story/script.md. Skippable at any point; skipping lands on the same frame of the hand-over.
+~ 2.2
+- 01 controller  Public address, heard across several streets. A pleasant man reading a pleasant notice. No menace at all. He has done this before.
+en Good afternoon. / The scheduled maintenance has begun. | Telephones will return / at eighteen hundred. | Please remain at home. / There is nothing you need to do.
+ja 市民の皆様 こんにちは / 定期保守を開始いたしました | 電話は18時に復旧いたします | どうぞご自宅でお過ごしください / していただくことは ございません
+cn 各位市民 下午好 / 例行维护现已开始 | 电话将于18点恢复 | 请留在家中 / 您无需做任何事
+tw 各位市民午安 / 例行維護現已開始 | 電話將於18點恢復 | 請留在家中 / 您不需要做任何事
+~ 1.6
+- 02 handler  Counting, as she counted rivets for thirty years. No comment on the sum.
+en Eighty-four coaches on the ring road. / Forty-nine seats in each.
+ja 環状道路に大型バスが84台 / 座席は49ずつ
+cn 环城路上停着84辆大巴 / 每辆49座
+tw 環狀道路上停了84輛遊覽車 / 每輛49個座位
+~ 1.5
+- 03 handler  Plain sequence of facts. The last one is an instruction.
+en The other copy went in the boiler at noon. | Nothing can be sent. / You'll have to carry it.
+ja もう一部は 正午に / ボイラーで焼かれた | 送信はできない / 運んでもらう
+cn 另一份中午进了锅炉 | 什么都发不出去 / 只能靠你带走
+tw 另一份中午進了鍋爐 | 什麼都傳不出去 / 只能靠你帶走
+~ 1.0
+- 04 handler  The number is read like a serial number. "Keep it dry" is practical, not a joke.
+en Four thousand, one hundred / and twelve names. | Keep it dry.
+ja 4112人の名前だ | 濡らすな
+cn 4112个名字 | 别弄湿
+tw 4112個名字 | 別弄濕
+~ 1.4
+- 05 handler  Procedure. Slightly quicker.
+en Don't speak on this. They keep voices. | Two clicks for yes.
+ja この回線では喋るな 声を採られる | 了解なら２回鳴らせ
+cn 别在频道里说话 他们会留声纹 | 听到就按两下
+tw 別在頻道裡說話，他們會留聲紋 | 聽到就按兩下
+~ 0.7
+! clicks.runner
+~ 1.0
+- 06 pilot  Lifting off while he says it. Easy, friendly, busy with his hands.
+en Gaivota, lifting now. | Hospital roof, east side of town. / I can sit there ninety seconds.
+ja こちらガイヴォタ 離陸する | 街の東 病院の屋上だ / 90秒なら降りていられる
+cn 海鸥号 现在起飞 | 城东 医院楼顶 / 我能停90秒
+tw 海鷗號，現在起飛 | 城東，醫院頂樓 / 我能停90秒
+say Guy-vota, lifting now. Hospital roof, east side of town. I can sit there ninety seconds.
+~ 0.3
+- 07 pilot  An afterthought. He needs it for the fuel sum.
+en How many am I collecting?
+ja 何人乗せる？
+cn 我接几个人？
+tw 我要接幾個人？
+~ 0.4
+- 08 handler  One word. She has nothing to add.
+en One.
+ja １人
+cn 一个
+tw 一個
+~ 0.5
+- 09 pilot  He takes that in, and lets it go.
+en One. Right.
+ja １人か 了解
+cn 一个 好
+tw 一個，好
+~ 1.2
+- 10 controller treat=tannoy  In the building, over the stairwell speaker. He is asking a favour of a colleague. Genuinely kind.
+en Would the colleague in Records / please come down? | You have left a drawer open.
+ja 記録課の方 恐れ入りますが / 下までお越しください | 引き出しが 開いたままでした
+cn 档案科的那位同事 / 能请您下来一趟吗？ | 您有个抽屉忘了关
+tw 檔案科的那位同仁 / 能請您下來一趟嗎？ | 您有個抽屜忘了關
+~ 0.6
+- 11 handler  Turning the player round by the shoulders, with nouns.
+en Not down. Not the street either. | East, over the roofs. / Eight hundred metres.
+ja 下はだめだ 通りもだめだ | 屋根伝いに東へ 800メートル
+cn 别下去 也别走街上 | 往东 走屋顶 / 八百米
+tw 別下去，也別走街上 | 往東，走屋頂 / 八百公尺
+~ 0.8
+! door.stairwell
+~ 0.3
+- 12 handler  Quiet. This is where control passes to the player.
+en That's the stairs. Go.
+ja 階段に来た 行け
+cn 楼梯有人了 走
+tw 樓梯有人了，走
+! control
+
+# turn scene=1 prio=100
+@ Within 90 m of the hospital, or in line of sight of the helipad with the helicopter on approach. Play goes on; nothing locks.
+- 01 pilot  Glad to be nearly there.
+en Hospital in sight. I have your roof.
+ja 病院が見えた 屋上も確認
+cn 看到医院了 楼顶没问题
+tw 看到醫院了，頂樓沒問題
+~ 1.1
+! marksman.lases_helicopter
+~ 0.4
+- 02 pilot  Not a shout. The voice goes flat and quick; every spare word drops out.
+en Laser. Laser on my glass.
+ja レーザーだ 風防に当たってる
+cn 激光 照在我风挡上
+tw 雷射，打在我擋風玻璃上
+~ 0.3
+- 03 pilot  Rolling away hard.
+en Breaking off.
+ja 離脱する
+cn 脱离
+tw 脫離
+~ 1.4
+- 04 handler  She has already moved on to the next drawing.
+en Gaivota. The pilot station. / End of the mole.
+ja ガイヴォタ 水先案内所だ / 防波堤の先端
+cn 海鸥号 去引航站 / 防波堤尽头
+tw 海鷗號，去引水站 / 防波堤盡頭
+say Guy-vota. The pilot station. End of the mole.
+~ 0.4
+- 05 pilot  A real question. He has seen roofs fail.
+en Will that roof take me?
+ja あの屋根 俺が乗っても保つか？
+cn 那屋顶撑得住我？
+tw 那屋頂撐得住我？
+~ 0.3
+- 06 handler  The whole of her career in five words.
+en Four tonnes. I tested it.
+ja ４トン 私が試験した
+cn 四吨 我验过
+tw 四公噸，我驗過
+~ 0.5
+- 07 pilot  Settled. That is all he needed.
+en That'll do me.
+ja なら十分だ
+cn 那就行
+tw 那就行
+~ 0.6
+- 08 handler  To the runner.
+en South, down to the harbour. / Then along the mole. | Six hundred and fifty metres.
+ja 南だ 港まで下りて / 防波堤を行け | 650メートル
+cn 往南 下到港口 / 再沿防波堤走 | 六百五十米
+tw 往南，下到港口 / 再沿防波堤走 | 六百五十公尺
+~ 1.6
+- 09 controller treat=intrude  On the runner's channel. Sincere regret about a matter of form.
+en I do apologise about the helicopter. | One cannot have that sort of thing / at a hospital.
+ja ヘリコプターの件は お詫びします | 病院で あのようなことは / 許されませんので
+cn 直升机的事 我很抱歉 | 医院里 / 实在不能容许这种事
+tw 直升機的事，我很抱歉 | 醫院裡 / 實在不能容許這種事
+
+# silence scene=1 prio=100 act=3 sets=handler_off
+@ Act 3, once, 250-350 m from the mole tower, not under fire. After it the handler has no more lines. The pilot has the channel.
+- 01 controller treat=intrude  He has the file open. He is being considerate.
+en Your friend the inspector lives in / the Rua das Amoras. | The fourth floor, I believe. | Someone has gone up / to see that she is comfortable.
+ja ご友人の検査官は / アモーラス通りにお住まいですね | ４階でしたか | 不自由がないか / 様子を見に行かせました
+cn 您那位检查员朋友 / 住在桑树街吧 | 我记得是四楼 | 已经派人上去 / 看看她是否安好
+tw 您那位檢查員朋友 / 住在桑樹街吧 | 我記得是四樓 | 已經派人上去 / 看看她是否安好
+say Your friend the inspector lives in the Roo-a dash Amor-ash. The fourth floor, I believe. Someone has gone up to see that she is comfortable.
+~ 1.3
+- 02 handler  Correcting a drawing. Under it, she has heard them on the wrong landing.
+en Third. He never could read a plan.
+ja ３階だ / 昔から図面の読めない男だった
+cn 三楼 / 他从来看不懂图纸
+tw 三樓 / 他從來看不懂圖面
+~ 1.8
+- 03 handler  Quieter than anything before. Practical to the end.
+en I'm going to stop talking now. | South, then the mole. / You can see it from there.
+ja もう喋るのはやめる | 南へ それから防波堤だ / そこからなら見える
+cn 我不能再说话了 | 往南 然后是防波堤 / 你那里看得见
+tw 我不能再說話了 | 往南，然後是防波堤 / 你那裡看得到
+~ 0.6
+! handler.carrier_drops
+
+# extraction scene=1 prio=100
+@ The runner is within reach of the helicopter on the mole tower. Shot list in docs/story/script.md.
+~ 0.8
+- 01 pilot treat=cabin  Over his shoulder, hauling. Relief he does not mention.
+en Got you. Sit. Sit down.
+ja よし 座れ いいから座れ
+cn 抓到你了 坐 坐下
+tw 抓到你了，坐，坐下
+~ 3.2
+- 02 pilot treat=cabin  Several seconds later, in level flight. Lightly, because he is worried.
+en Try your friend.
+ja 友だちを呼んでみな
+cn 呼一下你朋友
+tw 呼叫一下你朋友
+~ 1.2
+! clicks.runner
+~ 5.0
+- 03 controller treat=guard  On the open aviation channel, small, in a headset. He has a form in front of him with one box empty.
+en Helicopter over the harbour, / this is Alvar. Good afternoon. | For the record, / how many have you on board?
+ja 港上空のヘリコプター / こちらアルヴァル こんにちは | 記録のためお尋ねします / 搭乗者は何名ですか？
+cn 港口上空的直升机 / 这里是阿尔瓦 下午好 | 按规定要登记一下 / 机上共有几人？
+tw 港口上空的直升機 / 這裡是阿爾瓦，午安 | 依規定要登記一下 / 機上共有幾人？
+~ 3.4
+- 04 pilot treat=cabin  He looks at the film can in the runner's hand first.
+en Alvar, Gaivota.
+ja アルヴァル こちらガイヴォタ
+cn 阿尔瓦 这里是海鸥号
+tw 阿爾瓦，這裡是海鷗號
+say Alvar, Guy-vota.
+~ 1.5
+- 05 pilot treat=cabin  An ordinary answer to an ordinary question. Do not lean on it.
+en Four thousand, one hundred / and fourteen.
+ja 4114名だ
+cn 4114人
+tw 4114人
+~ 4.5
+! clicks.handler
+~ 0.8
+! cut_to_black
+
+# failure scene=1 prio=100
+@ First failed run of a session, any cause, after the matching line from "caught", "fell" or "too_late". Later failures skip to restart.
+~ 1.5
+- 01 controller  Public address over the whole city, same tone as the opening. A little pleased, as if a train were on time.
+en Good afternoon. / The maintenance has finished early. | Your telephones have been restored. | Thank you for remaining at home.
+ja 市民の皆様 こんにちは / 保守は早めに完了いたしました | 電話は復旧しております | ご自宅でお過ごしいただき / ありがとうございました
+cn 各位市民 下午好 / 维护工作已提前完成 | 电话现已恢复 | 感谢您留在家中
+tw 各位市民午安 / 維護作業已提前完成 | 電話現已恢復 | 感謝您留在家中
+~ 1.0
+! phones.ring_unanswered
+~ 7.0
+! cut_to_black

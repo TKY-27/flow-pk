@@ -1,0 +1,166 @@
+// The controller: Deputy Director Sampaio. No contractions. Whole sentences with the verb in the right place.
+// He thanks, he regrets, he offers. He is never sarcastic; he means the courtesy, and that is what is wrong with it.
+// treat: pa = city loudspeakers, intrude = he has joined the runner's channel, net = Directorate radio.
+
+# pa_city speaker=controller treat=pa prio=20 cd=110
+@ Ambient, from street loudspeakers. Any act, no other speech for 12 s. Never the same line twice in a run.
+- a  Routine.
+en The maintenance is proceeding normally. | Thank you for remaining at home.
+ja 保守作業は 順調に進んでおります | ご在宅へのご協力 感謝いたします
+cn 维护工作进展顺利 | 感谢您留在家中
+tw 維護作業進行順利 | 感謝您留在家中
+- b  Helpful.
+en If an officer calls at your door, | please have your identity card ready. / And a coat.
+ja 係員がお訪ねした際は | 身分証をご用意ください / 上着もお忘れなく
+cn 如有工作人员上门 | 请准备好身份证 / 以及一件外套
+tw 如有人員到府 | 請備妥身分證 / 以及一件外套
+- c  A small gift.
+en Some residents will be offered / transport this afternoon. | There is no charge.
+ja 本日午後 一部の方に / 送迎をご用意しております | 料金はかかりません
+cn 今天下午 / 部分居民将有专车接送 | 不收取任何费用
+tw 今天下午 / 部分居民將有專車接送 | 不收取任何費用
+- d  Considerate.
+en If a member of your household / is called for, | please do not hold dinner.
+ja ご家族に お迎えが参りました際は | 夕食はお待ちにならず / お済ませください
+cn 若您的家人被接走 | 晚饭请不必等候
+tw 若您的家人被接走 | 晚餐請不必等候
+- e needs=act>1  Reassuring.
+en You may hear footsteps on your roof. | This is a contractor.
+ja 屋根の上で / 足音がするかもしれません | 作業員ですので ご安心ください
+cn 您可能会听到屋顶有脚步声 | 那是施工人员
+tw 您可能會聽到屋頂有腳步聲 | 那是施工人員
+- f  Warm.
+en Telephones will return / at eighteen hundred. | We know how much you rely on them.
+ja 電話は18時に復旧いたします | ご不便は重々承知しております
+cn 电话将于18点恢复 | 我们深知您离不开它
+tw 電話將於18點恢復 | 我們深知您需要它
+
+# pa_runner speaker=controller treat=pa prio=45 cd=90
+@ Public address, while the Directorate is searching and does not know where the runner is.
+- a  To the whole city. Concern for the runner's safety.
+en If you see a person on the roofs, / please do not call out to them. | They may fall.
+ja 屋根の上に人を見かけても / お声がけは お控えください | 落ちるといけませんので
+cn 如看到屋顶上有人 / 请不要呼喊 | 以免其失足
+tw 如看到屋頂上有人 / 請不要呼喊 | 以免對方失足
+- b  To the runner, in front of everyone.
+en To our colleague on the roofs. | Your post is still open. / Nobody has filled in the form.
+ja 屋根の上の同僚へ | 席はまだ空いております / 書類は誰も出しておりません
+cn 致屋顶上的那位同事 | 您的职位还保留着 / 离职表还没有人填
+tw 致屋頂上的那位同仁 | 您的職位還保留著 / 離職表還沒有人填
+- c  Building-safety notice.
+en The edges up there are not maintained. | Do come down.
+ja そちらの縁は / 手入れをしておりません | どうぞ お降りください
+cn 上面的护栏年久失修 | 还是请您下来吧
+tw 上面的護欄年久失修 | 還是請您下來吧
+
+# on_channel speaker=controller treat=intrude prio=85 once=1 act=1,2
+@ Once, 150-240 s into the run, in a quiet beat. Followed by the handler's "he_found_us".
+- a  Introducing himself. He has read the file and is impressed.
+en Good afternoon. / I hope you do not mind my joining you. | Eleven years in Records, / and not one day of sick leave.
+ja こんにちは / お邪魔でなければ よいのですが | 記録課に11年 / 病欠は１日もなしですか
+cn 下午好 / 希望没有打扰到您 | 在档案科十一年 / 一天病假也没请过
+tw 午安 / 希望沒有打擾到您 | 在檔案科十一年 / 一天病假也沒請過
+
+# talk speaker=controller treat=intrude prio=60 cd=110 act=2,3
+@ Quiet beat after on_channel. Never the same line twice in a run.
+- a  Reasonable.
+en You have a film we have not finished with. | That is all this is.
+ja 処理の済んでいない / フィルムをお持ちです | ただ それだけのことなのです
+cn 您手上有一卷我们还没用完的胶片 | 事情不过如此
+tw 您手上有一捲我們還沒用完的膠片 | 事情不過如此
+- b  Leafing through a drawer. Admiration.
+en You typed some of those names yourself. | I have the drawer here. / You were very neat.
+ja 名前の一部は / あなたが打ったものです | 引き出しは 今ここに / 実に丁寧なお仕事だ
+cn 有些名字是您亲手打的 | 抽屉就在我面前 / 您打得很工整
+tw 有些名字是您親手打的 | 抽屜就在我面前 / 您打得很工整
+- c act=3  As one describes a train.
+en The first coaches have left. | They are quite comfortable.
+ja 最初のバスが出発しました | 乗り心地は 悪くありません
+cn 第一批大巴已经出发 | 车上相当舒适
+tw 第一批遊覽車已經出發 | 車上相當舒適
+
+# regret_shots speaker=controller treat=intrude prio=70 cd=120 needs=on_channel
+@ Shots have been fired at the player in the last 5 s and none hit.
+- a  Real regret about standards.
+en I have asked them to aim low. | They are not always able to.
+ja 低く狙うよう 言ってあるのですが | なかなか徹底されません
+cn 我要求他们往低处打 | 他们未必做得到
+tw 我要求他們往低處打 | 他們未必做得到
+
+# lost_sight speaker=controller treat=intrude prio=55 cd=100 needs=on_channel
+@ Pursuit has lost the player for 15 s.
+- a  A doctor's question.
+en We seem to have lost sight of you. | Are you well?
+ja お姿を見失ってしまいました | お加減は いかがですか？
+cn 我们好像看不到您了 | 您还好吗？
+tw 我們好像看不到您了 | 您還好嗎？
+
+# standing_still speaker=controller treat=intrude prio=60 cd=100 needs=on_channel
+@ The player has been still for 12 s and at least one pursuer knows where.
+- a  Pleased, unhurried. It means they are coming.
+en You have stopped. | Do stay just there.
+ja 立ち止まられましたね | どうぞ そのままで
+cn 您停下来了 | 请就待在那里
+tw 您停下來了 | 請就待在那裡
+
+# marksman_near speaker=controller treat=intrude prio=65 cd=120 needs=on_channel
+@ A marksman has a line on open roof ahead of the player and has not fired yet.
+- a  Speaking up for a member of staff.
+en There is a marksman above you. | He would much rather / you came down by the stairs.
+ja 上に狙撃手がおります | できれば 階段で / お降りいただきたいそうです
+cn 您上方有一名狙击手 | 他也宁愿您走楼梯下来
+tw 您上方有一名狙擊手 | 他也寧願您走樓梯下來
+
+# to_units speaker=controller treat=net prio=75 cd=45
+@ Overheard on the Directorate net when the director raises the pressure. Each line announces the next equipment truthfully.
+- a needs=escalate:interceptors  Giving permission, not an order.
+en The roof teams may go up now. | Politely, please.
+ja 屋上班は上がって結構です | くれぐれも丁重に
+cn 屋顶小组可以上去了 | 请注意礼貌
+tw 屋頂小組可以上去了 | 請注意禮貌
+- b needs=escalate:marksman  As if asking for a chair.
+en Would you put someone / on the high buildings, please.
+ja 高い建物に 誰か / 置いていただけますか
+cn 麻烦在高楼上 / 安排一个人
+tw 麻煩在高樓上 / 安排一個人
+- c needs=escalate:foam  Housekeeping.
+en Close the doors ahead of them, please. | The foam will do.
+ja 行く先の扉を閉めてください | フォームで結構です
+cn 请把前面的门都封上 | 用泡沫就行
+tw 請把前面的門都封上 | 用泡沫就可以
+- d needs=escalate:kestrel  Mild interest.
+en Do we have an aircraft spare? | A small one.
+ja 空いている機体はありますか？ | 小型で結構です
+cn 有空闲的飞行器吗？ | 小的就行
+tw 有空閒的飛行器嗎？ | 小型的就可以
+- e needs=act>1  The order of importance, without emphasis.
+en The film is not to get wet. | The colleague matters less.
+ja フィルムは / 決して濡らさないように | 本人のほうは 二の次で結構
+cn 胶片不能弄湿 | 人倒是其次
+tw 膠片不能弄濕 | 人倒是其次
+
+# last_word speaker=controller treat=intrude prio=80 once=1 act=3
+@ The runner sets foot on the mole.
+- a  An honest description.
+en There is nothing at the end of that wall. | It is only a wall.
+ja その先には 何もありません | ただの防波堤です
+cn 那道堤的尽头什么都没有 | 它只是一道堤
+tw 那道堤的盡頭什麼都沒有 | 它只是一道堤
+
+# caught speaker=controller treat=near prio=100
+@ The run ends in capture or death by a pursuer. He is on the warden's shoulder radio, close.
+- a  Finished with the form.
+en Thank you. That is everything.
+ja ありがとうございます / 以上で結構です
+cn 谢谢 手续都办完了
+tw 謝謝，手續都辦完了
+- b  To the warden.
+en Mind the film, please. | Then see to the colleague.
+ja まずフィルムを丁寧に | それから ご本人を
+cn 小心那卷胶片 | 然后再照看那位同事
+tw 小心那捲膠片 | 然後再照顧那位同仁
+- c  To the runner. Kind.
+en There. It was a long way to come.
+ja さあ もう十分です / 遠くまで いらっしゃいました
+cn 好了 / 您跑了很远的路
+tw 好了 / 您跑了很遠的路

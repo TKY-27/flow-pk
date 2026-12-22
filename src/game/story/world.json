@@ -1,0 +1,194 @@
+{
+  "about": "Names, signs and readable papers for Alvar. 'al' is Alvarese, written as correct European Portuguese so nothing on a wall is gibberish. Signs carry Alvarese large and English small. Documents are found objects: never required, never announced.",
+  "places": [
+    { "id": "annex", "al": "Anexo do Arquivo Central", "en": "Records Annex", "ja": "記録保管別館", "zh-Hans": "档案馆别馆", "zh-Hant": "檔案館別館" },
+    { "id": "relogio", "al": "Praça do Relógio", "en": "Clock Square", "ja": "レロージオ広場", "zh-Hans": "钟楼广场", "zh-Hant": "鐘樓廣場" },
+    { "id": "mercado", "al": "Mercado do Relógio", "en": "Clock Market", "ja": "レロージオ市場", "zh-Hans": "钟楼市场", "zh-Hant": "鐘樓市場" },
+    { "id": "lusa", "al": "Torre Lusa", "en": "Lusa Tower", "ja": "トーレ・ルーザ", "zh-Hans": "卢萨大厦", "zh-Hant": "盧薩大樓" },
+    { "id": "obra", "al": "Obra 17", "en": "Site 17", "ja": "第17工区", "zh-Hans": "17号工程", "zh-Hant": "17號工程" },
+    { "id": "museu", "al": "Museu da Luz", "en": "Museum of Light", "ja": "光の美術館", "zh-Hans": "光之博物馆", "zh-Hant": "光之博物館" },
+    { "id": "miramar", "al": "Hotel Miramar", "en": "Hotel Miramar", "ja": "ホテル・ミラマール", "zh-Hans": "米拉马尔酒店", "zh-Hant": "米拉瑪飯店" },
+    { "id": "hospital", "al": "Hospital de São Brandão", "en": "São Brandão Hospital", "ja": "サン・ブランダン病院", "zh-Hans": "圣布兰当医院", "zh-Hant": "聖布蘭登醫院" },
+    { "id": "carpark", "al": "Parque de Estacionamento Central", "en": "Central Car Park", "ja": "中央立体駐車場", "zh-Hans": "中央停车楼", "zh-Hant": "中央立體停車場" },
+    { "id": "customs", "al": "Armazéns da Alfândega", "en": "Customs Sheds", "ja": "税関倉庫", "zh-Hans": "海关仓库", "zh-Hant": "海關倉庫" },
+    { "id": "terminal", "al": "Terminal Marítimo", "en": "Ferry Terminal", "ja": "フェリーターミナル", "zh-Hans": "轮渡码头", "zh-Hant": "渡輪碼頭" },
+    { "id": "mole", "al": "Molhe Sul", "en": "South Mole", "ja": "南防波堤", "zh-Hans": "南防波堤", "zh-Hant": "南防波堤" },
+    { "id": "pilots", "al": "Estação de Pilotos", "en": "Pilot Station", "ja": "水先案内所", "zh-Hans": "引航站", "zh-Hant": "引水站" },
+    { "id": "viaduct", "al": "Linha 2", "en": "Line 2", "ja": "２号線", "zh-Hans": "2号线", "zh-Hant": "2號線" },
+    { "id": "canal", "al": "Canal da Alfândega", "en": "Customs Canal", "ja": "税関運河", "zh-Hans": "海关运河", "zh-Hant": "海關運河" },
+    { "id": "directorate", "al": "Direção do Interior", "en": "Interior Directorate", "ja": "内務局", "zh-Hans": "内政总署", "zh-Hant": "內政總署" },
+    { "id": "census", "al": "Recenseamento", "en": "the Census", "ja": "国勢調査", "zh-Hans": "普查", "zh-Hant": "普查" },
+    { "id": "amoras", "al": "Rua das Amoras", "en": "Mulberry Street", "ja": "アモーラス通り", "zh-Hans": "桑树街", "zh-Hant": "桑樹街" }
+  ],
+  "enemies": [
+    { "id": "warden", "al": "Vigilante", "en": "Warden", "ja": "巡視官", "zh-Hans": "巡查员", "zh-Hant": "巡查員" },
+    { "id": "interceptor", "al": "Equipa de cobertura", "en": "Interceptor", "ja": "屋上班", "zh-Hans": "屋顶小组", "zh-Hant": "屋頂小組" },
+    { "id": "marksman", "al": "Atirador", "en": "Marksman", "ja": "狙撃手", "zh-Hans": "狙击手", "zh-Hant": "狙擊手" },
+    { "id": "kestrel", "al": "Peneireiro", "en": "Kestrel", "ja": "ケストレル", "zh-Hans": "红隼", "zh-Hant": "紅隼" },
+    { "id": "setfoam", "al": "Espuma de presa", "en": "Setfoam", "ja": "硬化フォーム", "zh-Hans": "速凝泡沫", "zh-Hant": "速凝泡沫" }
+  ],
+  "streets": [
+    { "al": "Avenida da Reconstrução", "en": "Reconstruction Avenue", "note": "main west-east avenue, beneath Linha 2" },
+    { "al": "Avenida do Cais", "en": "Quay Avenue", "note": "along the harbour" },
+    { "al": "Rua das Amoras", "en": "Mulberry Street", "note": "residential superblocks; the inspector lives at 14, third floor left" },
+    { "al": "Rua da Cal", "en": "Lime Street", "note": "limewashers' street, near the market" },
+    { "al": "Rua dos Telhadores", "en": "Roofers' Street", "note": "workshops" },
+    { "al": "Rua do Sal", "en": "Salt Street", "note": "down to the customs sheds" },
+    { "al": "Rua da Prensa", "en": "Press Street", "note": "printers, stationers, offices" },
+    { "al": "Rua do Arquivo", "en": "Archive Street", "note": "west, Records Annex" },
+    { "al": "Travessa do Carvão", "en": "Coal Lane", "note": "narrow lane" },
+    { "al": "Travessa da Fonte Seca", "en": "Dry Fountain Lane", "note": "narrow lane" },
+    { "al": "Beco das Redes", "en": "Net Alley", "note": "dead end by the harbour" },
+    { "al": "Largo da Cisterna", "en": "Cistern Yard", "note": "small square in the superblocks" },
+    { "al": "Escadinhas do Farol", "en": "Lighthouse Steps", "note": "public stair" },
+    { "al": "Rua de São Brandão", "en": "São Brandão Street", "note": "hospital entrance" }
+  ],
+  "signs": [
+    { "al": "Acesso à cobertura", "en": "Roof access", "where": "top landing of every stair core" },
+    { "al": "Mantenha esta porta fechada", "en": "Keep this door closed", "where": "stair and plant doors" },
+    { "al": "Saída de emergência", "en": "Emergency exit", "where": "interiors" },
+    { "al": "Perigo de queda", "en": "Fall hazard", "where": "roof edges without a parapet" },
+    { "al": "Cobertura frágil. Use as passadeiras.", "en": "Fragile roof. Use the walkways.", "where": "market sawtooth roof, skylights" },
+    { "al": "Carga máxima 400 kg/m²", "en": "Maximum load 400 kg/m²", "where": "roof slabs; signed M. Vidal on plates before 2015" },
+    { "al": "Carga ensaiada: 4 t", "en": "Tested load: 4 t", "where": "brass plate on the pilot-station roof, 'M. R. Vidal, 1998'" },
+    { "al": "Casa das máquinas", "en": "Lift motor room", "where": "roof plant rooms" },
+    { "al": "Elevador fora de serviço", "en": "Lift out of service", "where": "every lift today, printed card" },
+    { "al": "Quadro elétrico", "en": "Electrical panel", "where": "cores and roofs" },
+    { "al": "Boca de incêndio", "en": "Fire hydrant", "where": "streets and landings" },
+    { "al": "Proibida a entrada a pessoas estranhas à obra", "en": "No entry except site staff", "where": "Obra 17" },
+    { "al": "Uso obrigatório de capacete", "en": "Helmets must be worn", "where": "Obra 17" },
+    { "al": "Cuidado com o degrau", "en": "Mind the step", "where": "old thresholds" },
+    { "al": "É proibido afixar anúncios", "en": "Post no bills", "where": "lane walls" },
+    { "al": "Não alimente os pombos", "en": "Do not feed the pigeons", "where": "Praça do Relógio" },
+    { "al": "Heliporto. Afaste-se.", "en": "Helipad. Keep clear.", "where": "hospital roof" },
+    { "al": "Pavimento escorregadio", "en": "Slippery surface", "where": "the mole" },
+    { "al": "Sem saída", "en": "No through road", "where": "landward end of the mole" },
+    { "al": "Achados e perdidos", "en": "Lost property", "where": "station and Annex lobby" },
+    { "al": "Tire a sua senha", "en": "Take a number", "where": "Records counter, municipal offices" },
+    { "al": "Volto já", "en": "Back soon", "where": "shop doors, handwritten" },
+    { "al": "Encerrado para manutenção", "en": "Closed for maintenance", "where": "banks, metro gates, telephone boxes" },
+    { "al": "Ponte encerrada", "en": "Bridge closed", "where": "canal bridges" },
+    { "al": "Reservado a autocarros", "en": "Coaches only", "where": "temporary boards on Avenida da Reconstrução" }
+  ],
+  "institutions": [
+    { "al": "Câmara Municipal de Alvar", "en": "Alvar City Council" },
+    { "al": "Serviço Municipal de Redes", "en": "Municipal Networks Service" },
+    { "al": "Fiscalização de Edifícios", "en": "Building Inspectorate" },
+    { "al": "Escola Básica das Amoras", "en": "Amoras Primary School" },
+    { "al": "Quartel de Bombeiros", "en": "Fire Station" },
+    { "al": "Centro de Dados Municipal", "en": "Municipal Data Centre" },
+    { "al": "Teatro Aurora", "en": "Aurora Theatre" },
+    { "al": "Armazéns Nobre", "en": "Nobre Department Store" },
+    { "al": "Biblioteca Municipal", "en": "City Library" },
+    { "al": "Clínica Dentária da Fonte", "en": "Fonte Dental Clinic" },
+    { "al": "Subestação 4", "en": "Substation 4" },
+    { "al": "Autoridade Portuária", "en": "Harbour Authority" },
+    { "al": "Padaria Central", "en": "Central Bakery" },
+    { "al": "Farmácia do Relógio", "en": "Clock Pharmacy" },
+    { "al": "Papelaria Prensa", "en": "Prensa Stationers" },
+    { "al": "Sapataria Lima", "en": "Lima Shoe Repairs" },
+    { "al": "Lavandaria Branca", "en": "Branca Laundry" },
+    { "al": "Tasca do Sal", "en": "Salt Street Tavern" }
+  ],
+  "documents": [
+    {
+      "id": "notice", "where": "taped inside every street door; also in lifts and shop windows", "al": "MANUTENÇÃO PROGRAMADA",
+      "text": {
+        "en": "SCHEDULED MAINTENANCE\nTuesday 3 March, 10:00 to 18:00\n\nTelephone, mobile and data services will be suspended throughout Alvar.\nLifts will be taken out of service for your safety.\nPlease remain at home and keep the stairs clear.\nIf an officer calls, have your identity card ready.\nNothing further is required of you.\n\nMunicipal Networks Service\nfor the Interior Directorate",
+        "ja": "定期保守のお知らせ\n３月３日（火） 10時～18時\n\nアルヴァル全域で、電話・携帯電話・データ通信を停止いたします。\n安全のため、エレベーターの運転も休止いたします。\nご自宅でお過ごしになり、階段には物を置かないようお願いいたします。\n係員がお訪ねした際は、身分証をご用意ください。\nそのほかに、していただくことはございません。\n\n内務局委託\n市通信網管理課",
+        "zh-Hans": "例行维护通知\n3月3日（星期二）10:00至18:00\n\n届时阿尔瓦全市将暂停固定电话、移动电话及数据服务。\n为保障您的安全，电梯将停止运行。\n请留在家中，并保持楼梯畅通。\n如有工作人员上门，请备好身份证。\n除此之外，您无需做任何事。\n\n市网络管理处\n受内政总署委托",
+        "zh-Hant": "例行維護公告\n3月3日（星期二）10:00至18:00\n\n屆時阿爾瓦全市將暫停市內電話、行動電話及數據服務。\n為維護您的安全，電梯將停止運轉。\n請留在家中，並保持樓梯暢通。\n如有人員到府，請備妥身分證。\n除此之外，您不需要做任何事。\n\n市網路管理處\n受內政總署委託"
+      }
+    },
+    {
+      "id": "coaches", "where": "clipboard on a dashboard, or the transport desk in the car park office", "al": "Nota de serviço: Transportes",
+      "text": {
+        "en": "TRANSPORT, 3 March\n\n84 coaches. 49 seats. Escorts will stand.\nDrivers stay with their vehicles. Radios off.\nThe destination will be given once the doors are closed.\nFour seats are spare. Do not fill them.\n\nWater has been ordered. Blankets have not.",
+        "ja": "輸送班 ３月３日\n\nバス84台。座席は各49。警護員は立つこと。\n運転手は車両を離れないこと。ラジオは切ること。\n行き先は、扉が閉まってから伝える。\n空席が４つ出る。埋めないこと。\n\n水は手配済み。毛布は未手配。",
+        "zh-Hans": "运输组 3月3日\n\n大巴84辆，每辆49座。押送人员站立。\n司机不得离车。关闭收音机。\n车门关闭后再告知目的地。\n会空出四个座位，不要坐人。\n\n饮用水已订。毛毯未订。",
+        "zh-Hant": "運輸組 3月3日\n\n遊覽車84輛，每輛49個座位。戒護人員站立。\n司機不得離車。收音機關閉。\n車門關上後再告知目的地。\n會空出四個座位，不要坐人。\n\n飲用水已訂。毛毯未訂。"
+      }
+    },
+    {
+      "id": "records", "where": "Records Annex, desk beside the open cabinet", "al": "Memorando interno",
+      "text": {
+        "en": "From: A. Sampaio, Deputy Director\nTo: Records\n\nThe paper copy goes to the boiler at 12:00. Please have someone watch it burn.\nThe film stays in cabinet 17 until I have signed it out.\nI am told the drawer sticks. Do have it seen to.\n\nThank you all for a very careful piece of work.",
+        "ja": "発信：副局長 A・サンパイオ\n宛先：記録課\n\n紙の写しは12時にボイラーへ。燃え尽きるまで誰か見届けてください。\nフィルムは、私が署名するまで17番キャビネットに保管のこと。\n引き出しの滑りが悪いと聞いています。直しておいてください。\n\n皆さんの行き届いた仕事に感謝します。",
+        "zh-Hans": "发件：副署长 A·桑帕约\n收件：档案科\n\n纸质副本12点送锅炉房，请派人看着烧完。\n胶片在我签字提取之前，留在17号柜。\n听说那个抽屉不太好拉，请找人修一下。\n\n这项工作各位做得十分细致，谢谢。",
+        "zh-Hant": "發文：副署長 A·桑帕約\n受文：檔案科\n\n紙本副本12點送鍋爐房，請派人看著燒完。\n膠片在我簽字提取之前，留在17號櫃。\n聽說那個抽屜不太好拉，請找人修一下。\n\n這項工作各位做得十分細心，謝謝。"
+      }
+    },
+    {
+      "id": "doors", "where": "folded card dropped by a warden; also pinned in the police van", "al": "Instruções para as equipas de porta",
+      "text": {
+        "en": "AT THE DOOR\n\n1. Ring once. Wait.\n2. Wipe your feet.\n3. Use the full name, then the first name.\n4. Say \"appointment\". Do not say \"list\".\n5. One bag. One coat.\n6. If there are children, crouch.\n7. Leave a receipt.",
+        "ja": "戸口での手順\n\n１．呼び鈴は一度。待つ。\n２．靴の泥を落とす。\n３．まず氏名を、次に名前だけを呼ぶ。\n４．「面談」と言う。「名簿」とは言わない。\n５．鞄は一つ。上着は一着。\n６．子どもがいる場合は、しゃがむ。\n７．受領証を置いていく。",
+        "zh-Hans": "上门须知\n\n1. 按一次门铃，等候。\n2. 擦净鞋底。\n3. 先称全名，再称名字。\n4. 说“约谈”，不说“名单”。\n5. 一只包，一件外套。\n6. 如有儿童，请蹲下。\n7. 留下收据。",
+        "zh-Hant": "到府須知\n\n1. 按一次門鈴，等候。\n2. 擦淨鞋底。\n3. 先稱全名，再稱名字。\n4. 說「約談」，不說「名單」。\n5. 一個包，一件外套。\n6. 如有兒童，請蹲下。\n7. 留下收據。"
+      }
+    },
+    {
+      "id": "census-amoras", "where": "route sheet on a hall table or in a van, residential superblocks", "al": "Recenseamento. Folha 31: Rua das Amoras",
+      "text": {
+        "en": "CENSUS, sheet 31. Rua das Amoras. To be returned and destroyed at 18:00.\n\n0386  NUNES, Joaquim. No. 14, ground floor. Tailor. Lent out his telephone.\n0387  PRATA, Lídia. No. 14, 2nd left. Teacher. Kept the old atlas.\n0388  VIDAL, Marta Reis. No. 14, 3rd left. Building inspector, retired. 212 letters.\n0389  SERRA, Hugo. No. 16, 1st right. Student. Laughed (see file).\n0390  SERRA, Ana. No. 16, 1st right. Mother of 0389.",
+        "ja": "国勢調査 31枚目 アモーラス通り　18時に返却のうえ焼却\n\n0386　ヌネス、ジョアキン　14番地１階　仕立屋　他人に電話を貸した\n0387　プラタ、リディア　14番地２階左　教師　古い地図帳を手放さず\n0388　ヴィダル、マルタ・レイス　14番地３階左　元建築検査官　投書212通\n0389　セーラ、ウーゴ　16番地１階右　学生　笑った（別紙参照）\n0390　セーラ、アナ　16番地１階右　0389の母",
+        "zh-Hans": "普查 第31页 桑树街　18:00交回销毁\n\n0386　努内斯，若阿金　14号底层　裁缝　曾将电话借与他人\n0387　普拉塔，莉迪亚　14号二楼左　教师　私藏旧地图册\n0388　维达尔，玛尔塔·雷斯　14号三楼左　建筑检查员（退休）　投书212封\n0389　塞拉，乌戈　16号一楼右　学生　发笑（见附件）\n0390　塞拉，安娜　16号一楼右　0389之母",
+        "zh-Hant": "普查 第31頁 桑樹街　18:00交回銷毀\n\n0386　努內斯，若阿金　14號底層　裁縫　曾將電話借給他人\n0387　普拉塔，莉迪亞　14號二樓左　教師　私藏舊地圖集\n0388　維達爾，瑪爾塔·雷斯　14號三樓左　建築檢查員（退休）　投書212封\n0389　塞拉，烏戈　16號一樓右　學生　發笑（見附件）\n0390　塞拉，安娜　16號一樓右　0389之母"
+      }
+    },
+    {
+      "id": "census-hospital", "where": "ward desk, Hospital de São Brandão", "al": "Recenseamento. Folha 72: Hospital",
+      "text": {
+        "en": "CENSUS, sheet 72. Hospital de São Brandão. Staff to be called at change of shift.\n\n1904  ROCHA, Inês. Night nurse. Counts the visitors.\n1905  ROCHA, Inês. Laboratory. Same name. Take both.\n1906  MELO, Duarte. Porter. Knows 1904.\n1907  (struck out by hand) Deceased. Leave the number in.",
+        "ja": "国勢調査 72枚目 サン・ブランダン病院　職員は交代時に呼び出すこと\n\n1904　ローシャ、イネス　夜勤看護師　面会者を数えている\n1905　ローシャ、イネス　検査室　同姓同名　両名とも\n1906　メロ、ドゥアルテ　用務員　1904の知人\n1907　（手書きの抹消線）死亡　番号は残すこと",
+        "zh-Hans": "普查 第72页 圣布兰当医院　职工于交班时传唤\n\n1904　罗沙，伊内斯　夜班护士　清点探视人数\n1905　罗沙，伊内斯　化验室　同名同姓　两人都带走\n1906　梅洛，杜阿尔特　护工　认识1904\n1907　（手写划去）已故　保留编号",
+        "zh-Hant": "普查 第72頁 聖布蘭登醫院　員工於交班時傳喚\n\n1904　羅沙，伊內斯　夜班護理師　清點探病人數\n1905　羅沙，伊內斯　檢驗室　同名同姓　兩人都帶走\n1906　梅洛，杜阿爾特　傳送員　認識1904\n1907　（手寫劃去）已故　保留編號"
+      }
+    },
+    {
+      "id": "census-rules", "where": "Records Annex, inside a cabinet door", "al": "Recenseamento. Normas de preenchimento",
+      "text": {
+        "en": "COMPLETING AN ENTRY\n\nOne line for each person.\nThe reason should be true.\nIf two reasons apply, choose the smaller.\nEntries are not removed. Mistakes are annotated.\nWhen the sheet is full, begin another.",
+        "ja": "記入要領\n\n一人につき一行。\n理由は事実であること。\n理由が二つある場合は、小さいほうを記す。\n項目は削除しない。誤りには注記を付す。\n用紙が埋まったら、次の用紙へ。",
+        "zh-Hans": "填写说明\n\n每人一行。\n理由须属实。\n若有两条理由，取较小的一条。\n条目不得删除。如有错误，加注说明。\n一页填满后，另起一页。",
+        "zh-Hant": "填寫說明\n\n每人一行。\n理由須屬實。\n若有兩項理由，取較小的一項。\n條目不得刪除。如有錯誤，加註說明。\n一頁填滿後，另起一頁。"
+      }
+    },
+    {
+      "id": "load-test", "where": "plan chest in the Annex and the site office at Obra 17", "al": "Ensaio de carga: Estação de Pilotos",
+      "text": {
+        "en": "LOAD TEST, roof slab, Pilot Station, South Mole\n12 October 1998\n\nLoad 4 t for 24 hours. Deflection 3 mm. Recovery complete.\nThe Harbour Authority asks why a roof nobody uses should be tested.\nBecause it is a roof.\n\nPassed.  M. R. Vidal",
+        "ja": "載荷試験　南防波堤 水先案内所 屋上スラブ\n1998年10月12日\n\n荷重４トン、24時間。たわみ３ミリ。完全に復元。\n港湾局より、誰も使わない屋根をなぜ試験するのかとの照会あり。\n屋根だからである。\n\n合格　M・R・ヴィダル",
+        "zh-Hans": "荷载试验　南防波堤引航站 屋面板\n1998年10月12日\n\n加载4吨，持续24小时。挠度3毫米，完全恢复。\n港务局来函询问：无人使用的屋顶，为何要试验？\n因为它是屋顶。\n\n合格　M·R·维达尔",
+        "zh-Hant": "載重試驗　南防波堤引水站 屋頂板\n1998年10月12日\n\n加載4公噸，持續24小時。撓度3公釐，完全回復。\n港務局來函詢問：無人使用的屋頂，為何要試驗？\n因為它是屋頂。\n\n合格　M·R·維達爾"
+      }
+    },
+    {
+      "id": "hangar", "where": "same plan chest; a second copy in the car park office", "al": "Auto de encerramento: Hangar 2",
+      "text": {
+        "en": "CLOSURE ORDER, Hangar 2, Rescue Flight\n9 January\n\nCorrosion at the east column bases. Not to be entered.\nThe occupant objects. The occupant's language has been noted.\n\nM. R. Vidal\n\n(added in pencil) Collapsed 14 March, 03:10. Empty.",
+        "ja": "使用禁止命令　救難飛行隊 第２格納庫\n１月９日\n\n東側柱脚に腐食。立ち入りを禁ずる。\n使用者は不服を申し立てた。使用者の言葉遣いは記録した。\n\nM・R・ヴィダル\n\n（鉛筆で追記）３月14日３時10分、倒壊。無人。",
+        "zh-Hans": "封闭令　救援飞行队2号机库\n1月9日\n\n东侧柱脚锈蚀。禁止入内。\n使用人提出异议。使用人的措辞已记录在案。\n\nM·R·维达尔\n\n（铅笔补记）3月14日03:10坍塌。无人。",
+        "zh-Hant": "封閉令　救援飛行隊2號機庫\n1月9日\n\n東側柱腳鏽蝕。禁止進入。\n使用人提出異議。使用人的措辭已記錄在案。\n\nM·R·維達爾\n\n（鉛筆補記）3月14日03:10倒塌。無人。"
+      }
+    },
+    {
+      "id": "kitchen", "where": "handwritten, on a kitchen table; the pan is still warm", "al": "Bilhete",
+      "text": {
+        "en": "Soup is on the stove. Turn it off when you get in.\nI took the brown coat, they said to.\nBack by six, he thinks.\n\nJ.",
+        "ja": "スープを火にかけたままです。帰ったら消してね。\n上着を持っていくように言われたので、茶色のを着ていきます。\n６時には戻れるだろうって。\n\nJ",
+        "zh-Hans": "汤在炉子上，回来记得关火。\n他们让我带外套，我穿了棕色那件。\n他说六点前应该能回来。\n\nJ",
+        "zh-Hant": "湯在爐子上，回來記得關火。\n他們叫我帶外套，我穿了咖啡色那件。\n他說六點前應該能回來。\n\nJ"
+      }
+    },
+    {
+      "id": "rota", "where": "wardens' van, sun visor", "al": "Escala de serviço",
+      "text": {
+        "en": "ROTA, 3 March\n\nTeam 6: Amoras 2 to 40.\nTeam 9: Hospital, 14:00, by the ambulance court.\nRoof team: stand by. Insured to 34 metres.\nOvertime to 18:00 is approved. After 18:00 it is not.\n\nWhoever is taking the biscuits, please stop.",
+        "ja": "勤務表 ３月３日\n\n６班：アモーラス通り２～40番地\n９班：病院、14時、救急車口から\n屋上班：待機。保険の適用は高さ34メートルまで。\n残業は18時まで承認済み。以降は認めない。\n\nビスケットを持っていく人、やめてください。",
+        "zh-Hans": "勤务表 3月3日\n\n六组：桑树街2号至40号\n九组：医院，14:00，走救护车入口\n屋顶小组：待命。保险限高34米。\n加班批准至18:00，之后不予认可。\n\n谁一直在拿饼干，请不要再拿了。",
+        "zh-Hant": "勤務表 3月3日\n\n六組：桑樹街2號至40號\n九組：醫院，14:00，走救護車入口\n屋頂小組：待命。保險限高34公尺。\n加班核准至18:00，之後不予認可。\n\n一直拿餅乾的那位，請不要再拿了。"
+      }
+    }
+  ]
+}

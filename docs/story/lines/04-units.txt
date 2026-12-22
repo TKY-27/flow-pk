@@ -1,0 +1,543 @@
+// Directorate units. Every line states something true about the AI: position, intent, limit or loss. If the state is not
+// true, do not play the line. "speaker" is the voice; an NPC keeps one voice for the whole run.
+// net: dispatcher, a woman, telegraphic. w1: warden near retirement, slow, decent. w2: warden, sharp, by the book.
+// w3: warden, young, talks when nervous. i1, i2: roof runners, few words, on the breath. mk: marksman. kp: Kestrel pilot, in a van.
+// treat: net = heard on a warden's radio or a captured one, shout = in the world, near = in the world at speaking level.
+
+# last_seen speaker=net treat=net prio=50 cd=12
+@ The shared last known position changes to a new district. Play the line of that district: this is where they BELIEVE the player is.
+- annex needs=district:annex  Flat, quick.
+en Last seen, Records Annex. West side.
+ja 最終確認 記録保管別館 西側
+cn 最后位置 档案馆别馆 西侧
+tw 最後位置，檔案館別館，西側
+- relogio needs=district:relogio  Flat, quick.
+en Last seen, Praça do Relógio.
+ja 最終確認 レロージオ広場
+cn 最后位置 钟楼广场
+tw 最後位置，鐘樓廣場
+say Last seen, Prassa doo Reh-lozh-yoo.
+- lusa needs=district:lusa  Flat, quick.
+en Last seen, Torre Lusa.
+ja 最終確認 トーレ・ルーザ
+cn 最后位置 卢萨大厦
+tw 最後位置，盧薩大樓
+say Last seen, Torray Looza.
+- obra needs=district:obra  Flat, quick.
+en Last seen, the building site. / Obra Seventeen.
+ja 最終確認 建設現場 / 第17工区
+cn 最后位置 工地 / 十七号工程
+tw 最後位置，工地 / 十七號工程
+- museu needs=district:museu  Flat, quick.
+en Last seen, the museum. White roof.
+ja 最終確認 美術館 白い屋根
+cn 最后位置 博物馆 白色屋顶
+tw 最後位置，博物館，白色屋頂
+- flats needs=district:flats  Flat, quick.
+en Last seen, the flats. / South of the viaduct.
+ja 最終確認 住宅棟 / 高架の南
+cn 最后位置 居民楼 / 高架桥南边
+tw 最後位置，住宅區 / 高架橋南邊
+- miramar needs=district:miramar  Flat, quick.
+en Last seen, Hotel Miramar.
+ja 最終確認 ホテル・ミラマール
+cn 最后位置 米拉马尔酒店
+tw 最後位置，米拉瑪飯店
+- hospital needs=district:hospital  Flat, quick.
+en Last seen, the hospital.
+ja 最終確認 病院
+cn 最后位置 医院
+tw 最後位置，醫院
+- carpark needs=district:carpark  Flat, quick.
+en Last seen, the car park. Upper decks.
+ja 最終確認 立体駐車場 上の階
+cn 最后位置 停车楼 上层
+tw 最後位置，立體停車場，上層
+- viaduct needs=district:viaduct  Flat, quick.
+en Last seen on the viaduct.
+ja 最終確認 高架の上
+cn 最后位置 高架桥上
+tw 最後位置，高架橋上
+- customs needs=district:customs  Flat, quick.
+en Last seen, the customs sheds.
+ja 最終確認 税関倉庫
+cn 最后位置 海关仓库
+tw 最後位置，海關倉庫
+- mole needs=district:mole  Flat. She looks at the map twice.
+en They're on the mole. / There's only one way off it.
+ja 防波堤にいる / 出口は１つだけ
+cn 在防波堤上 / 只有一个出口
+tw 在防波堤上 / 只有一個出口
+
+# heading speaker=net treat=net prio=40 cd=25
+@ The predicted heading used by the interceptors changes. One line per compass point.
+- east needs=heading:east  Flat.
+en Heading east, over the roofs.
+ja 屋根伝いに東へ移動中
+cn 正在屋顶上向东移动
+tw 正在屋頂上往東移動
+- south needs=heading:south  Flat.
+en Heading south. Towards the water.
+ja 南へ移動中 海の方向
+cn 向南移动 往海边去
+tw 往南移動，往海邊去
+- north needs=heading:north  Flat.
+en They've turned north.
+ja 北へ向きを変えた
+cn 转向北面了
+tw 轉往北邊了
+- west needs=heading:west  Flat. Slight surprise.
+en Doubling back. West.
+ja 引き返してる 西だ
+cn 折回去了 向西
+tw 折回去了，往西
+- down needs=heading:down  Flat.
+en They've gone inside. / Cover the doors.
+ja 建物に入った / 出入口を押さえろ
+cn 进楼了 / 守住出口
+tw 進大樓了 / 守住出口
+
+# net_state speaker=net treat=net prio=45 cd=20
+@ The pursuit director changes state.
+- contact needs=state:contact  Lifted, still level.
+en Contact. All units, look up.
+ja 発見 全員 上を見ろ
+cn 发现目标 全体 往上看
+tw 發現目標，全員往上看
+- lost needs=state:search  Level.
+en No sightings. / Stand still and listen, please.
+ja 目撃なし / 動かずに耳を澄ませて
+cn 没有目击 / 原地别动 仔细听
+tw 沒有目擊 / 原地別動，仔細聽
+- widen needs=state:widen  Level.
+en Widen it. Two streets out.
+ja 範囲を広げて 通り２つ分
+cn 扩大范围 外扩两条街
+tw 擴大範圍，外擴兩條街
+- roofteam needs=spawn:interceptors  Level.
+en Roof team going up.
+ja 屋上班 上がります
+cn 屋顶小组正在上去
+tw 屋頂小組正在上去
+- vans needs=spawn:wardens_ahead  Level.
+en Two vans ahead of them. / Doors open.
+ja 前方に車両２台 / 人員を降ろして
+cn 前方两辆车 / 人员下车
+tw 前方兩輛車 / 人員下車
+- standdown needs=state:calm  Tired. This is the ordinary work.
+en Nothing for two minutes. | Back to your doors.
+ja ２分間 動きなし | 各自 担当の戸口へ戻って
+cn 两分钟没动静了 | 各自回去敲门吧
+tw 兩分鐘沒動靜了 | 各自回去敲門吧
+
+# doors_ambient treat=net prio=15 cd=90 pair=1
+@ Overheard from any idle warden's radio within 25 m. Lines with the same letter play as a pair, 0.5 s apart.
+- a1 speaker=net  Working through a list.
+en Team six. / How many at number fourteen?
+ja ６班 / 14番地は何人？
+cn 六组 / 十四号有几个人？
+tw 六組 / 十四號有幾個人？
+- a2 speaker=w1  Embarrassed on the family's behalf.
+en Four. One's in the bath. | We're waiting.
+ja ４人 １人は風呂です | 待ってます
+cn 四个 有一个在洗澡 | 我们等着呢
+tw 四個，有一個在洗澡 | 我們在等
+- b1 speaker=w2  By the book.
+en The husband wants a receipt.
+ja ご主人が受領証を欲しいと
+cn 她丈夫要一张收据
+tw 她先生要一張收據
+- b2 speaker=net  By the book.
+en Then give him a receipt.
+ja なら 受領証を渡して
+cn 那就给他开一张
+tw 那就開一張給他
+- c1 speaker=w3  Worried about doing it wrong.
+en Nobody's in at nineteen. / There's a dog.
+ja 19番地は留守です / 犬がいます
+cn 十九号没人 / 有条狗
+tw 十九號沒人 / 有一隻狗
+- c2 speaker=net  A pause. There is no form for it.
+en Leave it some water.
+ja 水を置いてやって
+cn 给它留点水
+tw 給牠留點水
+
+# patrol treat=near prio=15 cd=60
+@ An unaware warden within 14 m of the player.
+- w1a speaker=w1  To himself, looking at a dead phone.
+en My sister's across the river. / I can't even ring her.
+ja 妹が川向こうにいるんだが / 電話もできやしない
+cn 我妹妹住在河对岸 / 连电话都打不了
+tw 我妹妹住在河對岸 / 連電話都打不了
+- w2a speaker=w2  Reporting.
+en This side's done. / Nobody on the stairs.
+ja こっち側は完了 / 階段は無人
+cn 这边查完了 / 楼梯上没人
+tw 這邊查完了 / 樓梯上沒人
+- w3a speaker=w3  To a colleague.
+en Did you hear that? Up top?
+ja 今の聞いた？ 上の方
+cn 你听见没？上面
+tw 你有聽到嗎？上面
+
+# spot treat=shout prio=70 cd=8
+@ This unit has just acquired the player.
+- w1a speaker=w1  Projected, more surprised than angry.
+en There! Up on the roof!
+ja いたぞ！ 屋根の上だ！
+cn 在那儿！屋顶上！
+tw 在那裡！屋頂上！
+- w1b speaker=w1  Projected.
+en That's them! That's Records!
+ja あいつだ！ 記録課の！
+cn 就是他！档案科那个！
+tw 就是他！檔案科那個！
+- w2a speaker=w2  A trained shout.
+en Contact! Above us!
+ja 発見！ 上だ！
+cn 发现目标！上面！
+tw 發現目標！上面！
+- w2b speaker=w2  A trained shout.
+en You! Stay where you are!
+ja そこの！ 動くな！
+cn 你！站住别动！
+tw 你！站住別動！
+- w3a speaker=w3  Voice cracks slightly.
+en I see them! I see them!
+ja いた！ いました！
+cn 我看见了！看见了！
+tw 我看到了！看到了！
+- i1a speaker=i1  Low, into the radio, already moving.
+en Eyes on. Moving.
+ja 捕捉した 追う
+cn 看到了 出发
+tw 看到了，出發
+- i2a speaker=i2  Short.
+en Got them. Same roof.
+ja 見つけた 同じ屋根だ
+cn 找到了 同一个屋顶
+tw 找到了，同一個屋頂
+
+# chase treat=shout prio=45 cd=9
+@ This unit is running after the player and can see them.
+- w1a speaker=w1  Out of breath.
+en Come on, stop! Please!
+ja 頼む 止まってくれ！
+cn 行了 停下吧！算我求你！
+tw 好了，停下來！拜託！
+- w2a speaker=w2  Directing.
+en Keep them off the stairs!
+ja 階段に行かせるな！
+cn 别让人上楼梯！
+tw 別讓人上樓梯！
+- w3a speaker=w3  Out of breath.
+en Still behind them! Still here!
+ja まだ追ってます！ 離れてません！
+cn 我还跟着！还跟着呢！
+tw 我還跟著！還在後面！
+- i1a speaker=i1 needs=dist<6  On the breath, close.
+en Nearly.
+ja もう少し
+cn 快了
+tw 快了
+- i2a speaker=i2 needs=dist<6  On the breath, close.
+en One more. One more.
+ja あと一歩 あと一歩
+cn 再一步 再一步
+tw 再一步，再一步
+
+# stairs treat=shout prio=60 cd=10
+@ This warden cannot follow the player's jump and re-plans by the stairs.
+- w1a speaker=w1  Honest.
+en I can't make that! / Taking the stairs!
+ja あれは無理だ！ / 階段で行く！
+cn 我跳不过去！ / 我走楼梯！
+tw 我跳不過去！ / 我走樓梯！
+- w2a speaker=w2  Directing.
+en Stairs! Go round by the stairs!
+ja 階段！ 階段で回り込め！
+cn 楼梯！走楼梯绕过去！
+tw 樓梯！走樓梯繞過去！
+- w3a speaker=w3  Appalled.
+en I'm not jumping that! / Where's the door?
+ja あんなの跳べないって！ / 扉はどこ？
+cn 这我可不跳！ / 门在哪儿？
+tw 這我才不跳！ / 門在哪裡？
+
+# gap treat=near prio=60 cd=12
+@ An interceptor refuses a gap and takes another way round.
+- i1a speaker=i1  Judging it.
+en Too far. Going round.
+ja 遠すぎる 回り込む
+cn 太远 我绕过去
+tw 太遠，我繞過去
+- i2a speaker=i2  Half to herself.
+en That was a clerk?
+ja 今のが 事務員？
+cn 这是个文员？
+tw 這是個文書？
+
+# flank treat=near prio=60 cd=14
+@ An interceptor leaves the direct line to cut the player off. A second one keeps the pressure on.
+- i1a speaker=i1  Clipped.
+en I'm going wide. Push them to me.
+ja 外から回る こっちへ追い込め
+cn 我走外侧 把人往我这边赶
+tw 我走外側，把人往我這邊趕
+- i2a speaker=i2  Clipped.
+en Take the low roof. / I'll stay behind them.
+ja 低い屋根へ行って / 私は後ろにつく
+cn 你走矮的屋顶 / 我跟在后面
+tw 你走矮的屋頂 / 我跟在後面
+
+# ahead treat=near prio=70 cd=20
+@ An interceptor has reached a point on the player's predicted path before the player.
+- i1a speaker=i1  Quiet. He is in place.
+en I'm ahead of them. / Turn them back.
+ja 先回りした / そっちで追い返せ
+cn 我到前面了 / 把人逼回来
+tw 我到前面了 / 把人逼回來
+- i2a speaker=i2  Quiet.
+en I'm in front. Hold them there.
+ja 前に出た そこで足止めして
+cn 我在前面 拖住人
+tw 我在前面，拖住人
+
+# fire_warning treat=shout prio=80 cd=12
+@ This warden will fire in 0.8-1.2 s. The only warning the player gets, so it is never faked.
+- w1a speaker=w1  He does not want to.
+en Stop! I'll have to shoot!
+ja 止まれ！ 撃つことになるぞ！
+cn 站住！不然我得开枪了！
+tw 站住！不然我得開槍了！
+- w2a speaker=w2  By the book.
+en Last warning! Stand still!
+ja 最終警告だ！ 動くな！
+cn 最后警告！站住！
+tw 最後警告！站住！
+- w3a speaker=w3  Frightened.
+en Stop or I'll shoot! I will!
+ja 止まれ！ 撃つぞ！ 本当に撃つ！
+cn 站住 不然开枪了！真开了！
+tw 站住，不然開槍了！真的會開！
+
+# reload treat=shout prio=65 cd=10
+@ This warden's magazine is empty: about 3 s without fire.
+- w1a speaker=w1  Fumbling.
+en I'm out! Give me a moment!
+ja 弾切れだ！ 待ってくれ！
+cn 没子弹了！等我一下！
+tw 沒子彈了！等我一下！
+- w2a speaker=w2  Procedure.
+en Reloading! Cover me!
+ja 装填する！ 援護を！
+cn 换弹！掩护我！
+tw 換彈！掩護我！
+- w3a speaker=w3  Panicking.
+en I'm empty! I'm empty!
+ja 弾がない！ 空です！
+cn 我没子弹了！空了！
+tw 我沒子彈了！空了！
+
+# hold_fire treat=shout prio=75 cd=20
+@ A warden has a line but civilians or an occupied window are behind the player. Nobody fires.
+- w1a speaker=w1  The loudest he gets.
+en Don't shoot! / There are people in there!
+ja 撃つな！ / 中に人がいるぞ！
+cn 别开枪！ / 里面有人！
+tw 別開槍！ / 裡面有人！
+- w2a speaker=w2  Command.
+en Hold fire! Windows behind!
+ja 撃ち方やめ！ 後ろは窓だ！
+cn 停火！后面是窗户！
+tw 停火！後面是窗戶！
+
+# lost treat=near prio=50 cd=10
+@ This unit has lost sight of the player and starts for the last known position.
+- w1a speaker=w1  Winded.
+en Gone. They were right here.
+ja 消えた さっきまでいたのに
+cn 不见了 刚才还在这儿
+tw 不見了，剛剛還在這裡
+- w2a speaker=w2  Reporting.
+en Lost them. Checking the stairwell.
+ja 見失った 階段室を確認する
+cn 跟丢了 我查楼梯间
+tw 跟丟了，我查樓梯間
+- w3a speaker=w3  Turning round.
+en Where'd they go? / Which way was that?
+ja どこ行った？ / 今どっちへ？
+cn 人呢？ / 往哪边去了？
+tw 人呢？ / 往哪邊去了？
+- i1a speaker=i1  Breathing.
+en No eyes. They dropped a level.
+ja 見えない 下の階に降りた
+cn 看不到了 下去一层了
+tw 看不到了，下去一層了
+- i2a speaker=i2  Breathing.
+en Lost them at the edge.
+ja 縁のところで見失った
+cn 在边上跟丢了
+tw 在邊緣跟丟了
+
+# search treat=near prio=30 cd=14
+@ This unit is searching near the last known position.
+- w1a speaker=w1  Talking to the player, in case.
+en Nobody wants to hurt you. | It's only paper.
+ja 誰も痛めつけたくはない | たかが書類だろう
+cn 没人想伤害你 | 不就是几张纸嘛
+tw 沒有人想傷害你 | 不過就是幾張紙
+- w2a speaker=w2  Low.
+en You take the roof. / I'll take the landing.
+ja 屋根を頼む / 踊り場は私が見る
+cn 你查屋顶 / 我查楼梯口
+tw 你查屋頂 / 我查樓梯口
+- w3a speaker=w3  Whispering.
+en Quiet. Listen for feet.
+ja 静かに 足音を聞こう
+cn 安静 听脚步声
+tw 安靜，聽腳步聲
+- i1a speaker=i1  Low.
+en Check behind the plant.
+ja 機械の裏を調べろ
+cn 查一下机组后面
+tw 查一下機組後面
+- i2a speaker=i2  Low.
+en They're resting. Find where.
+ja どこかで休んでる 探して
+cn 人在歇着 找出来
+tw 人在休息，找出來
+
+# give_up treat=near prio=30 cd=20
+@ This unit ends its search and walks back to its post.
+- w1a speaker=w1  Relieved.
+en Nothing here. Good.
+ja いないな よかった
+cn 没有 也好
+tw 沒有，也好
+- w2a speaker=w2  Annoyed.
+en Clear. Write down the time.
+ja 異常なし 時刻を控えて
+cn 没人 把时间记下来
+tw 沒人，把時間記下來
+- w3a speaker=w3  Relieved.
+en They're gone. / Can we go back down?
+ja もういない / 下に戻っていい？
+cn 人走了 / 能下去了吗？
+tw 人走了 / 可以下去了嗎？
+- i1a speaker=i1  Flat.
+en Lost. Resetting.
+ja 見失った 仕切り直す
+cn 丢了 重新来
+tw 跟丟了，重新來
+
+# colleague_down treat=shout prio=70 cd=15
+@ A unit nearby is down. This warden stops chasing and goes to help.
+- w1a speaker=w1  Forgets the runner entirely.
+en I'm here, I'm here. Don't move.
+ja ここにいる 大丈夫だ 動くな
+cn 我在 我在 你别动
+tw 我在，我在，你別動
+- w2a speaker=w2  To the radio.
+en Officer hurt! I'm staying here!
+ja 負傷者！ 私はここに残る！
+cn 有人受伤！我留在这儿！
+tw 有人受傷！我留在這裡！
+- w3a speaker=w3  Frightened.
+en Somebody help! They're not moving!
+ja 誰か！ 動かないんだ！
+cn 来人啊！叫不醒了！
+tw 快來人！叫不醒了！
+
+# self_down treat=near prio=60 cd=15
+@ This unit is out of the chase but conscious.
+- w1a speaker=w1  Winded, on the ground.
+en All right. All right. I'm done.
+ja 分かった もういい 降参だ
+cn 好了 好了 我不追了
+tw 好了，好了，我不追了
+- i1a speaker=i1  Through his teeth.
+en Ankle. Keep going. Go!
+ja 足首だ いいから行け！
+cn 脚踝伤了 你们继续 快！
+tw 腳踝傷了，你們繼續，快！
+- i2a speaker=i2  Through her teeth.
+en I'm down. They went over me.
+ja やられた 上を越えていった
+cn 我倒了 人从我头上过去了
+tw 我倒了，人從我頭上過去了
+
+# foam_out treat=shout prio=70 cd=15
+@ A warden launches setfoam at an opening ahead of the player.
+- w1a speaker=w1  Warning everybody, the runner included.
+en Foam! Mind yourselves!
+ja フォームを撃つぞ！ 下がれ！
+cn 放泡沫了！都让开！
+tw 放泡沫了！都讓開！
+- w2a speaker=w2  Procedure.
+en Foam out! Door's sealed!
+ja フォーム発射！ 扉は塞いだ！
+cn 泡沫已放！门封住了！
+tw 泡沫已放！門封住了！
+
+# marksman_radio speaker=mk treat=net prio=65 cd=15
+@ Marksman state changes. Heard on the net.
+- set needs=mk:set  Almost whispering. Slow.
+en In position. I have the roofline.
+ja 配置についた 屋根は一望できる
+cn 已就位 屋顶尽在视野
+tw 已就位，屋頂都在視野內
+- aim needs=mk:aim  Breath held. The shot comes 2 s later.
+en On them. Settling.
+ja 捉えた 狙いを定める
+cn 锁定了 稳住
+tw 鎖定了，穩住
+- blocked needs=mk:blocked  A technical remark.
+en No shot. They're behind the plant.
+ja 撃てない 機械の陰だ
+cn 打不了 人在机组后面
+tw 打不到，人在機組後面
+- glass needs=mk:glass  A technical remark.
+en No shot. Reflections.
+ja 撃てない 反射がひどい
+cn 打不了 反光太强
+tw 打不到，反光太強
+- move needs=mk:move  True: no fire for 30 s.
+en Moving. Give me thirty seconds.
+ja 移動する 30秒くれ
+cn 转移位置 给我三十秒
+tw 轉移位置，給我三十秒
+
+# kestrel_radio speaker=kp treat=net prio=55 cd=15
+@ Kestrel state changes. Heard on the net.
+- up needs=kp:launch  Bored, competent.
+en Kestrel's up. Good picture.
+ja ケストレル離陸 映像良好
+cn 红隼升空 画面清楚
+tw 紅隼升空，畫面清楚
+- track needs=kp:track  Interested.
+en I have them. Following.
+ja 捉えた 追尾する
+cn 看到了 跟着呢
+tw 看到了，跟著呢
+- wind needs=kp:wind  Struggling with a stick.
+en It's gusting. I can't hold it there.
+ja 突風だ そこじゃ留まれない
+cn 阵风太大 那儿停不住
+tw 陣風太大，那裡停不住
+- glass needs=kp:glass  Puzzled.
+en It's following its own reflection. / Lost them.
+ja 自分の反射を追ってる / 見失った
+cn 它追着自己的倒影跑 / 跟丢了
+tw 它追著自己的倒影跑 / 跟丟了
+- tether needs=kp:tether  Warning colleagues. The tether fires 1.5 s later.
+en Closing for the tether. Stay clear.
+ja テザーを撃つ 離れてろ
+cn 靠近放电缆 都别靠近
+tw 靠近放電纜，都別靠近
+- down needs=kp:down  Already filling in the form.
+en Kestrel's gone. / I'll need five minutes.
+ja ケストレル喪失 / ５分くれ
+cn 红隼没了 / 给我五分钟
+tw 紅隼沒了 / 給我五分鐘

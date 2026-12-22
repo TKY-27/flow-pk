@@ -1,0 +1,121 @@
+// The pilot: verbs first, then wind, fuel and time. Contractions, small kindnesses, no drama. He calls the runner "passenger".
+// He gets quicker and plainer as things get worse, never louder.
+
+# inbound speaker=pilot prio=45 cd=100 act=1,2
+@ Handler channel idle for 30 s before the turn.
+- a  Making company.
+en Still coming, passenger. | I'm down low, so you won't see me yet.
+ja 向かってるぞ お客さん | 低く飛んでるから まだ見えないさ
+cn 在路上了 乘客 | 我飞得低 你还看不见我
+tw 在路上了，乘客 | 我飛得低，你還看不到我
+- b  Weather, as conversation.
+en Over the railway now. | Wind's westerly, fifteen. No trouble.
+ja 今 線路の上だ | 西風15ノット どうってことない
+cn 现在过铁路 | 西风十五节 没事
+tw 現在過鐵路 | 西風十五節，沒事
+- c needs=time_known  A time, given kindly.
+en Six minutes to your roof. | I'll be there if you will.
+ja 屋上まで６分 | お互い遅れずに行こう
+cn 六分钟到你的楼顶 | 你到 我就到
+tw 六分鐘到你的頂樓 | 你到，我就到
+
+# story_favour speaker=pilot prio=90 once=1 act=2
+@ Quiet beat in Act 2 with no pursuer aware. The only explanation of why he came.
+- a  Told against himself. The last sentence comes after a breath.
+en She shut my hangar once, your inspector. / I swore at her. | Roof came down in March.
+ja 昔 あの検査官に / 格納庫を閉められて 怒鳴った | 屋根が落ちたのは３月だ
+cn 你那位检查员封过我的机库 / 我还骂了她 | 三月份 屋顶塌了
+tw 你那位檢查員封過我的機庫 / 我還罵了她 | 三月，屋頂塌了
+
+# holding speaker=pilot prio=45 cd=80 act=3
+@ After the turn, handler channel idle for 25 s.
+- a  Steady.
+en I'm out over the water. / I can hold here. Not for ever.
+ja 海の上で待ってる / いつまでもとは いかないが
+cn 我在海面上等着 / 能等 等不了太久
+tw 我在海面上等著 / 能等，等不了太久
+- b  Watching from a distance.
+en I can see the tower from here. | Flat roof, good edges. She's right.
+ja ここから塔が見える | 平らで 縁も丈夫 / 彼女の言う通りだ
+cn 我看得见那座塔 | 平顶 边沿结实 她说得对
+tw 我看得到那座塔 | 平頂，邊緣結實，她說得對
+
+# final_run speaker=pilot prio=70 cd=25 act=3 needs=handler_off
+@ On the mole, or within 260 m of the tower, after the "silence" scene.
+- a  He has noticed the empty channel. He says only this about it.
+en Just us now. | Follow the wall to the end.
+ja あとは俺たちだけだ | 防波堤を最後までたどれ
+cn 就剩咱俩了 | 顺着堤走到头
+tw 就剩我們倆了 | 順著堤走到底
+- b  Talking someone in.
+en I've got you in sight. / Straight on. Straight on.
+ja 姿が見えた / まっすぐだ そのまままっすぐ
+cn 看见你了 / 直走 一直走
+tw 看到你了 / 直走，一直走
+- c  He knows that wall.
+en Stone's wet along there. | Shorten your stride.
+ja その辺は石が濡れてる | 歩幅を詰めろ
+cn 那段石头是湿的 | 步子收小点
+tw 那段石頭是濕的 | 步伐縮小一點
+- d needs=under_fire  Under fire himself. Mild.
+en They're shooting at me as well now. | Quick as you like.
+ja こっちも撃たれだした | 急いでくれると助かる
+cn 他们连我也打了 | 你尽量快点
+tw 他們連我也打了 | 你盡量快一點
+
+# waiting speaker=pilot prio=85 cd=0 seq=1
+@ Helicopter on the roof. Lines a-e play at 90, 75, 60, 30 and 10 s remaining. Skip b if the runner is out of his sight.
+- a  Settling the aircraft.
+en I'm down. Ninety seconds.
+ja 降りた 90秒だ
+cn 我落地了 九十秒
+tw 我降落了，九十秒
+- b needs=visible  Smiling, for once.
+en There you are. Keep coming.
+ja いたな そのまま来い
+cn 看到你了 继续
+tw 看到你了，繼續
+- c  Level.
+en Sixty.
+ja 60秒
+cn 六十秒
+tw 六十秒
+- d  Level, closer to the microphone.
+en Thirty, passenger.
+ja 30秒だ お客さん
+cn 三十秒 乘客
+tw 三十秒，乘客
+- e  He does not want to say it.
+en Ten. I have to mean it.
+ja 10秒 本当に出るぞ
+cn 十秒 我真得走了
+tw 十秒，我真的得走了
+
+# fuel speaker=pilot prio=75 cd=50 act=3
+@ Fuel margin low, runner not yet on the mole.
+- a needs=time<240  Reading a gauge aloud.
+en Fuel says four minutes. / I'm just telling you what it says.
+ja 燃料計は あと４分だ / 針がそう言ってる
+cn 油表说还有四分钟 / 我照念而已
+tw 油表說還有四分鐘 / 我照唸而已
+- b needs=time<120  No colour at all.
+en Two minutes. | After that I don't get home.
+ja あと２分 | 過ぎたら俺も帰れない
+cn 两分钟 | 再晚我也回不去了
+tw 兩分鐘 | 再晚我也回不去了
+
+# last_step speaker=pilot prio=95 once=1
+@ The runner is within 12 m of the helicopter.
+- a  Close, off the radio, over the rotor.
+en Give me your hand. Your hand!
+ja 手を出せ 手だ！
+cn 手给我 手！
+tw 手給我，手！
+
+# too_late speaker=pilot prio=100
+@ The run ends because the helicopter had to leave.
+- a  The second "sorry" is for himself.
+en That's all I have. | I'm sorry. I'm sorry.
+ja もう限界だ | すまん 本当にすまん
+cn 我只能等到这儿了 | 对不起 对不起
+tw 我只能等到這裡了 | 對不起，對不起

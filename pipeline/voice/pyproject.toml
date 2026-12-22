@@ -1,0 +1,22 @@
+[project]
+name = "flowpk-voice"
+version = "0.1.0"
+description = "FlowPK dialogue: synthesis, take selection, treatment and packing"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "mlx-audio[all]",
+  "numpy",
+  "scipy",
+  "soundfile",
+  "librosa",
+  "pyloudnorm",
+  "matplotlib",
+  "torch",
+  "torchaudio",
+  "speechbrain",
+  "distillmos",
+  "jiwer",
+  "huggingface-hub",
+]
+[tool.uv]
+package = false
