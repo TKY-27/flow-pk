@@ -39,7 +39,7 @@ Direction changed by the user: fewer agents, brisk work without cut corners, rea
 
 1. Movement is final (1d09062) and closed. Light of the whole city is in (95eaa64).
 2. Navigation map of the final city: building since 05:07 (`build/navbake.log`), with an autopilot that knows the final controller (2fa17f3, d6b2714). Body engineer plans the course afterwards and runs bots on it.
-3. City: final geometry and light are live (809850c, 2464d3b). Last sweep: ferry deck and crane surfaces, sunken dish. Collision stays as it is.
+3. City: closed (acca4d2). `docs/evidence/city/ferry-deck.jpg`.
    Then: Hard made winnable, frame times, load (about 10 MB more before play since 2464d3b), production build.
 4. The usage limit resets every five hours; loose work must be committed often.
 
