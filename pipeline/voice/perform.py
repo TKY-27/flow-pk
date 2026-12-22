@@ -109,13 +109,21 @@ def badness(m: dict, st: dict, home: np.ndarray, line: dict) -> tuple[float, dic
     return round(sum(out.values()) + taste, 2), {k: round(v, 2) for k, v in out.items() if v > 0.02}
 
 
-def judge(lines: list[dict]) -> None:
+def judge(lines: list[dict], minutes: float) -> bool:
+    """Returns False if it ran out of time. Measurements are cached beside the takes, so the next call carries on."""
     import jiwer
 
     from measure import cached, normalise
 
+    t0 = time.time()
     cast = json.loads((CAST / "cast.json").read_text())
     home = {n: cached(CAST / f"{n}.flac", c["text"])["emb"] for n, c in cast.items()}
+    for line in lines:
+        for f in sorted((TAKES / line["id"]).glob("*.flac")):
+            if time.time() - t0 > minutes * 60:
+                print("pausing the judging", flush=True)
+                return False
+            cached(f, plain(line))
     chosen = json.loads(CHOICE.read_text()) if CHOICE.exists() else {}
     MASTERS.mkdir(exist_ok=True)
     for line in lines:
@@ -144,6 +152,7 @@ def judge(lines: list[dict]) -> None:
     ids = {x["id"] for x in all_lines()}
     CHOICE.write_text(json.dumps({k: chosen[k] for k in sorted(chosen) if k in ids}, indent=1, ensure_ascii=False) + "\n")
     print(f"judged {len(lines)} lines")
+    return True
 
 
 def report() -> None:
@@ -162,7 +171,7 @@ if __name__ == "__main__":
     ap.add_argument("--ids", help="comma-separated ids, contexts or speakers")
     ap.add_argument("--takes", type=int, help="takes per engine setup, instead of the number in styles.json")
     ap.add_argument("--worse-than", type=float, help="only lines whose chosen take costs more points than this")
-    ap.add_argument("--minutes", type=float, default=14, help="stop recording after this long; exit code 3 means there is more")
+    ap.add_argument("--minutes", type=float, default=4, help="stop after this long; exit code 3 means there is more. With loading, a slice stays under 5 minutes")
     a = ap.parse_args()
     if a.cmd == "report":
         sys.exit(report())
@@ -173,7 +182,5 @@ if __name__ == "__main__":
         now = json.loads(CHOICE.read_text())
         lines = [x for x in lines if now.get(x["id"], {"points": 99})["points"] > a.worse_than]
         print("retaking:", ", ".join(x["id"] for x in lines), flush=True)
-    if a.cmd == "judge":
-        judge(lines)
-    elif not record(lines, a.takes, a.minutes):
-        sys.exit(3)
+    finished = judge(lines, a.minutes) if a.cmd == "judge" else record(lines, a.takes, a.minutes)
+    sys.exit(0 if finished else 3)
