@@ -38,7 +38,8 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | Wave 1 delegates (Opus 5.6, launched 2026-12-22) | running: visual reference, motion standard, render, movement, materials, city, characters, narrative and voice, audio. Next wave after these report: animation and first-person body, pursuit and combat, interface, cinema, slice critics. | `python3 -I tools/agents.py` |
 | Motion standard | done, accepted by producer. Default head motion is the `comfortable` profile; `authentic` and `motion_safe` are options. | `docs/reference/motion-standard.md` |
 | Visual standard | done, accepted by producer. Metrics catch gross errors only; the 25 ranked cues decide. Red in `compare.py` means look, not fail. | `docs/reference/visual-standard.md`, `tools/reference/compare.py` |
-| Scaffold and harness | working; `tools/perf.mjs` does not yet measure GPU cost | smoke test, 2026-12-22 |
+| Movement core | committed, 61 tests re-run by producer. Open: MV-1 (S1), M1, M3. Second movement engineer assigned. | `docs/movement.md` |
+| Scaffold and harness | working; `tools/perf.mjs` reads GPU timestamps; captures use private Vite caches | smoke test, 2026-12-22 |
 
 ## Known constraints
 
