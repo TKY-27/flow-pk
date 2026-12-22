@@ -87,7 +87,7 @@ How it works:
 
 - One probe volume per world. Zones need a list and a blend.
 - All lightmaps share one size. All chunks load at start; there is no streaming yet.
-- Chunk LODs switch without a crossfade.
+- LODs of opaque chunks and props dissolve over 7 % of their switch distance on either side. Coated glass, clear glass and shadows switch at once.
 - Decals and signs change colour and roughness, not normals. Signs are packed at 38 % of their source resolution to fit one 4096 page.
 - Clear glass does not cast a shadow and is not sorted.
 - There is no separate contact-shadow pass. The nearest cascades have 5 mm texels for the world and 6 mm for moving objects, which gives the contact line under feet and rails directly.

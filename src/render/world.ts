@@ -49,8 +49,8 @@ const CLUSTER_TRIANGLES = 128;
 const CLUSTER_WORDS = 16;
 const GLASS_FACADE = 28;
 const GLASS_CLEAR = 29;
-const DRAW_BYTES = 60;
-const VIEW_BYTES = 224;
+const DRAW_BYTES = 80;
+const VIEW_BYTES = 240;
 
 export const worldVertexLayout: GPUVertexBufferLayout = {
   arrayStride: VERTEX_BYTES,
@@ -79,6 +79,9 @@ export interface Packed {
   vertices: ArrayBuffer;
   indices: Uint32Array;
   clusters: ArrayBuffer;
+  anchor: Triple;
+  near: number;
+  far: number;
 }
 
 function octahedral(x: number, y: number, z: number): [number, number] {
@@ -96,7 +99,7 @@ function octahedral(x: number, y: number, z: number): [number, number] {
 /** Turns one contract primitive into pool format. `anchor` is where LOD distance is measured from. */
 export function pack(
   geometry: import('three').BufferGeometry, matrix: Matrix4, lightmap: number, vertexBase: number, indexBase: number,
-  anchor: Vector3, near: number, far: number,
+  anchor: Vector3, near: number, far: number, part = 0,
 ): Packed {
   geometry.applyMatrix4(matrix);
   const attribute = (name: string) => {
@@ -130,6 +133,7 @@ export function pack(
     u8[w * 4 + 31] = Math.round(color.getW(i) * 255);
     u8[w * 4 + 32] = mat.getX(i);
     u8[w * 4 + 33] = lightmap;
+    u16[w * 2 + 17] = part;
   }
 
   const index = geometry.getIndex();
@@ -185,11 +189,11 @@ export function pack(
     cf.set([cx, cy, cz, radius, ax, ay, az, narrow > 0.1 ? Math.sqrt(1 - narrow * narrow) : 2, anchor.x, anchor.y, anchor.z, 0], o);
     cu.set([indexBase + start * 3, (end - start) * 3, bin(start), Math.min(65535, Math.round(near)) | (Math.min(65535, Math.round(far)) << 16)], o + 12);
   });
-  return { vertices, indices, clusters };
+  return { vertices, indices, clusters, anchor: anchor.toArray(), near, far };
 }
 
 /** A placed copy of a packed prop: moves positions, normals, culling bounds and the LOD anchor. */
-export function place(p: Packed, m: Matrix4, rand: number | undefined, vertexShift: number, indexBase: number): Packed {
+export function place(p: Packed, m: Matrix4, rand: number | undefined, vertexShift: number, indexBase: number, part = 0): Packed {
   const e = m.elements;
   const scale = Math.hypot(e[0]!, e[1]!, e[2]!);
   const point = (x: number, y: number, z: number): [number, number, number] => [e[0]! * x + e[4]! * y + e[8]! * z + e[12]!, e[1]! * x + e[5]! * y + e[9]! * z + e[13]!, e[2]! * x + e[6]! * y + e[10]! * z + e[14]!];
@@ -198,6 +202,7 @@ export function place(p: Packed, m: Matrix4, rand: number | undefined, vertexShi
   const f32 = new Float32Array(vertices);
   const i16 = new Int16Array(vertices);
   const u8 = new Uint8Array(vertices);
+  const u16 = new Uint16Array(vertices);
   for (let w = 0; w < f32.length; w += VERTEX_BYTES / 4) {
     f32.set(point(f32[w]!, f32[w + 1]!, f32[w + 2]!), w);
     const u = i16[w * 2 + 6]! / 32767;
@@ -207,6 +212,7 @@ export function place(p: Packed, m: Matrix4, rand: number | undefined, vertexShi
     const o = octahedral(...direction(u + (u >= 0 ? -t : t), v + (v >= 0 ? -t : t), z));
     i16[w * 2 + 6] = Math.round(o[0] * 32767);
     i16[w * 2 + 7] = Math.round(o[1] * 32767);
+    u16[w * 2 + 17] = part;
     if (rand !== undefined) u8[w * 4 + 30] = Math.round(rand * 255);
   }
   const clusters = p.clusters.slice(0);
@@ -219,12 +225,14 @@ export function place(p: Packed, m: Matrix4, rand: number | undefined, vertexShi
     cf.set([e[12]!, e[13]!, e[14]!], o + 8);
     cu[o + 12]! += indexBase;
   }
-  return { vertices, indices: p.indices.map((i) => i + vertexShift), clusters };
+  return { vertices, indices: p.indices.map((i) => i + vertexShift), clusters, anchor: [e[12]!, e[13]!, e[14]!], near: p.near, far: p.far };
 }
 
 export class World {
   file: WorldFile | null = null;
   vertices: GPUBuffer | null = null;
+  /** LOD anchor and range of every chunk and prop level, for the dissolve. */
+  parts: GPUBuffer | null = null;
   triangles = 0;
   clusterCount = 0;
   hasClearGlass = false;
@@ -237,7 +245,7 @@ export class World {
   private survivors: GPUBuffer | null = null;
   private rejected: GPUBuffer | null = null;
   /** Where each bin starts in the output buffer. */
-  private binStart = [0, 0, 0];
+  private binStart = [0, 0, 0, 0];
   /** For measurements only: cull whole 64 m chunks instead of clusters. */
   chunkCulling = false;
   private readonly draws: GPUBuffer;
@@ -284,6 +292,7 @@ export class World {
       return meshes;
     };
     const push = (p: Packed): void => {
+      if (parts.length > 65535) throw new Error('More than 65,536 chunk and prop levels; the vertex format holds 16 bits');
       parts.push(p);
       vertexBase += p.vertices.byteLength / VERTEX_BYTES;
       indexBase += p.indices.length;
@@ -297,7 +306,7 @@ export class World {
       const meshes = await chunkMeshes[index]!;
       chunk.lods.forEach((lod, i) => {
         for (const { geometry, matrix } of meshes[i]!) {
-          push(pack(geometry, matrix.clone().premultiply(move), lightmapIds.indexOf(chunk.lightmap), vertexBase, indexBase, anchor, i === 0 ? 0 : lod.distance, chunk.lods[i + 1]?.distance ?? 65535));
+          push(pack(geometry, matrix.clone().premultiply(move), lightmapIds.indexOf(chunk.lightmap), vertexBase, indexBase, anchor, i === 0 ? 0 : lod.distance, chunk.lods[i + 1]?.distance ?? 65535, parts.length));
           geometry.dispose();
         }
       });
@@ -316,7 +325,7 @@ export class World {
             const [pitch, roll] = it.tilt ?? [0, 0];
             const s = it.scale ?? 1;
             const m = new Matrix4().makeTranslation(...it.pos).multiply(new Matrix4().makeRotationY(it.yaw ?? 0)).multiply(new Matrix4().makeRotationZ(-roll)).multiply(new Matrix4().makeRotationX(pitch)).multiply(new Matrix4().makeScale(s, s, s));
-            push(place(local, m, it.rand, vertexBase, indexBase));
+            push(place(local, m, it.rand, vertexBase, indexBase, parts.length));
           }
           geometry.dispose();
         }
@@ -344,8 +353,16 @@ export class World {
       for (let i = 0; i < u.length; i += CLUSTER_WORDS) sizes[u[i + 14] as number]! += u[i + 13] as number;
     }
     this.hasClearGlass = sizes[2]! > 0;
-    this.binStart = [0, sizes[0]!, sizes[0]! + sizes[1]!];
-    this.output = this.gpu.buffer('visible indices', indexBase * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.INDEX);
+    // Clusters between two LODs go to a fourth bin. It can hold half of the opaque world, far more than ever dissolves at once.
+    this.binStart = [0, sizes[0]!, sizes[0]! + sizes[1]!, indexBase];
+    const table = new Float32Array(parts.length * 4);
+    parts.forEach((p, i) => {
+      table.set(p.anchor, i * 4);
+      new Uint32Array(table.buffer)[i * 4 + 3] = Math.min(65535, Math.round(p.near)) | (Math.min(65535, Math.round(p.far)) << 16);
+    });
+    this.parts?.destroy();
+    this.parts = this.gpu.upload('LOD parts', table, GPUBufferUsage.STORAGE);
+    this.output = this.gpu.buffer('visible indices', (indexBase + sizes[0]! / 2) * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.INDEX);
     this.survivors = this.gpu.buffer('visible clusters', this.clusterCount * 8, GPUBufferUsage.STORAGE);
     this.rejected = this.gpu.buffer('hidden clusters', this.clusterCount * 4, GPUBufferUsage.STORAGE);
     this.views.clear();
@@ -408,8 +425,8 @@ export class World {
     });
   }
 
-  /** Draws the opaque clusters (0), coated glass (1) or clear glass (2) of the last culled view. */
-  draw(pass: GPURenderPassEncoder, bin: 0 | 1 | 2): void {
+  /** Draws the opaque clusters (0), coated glass (1), clear glass (2) or dissolving opaque clusters (3) of the last culled view. */
+  draw(pass: GPURenderPassEncoder, bin: 0 | 1 | 2 | 3): void {
     if (!this.vertices || !this.output) return;
     pass.setVertexBuffer(0, this.vertices);
     pass.setIndexBuffer(this.output, 'uint32');
@@ -424,7 +441,7 @@ export class World {
     return () => {
       void this.stats.mapAsync(GPUMapMode.READ).then(() => {
         const u = new Uint32Array(this.stats.getMappedRange());
-        this.drawn.triangles = ((u[0] as number) + (u[5] as number) + (u[10] as number)) / 3;
+        this.drawn.triangles = ((u[0] as number) + (u[5] as number) + (u[10] as number) + (u[15] as number)) / 3;
         this.stats.unmap();
         this.statsBusy = false;
       }, () => {});

@@ -38,6 +38,8 @@ struct Material {
 @group(0) @binding(21) var<storage, read> decals: array<Decal>;
 @group(0) @binding(22) var<storage, read> tints: array<vec4f>;
 @group(0) @binding(23) var lightPeak: texture_2d_array<f32>;
+@group(0) @binding(24) var<storage, read> parts: array<Part>;
+struct Part { anchor: vec3f, range: u32 }  // one LOD of one chunk or prop: where its distance is measured, near and far limit
 struct Decal { pos: vec4f, right: vec4f, up: vec4f, rect: vec4f }  // w: width, height, opacity + 2 x atlas page
 
 struct VIn {
@@ -55,7 +57,7 @@ struct VOut {
   @location(2) uv: vec2f,
   @location(3) uv1: vec2f,
   @location(4) color: vec4f,
-  @location(5) @interpolate(flat, either) ids: vec2u,
+  @location(5) @interpolate(flat, either) ids: vec3u,
 }
 struct GBuffer {
   @location(0) albedo: vec4f,    // sqrt(albedo or F0), a: metalness
@@ -72,7 +74,7 @@ struct GBuffer {
   o.uv = v.uv;
   o.uv1 = v.uv1;
   o.color = v.color;
-  o.ids = v.ids.xy;
+  o.ids = vec3u(v.ids.xy, v.ids.z | (v.ids.w << 8u));
   return o;
 }
 
@@ -180,7 +182,24 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
   return Baked(l * l * textureSampleLevel(lightPeak, smooth_, uv1, layer, 0.).x, (d.xy - .5) * 3., d.z);
 }
 
-@fragment fn fs(v: VOut, @builtin(front_facing) front: bool) -> GBuffer {
+@fragment fn fs(v: VOut) -> GBuffer { return surface(v); }
+
+// Between two LODs: both are drawn, and one dither pattern gives each pixel to exactly one of them.
+@fragment fn fsDissolve(v: VOut) -> GBuffer {
+  const BAND = .07;
+  let part = parts[v.ids.z];
+  let d = distance(F.cam, part.anchor);
+  let near = f32(part.range & 0xffffu);
+  let far = f32(part.range >> 16u);
+  let pattern = ign(v.clip.xy, F.index);
+  let coming = select(1., saturate((d / max(near, 1.) - 1. + BAND) / (2. * BAND)), near > 0.);
+  let going = select(saturate((d / max(far, 1.) - 1. + BAND) / (2. * BAND)), 0., far >= 65535.);
+  let g = surface(v);
+  if (pattern >= coming || pattern < going) { discard; }
+  return g;
+}
+
+fn surface(v: VOut) -> GBuffer {
   let m = materials[v.ids.x];
   let N = normalize(v.normal);
   let flags = u32(m.flags);

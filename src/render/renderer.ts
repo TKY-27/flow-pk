@@ -142,7 +142,7 @@ export class FlowRenderer {
   private skySampler!: GPUSampler;
   private groups: Record<string, Bound> = {};
   private pipes: Record<string, GPUComputePipeline> = {};
-  private worldPipes: { opaque: GPURenderPipeline; glass: GPURenderPipeline; decals: GPURenderPipeline } | null = null;
+  private worldPipes: { opaque: GPURenderPipeline; glass: GPURenderPipeline; dissolve: GPURenderPipeline; decals: GPURenderPipeline } | null = null;
   private presentPipe: GPURenderPipeline | null = null;
   private forward: { glass: GPURenderPipeline; particles: GPURenderPipeline } | null = null;
   private index = 0;
@@ -380,6 +380,7 @@ export class FlowRenderer {
       { read: this.lightScale }, { uniform: this.zone }, { tex: v(a.probes!), dim: '3d' },
       ...[...this.materials.details, this.materials.reliefs, ...this.materials.decals].map((x) => ({ tex: v(x, { dimension: '2d-array' }), ...arr })),
       { read: this.decals!.buffer }, { read: this.materials.tints }, { tex: v(a.lightPeak!, { dimension: '2d-array' }), ...arr },
+      { read: this.world.parts ?? this.lightScale },
     ], GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT);
     g.lightCommon = gpu.bind('light common', [
       { uniform: this.frame }, { sampler: gpu.linear }, { sampler: this.skySampler }, { tex: v(a.sky!) }, { tex: v(a.air!), dim: '3d' }, { tex: v(a.noise!) },
@@ -468,7 +469,7 @@ export class FlowRenderer {
       primitive: { topology: 'triangle-strip', cullMode: 'back' },
       depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: false },
     });
-    this.worldPipes = { opaque: pipe('world', 'fs'), glass: pipe('glass', 'fsGlass'), decals };
+    this.worldPipes = { opaque: pipe('world', 'fs'), glass: pipe('glass', 'fsGlass'), dissolve: pipe('dissolve', 'fsDissolve'), decals };
     const forwardModule = gpu.shader('forward', `${shadowCode}\n${probeCode}\n${forwardCode}`);
     const forwardLayout = gpu.device.createPipelineLayout({ bindGroupLayouts: [g.forward.layout] });
     const seeThrough = (label: string, vs: string, fs: string, buffers: GPUVertexBufferLayout[], topology: GPUPrimitiveTopology): GPURenderPipeline => gpu.device.createRenderPipeline({
@@ -591,6 +592,8 @@ export class FlowRenderer {
       this.world.draw(pass, 0);
       pass.setPipeline(this.worldPipes!.glass);
       this.world.draw(pass, 1);
+      pass.setPipeline(this.worldPipes!.dissolve);
+      this.world.draw(pass, 3);
     };
     const drawDecals = (pass: GPURenderPassEncoder): void => {
       if (!this.decals?.count) return;
