@@ -269,12 +269,22 @@ def png(path, a):
     part.replace(path)
 
 
+#: Drawn with the grain along x. The export contract wants it along v, the length of a member, so the writers turn them.
+GRAIN = {"timber_oak", "timber_deck", "plywood_form", "aluminium_brushed", "wood_grain", "brushed"}
+
+
+def _upright(a):
+    return a if a is None or np.ndim(a) < 2 else np.swapaxes(a, 0, 1)
+
+
 def write(name, tile, albedo, height, rough, metal=0.0, reach=60.0, out=OUT, res=None, ao=None, extra=None):
     """Write one texture set. Fields may be supersampled; `res` is the shipped resolution.
 
     Normal detail lost in downsampling is returned to roughness, so distant surfaces do not turn shiny.
     """
     height = np.asarray(height, np.float32)
+    if name.partition("@")[0] in GRAIN:
+        albedo, height, rough, metal, ao = (_upright(a) for a in (albedo, height, rough, metal, ao))
     shape = height.shape
     albedo = np.broadcast_to(np.asarray(albedo, np.float32), (*shape, 3))
     rough = np.broadcast_to(np.asarray(rough, np.float32), shape)
@@ -316,6 +326,8 @@ def write_detail(name, tile, height, albedo_gain, rough_offset, out=OUT, res=102
 
     RG tangent normal xy, B albedo gain / 2, A roughness offset + 0.5. All four average to neutral, so mips fade it out.
     """
+    if name in GRAIN:
+        height, albedo_gain, rough_offset = (_upright(a) for a in (height, albedo_gain, rough_offset))
     nrm = normals(tile, np.asarray(height, np.float32))
     gain = np.broadcast_to(np.asarray(albedo_gain, np.float32), height.shape)
     offset = np.broadcast_to(np.asarray(rough_offset, np.float32), height.shape)

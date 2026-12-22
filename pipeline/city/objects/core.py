@@ -397,11 +397,32 @@ class Thing:
                     vm, F, uv = km.unwrap(k.V, k.N, k.F)
                 else:
                     vm, F, uv = np.arange(len(k.V)), k.F, k.uv
+                if p.mat in BOARD:
+                    uv = one_board(F, uv, BOARD[p.mat])
                 b.put(k.V[vm], k.N[vm], uv, F, p.mat, (lod,), cuv=np.stack([d, ao], 1)[vm], wear=p.wear, el=0.5)
         return b
 
 
 _CLEAR = {MAT["glass_clear"]}
+#: Width of the boards drawn side by side in the timber textures.
+BOARD = {MAT["timber_deck"]: 2.0 / 14, MAT["timber_oak"]: 1.6 / 12}
+
+
+def one_board(F, uv, pitch):
+    """Moves every face that fits into the middle of one drawn board, so no joint runs across a post or a slat."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]]])
+    n, c = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(uv), len(uv))), False)
+    lo, hi = np.full(n, np.inf), np.full(n, -np.inf)
+    np.minimum.at(lo, c, uv[:, 0])
+    np.maximum.at(hi, c, uv[:, 0])
+    k = np.random.default_rng(n).integers(0, 97, n)
+    to = np.where(hi - lo < pitch * .96, (k + .5) * pitch - (lo + hi) / 2, 0)
+    out = uv.copy()
+    out[:, 0] += to[c]
+    out[:, 1] += (k * .37 % 1)[c]
+    return out
 
 
 def _weld(k):

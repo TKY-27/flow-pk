@@ -304,7 +304,7 @@
    "streak": 0.5,
    "surface": "steel",
    "placeholder": false,
-   "bytes": 95800
+   "bytes": 94913
   },
   {
    "id": 18,
@@ -355,7 +355,7 @@
    "streak": 1.0,
    "surface": "wood",
    "placeholder": false,
-   "bytes": 157233
+   "bytes": 156073
   },
   {
    "id": 21,
@@ -372,7 +372,7 @@
    "streak": 1.0,
    "surface": "wood",
    "placeholder": false,
-   "bytes": 374542
+   "bytes": 396272
   },
   {
    "id": 22,
@@ -389,7 +389,7 @@
    "streak": 1.0,
    "surface": "wood",
    "placeholder": false,
-   "bytes": 303355
+   "bytes": 301402
   },
   {
    "id": 23,
