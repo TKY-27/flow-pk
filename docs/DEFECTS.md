@@ -16,19 +16,16 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 | AU-2 | S2 | audio | Nobody has listened on headphones. Every judgement so far is measurement. | play `?scene=audio`, take `run` | producer | open |
 | AU-3 | S3 | audio | Cloth, drone and tram bell measure further from recordings than recordings do from each other. | `cd pipeline && uv run python -m audio.check_world cloth drone tram` | audio | open |
 | AU-4 | S3 | audio | No recordings were fetched for setfoam, flags or the score's instruments, so those rest on the physical models alone. | docs/audio.md, Evidence | audio | open |
-| CI-1 | S2 | city | The first deck of the scaffold on the unfinished house hangs only about 1.2 m over the floor of the lane, from x 475 to 522 at z -263. A runner has to go bent double for 47 m. A real first lift is near 2 m. | `python3 -I tests/sim/freeze.py`, then `node tests/sim/section.mjs 500,7,-263.1 1.57`; seen in the worst of 90 lines, seed 9 | city | open |
 | MV-4 | S3 | movement | A tap two steps before the edge (0.5 s at a sprint) takes off from the step before when that clears the gap, up to 3.4 m early. | `node tests/sim/measure.mjs`, takeOffs, 500 ms | movement | open |
 | MV-5 | S3 | movement | Palms stay down only 90 ms after a deep drop at a run; footage shows 130 to 200 ms. | docs/movement.md, Measured envelope | movement | open |
 | P-1 | S2 | pursuit | Hands on the runner hardly ever end a run (1 of 90). Being caught is a threat without teeth. | `node tests/pursuit/matrix.mjs --seeds 10` | pursuit | open |
 | P-2 | S2 | pursuit | Wardens in the street run back and forth below a runner on the roofs. | `node tests/pursuit/replay.mjs --seed 2 --skill expert`, blue lines | pursuit | open |
 | P-3 | S3 | pursuit | A runner held or tethered at a roof edge can be dragged over it. | `node tests/pursuit/replay.mjs --seed 5 --difficulty hard --skill average` | pursuit | open |
 | P-4 | S2 | pursuit | On Hard the pressure reaches its maximum after about a minute and never lets up. There is no quiet, so nothing stands out. | `docs/evidence/pursuit/replay-hard-seed7.png`, orange line and phase band | pursuit | open, for the pacing pass on the full city |
-| CN-1 | S1 | city, for cinema | The Records Annex has no inside: archive room, stairwell of 1.5 storeys with a lift door, stair head opening east. 40 s of the intro and the start of play happen there. | `docs/story/script.md`, intro shots 5 to 9 | city | open |
 | CN-2 | S2 | city, for cinema | Doors that move need their leaf as a separate prop, hinge at the origin, with an empty opening in mesh and collision: roof door of the annex, house door in Travessa das Amoras. | same, shots 3 and 8 | city | open |
 | CN-3 | S2 | city, for cinema | Travessa das Amoras 14: a house door with doorbell, mat and step, and room for a camera 8 to 14 m away. | same, shot 3 | city | open |
 | CN-4 | S2 | city, for cinema | Largo da Cisterna: a cafe front with tables, and a window or roof edge 8 to 12 m above that sees them. | same, shot 2 | city | open |
 | CN-5 | S2 | city, for cinema | Avenida do Hospital seen north from the metro deck: a clear kerb lane of 350 m for the coaches. | same, shot 4 | city | open |
-| CN-6 | S3 | city, for cinema | A `places` map in world.json with the anchors named above, so that shots survive a rebuild of the city. | `src/cinema/places.ts` | city | open |
 | AN-1 | S2 | animation | Cloth follows the bones only: sleeves and trousers do not swing or fold. | any first-person view with an arm at rest | animation, characters | open |
 | AN-2 | S2 | movement | Holds on ladders, pipes, ledges and in slides appear without notice, so the hand arrives 0.06 to 0.26 s late. In a mantle the later contact overwrites the earlier one in `Body.plan`. | `node tests/anim/measure.mjs ladder,mantle,cat-leap`; docs/animation.md, Requests | movement | open |
 | AN-3 | S2 | animation | After a hard landing no palms are seen at a normal gaze: the simulation puts them beside the body. | `node tests/anim/review.mjs hard-landing` | animation, movement | open |
@@ -44,3 +41,6 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 | M3 | movement | 03afa07 | gym lanes underbar, lower, pipe, level-pipe, back-fall in `player.test.ts` |
 | MV-2 | movement | 3649b45 | `details.test.ts`, never stuck |
 | MV-3 | movement | 4248f71 | `details.test.ts`; the original `cross.mjs` repro now gets up and arrives |
+| CN-1 | city | 4a33d75 | walk from the drawer to the roof in `city.routes`: 34.44 of 34.44 m, head room 2.10 m; `city.clay --inside --only q01_1,q01_1_in,q01_3`. In the source, not yet in `public/assets/world` |
+| CN-6 | city | 4a33d75 | `places`, `doors` and `layout` in world.json, `Builder.fact`. In the source, not yet in `public/assets/world` |
+| CI-1 | city | this commit | 3.03 m clear under the first deck along the whole lane; 16 of 16 moves. In the source, not yet in `public/assets/world` |

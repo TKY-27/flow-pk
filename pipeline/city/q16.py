@@ -719,13 +719,16 @@ def scaffold(b, r, zs):
         n = int(f.len / 2.4)
         S = np.linspace(0.0, f.len, n + 1)
         rng = np.random.default_rng(len(S))
+        # Nobody walks bent double under a deck: the lifts begin 2 m clear of the highest ground along this face.
+        foot = np.array([[float(ground(*f.pt(s, 0, o)[:2])) + 0.1 for o in (G, G + W)] for s in S])
+        clear = lifts > foot.max() + 1.95
         with b.element():
-            for s in S:
-                for o in (G, G + W):
+            for s, feet in zip(S, foot):
+                for o, zg in zip((G, G + W), feet):
                     jog = rng.normal() * 0.01
-                    g.tube(b, [f.pt(s + jog, z0, o), f.pt(s, top + rng.uniform(-0.3, 0.5), o)], 0.024, GALV, caps=False, lods=(0, 1, 2), sides=6)
-                    f.block(s - 0.1, s + 0.1, z0 - 0.03, z0, o - 0.1, o + 0.1, DECK, 0.004, "", lods=(0,), chart=False)
-            for z in lifts:
+                    g.tube(b, [f.pt(s + jog, zg, o), f.pt(s, top + rng.uniform(-0.3, 0.5), o)], 0.024, GALV, caps=False, lods=(0, 1, 2), sides=6)
+                    f.block(s - 0.1, s + 0.1, zg - 0.03, zg, o - 0.1, o + 0.1, DECK, 0.004, "", lods=(0,), chart=False)
+            for z in lifts[clear]:
                 # The hoist bay on Rua da Cordoaria stays open: panels come in over the landing.
                 bay = (524.0 - 504.2, 524.0 - 499.8) if f.side == "n" and abs(z + 0.5 - 23.9) < 1.3 else None
                 for dz, o in ((0, G), (0, G + W), (0.5, G + W + 0.03), (1.02, G + W + 0.03)):
@@ -733,7 +736,7 @@ def scaffold(b, r, zs):
                         g.tube(b, [f.pt(a, z + dz, o), f.pt(c, z + dz, o)], 0.024, GALV, lods=(0, 1, 2) if dz != 0.5 else (0, 1), sides=6)
                 for s in S:
                     g.tube(b, [f.pt(s, z - 0.03, G - 0.08), f.pt(s, z - 0.03, G + W + 0.08)], 0.024, GALV, lods=(0, 1), sides=6)
-        for li, z in enumerate(lifts):  # boards in 2.4 m lengths, four abreast, never quite tight
+        for z in lifts[clear]:  # boards in 2.4 m lengths, four abreast, never quite tight
             m = len(S) - 1
             for j in range(4):
                 miss = rng.random(m) < 0.035
@@ -747,6 +750,8 @@ def scaffold(b, r, zs):
             for z in lifts[::3]:
                 g.tube(b, [f.pt(S[i], z, G + W + 0.05), f.pt(S[i + 2], min(z + 3 * lift, top), G + W + 0.05)], 0.024, GALV, lods=(0, 1), sides=6)
         for li, z in enumerate(lifts[:-1]):  # ladder in alternate ends of one bay
+            if not clear[li]:
+                continue
             s = S[4] + (0.4 if li % 2 else 1.4)
             for e in (-0.2, 0.2):
                 g.beam(b, f.pt(s + e, z + 0.06, G + 0.2), f.pt(s + e, z + lift + 1.0, G + 0.75), 0.03, 0.06, ALU, 0.002, lods=(0, 1), chart=False)
