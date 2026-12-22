@@ -152,7 +152,7 @@ Rules that keep it looking real:
 
 ## State, best first
 
-Judged on 2026-12-22 and 23 in `?scene=hero` on the baked roof, at 1280x720, from the named views and for the helicopter from six random ones. Frames are in `docs/evidence/props/`. Photographs for comparison are in `reference/media/props/` (local): `heli/002` for the cabin, `heli/003`, `051` and `052` for the rotor, `pistol/001` and `003`, `radio/005` and `006`, `gear/006` for the cuffs.
+Judged on 2026-12-22 in `?scene=hero` on the baked roof, at 1280x720, from the named views and for the helicopter from six random ones. Frames are in `docs/evidence/props/`. Photographs for comparison are in `reference/media/props/` (local): `heli/002` for the cabin, `heli/003`, `051` and `052` for the rotor, `pistol/001` and `003`, `radio/005` and `006`, `gear/006` for the cuffs.
 
 | Verdict | Objects | What still gives them away |
 |---|---|---|
