@@ -4,6 +4,11 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 
 | id | sev | area | what a player sees | repro | owner | status |
 |----|-----|------|--------------------|-------|-------|--------|
+| R-1 | S2 | render | The galvanised duct shows white specks and turns navy blue under a clear zenith. Texture data, reported to materials. | `node tools/shot.mjs --scene render-block --random 9 --seed 21`, frame 01 | materials | open |
+| R-2 | S2 | render | In a still view, a fast shadow on gravel leaves a few dark specks for some frames. | `--scene render-block --param props=1 --file` with pos 408.6,19.62,-264.2 yaw -0.6 | render | open |
+| R-3 | S2 | render | Open-roof shade reads slightly hard and blue: lit to shade 7.1 against 3.3-6.5, b* shift -14 against -5 to -12 in finished photographs. | `tools/reference/compare.py` on random seed 21, frame 08 | render | open |
+| R-4 | S3 | render | Reflected edges in the curtain wall show fine serration where screen-space hits meet the probe. | `--scene render-block --views glass` | render | open |
+| R-5 | S3 | render | Coated glass and shadows switch LOD without a dissolve. | move along a facade past an LOD distance | render | open |
 | M1 | S2 | movement | pressing jump late at a sprint takes off up to 1 m before the edge | `node tests/sim/trace.mjs gap --why`, move the press later | movement | open |
 | M2 | S3 | movement | head pan and roll are slightly calmer than raw footage (11.7 and 12.5 deg/s against 12 and 17) | docs/movement.md, Head | movement | open |
 | M3 | S2 | movement | no underbar, no pipe climbing, no lowering into a hang from an edge | docs/movement.md, Known weak spots | movement | open |
