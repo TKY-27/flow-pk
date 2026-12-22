@@ -96,7 +96,7 @@ export function climb(world: CollisionWorld, places: Places, beats: Beats, head:
     pitch += (wantPitch - pitch) * ease;
     // Out through the door, three steps, and stand: the weight arrives before the speed.
     const s = t - beats.push;
-    const go = s < 0.35 ? 0 : s < 2.5 ? 0.27 : 0;
+    const go = s < 0.35 ? 0 : s < 2.9 ? 0.3 : 0;
     return { moveX: 0, moveY: go, yaw, pitch, jump: false, crouch: false, sprint: false, glance };
   };
   return { walk, from, outside };

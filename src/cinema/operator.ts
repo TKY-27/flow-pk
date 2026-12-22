@@ -95,6 +95,11 @@ const HANDLING: Readonly<Record<Rig, { stiffness: number; damping: number; late:
   shoulder: { stiffness: 26, damping: 0.72, late: 0.17, slack: 0.045, body: 1 },
 };
 
+/** Unsteadiness of the ankles, rad/s². Gives a sway of about 5 mm at the shoulder, as force plates measure it. */
+const PULL = 0.3;
+/** Unsteadiness of the arms that point the camera, rad/s². */
+const ARMS = 0.13;
+
 /**
  * Standing is falling and catching oneself: an upright pendulum, held by ankles that answer late and not exactly. The
  * only chance in it is the unsteadiness of the muscle. Everything on top has a clock: breath and pulse.
@@ -113,7 +118,7 @@ class Stance {
     // Muscle noise is slow: about half a second.
     this.push += (this.rng.range(-1, 1) * 0.55 - this.push) * (DT / 0.5) * 3;
     const height = 1;
-    const ankle = -(G / height) * 1.32 * late - 3.4 * this.rate + this.push * 0.045;
+    const ankle = -(G / height) * 1.32 * late - 3.4 * this.rate + this.push * PULL;
     this.rate += ((G / height) * this.angle + ankle) * DT;
     this.angle += this.rate * DT;
     return this.angle;
@@ -156,6 +161,8 @@ export class Take {
     let yawRate = 0;
     let pitchRate = 0;
     let correcting = false;
+    let armYaw = 0;
+    let armPitch = 0;
     let velocity = { x: 0, y: 0, z: 0 };
     let walked = 0;
     let distance = Math.hypot(target(0).x - body.x, target(0).y - body.y, target(0).z - body.z);
@@ -187,8 +194,11 @@ export class Take {
       const gain = correcting ? 1 : 0.18;
       const k = hand.stiffness;
       const c = 2 * Math.sqrt(k) * hand.damping;
-      yawRate += (saw.yaw * k * gain - yawRate * c) * DT;
-      pitchRate += (saw.pitch * k * gain - pitchRate * c) * DT;
+      // Arms wander until the eye minds.
+      armYaw += (rng.range(-1, 1) - armYaw) * DT * 4;
+      armPitch += (rng.range(-1, 1) - armPitch) * DT * 4;
+      yawRate += (saw.yaw * k * gain - yawRate * c + armYaw * ARMS * hand.body * 10) * DT;
+      pitchRate += (saw.pitch * k * gain - pitchRate * c + armPitch * ARMS * hand.body * 7) * DT;
       yaw += yawRate * DT;
       pitch += pitchRate * DT;
 
