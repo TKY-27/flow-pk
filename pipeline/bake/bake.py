@@ -1,6 +1,6 @@
 """Path-traced light for one world folder. Runs inside Blender:
 
-blender -b --factory-startup --python-exit-code 1 -P pipeline/bake/bake.py -- <world dir> <out dir> [--quality draft|final] [--only lightmaps,probes,reflections | none] [--pages lm0,lm1]
+blender -b --factory-startup --python-exit-code 1 -P pipeline/bake/bake.py -- <world dir> <out dir> [--quality draft|final] [--only lightmaps,probes,reflections | none] [--pages lm0,lm1] [--spp N]
 
 Writes linear float32 .npy files that finish.py denoises, repairs and encodes. Irradiance is stored divided by pi, so it is
 the radiance of a white Lambertian surface. The sun reaches a texel only after at least one bounce; its direct light is a
@@ -125,7 +125,12 @@ def material(row):
             t.links.new(lw.outputs[0], mix.inputs[0])
         else:
             mix.inputs[0].default_value = .85
-        t.links.new(dif.outputs[0], mix.inputs[1])
+        if row["name"] == "glass_clear":  # daylight has to reach the rooms behind it; two faces per pane
+            clear = node(t, "ShaderNodeBsdfTransparent")
+            clear.inputs["Color"].default_value = (.90, .94, .93, 1)
+            t.links.new(clear.outputs[0], mix.inputs[1])
+        else:
+            t.links.new(dif.outputs[0], mix.inputs[1])
         t.links.new(glo.outputs[0], mix.inputs[2])
         shader = mix
     t.links.new(shader.outputs[0], out.inputs[0])
@@ -212,7 +217,20 @@ def prop_matrix(i):
 t0 = time.time()
 world["chunks"] = [c for c in world["chunks"] if c.get("kind") != "water"]  # the sea is drawn by the renderer
 chunks = {c["id"]: read_glb(WORLD / c["lods"][0]["file"]) for c in world["chunks"]}
-objects = {k: build(k, g) for k, g in chunks.items()}
+
+
+def merged(parts):
+    """One mesh per lightmap page: Blender syncs the whole scene once per baked object, which costs more than the light."""
+    base = np.cumsum([0] + [len(g["position"]) for g in parts[:-1]])
+    out = {k: np.concatenate([g[k] for g in parts]) for k in ("position", "normal", "uv1", "mat")}
+    return out | dict(index=np.concatenate([g["index"] + b for g, b in zip(parts, base)]).astype("u4"))
+
+
+pages = {}
+for c in world["chunks"]:
+    pages.setdefault(c["lightmap"], []).append(chunks[c["id"]])
+pages = {k: merged(v) for k, v in pages.items()}
+objects = {k: build(k, g) for k, g in pages.items()}
 props = {k: build(f"prop {k}", read_glb(WORLD / v["lods"][0]["file"])) for k, v in world.get("props", {}).items()}
 for i in world.get("instances", []):
     o = bpy.data.objects.new(i["prop"], props[i["prop"]].data)
@@ -220,23 +238,17 @@ for i in world.get("instances", []):
     scene.collection.objects.link(o)
 for o in props.values():
     bpy.data.objects.remove(o)
-print(f"scene built in {time.time() - t0:.1f} s: {len(objects)} chunks, {len(world.get('instances', []))} prop instances", flush=True)
+print(f"scene built in {time.time() - t0:.1f} s: {len(chunks)} chunks, {len(world.get('instances', []))} prop instances", flush=True)
 TILT = np.radians(40)
 
 if "lightmaps" in ONLY:
     for page, info in world["lightmaps"].items():
-        # Chunks without a single chart (props, clear glass) are lit by the probe volume.
-        ids = [c["id"] for c in world["chunks"] if c["lightmap"] == page and chunks[c["id"]]["uv1"].any()]
-        if not ids or (PAGES and page not in PAGES):
+        if page not in pages or not pages[page]["uv1"].any() or (PAGES and page not in PAGES):
             continue
-        near = any(c.get("kind") != "backdrop" for c in world["chunks"] if c["id"] in ids)
-        obs, size = [objects[i] for i in ids], info["size"]
-        normals = {i: chunks[i]["normal"] for i in ids}
-
-        def aim(f):
-            for i in ids:
-                set_normals(objects[i], f(normals[i]))
-        spp = (64 if DRAFT else 1024) if near else (32 if DRAFT else 128)
+        near = any(c.get("kind") != "backdrop" for c in world["chunks"] if c["lightmap"] == page)
+        ob, size, normal = objects[page], info["size"], pages[page]["normal"]
+        obs, aim = [ob], lambda f: set_normals(ob, f(normal))
+        spp = int(argv[argv.index("--spp") + 1]) if "--spp" in argv else (64 if DRAFT else 1024) if near else (32 if DRAFT else 128)
         res = {"irradiance": bake(obs, size, size, spp, f"{page} irradiance")}
         if near:
             for k in range(3):

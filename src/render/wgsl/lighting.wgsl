@@ -159,7 +159,7 @@ fn background(d: vec3f) -> vec3f {
   let behind = -dot(n, F.sunDir);
   if (g3.a > .05 && behind > 0.) {
     let lit = sunLight(p + F.sunDir * .07, -n, bakedSun, turnNoise * 2. * PI, fract(turnNoise * 7.13));
-    direct += albedo * albedo * g3.a / PI * behind * F.sunE * lit;
+    direct += albedo * g3.a / PI * behind * F.sunE * lit;
   }
 
   // Multiple bounces inside a crevice brighten and tint its occlusion (Jimenez 2016).

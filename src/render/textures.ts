@@ -173,7 +173,7 @@ export class TextureLoader {
     const atlas = trio('decals', 4096 * scale, 2);
     ['decals', 'signs'].forEach((page, layer) => add([[`${page}.color.avif`, 'mipColor'], [`${page}.surface.avif`, 'mipSurface']], 4096 * scale, jobs(atlas), layer));
     const leaves = trio('leaves', 2048 * scale, 1);
-    add([['foliage.color.avif', 'mipColor'], ['foliage.surface.avif', 'mipSurface']], 2048 * scale, jobs(leaves), 0);
+    add([['leafcards.color.avif', 'mipColor'], ['leafcards.surface.avif', 'mipSurface']], 2048 * scale, jobs(leaves), 0);
     await Promise.all(work);
     atlas[1].destroy();
     return { arrays, details: detail, reliefs, decals: [atlas[0], atlas[2]], decalKinds: index.decals, leaves, leafKinds: index.leaves, table: this.gpu.upload('materials', table, GPUBufferUsage.STORAGE), tints: this.gpu.upload('tints', Float32Array.from(hues.length ? hues : [1, 1, 1, 1]), GPUBufferUsage.STORAGE) };

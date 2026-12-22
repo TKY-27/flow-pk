@@ -6,7 +6,7 @@ usage: uv run --project pipeline python pipeline/bake/pack_textures.py [name ...
 <name>.surface.avif  R, G = normal x and y (OpenGL), B = roughness
 <name>.relief.avif   height for rows with relief = "parallax"
 detail.<name>.avif   close-range layers: R, G = normal, B = albedo, A = roughness, all centred on 0.5
-decals.*.avif, signs.*.avif (4096), foliage.*.avif (2048)   one page each, same channels as a material (color A = coverage)
+decals.*.avif, signs.*.avif (4096), leafcards.*.avif (2048)   one page each, same channels as a material (color A = coverage)
 Rows run bottom to top, so texture v grows with UV0.v. Missing sets get a procedural placeholder.
 The runtime builds mip maps and BC7/BC5 blocks on the GPU (src/render/wgsl/compress.wgsl).
 """
@@ -122,6 +122,8 @@ def pack_details(names):
 
 def pack_atlas(kind, page, size=4096, pad=8):
     """Shelf-packs build/textures/<kind>/* into one page. Returns name -> page, rect in atlas uv, size in metres and anchor."""
+    page_name = "leafcards" if kind == "foliage" else kind  # there is a material called foliage
+    assert page_name not in {r["name"] for r in table()}, f"{page_name} would overwrite a material"
     folders = sorted(d for d in (ROOT / "build/textures" / kind).glob("*") if (d / "meta.json").exists())
     shapes = [Image.open(d / "albedo.png").size for d in folders]
 
@@ -153,8 +155,8 @@ def pack_atlas(kind, page, size=4096, pad=8):
         surface[y:y + h + 2 * pad, x:x + w + 2 * pad] = np.stack([n[..., 0], n[..., 1], o[..., 1]], -1)[rows][:, cols]
         meta = json.loads((d / "meta.json").read_text())
         out[d.name] = dict(page=page, rect=[(x + pad) / size, (y + pad) / size, w / size, h / size], size=meta["size_m"], anchor=meta.get("anchor", "centre"), surface=meta.get("surface", "wall"))
-    Image.fromarray(color).save(OUT / f"{kind}.color.avif", quality=75 if kind == "decals" else 85, subsampling="4:4:4", speed=7)
-    Image.fromarray(surface).save(OUT / f"{kind}.surface.avif", quality=78, subsampling="4:4:4", speed=7)
+    Image.fromarray(color).save(OUT / f"{page_name}.color.avif", quality=75 if kind == "decals" else 85, subsampling="4:4:4", speed=7)
+    Image.fromarray(surface).save(OUT / f"{page_name}.surface.avif", quality=78, subsampling="4:4:4", speed=7)
     print(f"{len(out)} {kind} at {scale:.0%} resolution, {((OUT / f'{kind}.color.avif').stat().st_size + (OUT / f'{kind}.surface.avif').stat().st_size) / 1e6:.1f} MB")
     return out
 
