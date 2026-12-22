@@ -23,7 +23,7 @@ export async function readKeyboardLayout(): Promise<void> {
   layout = (await keyboard?.getLayoutMap().catch(() => null)) ?? null;
 }
 
-export function keyName(code: string, lang: Lang): string {
+function keyName(code: string, lang: Lang): string {
   const named = NAMED[code];
   if (typeof named === 'string') return layout?.get(code)?.toUpperCase() ?? named;
   if (named) return named[lang] ?? code;
@@ -46,7 +46,7 @@ const SHOULDER: Record<Exclude<Device, 'desk'>, string[]> = {
 };
 const ARMS = ['M11 3h8v8h-8Z', 'M11 19h8v8h-8Z', 'M3 11h8v8H3Z', 'M19 11h8v8h-8Z'];
 
-export function padName(button: number, kind: Exclude<Device, 'desk'>): string {
+function padName(button: number, kind: Exclude<Device, 'desk'>): string {
   if (button < 4) return kind === 'playstation' ? (['Cross', 'Circle', 'Square', 'Triangle'][button] as string) : (FACE[kind][button] as string);
   if (button < 12) return SHOULDER[kind][button - 4] as string;
   return button < 16 ? (['Up', 'Down', 'Left', 'Right'][button - 12] as string) : 'Home';
@@ -77,7 +77,7 @@ export const inputName = (input: string | number | null, device: Device, lang: L
   input === null ? '–' : typeof input === 'number' ? padName(input, device === 'desk' ? 'xbox' : device) : /^Mouse\d$/.test(input) ? `Mouse ${Number(input[5]) + 1}` : keyName(input, lang);
 
 /** The glyphs for an action on the device in use. `move` and `look` stand for all four directions. */
-export function actionGlyph(action: Action | 'move' | 'look', bindings: Bindings, device: Device, lang: Lang): Element {
+function actionGlyph(action: Action | 'move' | 'look', bindings: Bindings, device: Device, lang: Lang): Element {
   if (action === 'look') return device === 'desk' ? mouseMove() : stick('R');
   if (action === 'move') {
     if (device !== 'desk') return stick('L');

@@ -10,7 +10,6 @@ export const zhHans: Table = {
   'menu.place': '阿尔瓦　3月3日 14:10',
 
   'common.back': '返回',
-  'common.choose': '确定',
   'common.reset': '本页恢复默认',
   'common.on': '开',
   'common.off': '关',
@@ -141,7 +140,6 @@ export const zhHans: Table = {
   'controls.pressKey': '请按键盘或鼠标上的键。按 Esc 取消。',
   'controls.pressButton': '请按手柄上的键。{n} 秒后取消。',
   'controls.swapped': '“{a}”和“{b}”已互换。',
-  'controls.none': '未设置',
   'controls.sticks': '左摇杆移动，右摇杆转动视角。',
   'controls.connect': '按一下手柄上的任意键即可连接。',
 
@@ -188,9 +186,7 @@ export const zhHans: Table = {
   'score.first': '第一次跑完',
   'score.again': '再跑一次',
   'score.terms': '{difficulty}　动作辅助：{assistance}',
-  'score.sea': '海平面',
   'score.length': '屋顶上 {n} 米',
-  'score.bestLine': '你的最佳记录',
 
   'mark.fall': '落下 {n} 米',
   'mark.gap': '跨过 {n} 米',
@@ -251,6 +247,5 @@ export const zhHans: Table = {
   'boot.memory.keep': '保留现有设置',
 
   'aria.map': '画在阿尔瓦屋顶上的路线图',
-  'aria.section': '沿途的高度变化',
   'aria.menu': '菜单',
 };

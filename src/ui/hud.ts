@@ -1,13 +1,12 @@
 import type { V3 } from '../sim/vec';
 import type { Channel, Lang, Projected, PromptId, PursuerView, Speaker, UiFrame, UiHost } from './contract';
-import { h, levelMark, svg } from './dom';
+import { h, svg } from './dom';
 import { withGlyphs, type Device } from './glyphs';
 import { number, text, type Key } from './i18n';
 import { bearing, edge, tone, type Roof, type RoofMap, type Tone } from './map';
 import type { Settings } from './settings';
 
 export const INK = '#12181c';
-export const ENAMEL = '#e8eaec';
 export const MARKER = { red: '#e4002b', blue: '#0068e0', yellow: '#ffc21a', white: '#ffffff' } as const;
 
 /** Full-width characters per second a player can read while running; Latin counts letters. Matches docs/story/localisation.md. */
@@ -305,5 +304,3 @@ export function subtitle(settings: Settings, lang: Lang, speaker: Speaker, chann
   const name = settings.speakerNames && h('span', { class: 'speaker' }, channel === 'radio' && h('i', { class: 'clicks' }), text(lang, `speaker.${speaker}` as Key));
   return h('p', { lang, 'data-size': settings.subtitleSize, 'data-background': settings.subtitleBackground }, name, h('span', { class: 'words' }, words));
 }
-
-export const siteMark = (): SVGSVGElement => levelMark('mark site');

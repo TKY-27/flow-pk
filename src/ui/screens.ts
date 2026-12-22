@@ -15,7 +15,7 @@ import type { Runs, StoredRun } from './runs';
 import { CHOICES, DEFAULTS, RANGES, type Settings } from './settings';
 
 export type ScreenName = 'title' | 'difficulty' | 'runner' | 'settings' | 'controls' | 'runs' | 'credits' | 'pause' | 'score' | 'memory';
-export const PAGES = ['picture', 'motion', 'help', 'input', 'subtitles', 'sound', 'language'] as const;
+const PAGES = ['picture', 'motion', 'help', 'input', 'subtitles', 'sound', 'language'] as const;
 export type Page = (typeof PAGES)[number];
 
 /** What a screen may ask of the interface around it. */
@@ -323,7 +323,7 @@ const place = (id: string, lang: Lang): string => {
   return p ? p[lang] : id;
 };
 
-export function markWords(s: Pick<Shell, 'lang' | 't'>, m: RouteMark): string {
+function markWords(s: Pick<Shell, 'lang' | 't'>, m: RouteMark): string {
   const n = m.value === undefined ? undefined : number(s.lang, m.value, 1);
   if (m.kind === 'fall' || m.kind === 'gap') return s.t(`mark.${m.kind}`, { n: n ?? '?' });
   return m.kind === 'turn' ? s.t('mark.turn', { place: place('hospital', s.lang) }) : s.t(`mark.${m.kind}`);

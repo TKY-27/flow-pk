@@ -10,7 +10,6 @@ export const ja: Table = {
   'menu.place': 'アルヴァル　3月3日 14時10分',
 
   'common.back': '戻る',
-  'common.choose': '決定',
   'common.reset': 'このページを初期設定に戻す',
   'common.on': 'オン',
   'common.off': 'オフ',
@@ -141,7 +140,6 @@ export const ja: Table = {
   'controls.pressKey': 'キーかマウスのボタンを押してください。Escで取り消し。',
   'controls.pressButton': 'ボタンを押してください。{n}秒で取り消します。',
   'controls.swapped': '「{a}」と「{b}」を入れ替えました。',
-  'controls.none': '未設定',
   'controls.sticks': '左スティックで移動、右スティックで視点を動かします。',
   'controls.connect': 'コントローラーのボタンを押すと接続されます。',
 
@@ -188,9 +186,7 @@ export const ja: Table = {
   'score.first': '初めての完走',
   'score.again': 'もう一度走る',
   'score.terms': '{difficulty}　動作アシスト：{assistance}',
-  'score.sea': '海面',
   'score.length': '屋上を {n} m',
-  'score.bestLine': '自己ベスト',
 
   'mark.fall': '{n} m 落下',
   'mark.gap': '{n} m の隙間',
@@ -251,6 +247,5 @@ export const ja: Table = {
   'boot.memory.keep': '今の設定のまま続ける',
 
   'aria.map': 'アルヴァルの屋上に描いた走りの軌跡',
-  'aria.section': '走りの高低差',
   'aria.menu': 'メニュー',
 };

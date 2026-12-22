@@ -12,7 +12,6 @@ export const en = {
   'menu.place': 'Alvar, 3 March, 14:10',
 
   'common.back': 'Back',
-  'common.choose': 'Choose',
   'common.reset': 'Reset this page',
   'common.on': 'On',
   'common.off': 'Off',
@@ -143,7 +142,6 @@ export const en = {
   'controls.pressKey': 'Press a key or mouse button. Esc cancels.',
   'controls.pressButton': 'Press a button. Cancels in {n} s.',
   'controls.swapped': '“{a}” and “{b}” changed places.',
-  'controls.none': 'Not set',
   'controls.sticks': 'The left stick moves, the right stick looks.',
   'controls.connect': 'Press any button on a gamepad to connect it.',
 
@@ -190,9 +188,7 @@ export const en = {
   'score.first': 'First finished run',
   'score.again': 'Run again',
   'score.terms': '{difficulty} · Movement assistance: {assistance}',
-  'score.sea': 'Sea level',
   'score.length': '{n} m of roofs',
-  'score.bestLine': 'Your best run',
 
   'mark.fall': '{n} m drop',
   'mark.gap': '{n} m gap',
@@ -253,7 +249,6 @@ export const en = {
   'boot.memory.keep': 'Keep my settings',
 
   'aria.map': 'Drawing of the run over the roofs of Alvar',
-  'aria.section': 'Heights along the run',
   'aria.menu': 'Menu',
 } as const;
 

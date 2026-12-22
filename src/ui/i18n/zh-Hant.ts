@@ -10,7 +10,6 @@ export const zhHant: Table = {
   'menu.place': '阿爾瓦　3月3日 14:10',
 
   'common.back': '返回',
-  'common.choose': '確定',
   'common.reset': '本頁恢復預設值',
   'common.on': '開',
   'common.off': '關',
@@ -141,7 +140,6 @@ export const zhHant: Table = {
   'controls.pressKey': '請按鍵盤或滑鼠上的按鍵。按 Esc 取消。',
   'controls.pressButton': '請按手把上的按鍵。{n} 秒後取消。',
   'controls.swapped': '「{a}」和「{b}」已互換。',
-  'controls.none': '未設定',
   'controls.sticks': '左搖桿移動，右搖桿轉動視角。',
   'controls.connect': '按一下手把上的任意按鍵即可連接。',
 
@@ -188,9 +186,7 @@ export const zhHant: Table = {
   'score.first': '第一次跑完',
   'score.again': '再跑一次',
   'score.terms': '{difficulty}　動作輔助：{assistance}',
-  'score.sea': '海平面',
   'score.length': '屋頂上 {n} 公尺',
-  'score.bestLine': '你的最佳紀錄',
 
   'mark.fall': '落下 {n} 公尺',
   'mark.gap': '跨過 {n} 公尺',
@@ -251,6 +247,5 @@ export const zhHant: Table = {
   'boot.memory.keep': '保留目前設定',
 
   'aria.map': '畫在阿爾瓦屋頂上的路線圖',
-  'aria.section': '沿途的高度變化',
   'aria.menu': '選單',
 };

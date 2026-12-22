@@ -20,7 +20,19 @@ async function span(label, setup) {
   await page.evaluate(setup);
   await page.waitForTimeout(400);
   const a = await read();
-  const f = await page.evaluate((s) => window.__flow.measure(s), seconds);
+  const f = await page.evaluate((s) => new Promise((done) => {
+    const times = [], end = performance.now() + s * 1000;
+    let last = performance.now();
+    const next = (now) => {
+      times.push(now - last);
+      last = now;
+      if (now < end) return void requestAnimationFrame(next);
+      times.sort((a, b) => a - b);
+      const at = (q) => times[Math.floor(q * (times.length - 1))];
+      done({ frames: times.length, p50Ms: at(0.5), p95Ms: at(0.95), p99Ms: at(0.99) });
+    };
+    requestAnimationFrame(next);
+  }), seconds);
   const b = await read();
   const per = (k) => ((b[k] - a[k]) / f.frames) * 1000;
   const row = { frames: f.frames, 'p50 ms': f.p50Ms, 'p95 ms': f.p95Ms, 'p99 ms': f.p99Ms, 'script ms': per('ScriptDuration'), 'style ms': per('RecalcStyleDuration'), 'layout ms': per('LayoutDuration') };
