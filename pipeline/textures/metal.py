@@ -54,17 +54,16 @@ def galvanised(tile, name):
     h = tile.noise("pull", 120, 1000, 2.3) * 0.25 + tile.noise("drain", 14, 160, 2.0, stretch=3, angle=90) * 0.035 + fern * 0.0035
     tilt = np.stack([rng.normal(0, 0.006, count), rng.normal(0, 0.006, count)])
     h = h + (tilt[0][who] * u + tilt[1][who] * v) * 0.35
-    # wet storage stain and carbonate run-off
-    runs = weep(tile, "stain", h, 700, (60, 700), 1.6, 160)
-    wet = smooth(2.3, 3.2, tile.noise("wet", 6, 200, 1.5) + 0.7 * runs)
+    # a year outdoors turns the zinc to a matt grey carbonate film; white rust belongs at seams, so it is a decal
+    runs = weep(tile, "stain", h, 160, (60, 700), 3.0, 500)
+    film = 0.5 + 0.25 * tile.noise("film", 20, 400, 1.7).clip(-1.5, 1.5)
     dust = 0.28 * runs + 0.14 * rank(tile.noise("dust", 60, 1000, 1.9))
-    bright = 1 + (0.085 * tone + 0.045 * fern) * (0.35 + 0.65 * fresh)
+    bright = 1 + (0.115 * tone + 0.05 * fern) * (0.35 + 0.65 * fresh)
     colour = rgb("bfc2c4") * bright[..., None]
     colour = mix(colour, rgb("a3a5a5"), (1 - fresh) * 0.5)
-    colour = mix(colour, rgb("dcdcd6"), 0.75 * wet)
     colour = mix(colour, rgb("8b867b"), 0.28 * dust)
-    rough = 0.31 + 0.055 * tone * fresh + 0.14 * (1 - fresh) + 0.35 * wet + 0.12 * dust + 0.02 * fern
-    return write(name, tile, np.clip(colour, 0.05, 0.9), h, np.clip(rough, 0.24, 0.95), np.clip(0.97 - 0.8 * wet - 0.25 * dust, 0, 1), reach=10, res=1024)
+    rough = 0.52 + 0.05 * tone * fresh + 0.05 * (1 - fresh) + 0.07 * (film - 0.5) + 0.10 * dust + 0.02 * fern
+    return write(name, tile, np.clip(colour, 0.05, 0.9), h, np.clip(rough, 0.4, 0.8), np.clip(0.78 - 0.26 * film - 0.15 * dust, 0, 1), reach=10, res=1024)
 
 
 def coated(tile, name, coat, primer, gloss, chips, rust, spread, dirt_colour, peel=0.012, sag=0.05, dirt_gain=1.0, dust=0.2):

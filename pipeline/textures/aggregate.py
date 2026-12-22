@@ -1,7 +1,7 @@
 """Surfaces made of stones: gravel, ballast, asphalt, terrazzo, soil."""
 import numpy as np
 
-from .core import mix, rank, rgb, smooth, solid_noise, write, write_detail
+from .core import luma, mix, rank, rgb, smooth, solid_noise, write, write_detail
 from .events import drag, power_radii, scatter, spots
 from .registry import detail, surface
 from .stones import Pile
@@ -43,7 +43,8 @@ def rock_colour(tile, pile, types, seed, spread=0.16):
     return colour * (1 + 0.16 * speck)[..., None], kind
 
 
-def gravel(tile, name, types, lo, hi, soft, seed, faces, flat, cut, dust_colour, layers=3.2, rough_mm=0.12, res=2048):
+def gravel(tile, name, types, lo, hi, soft, seed, faces, flat, cut, dust_colour, layers=3.2, rough_mm=0.12, res=2048, even=1.0):
+    """even < 1 pulls every stone towards the mean brightness: self-shadow already supplies contrast in the game."""
     rng = tile.rng("sizes")
     mean = (lo + hi) / 4
     count = int(layers * tile.size ** 2 / (np.pi * mean ** 2))
@@ -67,6 +68,8 @@ def gravel(tile, name, types, lo, hi, soft, seed, faces, flat, cut, dust_colour,
     # the upper faces of each stone carry a grey lichen and soot film
     film = smooth(0.1, 0.9, solid_noise(*p, 11.0, 3, seed + 31)) * smooth(0.6, 1, up) * 0.35
     colour = colour * (1 - film * pile.pick(rng.uniform(0, 1, count)))[..., None]
+    y = np.maximum(luma(colour), 0.02)
+    colour = colour * ((y / y.mean()) ** (even - 1))[..., None]
     rough = 0.72 + 0.2 * dust + pile.pick(rng.normal(0, 0.06, count)) + 0.05 * solid_noise(*p, 2.0, 2, seed + 3)
     ao = np.clip(sky, 0, 1)
     return write(name, tile, np.clip(colour, 0.02, 0.8), h, np.clip(rough, 0.45, 0.97), reach=40, ao=ao, res=res)
@@ -74,7 +77,7 @@ def gravel(tile, name, types, lo, hi, soft, seed, faces, flat, cut, dust_colour,
 
 @surface("gravel_roof", scale=2)
 def gravel_roof(tile, name):
-    return gravel(tile, name, RIVER, 16, 32, soft=0.42, seed=5, faces=9, flat=(0.45, 0.8), cut=(0.72, 1.0), dust_colour="8d8578")
+    return gravel(tile, name, RIVER, 16, 32, soft=0.42, seed=5, faces=9, flat=(0.45, 0.8), cut=(0.72, 1.0), dust_colour="8d8578", even=0.6)
 
 
 BALLAST = [("8d8983", "6c6965", 4.0, 0.8, 0.45), ("a29a8d", "7e776c", 6.0, 0.7, 0.25), ("6d6a68", "55524f", 3.0, 0.8, 0.2), ("9c8474", "7b675a", 5.0, 0.7, 0.1)]

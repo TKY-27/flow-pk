@@ -258,6 +258,19 @@ def splash_base(tile, i):
 
 # ---------------------------------------------------------------- floors
 
+@decal("white_rust_a white_rust_b white_rust_c", 600, 512, (600, 260), "top", "metal")
+def white_rust(tile, i):
+    """Zinc carbonate where water sits in a seam: a powdery band at the joint, flecks and thin runs below it."""
+    _, y = tile.grid()
+    down = 600 - y
+    band = np.exp(-down / 26) * smooth(-0.7, 0.9, tile.noise("band", 18, 300, 1.5))
+    fleck = smooth(1.0, 1.7, tile.noise("fleck", 2.4, 26, 1.1) + 1.5 * np.exp(-down / 55) - 0.5)
+    rng = tile.rng("main")
+    s = streaks(tile, rng.uniform(30, 570, 60), 1.0, rng.gamma(2, 1, 60) * 45, 2.0)
+    a = np.clip(1.25 * band + 1.0 * fleck * np.exp(-down / 110) + 0.5 * s, 0, 0.95)
+    return dict(colour=rgb("e6e7e2") * np.exp(0.04 * tile.noise("powder", 2, 14, 0.8))[..., None], alpha=a, height=0.12 * a, rough=0.93)
+
+
 def blot(tile, reach, wobble=0.2, lobes=1):
     rng = tile.rng("blot")
     c = tile.size / 2
