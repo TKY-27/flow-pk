@@ -192,19 +192,32 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
   }
 }
 
-/** Keeps the easiest few between each pair of tiles, spread along the edge. */
+/**
+ * Keeps the easiest few between each pair of tiles, spread along the edge. Tiles that lie side by side on one floor offer
+ * the same crossing again, so one of a kind between the same two floors is enough every SAME metres: each costs a simulation.
+ */
+const SAME = 6;
 function thin(g: NavGrid, of: Int32Array, found: Candidate[]): Candidate[] {
   const effort = (x: Candidate): number => x.gap + Math.abs(x.rise) * 0.4 + (x.dir & 1 ? 0.8 : 0) + Math.max(0, 5 - x.run) * 0.25;
   const sorted = found.map((x, i) => ({ x, i, e: effort(x) })).sort((p, q) => p.e - q.e || p.i - q.i);
   const kept = new Map<number, V3[]>();
+  const floor = clusters(g, g.nx + g.count).of;
+  const alike = new Map<string, [V3, V3][]>();
+  const near = (p: V3, q: V3): boolean => Math.hypot(p.x - q.x, p.z - q.z) < SAME && Math.abs(p.y - q.y) < 0.6;
   const out: Candidate[] = [];
   for (const { x } of sorted) {
+    const same = `${x.kind} ${floor[x.from]} ${floor[x.to]}`;
+    const ends: [V3, V3] = [g.at(x.from), g.at(x.to)];
+    const others = alike.get(same) ?? [];
+    if (others.some(([a, b]) => near(a, ends[0]) && near(b, ends[1]))) continue;
     const key = of[x.from]! * 1048576 + of[x.to]!;
     const list = kept.get(key) ?? [];
     const p = g.at(x.from);
     if (list.length >= 2 || list.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 4)) continue;
     list.push(p);
     kept.set(key, list);
+    others.push(ends);
+    alike.set(same, others);
     out.push(x);
   }
   return out;
