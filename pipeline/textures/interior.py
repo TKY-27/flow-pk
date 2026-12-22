@@ -231,11 +231,11 @@ def moulded_detail(tile, name):
 @surface("plastic_white")
 def plastic_white(tile, name):
     h = tile.noise("sink", 60, 1000, 2.6) * 0.18
-    run = weep(tile, "run", h, 800, (80, 900), 2.0, 200)
+    run = weep(tile, "run", h, 130, (60, 900), 3.0, 500)
     film = rank(tile.noise("film", 60, 1000, 1.8))
-    yellow = smooth(-1.2, 1.6, tile.noise("uv", 200, 1000, 2.0))
+    yellow = 0.45 + 0.10 * tile.noise("uv", 40, 400, 1.6)  # a housing yellows as a whole, not in patches
     colour = mix(rgb("dfdfd9"), rgb("dad5c4"), 0.7 * yellow)
-    dirt = np.clip(0.38 * run + 0.18 * film + 0.04 * tile.noise("spots", 2, 20, 0.8), 0, 0.7)
+    dirt = np.clip(0.26 * run + 0.22 * film + 0.04 * tile.noise("spots", 2, 20, 0.8), 0, 0.7)
     colour = mix(colour, rgb("7b7365"), dirt * 0.6)
     return write(name, tile, np.clip(colour, 0.05, 0.78), h, 0.46 + 0.25 * dirt + 0.04 * yellow, reach=10)
 

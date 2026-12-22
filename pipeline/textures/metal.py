@@ -125,9 +125,9 @@ def steel_painted_dark(tile, name):
 def enamel_white(tile, name):
     # rolled sheet held at its edges: elastic buckles a hand wide, half a millimetre deep
     h = tile.noise("oilcan", 320, 1500, 3.0) * 0.55 + tile.noise("roll", 60, 260, 2.4, stretch=4, angle=90) * 0.02
-    streak = weep(tile, "rain", h, 1300, (250, 1900), 2.6, 260)
+    streak = 0.7 * weep(tile, "rain", h, 130, (120, 1900), 4.5, 700) + 0.4 * weep(tile, "fine", h, 260, (60, 700), 1.8, 400)
     film = rank(tile.noise("film", 200, 2400, 2.0, stretch=2, angle=90))
-    soil = np.clip(0.34 * streak + 0.14 * film + 0.035 * tile.noise("spots", 4, 30, 0.9), 0, 0.7)
+    soil = np.clip(0.24 * streak + 0.16 * film + 0.035 * tile.noise("spots", 4, 30, 0.9), 0, 0.7)
     colour = mix(rgb("e3e4e2"), rgb("847e73"), soil * 0.55)
     rough = 0.27 + 0.30 * soil + 0.02 * tile.noise("sheen", 100, 900, 2)
     return write(name, tile, np.clip(colour, 0.05, 0.8), h, np.clip(rough, 0.16, 0.8), reach=10)
@@ -198,8 +198,8 @@ def copper_patina(tile, name):
     run2 = weep(tile, "dark", h, 160, (400, 1800), 9, 700)
     bloom = tile.noise("bloom", 30, 600, 1.7, stretch=1.8, angle=90) + 0.2 * crust + 0.5 * run
     green = 0.35 + 0.65 * smooth(-3.0, -1.0, bloom)
-    colour = mix(rgb("7da893"), rgb("a3c4b2"), smooth(-0.6, 1.8, bloom))
-    colour = mix(colour, rgb("c4d6c8"), 0.45 * run)
+    colour = mix(rgb("7f9f90"), rgb("a5bcae"), smooth(-0.6, 1.8, bloom))
+    colour = mix(colour, rgb("c3cfc4"), 0.45 * run)
     colour = mix(rgb("4b3a2e"), colour, green)
     colour = mix(colour, rgb("3d3a32"), 0.55 * run2)
     colour = colour * np.exp(0.045 * crust)[..., None]
@@ -212,8 +212,8 @@ def copper_patina(tile, name):
 def paint_colour(tile, name):
     """Neutral enamel for bikes, bins and shutters. The hue comes from COLOR_0.b, so nothing here may carry one."""
     h = tile.noise("sheet", 200, 1000, 2.4) * 0.15 + tile.noise("peel", 2.2, 9, 1.0) * 0.012
-    run = weep(tile, "run", h, 700, (80, 800), 2.0, 200)
+    run = weep(tile, "run", h, 110, (60, 800), 3.0, 500)
     chalk = rank(tile.noise("chalk", 60, 1000, 1.8))
-    soil = np.clip(0.35 * run + 0.10 * chalk + 0.04 * tile.noise("spots", 3, 30, 1.0), 0, 0.6)
+    soil = np.clip(0.22 * run + 0.16 * chalk + 0.04 * tile.noise("spots", 3, 30, 1.0), 0, 0.6)
     colour = rgb("e3e3e3") * (1 - 0.42 * soil)[..., None]
     return write(name, tile, np.clip(colour, 0.05, 0.8), h, 0.32 + 0.12 * chalk + 0.35 * soil, reach=6)
