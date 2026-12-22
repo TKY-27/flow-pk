@@ -3,7 +3,7 @@ import { DT, LIMBS, type Assist, type Contact, type InputFrame, type Limb, type 
 import { NO_INPUT } from './contract';
 import type { Rng } from '../core/rng';
 import { ability, BODY, RUN, type Ability } from './tuning';
-import { add, clamp, clamp01, dot, finite, len, lenH, lerp, mad, mul, norm, reject, UP, v3, wrapAngle, yawDir, yawRight, type V3 } from './vec';
+import { add, clamp, clamp01, clampLen, dot, finite, len, lenH, lerp, mad, mul, norm, reject, sub, UP, v3, wrapAngle, yawDir, yawRight, type V3 } from './vec';
 
 /** One physical situation of the body. `tick` returns the situation that follows, or null to stay. */
 export interface ModeRun {
@@ -90,6 +90,8 @@ export class Body {
   events: SimEvent[] = [];
   /** Ticks during which hands do not grab again after letting go. */
   noGrab = 0;
+  /** Where a coming take-off wants its foot, metres ahead of the body, while one is being prepared. */
+  plantAt: number | null = null;
   /** Set by tools to learn why a manoeuvre was refused. */
   why: ((reason: string) => void) | null = null;
   /** Set once the body has been advanced in this tick. */
@@ -256,6 +258,7 @@ export class Body {
    */
   move(delta: V3): { normal: V3; point: V3; surface: number; speed: number } | null {
     this.moved = true;
+    const start = this.p;
     let rest = delta;
     let first: { normal: V3; point: V3; surface: number; speed: number } | null = null;
     const planes: V3[] = [];
@@ -281,6 +284,11 @@ export class Body {
         if (again < -1e-6) this.v = mad(this.v, q, -again);
       }
       planes.push(n);
+    }
+    if (first) {
+      // Speed that went nowhere is gone. Without this a body held in a crack would store up a fall.
+      const real = mul(sub(this.p, start), 1 / DT);
+      if (dot(real, this.v) < 0.7 * dot(this.v, this.v)) this.v = clampLen(real, len(this.v));
     }
     this.separate();
     return first;

@@ -48,14 +48,17 @@ export const act = {
       return null;
     }
     // Too late on this foot: it is already leaving the ground.
-    if (!from.standing && plantTime(b, from, b.speed) < 0.075) return null;
+    if (!from.standing && plantTime(b, from, b.speed) < 0.06) return null;
     const options = survey(b, from);
     for (const o of options) {
       if (auto && o.score < 2) break;
       // A held button only asks for a traversal; a plain hop needs a press.
       if (!b.jumpPressed && o.score < 1.5) break;
-      if (o.wait) {
-        if (canWait(b, from)) return null;
+      if (o.wait !== undefined) {
+        if (canWait(b, from)) {
+          b.plantAt = o.wait;
+          return null;
+        }
         continue;
       }
       const run = o.make();
@@ -139,7 +142,7 @@ export const act = {
   /** Without support: late jumps, walls, ledges, bars, ladders. */
   inFlight(b: Body, f: Flight): ModeRun | null {
     if (b.noGrab > 0) b.noGrab--;
-    if (!f.launched && !f.grounded && f.airTime <= b.assist.coyote && b.jumpPressed) {
+    if (!f.launched && !f.grounded && f.airTime <= b.assist.coyote && b.jumpWanted) {
       const late = lateJump(b, f);
       if (late) return late;
     }
@@ -194,12 +197,12 @@ export function survey(b: Body, from: Launch): Option[] {
   }
   options.push(...rods(b, from, dir));
   const rungs = moving ? ladderNear(b.world, b.p, dir, 1.2 + speed * 0.3) : null;
-  if (rungs) options.push({ name: 'ladder', score: 2.7, wait: distH(rungs.rungs[0] as V3, b.p) > 0.85, make: () => climbOn(b, rungs) });
+  if (rungs) options.push({ name: 'ladder', score: 2.7, wait: distH(rungs.rungs[0] as V3, b.p) > 0.85 ? distH(rungs.rungs[0] as V3, b.p) - 0.6 : undefined, make: () => climbOn(b, rungs) });
 
   const edge = ahead.edge;
   const strideLength = speed * (from.contactTime + 0.14);
   const early = edge !== null && from.nextGround && edge - strideLength > 0.12;
-  if (early) options.push({ name: 'jump at the edge', score: 2.2, wait: true, make: () => null });
+  if (early) options.push({ name: 'jump at the edge', score: 2.2, wait: edge - 0.12, make: () => null });
   const flights = leaps(b, from, dir, edge);
   for (const l of flights) {
     if (l.arc.kind !== 'wall' || options.length > 8) continue;
@@ -213,7 +216,7 @@ export function survey(b: Body, from: Launch): Option[] {
   const best = flights[0];
   if (best) options.push(jump(b, from, best, ahead));
   options.sort((x, y) => y.score - x.score);
-  b.why?.(`choice: ${options.map((x) => `${x.name} ${x.score.toFixed(1)}${x.wait ? ' (later)' : ''}`).join(', ')}`);
+  b.why?.(`choice: ${options.map((x) => `${x.name} ${x.score.toFixed(1)}${x.wait === undefined ? '' : ' (later)'}`).join(', ')}`);
   const first = options[0];
   b.offer = first && first.score > 1.5 && o ? { verb: offerVerb(o, ahead), point: { ...(o.ledge?.point ?? o.point) } } : best && edge !== null ? { verb: 'jump', point: { ...best.arc.point } } : null;
   return options;

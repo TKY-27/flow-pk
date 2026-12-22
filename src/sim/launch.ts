@@ -21,8 +21,8 @@ export interface Launch {
 export interface Option {
   name: string;
   score: number;
-  /** A later step would serve better. Only meaningful while the press is still alive. */
-  wait?: boolean;
+  /** A later step would serve better: distance ahead of the body where that foot should land, metres. */
+  wait?: number | undefined;
   make: () => ModeRun | null;
 }
 
@@ -33,17 +33,21 @@ export interface Toe {
 }
 
 const TOE_REACH = 0.5;
+/** With no ground ahead for another step, the runner stays on the last toe for longer. */
+const LAST_REACH = 0.62;
 
 /** Height of the centre of mass at toe-off. The body rises over the planted leg while it pushes, up to the toes. */
 const toeHeight = (b: Body, footY: number, vy: number, time: number): number =>
   clamp(b.p.y + ((b.v.y + vy) / 2) * time, footY + 0.88, footY + 1.14);
 
-/** Contact time left for a push-off at average horizontal speed `v`. Under 0.07 s a leg cannot do anything useful. */
+const SHORTEST = 0.055;
+
+/** Contact time left for a push-off at average horizontal speed `v`. Under SHORTEST a leg cannot do anything useful. */
 export function plantTime(b: Body, from: Launch, v: number): number {
   const foot = b.contacts[footLimb(from.foot)].point;
   const passed = dot(sub(b.p, foot), b.heading);
   const longest = lerp(JUMP.gather, JUMP.plant, clamp01(b.speed / 3));
-  return from.standing ? longest : Math.min(longest, (TOE_REACH - passed) / Math.max(0.1, v));
+  return from.standing ? longest : Math.min(longest, ((from.nextGround ? TOE_REACH : LAST_REACH) - passed) / Math.max(0.1, v));
 }
 
 /**
@@ -55,7 +59,7 @@ export function pushOff(b: Body, from: Launch, vh: V3, vy: number): Toe | null {
   const v0 = v3(b.v.x, 0, b.v.z);
   const mean = mul(add(v0, vh), 0.5);
   const time = plantTime(b, from, lenH(mean));
-  if (time < 0.07) return null;
+  if (time < SHORTEST) return null;
   const change = lenH(sub(vh, v0));
   const grip = surfaceProps(foot.surface).sole;
   if (change > 0.85 * grip * Math.max(0, vy - b.v.y + G * time)) return null;
@@ -97,7 +101,7 @@ export function pushOffTo(b: Body, from: Launch, target: V3, minRise = 0.3, pace
     const vh = mul(dir, s);
     const mean = mul(add(v3(b.v.x, 0, b.v.z), vh), 0.5);
     const time = plantTime(b, from, lenH(mean));
-    if (time < 0.07) continue;
+    if (time < SHORTEST) continue;
     const start = mad(b.p, mean, time);
     // Friction may have turned the plant sideways a little, so aim from where the foot leaves.
     const left = sub(target, start);
@@ -171,7 +175,50 @@ export function leaps(b: Body, from: Launch, dir: V3, edge: number | null): Leap
       out.push({ toe, arc, score: scoreArc(b, arc, b.p, feetY, edge) + 0.12 * k - (s === pace[0] ? 0 : 0.08) });
     }
   }
+  // Sampled flights miss small targets, so also solve for what is actually there to land on.
+  if (!still) {
+    for (const spot of platforms(b, dir, feetY, edge)) {
+      const solved = pushOffTo(b, from, spot, 0.6);
+      if (!solved) {
+        b.why?.(`jump: no take-off lands at ${distH(spot, b.p).toFixed(1)} m, ${(spot.y - LAND_LEG - feetY).toFixed(1)} m up`);
+        continue;
+      }
+      const arc = fly(b.world, solved.toe.state.p, solved.toe.state.v, 2.4);
+      if (arc.kind === 'land' && Math.abs(arc.com.y - spot.y) < 0.35) out.push({ toe: solved.toe, arc, score: scoreArc(b, arc, b.p, feetY, edge) + 0.1 });
+    }
+  }
   return out.sort((a, b2) => b2.score - a.score);
+}
+
+/** Where the centre of mass should be to land on each separate top along `dir`: near its front and at its middle. */
+function platforms(b: Body, dir: V3, feetY: number, edge: number | null): V3[] {
+  if (edge === null) return [];
+  const step = 0.13;
+  const out: V3[] = [];
+  let start = -1;
+  let level = 0;
+  const close = (end: number): void => {
+    if (start < 0) return;
+    const length = end - start;
+    const lead = clamp(b.speed * 0.06, 0.05, 0.4);
+    for (const d of length < 0.7 ? [start + length / 2] : [start + 0.3, start + Math.min(1.1, length / 2)]) {
+      out.push({ ...mad(b.p, dir, d - lead), y: level + LAND_LEG });
+    }
+    start = -1;
+  };
+  for (let d = edge + 0.4; d < edge + 6.5 && out.length < 8; d += step) {
+    const o = mad(b.p, dir, d);
+    o.y = feetY + 1.25;
+    const hit = b.world.raycast(o, { x: 0, y: -1, z: 0 }, 7.5);
+    const y = hit && hit.face.y > 0.6 ? hit.point.y : null;
+    if (start >= 0 && (y === null || Math.abs(y - level) > 0.2)) close(d - step);
+    if (y !== null && y > feetY - 6) {
+      if (start < 0) start = d;
+      level = y;
+    }
+  }
+  close(edge + 6.5);
+  return out;
 }
 
 /** Turns the arc's coarse landing into an exact foothold and touchdown time. */

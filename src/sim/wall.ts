@@ -26,6 +26,7 @@ export class WallRun implements ModeRun {
   private stepT = 0;
   private press: number;
   private lost = 0;
+  private readonly entry: number;
 
   constructor(
     b: Body,
@@ -34,6 +35,7 @@ export class WallRun implements ModeRun {
     private distance: number,
   ) {
     b.act('wall-run');
+    this.entry = b.speed;
     const into = Math.max(0.3, -dot(b.v, out));
     this.press = clamp((into * into) / (2 * Math.max(0.12, distance - NEAR)), 2, 16);
     this.stepT = Infinity;
@@ -65,7 +67,7 @@ export class WallRun implements ModeRun {
       const hold = l && catchNow(b, l);
       if (hold) return hold;
     }
-    const over = this.lost > 0.05 || (leaving > 0 && this.distance > FAR + 0.04) || b.v.y < -3.6 || speed < 1.6 || b.crouchPressed;
+    const over = this.lost > 0.05 || (leaving > 0 && this.distance > FAR + 0.04) || b.v.y < -1.9 || speed < 1.6 || b.crouchPressed;
     if (over) {
       b.liftAll();
       b.apex = b.p.y;
@@ -75,7 +77,8 @@ export class WallRun implements ModeRun {
     // Once the body moves away again the runner leans in and lets the push fade.
     const push = leaving < 0.2 ? this.press : Math.min(this.press, 2.2);
     const lift = Math.min(surfaceProps(wall?.surface ?? b.surface).sole * 1.15 * push, G * 0.95);
-    const keep = clamp((b.wishSpeed - speed) * 1.5, -1.5, 1.5);
+    // A wall gives no speed: the best a runner can do is to lose little.
+    const keep = clamp((Math.min(b.wishSpeed, this.entry * 0.97) - speed) * 1.5, -1.5, 1);
     const a = add(add(mul(this.out, push), mul(travel, keep)), v3(0, lift - G, 0));
     b.force = v3(a.x, a.y + G, a.z);
     const delta = add(mul(b.v, DT), mul(a, 0.5 * DT * DT));
@@ -131,7 +134,7 @@ export function wallRun(b: Body, from: Launch, dir: V3, o: Obstacle): Option | n
   const strideLength = b.speed * square * (from.contactTime + 0.13);
   const wait = from.nextGround && !from.standing && away - strideLength > FAR;
   const score = 2.2 - Math.max(0, square - 0.6) * 4 - (o.height < 2.5 ? 0.6 : 0);
-  if (wait) return { name: 'wall-run', score, wait, make: () => null };
+  if (wait) return { name: 'wall-run', score, wait: (away - FAR - 0.5) / square, make: () => null };
   for (const s of speeds(b, from)) {
     // The runner angles the last step so that there is something to press with, but no more than the turn allows.
     const into = clamp(s * square, 1.5, 3.2);

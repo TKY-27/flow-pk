@@ -29,7 +29,7 @@ function style(b: Body, o: Obstacle, square: number): Style {
   }
   if (o.height < 0.72) return { verb: 'step-vault', clear: 0.62, on: -0.12, off: 0.3, hands: 'none', pitch: 0.35, roll: 0, keep: 0.97 };
   if (square < 0.82) return { verb: 'lazy-vault', clear: 0.38, on: -0.42, off: 0.5, hands: 'near', pitch: 0.1, roll: 0.4, keep: 0.93 };
-  if (v > 6.4 && o.height > 0.8) return { verb: 'dash-vault', clear: 0.4, on: 0, off: 0.85, hands: 'behind', pitch: -0.45, roll: 0, keep: 0.97 };
+  if (v > 6 && o.height > 0.8) return { verb: 'dash-vault', clear: 0.4, on: 0, off: 0.85, hands: 'behind', pitch: -0.45, roll: 0, keep: 0.97 };
   if (v > 3.4) return { verb: 'speed-vault', clear: 0.4, on: -0.42, off: 0.62, hands: 'near', pitch: 0.5, roll: 0.55, keep: 0.97 };
   return { verb: 'lazy-vault', clear: 0.38, on: -0.42, off: 0.5, hands: 'near', pitch: 0.15, roll: 0.35, keep: 0.94 };
 }
@@ -86,7 +86,7 @@ export function vault(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nul
   return {
     name: s.verb,
     score: 3 - (from.standing ? 0.5 : 0) - 0.3 * clamp01(o.height - 1),
-    wait,
+    wait: wait ? o.dist - ideal + 0.45 : undefined,
     make: () => {
       if (!path) return null;
       b.takeJump();

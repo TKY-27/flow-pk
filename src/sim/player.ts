@@ -83,6 +83,12 @@ export class Player {
       const next = this.run.tick(b);
       if (next) this.run = next;
     }
+    if (!b.moved) {
+      // No mode found anything to do with this body. Gravity always does.
+      b.liftAll();
+      this.run = new Stride('flight');
+      this.run.tick(b);
+    }
     this.effort();
     this.head.step(b, this.run.mode);
     if (b.tick % 6 === 0) this.passing();

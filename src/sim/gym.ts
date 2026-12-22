@@ -137,7 +137,7 @@ export function buildGym(): Gym & { situations: Situation[] } {
   lane('standing-jump', ['standing-jump'], 3, () => ({ floor: [[2, -0.6], [-2.7, -10]], cues: [{ t: 0.5, input: { ...JOG, jump: true } }, { t: 1, input: { moveY: 0, jump: false } }] }));
   lane('precision', ['precision'], 4, (c) => {
     g.block(c - 1.5, c + 1.5, -2, 0.1, -9.2, -9.5, MAT.brick);
-    return { floor: [[2, -6], [-14, -20]], cues: [{ input: JOG }, { at: 4.9, input: { jump: true } }, { at: 6.6, input: { moveY: 0, jump: false } }] };
+    return { floor: [[2, -6], [-14, -20]], cues: [{ input: JOG }, { at: 4.1, input: { jump: true } }, { at: 6.6, input: { moveY: 0, jump: false } }] };
   });
   lane('strides', ['stride'], 4.5, (c) => {
     for (let i = 0; i < 4; i++) g.block(c - 0.8, c + 0.8, -2, 0, -10.6 - i * 3, -11.4 - i * 3, MAT.concrete);

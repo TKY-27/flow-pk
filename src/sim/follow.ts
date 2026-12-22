@@ -5,7 +5,7 @@ import { type Path, pathAt, pathTime, poseAt, push } from './path';
 import { footAt, type Foothold } from './perceive';
 import { Stride } from './stride';
 import { BODY, G } from './tuning';
-import { clamp, clamp01, lenH, mad, mul, norm, sub, UP, v3, yawOf, yawRight, type V3 } from './vec';
+import { clamp, clamp01, dist, lenH, mad, mul, norm, sub, UP, v3, yawOf, yawRight, type V3 } from './vec';
 
 export interface Plan extends Path {
   then: (b: Body) => ModeRun;
@@ -34,7 +34,14 @@ export class Follow implements ModeRun {
     b.act(plan.verb);
     b.technique = { verb: plan.verb, quality: plan.quality, error: plan.error, tick: b.tick };
     for (const limb of ['leftHand', 'rightHand', 'leftFoot', 'rightFoot'] as Limb[]) {
-      if (!plan.contacts.some((c) => c.limb === limb && c.from <= 0)) b.lift(limb);
+      const first = plan.contacts.find((c) => c.limb === limb && c.from <= 0);
+      const live = b.contacts[limb];
+      if (!first) b.lift(limb);
+      // A limb that already holds on keeps its place. Only a far one lets go and takes a new grip.
+      else if (live.active && !live.sliding && dist(live.point, first.point) < 0.4) {
+        first.point = { ...live.point };
+        first.normal = { ...live.normal };
+      } else b.lift(limb);
     }
   }
 
@@ -64,11 +71,12 @@ export class Follow implements ModeRun {
 
     for (const c of this.plan.contacts) {
       const live = b.contacts[c.limb];
-      if (t >= c.from && t < c.to) {
+      const stretch = dist(c.point, b.p) > (c.limb === 'leftHand' || c.limb === 'rightHand' ? 1.28 : BODY.leg + 0.1);
+      if (t >= c.from && t < c.to && !stretch) {
         const fresh = !live.active;
         b.touch(c.limb, c.point, c.normal, c.surface, c.weight);
         if (fresh) this.announce(b, c.limb, s.force);
-      } else if (live.active && t >= c.to && t - DT < c.to) b.lift(c.limb);
+      } else if (live.active && t >= c.from && (stretch || (t >= c.to && t - DT < c.to))) b.lift(c.limb);
       else if (c.from > t && c.from - t < 0.8) b.plan(c.limb, c.point, c.normal, c.surface, c.from - t);
     }
     const pose = poseAt(this.plan.poses, t);
@@ -145,24 +153,16 @@ export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | nul
   b.takeCrouch();
   // Rolling the moment before the impact keeps the most speed; mashing early costs some.
   const quality = clamp01(1.15 - Math.abs(b.crouchPressAge === Infinity ? 0.3 : b.crouchPressAge) * 1.6);
-  const palm = (s: number): Plan['contacts'][number] => ({
-    limb: s < 0 ? 'leftHand' : 'rightHand',
-    from: down * 0.6,
-    to: down + over * 0.4,
-    point: mad(hands, right, s * 0.2),
-    normal: hold.normal,
-    surface: hold.surface,
-    weight: 0.25,
-  });
-  const foot = (s: number, at: number): Plan['contacts'][number] => ({
-    limb: s < 0 ? 'leftFoot' : 'rightFoot',
-    from: at,
-    to: down + over + up,
-    point: { ...mad(mad(reach, dir, 0.15 + (s > 0 ? 0.3 : 0)), right, s * 0.1), y: ground.point.y },
-    normal: ground.normal,
-    surface: ground.surface,
-    weight: 0.5,
-  });
+  const contacts: Plan['contacts'] = [];
+  const place = (limb: Limb, at: V3, y: number, from: number, to: number, weight: number): void => {
+    const spot = footAt(b.world, at.x, at.z, y + 0.3, y - 0.3);
+    if (spot) contacts.push({ limb, from, to, ...spot, weight });
+  };
+  for (const s of [-1, 1]) {
+    place(s < 0 ? 'leftHand' : 'rightHand', mad(hands, right, s * 0.2), hold.point.y, down * 0.8, down + over * 0.35, 0.25);
+    const at = s < 0 ? down + over * 0.85 : down + over;
+    place(s < 0 ? 'leftFoot' : 'rightFoot', mad(mad(reach, dir, s < 0 ? 0.15 : 0.45), right, s * 0.1), ground.point.y, at, down + over + up, 0.5);
+  }
   return new Follow(b, {
     verb: 'roll',
     segments: [
@@ -170,7 +170,7 @@ export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | nul
       push('legs', { p: low, v: tilted }, { p: reach, v }, over, flat, flat),
       push('legs', { p: reach, v }, { p: end, v }, up, flat, flat),
     ],
-    contacts: [palm(-1), palm(1), foot(-1, down + over * 0.85), foot(1, down + over)],
+    contacts,
     poses: [
       { t: 0, pitch: 0.5, roll: 0, stature: 0.8 },
       { t: down, pitch: 0.7, roll: 0.25, stature: 0.37 },

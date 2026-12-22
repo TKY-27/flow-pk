@@ -227,7 +227,7 @@ export function mantle(b: Body, from: Launch, o: Obstacle): Option | null {
   const wait = from.nextGround && !from.standing && o.dist - strideLength > 0.75;
   if (o.dist > 1.2 + b.speed * 0.3 && !wait) return null;
   const score = 2.1 - 0.25 * Math.max(0, 1.3 - o.height);
-  if (wait) return { name: 'mantle', score, wait, make: () => null };
+  if (wait) return { name: 'mantle', score, wait: o.dist - 0.9, make: () => null };
   for (const below of [0.35, 0.55, 0.75, 0.95]) {
     if (l.point.y - below < b.p.y + 0.05) continue;
     // Arrive slowly enough for the hands to turn the run into a climb.
@@ -290,7 +290,7 @@ export function wallClimb(b: Body, from: Launch, o: Obstacle, l: Ledge | null): 
   const wait = from.nextGround && !from.standing && o.dist - strideLength > 0.95;
   if (o.dist > 1.5 + b.speed * 0.25 && !wait) return null;
   const score = l ? 2 : 1.2;
-  if (wait) return { name: 'wall-climb', score, wait, make: () => null };
+  if (wait) return { name: 'wall-climb', score, wait: o.dist - 1.2, make: () => null };
   const refuse = (reason: string): void => b.why?.(`wall-climb: ${reason}`);
   const inward = mul(o.out, -1);
   const mu = surfaceProps(o.surface).sole;

@@ -20,7 +20,7 @@ export interface Aim {
   stick: boolean;
 }
 
-const LANDING_FORCE = 108;
+const LANDING_FORCE = 90;
 
 /**
  * Everything done on the feet. Standing, walking, running, landing and falling are one mechanism: a foot is
@@ -49,6 +49,7 @@ export class Stride implements ModeRun {
   private beam: V3 | null = null;
   private nextGround = true;
   private asked = false;
+  private wedged = 0;
   /** Height of the previous foothold. */
   private lastY = Infinity;
 
@@ -157,13 +158,13 @@ export class Stride implements ModeRun {
     const pace = gait(b.wishSpeed > v ? Math.min(b.wishSpeed, v + 2.4) : v);
     this.contactTime = pace.contact;
     this.flightTime = pace.flight * uneven;
-    if (b.jumpPressed && this.flightTime > 0) this.flightTime = Math.min(this.flightTime, 0.05);
     this.limit = FORCE.leg;
     this.drag = 0;
     this.airTime = 0;
     this.launched = false;
     this.aim = null;
     this.asked = false;
+    this.aheadY = null;
   }
 
   private stance(b: Body): ModeRun | null {
@@ -171,12 +172,18 @@ export class Stride implements ModeRun {
     const foot = b.contacts[limb];
     if (!foot.active) return this.leave(b);
 
+    // Know whether there is another foothold before deciding to wait for it.
+    this.groundAhead(b, foot.point);
     // Think once per footfall, and again when the button goes down.
     const ask = b.jumpWanted && (!this.asked || b.jumpPressAge === 0);
-    if (ask) this.asked = true;
+    if (ask) {
+      this.asked = true;
+      b.plantAt = null;
+    }
     const launch = this.tryAction(b, ask, clamp01(1 - this.t / this.contactTime));
     if (launch) return launch;
-    if (b.jumpPressed && this.nextGround && this.flightTime > 0.05) {
+    if (ask && b.plantAt !== null) this.prepare(b, foot.point, b.plantAt);
+    if (b.jumpPressAge === 0 && b.plantAt === null && this.nextGround && this.flightTime > 0.05) {
       // The press came too late for this foot: get the next one down quickly.
       this.contactTime = Math.min(this.contactTime, this.t + 0.045);
       this.flightTime = 0.05;
@@ -195,7 +202,7 @@ export class Stride implements ModeRun {
     const rest = this.contactTime - this.t;
     const reach = dist(b.p, foot.point);
     const behind = dot(sub(b.p, foot.point), b.heading) > 0;
-    if (rest <= DT * 0.5 || (reach > BODY.leg && behind)) return this.toeOff(b);
+    if (rest <= DT * 0.5 || (reach > BODY.leg && behind) || reach > BODY.leg + 0.12) return this.toeOff(b);
 
     // Vertical: a smooth push from the present state to the take-off state this step needs.
     const height = BODY.stand * this.leg * (b.input.crouch && this.airTime === 0 ? 0.72 : 1);
@@ -214,7 +221,7 @@ export class Stride implements ModeRun {
     if (this.trail !== null) {
       const share = 1 - this.t / (0.22 * this.contactTime);
       const back = b.contacts[footLimb(this.trail)];
-      if (share <= 0 || !back.active || dist(b.p, back.point) > BODY.leg + 0.08) {
+      if (share <= 0 || !back.active || dist(b.p, back.point) > BODY.leg + 0.1) {
         b.lift(footLimb(this.trail));
         this.trail = null;
         foot.weight = 1;
@@ -226,6 +233,21 @@ export class Stride implements ModeRun {
     // Folded further than legs can carry: the body goes down.
     if (b.p.y - foot.point.y < BODY.fold - 0.14 && b.v.y < -1) return this.collapse(b, -b.v.y);
     return null;
+  }
+
+  /**
+   * Fits the coming steps to a take-off point the way a runner does: the last strides stretch or shorten a
+   * little, and the body sinks before the jump.
+   */
+  private prepare(b: Body, foot: V3, plantAt: number): void {
+    const step = b.speed * (this.contactTime + this.flightTime);
+    const left = plantAt - dot(sub(foot, b.p), b.heading);
+    if (step < 0.5 || left < 0.3) return;
+    const steps = Math.max(1, Math.round(left / step));
+    const freedom = b.assist.stride * 2;
+    const fit = clamp(left / (steps * step), 1 - freedom, 1 + freedom);
+    this.flightTime = clamp(fit * (this.contactTime + this.flightTime) - this.contactTime, 0.05, 0.25);
+    if (steps === 1) this.leg = Math.min(this.leg, 0.93);
   }
 
   /** Acceleration that starts a minimum-jerk course to (y1, v1) in `rest` seconds and ends in free fall. */
@@ -268,7 +290,8 @@ export class Stride implements ModeRun {
     // Friction holds the force inside a cone about the surface normal. Leg geometry allows about 42 degrees.
     const tilt = v3(normal.x / normal.y, 0, normal.z / normal.y);
     k = add(tilt, clampLen(sub(k, tilt), surfaceProps(surface).sole));
-    return mul(clampLen(k, 0.95), load);
+    // A hard landing goes almost straight down the leg; only a light one can lean far.
+    return mul(clampLen(k, load > 45 ? 0.55 : 0.95), load);
   }
 
   private integrate(b: Body, ah: V3, ay: number): void {
@@ -302,7 +325,9 @@ export class Stride implements ModeRun {
   private toeOff(b: Body): ModeRun | null {
     this.aheadY = null;
     if (this.flightTime > 0) {
-      b.lift(footLimb(this.foot));
+      b.lift('leftFoot');
+      b.lift('rightFoot');
+      this.trail = null;
       this.phase = 'flight';
       this.t = 0;
       this.airTime = 0;
@@ -314,14 +339,36 @@ export class Stride implements ModeRun {
     if (!next) {
       // Slow enough to stop at the edge: stay on this foot and bring the other one beside it.
       if (b.speed < 1.1 && this.care < 0.5) {
-        this.contactTime = this.t + 0.2;
-        if (this.placeFeet(b)) this.phase = 'stand';
-        return null;
+        this.halt(b);
+        return this.stand(b);
       }
       return this.leave(b);
     }
     this.trail = this.foot;
     return this.land(b, other(this.foot), next, 0);
+  }
+
+  /** Brings the free foot beside the planted one and stands there. */
+  private halt(b: Body): void {
+    const here = b.contacts[footLimb(this.foot)];
+    const free = other(this.foot);
+    const limb = footLimb(free);
+    if (!b.contacts[limb].active) {
+      let spot: Foothold = here;
+      for (const w of [0.2, 0.12, 0.05]) {
+        const s = mad(here.point, yawRight(b.yaw), sideOf(free) * w);
+        const hold = footAt(b.world, s.x, s.z, here.point.y + 0.25, here.point.y - 0.25);
+        if (hold) {
+          spot = hold;
+          break;
+        }
+      }
+      b.touch(limb, spot.point, spot.normal, spot.surface, 0.5);
+    }
+    this.phase = 'stand';
+    this.trail = null;
+    this.t = 0;
+    this.care = 0;
   }
 
   private leave(b: Body): null {
@@ -345,8 +392,16 @@ export class Stride implements ModeRun {
     const a = b.wishSpeed > 0 && !this.aim ? mul(want, air) : v3();
     const delta = add(mul(b.v, DT), v3(0.5 * a.x * DT * DT, -0.5 * G * DT * DT, 0.5 * a.z * DT * DT));
     b.v = add(b.v, v3(a.x * DT, -G * DT, a.z * DT));
+    const before = b.p;
     const hit = b.move(delta);
     b.apex = Math.max(b.apex, b.p.y);
+    // Wedged in a crack with the feet on nothing: brace against the sides and work the way out.
+    this.wedged = hit && dist(before, b.p) < 0.002 ? this.wedged + DT : 0;
+    if (this.wedged > 0.12) {
+      b.v = b.wishSpeed > 0 ? add(mul(b.wish, 1.1), v3(0, 1.7, 0)) : v3();
+      b.apex = b.p.y;
+      if (b.tick % 12 === 0) b.emit({ type: 'scrape', tick: b.tick, part: 'body', point: b.p, surface: b.surface, speed: 1 });
+    }
     if (hit && hit.normal.y < 0.6) {
       this.aim = null;
       if (hit.speed > 1.2) b.emit({ type: 'bump', tick: b.tick, point: hit.point, normal: hit.normal, surface: hit.surface, speed: hit.speed });
