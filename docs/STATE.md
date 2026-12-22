@@ -37,9 +37,10 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 
 Direction changed by the user: fewer agents, brisk work without cut corners, realistic and fun, no review loops (`CLAUDE.md`, `docs/FUN.md`, `docs/QUALITY.md`).
 
-1. Running: body engineer (finishing; `src/sim/follow.ts` open, so `pnpm release` stops at the type check until then), city lead (lod1 is 104 MB against 113 MB for lod0: simplify it, about 70 MB to gain).
-2. Running without an agent, started 03:12: light of the whole city (`pipeline/bake/world.sh`, log build/lightbake.log, about a minute per block), navigation map (`bake.mjs --city --jobs 6`, log build/navbake.log). Both restart at will; the light continues where it stopped.
-3. Then, integration engineer again: `node tools/play/course.mjs` for the real course, bots over whole runs on all difficulties, fix what breaks, final frame times, production build. World is about 190 MB compressed against 120, so the total needs a look.
+1. Movement is final (1d09062) and closed. Light of the whole city is in (95eaa64).
+2. Navigation map: the planned course is not connected yet. Cause: only the two easiest-looking ways per spot were tried, and on furnished roofs both are often blocked. `links.ts` and `build.ts` now try up to eight and stop at the first that works. `build/slicetest.mjs` measures it on the first block; then `bake.mjs --city --jobs 6` and `tools/play/course.mjs`, which fails when the planned course is not connected.
+3. City lead prepares the last export in the source: railing in Obra 17 (G-21), CV-8, CV-9, CV-10 with the ferry deck. It waits for the places where bots stumble.
+   Then: bots over whole runs on all difficulties, Hard made winnable, frame times, production build.
 4. The usage limit resets every five hours; loose work must be committed often.
 
 ## Status
@@ -49,7 +50,7 @@ Direction changed by the user: fewer agents, brisk work without cut corners, rea
 | Wave 1 delegates (Opus 5.6, launched 2026-12-22) | running: visual reference, motion standard, render, movement, materials, city, characters, narrative and voice, audio. Next wave after these report: animation and first-person body, pursuit and combat, interface, cinema, slice critics. | `python3 -I tools/agents.py` |
 | Motion standard | done, accepted by producer. Default head motion is the `comfortable` profile; `authentic` and `motion_safe` are options. | `docs/reference/motion-standard.md` |
 | Visual standard | done, accepted by producer. Metrics catch gross errors only; the 25 ranked cues decide. Red in `compare.py` means look, not fail. | `docs/reference/visual-standard.md`, `tools/reference/compare.py` |
-| Movement and body | controller final. G2 by its author: 12,000 fuzzed seconds without a violation, identical at four frame rates; visible body meets 2 cm on 95 % of steps only. Independent G2 critic still to come, after R-10 and cloth. | `docs/movement.md`, `docs/animation.md`, `docs/evidence/animation/` |
+| Movement and body | closed. Wall climbs answered 95-97 % (was 37), hangs that lead somewhere 97-99 % (was 18), skilled bot above 4 m/s 70 % (was 62). Left: MV-6, AN-5. | `docs/movement.md`, `docs/animation.md` |
 | Pursuit and combat | second pass done: a pursuer is readable in the picture 19/37/41 % of a run (was 1/4/4), holds are visible and dangerous on Normal and Hard. Open: quiet on Hard, skill on Normal, parallel runners rare. Pacing at 10-15 min waits for the district. | `docs/pursuit.md`, `docs/evidence/pursuit/people/` |
 | Materials | library complete: 40 surfaces, detail layers, decals, signs. Weak: copper, leaf cards, pine bark. 13 surfaces judged only in a previewer. | `docs/materials.md` |
 | Gate G1, environment | **REJECTED** in round 1 (three S1, eight S2). District production is on hold until the rules are fixed on the slice; then one export, one bake, a second fresh critic. | `docs/evidence/critique/g1-round1.md` |
