@@ -2,7 +2,7 @@
 
     uv run python -m city.preview --random 6 --seed 3            unselected viewpoints
     uv run python -m city.preview --views roofs,lane             named viewpoints
-    uv run python -m city.preview --only q14_1,q14_2 ...         only these chunks
+    uv run python -m city.preview --only q14_1,q14_2 ...         only these chunks; `slice` stands for all of them
 """
 from __future__ import annotations
 
@@ -21,7 +21,14 @@ ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "build/city"
 BLENDER = "/Applications/Blender.app/Contents/MacOS/blender"
 
+#: Everything a view from inside the slice needs in the foreground.
+SLICE_ONLY = [f"q14_{i}" for i in range(1, 9)] + [f"q15_{i}" for i in range(1, 8)] + ["q16_1", "q16_2", "q16_1_in", "structures_slice", "ground_slice", "linha2_slice"]
+
 NAMED = [
+    views.look("cafe", (464.6, 311.0, 20.8), (464.9, 318, 20.2), 80),
+    views.look("laundry", (425.6, 283.4, 12.6), (427.7, 288.5, 12.3), 74),
+    views.look("old_houses", (391.4, 205.7, 14.3), (400, 224, 14.6), 84),
+    views.look("terrace_door", (391, 302.8, 23.6), (395.6, 312, 24.4), 84),
     views.look("over_block", (372, 352, 47), (440, 262, 14), 70),
     views.look("roofs", (391, 309, 29.9), (450, 285, 21)),
     views.look("lane", (425.8, 252, 8.4), (425.8, 320, 13)),
@@ -82,7 +89,7 @@ def main():
     if a.reuse:
         chunks = build.assemble(set(a.only.split(",")) if a.only else None)[0]
     else:
-        chunks, props, soil, _ = build.assemble(set(a.only.split(",")) if a.only else None)
+        chunks, props, soil, _ = build.assemble(set(SLICE_ONLY if a.only == "slice" else a.only.split(",")) if a.only else None, dev=True)
         print("tris", dump(chunks, props, soil, npz, a.quick))
     todo = []
     if a.views:

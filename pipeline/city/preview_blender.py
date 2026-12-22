@@ -12,7 +12,8 @@ from mathutils import Vector
 npz, views, out, size, samples = sys.argv[sys.argv.index("--") + 1:]
 pipe = Path(__file__).resolve().parents[1]
 world = tomllib.loads((pipe / "world.toml").read_text())
-lib = tomllib.loads((pipe / "materials.toml").read_text())["material"]
+_table = tomllib.loads((pipe / "materials.toml").read_text())
+lib, TINT = _table["material"], _table.get("tint", {})
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -45,6 +46,7 @@ LOOK = {
     "plasterboard": ((.72, .71, .68), .8, None, 1, 0), "ceiling_tile": ((.68, .68, .66), .95, "grid", .6, .2), "carpet_office": ((.13, .145, .16), 1, "noise", .01, .3),
     "rubber_floor": ((.05, .05, .05), .8, None, 1, 0), "plastic_white": ((.68, .68, .65), .45, None, 1, 0), "soil": ((.12, .085, .055), 1, "noise", .05, 1), "fabric_awning": ((.6, .55, .45), .9, None, 1, 0),
     "brick_common": ((.38, .20, .13), .9, "brick", .25, .5), "solar_glass": ((.012, .016, .035), .1, None, 1, 0), "ballast_rail": ((.30, .28, .25), .95, "voronoi", .05, 1),
+    "foliage": ((.10, .115, .055), .7, "noise", .05, 0), "bark": ((.22, .18, .14), .9, "noise", .05, .6), "terracotta": ((.40, .26, .19), .85, "noise", .1, .2), "paint_colour": ((.5, .5, .5), .4, None, 1, 0),
 }
 
 
@@ -153,6 +155,18 @@ def material(name):
     sc.operation = "SCALE"
     sc.inputs[0].default_value = col
     L.new(tone, sc.inputs["Scale"])
+    if name in TINT:  # one hue per element from the shared palette
+        pal = N.new("ShaderNodeValToRGB")
+        pal.color_ramp.interpolation = "CONSTANT"
+        hues = TINT[name]
+        while len(pal.color_ramp.elements) < len(hues):
+            pal.color_ramp.elements.new(len(pal.color_ramp.elements) / len(hues))
+        for i, hx in enumerate(hues):
+            c = [int(hx[k:k + 2], 16) / 255 for k in (1, 3, 5)]
+            pal.color_ramp.elements[i].position = i / len(hues)
+            pal.color_ramp.elements[i].color = (*(((v + .055) / 1.055) ** 2.4 if v > .04 else v / 12.92 for v in c), 1)
+        L.new(rnd.outputs["Fac"], pal.inputs[0])
+        L.new(pal.outputs[0], sc.inputs[0])
     L.new(sc.outputs[0], a)
     bb.default_value = (col[0] * .36, col[1] * .34, col[2] * .29, 1)
     L.new(next(o for o in mixc.outputs if o.type == "RGBA"), bsdf.inputs["Base Color"])
