@@ -165,7 +165,7 @@ export const ja: Table = {
   'runs.local': '記録はこのブラウザーにだけ保存されます。',
 
   'credits.title': 'クレジットとライセンス',
-  'credits.made': '街、素材、音、音楽、声は、すべてこのゲームのために自作のツールで制作しました。',
+  'credits.made': '街、素材、音、音楽は、このゲームのために自作のプログラムで制作しました。声は合成音声です。役ごとに設計したもので、実在の人物の声は使っていません。',
   'credits.type': '書体',
   'credits.software': 'ソフトウェア',
   'credits.licence': 'ライセンス全文',

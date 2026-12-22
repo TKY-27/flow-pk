@@ -11,6 +11,11 @@ export const CREDITS: readonly { title: Key; entries: readonly { name: string; b
   },
   {
     title: 'credits.software',
-    entries: [{ name: 'three.js', by: 'three.js authors', licence: 'MIT', text: '/assets/ui/LICENSE-three.txt' }],
+    entries: [
+      { name: 'three.js', by: 'three.js authors', licence: 'MIT', text: '/assets/ui/LICENSE-three.txt' },
+      // Not shipped: they performed the voices. See docs/story/voice.md.
+      { name: 'VoxCPM2', by: 'OpenBMB', licence: 'Apache License 2.0', text: 'https://www.apache.org/licenses/LICENSE-2.0' },
+      { name: 'Qwen3-TTS', by: 'Qwen team, Alibaba Cloud', licence: 'Apache License 2.0', text: 'https://www.apache.org/licenses/LICENSE-2.0' },
+    ],
   },
 ];

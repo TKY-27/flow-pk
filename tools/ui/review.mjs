@@ -21,7 +21,8 @@ const SCREENS = {
   picture: 'screen=settings&page=picture', motion: 'screen=settings&page=motion', help: 'screen=settings&page=help', input: 'screen=settings&page=input&focus=curve',
   subtitles: 'screen=settings&page=subtitles', sound: 'screen=settings&page=sound&focus=output', language: 'screen=settings&page=language',
   controls: 'screen=controls', controlsPad: 'screen=controls&pad=playstation', pause: 'screen=pause&focus=quit', credits: 'screen=credits', runs: 'screen=runs', runsEmpty: 'screen=runs&empty=1',
-  hud: 'screen=hud&t=150&rounds=5&condition=.6&hurt=1', hudAway: 'screen=hud&t=640&pad=xbox', skip: 'screen=skip', dead: 'screen=dead', score: 'screen=score', scoreSlow: 'screen=score&slow=1',
+  hud: 'screen=hud&t=150&rounds=5&condition=.6&hurt=1', hudAway: 'screen=hud&t=640&pad=xbox', skip: 'screen=skip', dead: 'screen=dead', hudHuge: 'screen=hud&t=214&rounds=0&condition=.2&set=marker:yellow,subtitleSize:huge,subtitleBackground:solid&pad=nintendo', hudBare: 'screen=hud&t=700&set=marker:blue,subtitleBackground:none,speakerNames:false&pad=playstation',
+  score: 'screen=score', scoreSlow: 'screen=score&slow=1',
 };
 if (args.help || !args.port) {
   console.log(`${HELP}\n\n  Screens: ${Object.keys(SCREENS).join(', ')}`);
@@ -57,6 +58,13 @@ function inspect() {
       }
       if (parseFloat(getComputedStyle(el).fontSize) < 12.5 && !el.closest('svg')) say(el, `small text ${getComputedStyle(el).fontSize}`);
       if (!el.closest('.credits') && (!el.closest('svg') || el.closest('.section'))) boxes.push([el, box]);
+    }
+    // Drawings have no words of their own, but words must not run into them, nor they into the margin.
+    for (const el of root.querySelectorAll('.curve svg, .run-plan')) {
+      const box = el.getBoundingClientRect(), body = el.closest('.body');
+      // The plan's lower left is open sea, where a label may stand.
+      if (!el.matches('.run-plan')) boxes.push([el, box]);
+      if (body && !el.closest('.on-score') && box.bottom > body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom)) say(el, 'drawing past the lower margin');
     }
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       const [a, p] = boxes[i], [b, q] = boxes[j];

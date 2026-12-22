@@ -351,7 +351,7 @@ function score(s: Shell): Screen {
   const best = !before || run.time < before.time;
   // What the words above and the ground below leave over, in design units.
   const free = innerHeight / s.u - 132 - 505;
-  const d = runDrawings(s, run, before, Math.min(660, (free + 290) * 1.06), Math.min(400, Math.max(230, free)));
+  const d = runDrawings(s, run, before, Math.min(660, (free + 250) * 1.06), Math.min(400, Math.max(230, free)));
   return {
     width: null,
     focus: 'again',
@@ -380,7 +380,8 @@ function runsScreen(s: Shell): Screen {
   const show = (id: string): void => {
     const run = list[Number(id.slice(4))];
     if (!run) return;
-    const d = runDrawings(s, run, null, 620, 0);
+    // The drawing is almost square; what is under it needs about 120 units.
+    const d = runDrawings(s, run, null, Math.min(620, (innerHeight / s.u - 370) * 1.06), 0);
     view.replaceChildren(...[d.plan, figures(s, run)].filter((n): n is Node => n !== false));
   };
   const turn = (by: number): boolean => {

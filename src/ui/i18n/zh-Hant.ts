@@ -165,7 +165,7 @@ export const zhHant: Table = {
   'runs.local': '紀錄只保存在這個瀏覽器裡。',
 
   'credits.title': '製作名單與授權',
-  'credits.made': '城市、材質、音效、音樂和配音，都是用我們自己的工具為本作製作的。',
+  'credits.made': '城市、材質、音效和音樂，都是用我們自己的程式為本作製作的。配音為合成語音，每個聲音都依角色設計，沒有使用任何真人的聲音。',
   'credits.type': '字型',
   'credits.software': '軟體',
   'credits.licence': '授權全文',

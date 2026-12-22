@@ -5,7 +5,7 @@ import { DEFAULT_BINDINGS, readBindings, type Bindings } from './bindings';
 export const CHOICES = {
   quality: ['auto', 'low', 'medium', 'high', 'ultra'],
   headMotion: ['comfortable', 'authentic', 'safe'],
-  reducedMotion: ['system', 'on', 'off'],
+  reducedMotion: ['system', 'off', 'on'],
   assistance: ['off', 'light', 'full'],
   aimAssist: ['off', 'light', 'full'],
   press: ['hold', 'toggle'],

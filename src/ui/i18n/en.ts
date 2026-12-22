@@ -20,7 +20,7 @@ export const en = {
   'common.seconds': '{n} s',
   'common.degrees': '{n}°',
 
-  'difficulty.title': 'How hard?',
+  'difficulty.title': 'Difficulty',
   'difficulty.easy': 'Easy',
   'difficulty.normal': 'Normal',
   'difficulty.hard': 'Hard',
@@ -167,7 +167,7 @@ export const en = {
   'runs.local': 'Kept in this browser only.',
 
   'credits.title': 'Credits and licences',
-  'credits.made': 'The city, its materials, its sound, its music and its voices were made for this game with our own tools.',
+  'credits.made': 'The city, its materials, its sound and its music were made for this game with our own code. The voices are synthetic: each was designed for its role, and none is modelled on a real person.',
   'credits.type': 'Typefaces',
   'credits.software': 'Software',
   'credits.licence': 'Licence text',

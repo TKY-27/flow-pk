@@ -165,7 +165,7 @@ export const zhHans: Table = {
   'runs.local': '记录只保存在这个浏览器里。',
 
   'credits.title': '制作名单与许可',
-  'credits.made': '城市、材质、音效、音乐和配音，都是用我们自己的工具为本作制作的。',
+  'credits.made': '城市、材质、音效和音乐，都是用我们自己的程序为本作制作的。配音为合成语音，每个声音都按角色设计，没有使用任何真人的声音。',
   'credits.type': '字体',
   'credits.software': '软件',
   'credits.licence': '许可全文',

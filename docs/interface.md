@@ -1,0 +1,121 @@
+# Interface
+
+Owner: interface lead. Code: `src/ui/`, `src/scenes/ui.ts`, `tools/ui/`, `tests/ui/`, `public/assets/ui/`, `public/assets/fonts/`.
+The loading picture and the wordmark live in `index.html`, so they are painted before any script.
+
+## The idea: levels
+
+The handler is a retired building inspector. The interface speaks her drawing language, because this game is about height.
+
+- **The level mark**, a triangle standing on a line, is how an architect writes the height of a floor. It marks the landing
+  roof in the world, the chosen line on a sheet, how far loading has got, the handle of every slider and the moments of a run.
+- **The plan is cut at the runner's height.** White is a roof you can run onto. Hatched is a wall. Grey falls away below.
+- **A finished run is a long section**: the real city, cut along the route, lanes included, with a level at every moment worth naming.
+- **A chosen line is a floor.** It runs past the edge of the sheet and out over the city, with the mark on its end.
+- The wordmark is a jump: FLOW stands on one roof, PK has landed on a lower one.
+
+Sheets are enamel white (#e8eaec) with ink (#12181c). They are as bright as the city, so coming back to the run does not blind.
+**Red (#e4002b) means the place you are going to and nothing else**: marker, chosen line, progress. The route is drawn in ink.
+Type is Archivo with Noto Sans JP, SC and TC, sentence case, two weights.
+
+### Directions tried
+
+Boards over a frame of our own renderer: `docs/evidence/interface/direction-{a,b,c}.jpg`.
+
+| Direction | Verdict |
+|---|---|
+| A. Levels: survey and section notation | **Chosen.** The notation carries information in every place it appears, and it belongs to a character |
+| B. Standing letters: type planted on the architecture, after *Panic Room* and *North by Northwest* | Best single still. Breaks when camera, language or building changes; needs drop shadows; the HUD shouts. The cinema track could use it for a title |
+| C. Reader: the census microfilm, negative image, numbered frames | Competent and interchangeable with other archive interfaces. Turns the daylight off and invents numbers for decoration |
+
+Studied from images in `reference/media/ui/` (not committed): British Rail, Aicher's Munich signs, Lisbon street plates, Taipei metro
+signs, microfilm and census cards, the two title sequences above, and 131 store screenshots of 16 games. *Cairn*'s attempt lines on the wall
+are the precedent for the run drawing. *Mirror's Edge* was studied to stay away from: no blue-white gradient panels, no red route.
+
+## Contract
+
+`src/ui/contract.ts` is the whole boundary. The game builds `new FlowUi(host, document.body)`, calls `frame()` once per displayed frame
+and `event()` when something happens, and receives `UiCommand`s through `host.send`. While `ui.modal` is true the game must not steer.
+
+What the interface does by itself: pause key, hold to skip, hold to restart, restart after death, settings and best runs in
+`localStorage` (`flowpk.settings`, `flowpk.runs`, each with a version), device detection for key glyphs, reading time of subtitles.
+
+What `src/game` must do:
+
+| Command | Expected |
+|---|---|
+| `start`, `restart` | Sent when the wall covers the picture. Reset the run, then send `run-started`. The wall lifts on that event. Keep it under 0.4 s |
+| `pause` | Stop the clock, release pointer lock, then send `paused`. Also send `paused` when pointer lock or window focus is lost |
+| `skip` | End the cinematic, then send `cinematic: false`, or `run-started` |
+| `settings` | Apply at once. `assistance` selects `ASSIST`; `motionBlur` 50 is shutter 1/160 and 100 is 1/80; `cameraShake`, volumes are 0..100; `exposure` is stops of `exposureBias`; `headMotion` `safe` is `motion_safe` |
+| `show-runner` | Frame the runner in the part of the screen right of the sheet (from 600 design units), null returns to the city |
+
+`host.project` must include the lens distortion, or the marker drifts off its roof near the edges. `stickResponse` in `screens.ts` is the
+curve drawn in the settings; the input code must use the same function. `RunResult.route` at one sample per second is enough.
+`frame.pursuers` should hold only those the runner could know about; the map does not hide anything.
+Numbers in the difficulty screen come from `host.difficulties`, never from the text.
+
+## Files
+
+| File | Holds |
+|---|---|
+| `index.ts` | phases, screen stack, choice, holds, wall |
+| `screens.ts` | every sheet |
+| `rows.ts` | the three kinds of line: action, choice, range |
+| `hud.ts` | marker, map, subtitles, prompts, condition, rounds |
+| `map.ts`, `drawing.ts` | roofs, levels, section; run drawings |
+| `boot.ts` | loading and failure screen |
+| `nav.ts`, `glyphs.ts`, `bindings.ts` | keys and pads, their pictures, their assignment |
+| `settings.ts`, `runs.ts` | defaults, limits, validation, storage |
+| `i18n/` | one table per language, keys typed by English |
+| `credits.ts` | third-party work; every track adds its own line |
+
+## Working on it
+
+```
+pnpm dev --port 5178
+http://127.0.0.1:5178/?scene=ui&screen=score&lang=ja&bg=still     # all options: top of src/scenes/ui.ts
+node tools/ui/review.mjs --port 5178 --screens score --langs ja   # pictures, overflow, overlaps, small text and targets
+node tools/ui/play.mjs --port 5178                                # real keys, reload, pretended gamepad
+node tools/ui/motion.mjs --port 5178 --keys ArrowDown             # one movement at exact times
+tools/gpu-lock.sh node tools/ui/cost.mjs --port 5178              # what the HUD costs
+uv run --project pipeline python tools/ui/map.py                  # after a change to the city plan; prints the skyline for index.html
+uv run --project pipeline --with brotli python tools/ui/fonts.py  # after any change to text, dialogue or papers
+```
+
+Vite 8.4 allows one dev server per dependency cache. If another agent has one, use a config that sets its own `cacheDir`
+(and `server.hmr: false`, or other agents' edits reload the page in the middle of a picture). For the same reason
+`tools/shot.mjs` and `tools/perf.mjs` without `--port` fail while any dev server is running.
+
+`pnpm test` fails if a language lacks a slot or a shipped font lacks a character of the interface, the dialogue or the papers.
+
+## Rules
+
+- `--u` is one pixel at 1920x1080. Everything is sized in it. It never falls below 0.8, so 1280x720 is laid out as 1600x900.
+- Only `transform`, `opacity` and `clip-path` move. In within 0.15 s, settled within 0.6 s. Reduced motion turns all of it off.
+- HUD items stay inside a 2:1 frame on wide screens, near where the eyes are.
+- White text in the world has a tight dark edge, not a wide blur. The city is white.
+- Colour never carries meaning alone: pursuers are ▲ above, ▼ below, ● level, solid while they see you.
+- Two short strokes before a name mean radio: the runner's two clicks.
+- The handler has no name in the subtitles (decision 9).
+- Slide is on C, not Ctrl: Ctrl+W closes the tab in every browser.
+
+## Left out on purpose
+
+A momentum meter: speed is already in the picture, the breath and the wind, and a gauge would pull the eyes off the next edge.
+A crosshair: the combat lead should ask for one if the gun needs it. An option to hide the HUD: nobody asked for it.
+
+## Measured
+
+See the table at the end of this file.
+
+## Open
+
+- **No native speaker has read the Japanese or Chinese.** Checked by the author for register and by OpenCC for mixed scripts.
+- No person has tested whether the map reads at a glance at a sprint.
+- Runner names are placeholders. The live view of the runner waits for the character track.
+- Real pads were not tried; the check uses a pretended one. Only Chrome was run. Safari and Edge were not.
+- A failed run shows its time but not its drawing, and only runs that got out are kept.
+- The long section exaggerates height about six times and does not say so.
+- Two rows of an unusually long subtitle in Extra large can reach the prompt above it at 1280x720.
+- The credits need the lines of the other tracks and the names of the people.

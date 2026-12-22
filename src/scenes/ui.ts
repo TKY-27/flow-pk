@@ -2,6 +2,7 @@
  * The interface without the game: every screen over the real renderer, driven by invented data.
  *   ?screen=title|difficulty|runner|settings|controls|runs|credits|pause|score|memory|hud|dead|skip|loading|failed
  *   &lang=en|ja|zh-Hans|zh-Hant  &page=picture|motion|...  &pad=xbox|playstation|nintendo  &focus=<line>
+ *   &set=marker:blue,subtitleSize:huge   any settings
  *   &bg=block (renderer test world, default) | still (a frame of it, for fast reviews)   &t=<seconds into the run>
  */
 import * as THREE from 'three/webgpu';
@@ -97,7 +98,9 @@ async function pose(name: string, p: URLSearchParams): Promise<void> {
     ui.event({ type: 'cinematic', playing: true });
     say();
     // Any key brings up the offer to skip.
-    setInterval(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' })), 500);
+    const touch = (): void => void dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' }));
+    touch();
+    setInterval(touch, 500);
   } else if (name === 'dead') {
     begin(284);
     ui.event({ type: 'run-ended', result: result((p.get('outcome') ?? 'caught') as 'caught') });
@@ -116,7 +119,9 @@ async function pose(name: string, p: URLSearchParams): Promise<void> {
       for (const [k, scale] of [1, 1.06, 1.13, 1.21].entries()) ui.runs.normal.push({ ...result('extracted', scale), flow: 82 - k * 9, when: Date.UTC(2026, 11, 22 - k * 3) });
     if (name !== 'title') ui.open(name as ScreenName);
   }
-  if (p.has('focus')) document.querySelector<HTMLElement>(`[data-id="${CSS.escape(p.get('focus') as string)}"]`)?.focus();
+  if (p.has('focus'))
+    // As the mouse would: a page in the background gets no focus events.
+    document.querySelector(`[data-id="${CSS.escape(p.get('focus') as string)}"]`)?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
 }
 
 const pursuers = (me: { x: number; y: number; z: number }): PursuerView[] => [
@@ -129,7 +134,10 @@ const scene: AppScene = {
   async init(a) {
     app = a;
     const p = app.params;
-    if (p.has('lang')) localStorage.setItem('flowpk.settings', JSON.stringify({ version: 1, values: { lang: p.get('lang') as Lang } }));
+    if (p.has('lang')) {
+      const set = (p.get('set') ?? '').split(',').filter(Boolean).map((kv) => kv.split(':') as [string, string]).map(([k, v]) => [k, v === 'true' ? true : v === 'false' ? false : Number.isNaN(Number(v)) ? v : Number(v)]);
+      localStorage.setItem('flowpk.settings', JSON.stringify({ version: 1, values: { ...Object.fromEntries(set), lang: p.get('lang') as Lang } }));
+    }
     ui = new FlowUi(host, document.body);
     if (p.has('pad')) (ui as unknown as { nav: { device: Device } }).nav.device = p.get('pad') as Device;
     app.camera.fov = 74;
