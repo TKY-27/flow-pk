@@ -76,10 +76,12 @@ interface LegState extends LimbState {
   pin: Vector3;
   aim: Vector3;
   aimed: boolean;
+  /** Normal of the ground under a foot that came down beside the simulated contact. */
+  footing: { x: number; y: number; z: number } | null;
   yaw: number;
   stance: number;
-  /** Stride position at which this foot left the ground, counted from the middle of its stance. */
-  left: number;
+  /** Progress through the swing, 0 toe-off .. 1 touchdown. */
+  swing: number;
   /** Seconds since a foot that the simulation still holds had to let go, −1 while it holds. */
   early: number;
 }
@@ -134,7 +136,9 @@ export class Motion {
   private started = false;
   private airTime = 0;
   private lastFoot: Side = 'left';
-  private readonly velocity = [new Follow1(), new Follow1()] as const;
+  /** Horizontal push of the present stance, and for how long it has been added up. */
+  private readonly push = new Vector3();
+  private pushed = 0;
   private readonly bend = new Follow1();
   private readonly assist = [new Follow1(), new Follow1(), new Follow1()] as const;
   private readonly wanted = new Vector3();
@@ -149,11 +153,15 @@ export class Motion {
   private speed = 0;
   private landing = -1;
   private heard = -1;
+  /** Half of the present stance in strides, as the simulation times it. */
+  private stanceHalf = 0.18;
+  /** Height of the ground where the next foot is expected. */
+  private landY = 0;
   /** Metres by which a running body is carried lower than the simulation's, so that the legs can reach out in front. */
   readonly sink = new Follow1();
 
   constructor(readonly rig: Rig, private readonly world: CollisionWorld, readonly style: Style = PLAIN) {
-    const legState = (side: Side): LegState => ({ ...limb(), free: newLeg(), rig: rig.legs[side], pin: new Vector3(), aim: new Vector3(), aimed: false, yaw: 0, stance: 0, left: 0.25, early: -1 });
+    const legState = (side: Side): LegState => ({ ...limb(), free: newLeg(), rig: rig.legs[side], pin: new Vector3(), aim: new Vector3(), aimed: false, footing: null, yaw: 0, stance: 0, swing: 0, early: -1 });
     const armState = (side: Side): ArmState => ({
       ...limb(), free: newArm(), rig: rig.arms[side], grip: new Grip(rig.arms[side], rig.scale), gripped: false, shape: newShape(), swivel: new Follow1(),
       task: { weight: 0, wrist: new Vector3(), q: new Quaternion(), hinge: new Vector3(), shape: newShape() },
@@ -172,13 +180,30 @@ export class Motion {
     this.right.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw));
     this.travel.set(s.com.x, s.com.y, s.com.z);
     this.speed = Math.hypot(s.velocity.x, s.velocity.z);
-    this.velocity[0].to(s.velocity.x, 11, dt);
-    this.velocity[1].to(s.velocity.z, 11, dt);
-    this.accel.set(this.velocity[0].v, 0, this.velocity[1].v);
     const { leftFoot, rightFoot } = s.contacts;
     if (leftFoot.active) this.lastFoot = 'left';
     if (rightFoot.active && (!leftFoot.active || rightFoot.time < leftFoot.time)) this.lastFoot = 'right';
     this.airTime = leftFoot.active || rightFoot.active ? 0 : Math.min(leftFoot.time, rightFoot.time);
+    // What the last push did to the speed is the best guess at where the next foot has to go.
+    const pushing = this.lastFoot === 'left' ? leftFoot : rightFoot;
+    if (pushing.active) {
+      if (pushing.time < this.pushed) {
+        this.push.set(0, 0, 0);
+        this.pushed = 0;
+      }
+      this.push.x += s.force.x * dt;
+      this.push.z += s.force.z * dt;
+      this.pushed += dt;
+      const share = clamp01(this.pushed / 0.06);
+      const mean = Math.min(1, 4 * this.stanceHalf) / this.pushed;
+      this.accel.lerp(t1.set(this.push.x * mean, 0, this.push.z * mean), 0.1 + 0.6 * share);
+    }
+    // At a touchdown the phase tells how long this stance is going to be.
+    if (s.mode === 'ground' && s.cadence > 0) {
+      const foot = this.lastFoot === 'left' ? leftFoot : rightFoot;
+      const at = -wrapPhase(s.phase - (this.lastFoot === 'left' ? 0 : 0.5)) + (foot.time * s.cadence) / 2;
+      if (foot.active && foot.time < 0.05) this.stanceHalf = clamp(at, 0.06, 0.3);
+    }
     const known = [leftFoot, rightFoot].reduce((m, c) => (!c.active && c.eta >= 0 && (m < 0 || c.eta < m) ? c.eta : m), -1);
     if (known >= 0) this.heard = this.time;
     this.landing = known >= 0 ? known : this.airTime > 0 && this.landing >= 0 && this.time - this.heard < 0.09 ? Math.max(0, this.landing - dt) : -1;
@@ -207,7 +232,7 @@ export class Motion {
       l.relV.set(0, 0, 0);
       l.v.set(0, 0, 0);
     }
-    for (const f of [...this.velocity, this.bend, ...this.assist, ...this.headTurn, this.pelvisTurn]) f.reset();
+    for (const f of [this.bend, ...this.assist, ...this.headTurn, this.pelvisTurn]) f.reset();
   }
 
   /** The contact as announced, bridging the ticks in which the simulation keeps quiet about it. */
@@ -415,15 +440,20 @@ export class Motion {
     const stride = s.mode === 'ground' && s.cadence > 0;
 
     // Where in the stride this leg is.
-    const timing = gait(Math.max(this.speed, 0.8));
-    const half = clamp((timing.contact * Math.max(s.cadence, 1)) / 4, 0.05, 0.36);
-    const own = (s.phase - (side === 'left' ? 0 : 0.5) + 1.5) % 1; // 0.5 is the middle of the own stance
-    const swing = (own + 0.5) % 1; // 0 is the middle of the own stance
+    const own = wrapPhase(s.phase - (side === 'left' ? 0 : 0.5)); // 0 is the middle of the own stance
+    const half = this.stanceHalf;
     if (l.early >= 0) l.early = c.active && this.sameSpot(l, c) ? l.early + dt : -1;
-    if (c.active && l.early < 0) l.left = -1;
-    else if (l.left < 0) l.left = swing < 1 - half - 0.1 ? swing : half;
-    const u = stride ? (l.left < 0 ? 0 : clamp01((swing - l.left) / Math.max(0.1, 1 - half - l.left))) : c.active ? 0 : clamp01(c.time / 0.3);
-    const touchdown = stride && !c.active ? (Math.max(0, 1 - half - swing) * 2) / Math.max(1, s.cadence) : -1;
+    const grounded = c.active && l.early < 0;
+    const touchdown = stride && !c.active ? this.untilStep(s) : -1;
+    // The swing takes as long as the other leg gives it, which changes while it lasts.
+    if (grounded) l.swing = 0;
+    else if (!stride) l.swing = clamp01(c.time / 0.3);
+    else {
+      const gone = Math.max(c.active ? 0 : c.time, l.early >= 0 ? l.early : 0);
+      const left = c.active ? this.untilStep(s) + 0.1 : touchdown;
+      l.swing = clamp(gone / Math.max(0.02, gone + left), l.swing, Math.min(1, l.swing + dt / 0.11));
+    }
+    const u = l.swing;
 
     // Free target ----------------------------------------------------------------------------------------------
     const family = this.legPose(l.free, side, s, u);
@@ -452,7 +482,7 @@ export class Motion {
     if (down) {
       w = 1;
       contact = c;
-      l.stance = stride ? clamp01((own - (0.5 - half)) / (2 * half)) : 0;
+      l.stance = stride ? clamp01((own + half) / (2 * half)) : 0;
     } else if (c.eta >= 0 && c.eta < REACH.leg) {
       w = this.onTheWay(l, c.eta, REACH.leg);
       contact = c;
@@ -468,10 +498,13 @@ export class Motion {
       if (down && !wasTouching && this.started) {
         // The foot stays where it came down when that is close to where the simulation put it.
         l.pin.copy(l.aimed || l.w > 0.85 ? l.aim : point).sub(point);
-        reject(l.pin, t4.set(contact.normal.x, contact.normal.y, contact.normal.z));
+        l.footing = null;
         const tight = s.supportWidth < 0.35 || contact.normal.y < 0.6;
-        const most = tight ? 0.015 : 0.06 + 0.02 * this.speed;
-        if (l.pin.length() > most) l.pin.setLength(stride ? most : 0);
+        const most = tight ? 0.015 : l.aimed && l.w > 0.6 && this.solid(l, contact) ? 0.7 : 0.06;
+        if (l.pin.length() > most) {
+          l.pin.set(0, 0, 0);
+          l.footing = null;
+        }
         l.yaw = s.yaw + this.pelvisTurn.x;
       } else if (!down || contact.sliding) {
         l.pin.set(0, 0, 0);
@@ -481,7 +514,7 @@ export class Motion {
       l.aim.copy(point).add(l.pin);
       l.aimed = false;
     } else if (w === 0) l.aimed = false;
-    if (w > 0) this.plant(l, s, contact ? contact.normal : this.ground, hip, down, dt);
+    if (w > 0) this.plant(l, s, contact ? (down && l.footing) || contact.normal : this.ground, hip, down, dt);
     // A leg that has run out of length pushes off before the simulation says so. Better than dragging the toe.
     const far = bound.distanceTo(hip) > (r.thighLength + r.calfLength) * 1.01;
 
@@ -545,6 +578,21 @@ export class Motion {
     if (f.knee > 149) f.thigh += until((d) => foot(f.thigh + d, 150), 60);
   }
 
+  /** Seconds until the next foot touches the ground in a stride. */
+  private untilStep(s: PlayerSnapshot): number {
+    const step = 1 / Math.max(1, s.cadence);
+    // Too low to leave the ground, the next foot is down as soon as this one is gone.
+    const flight = s.stature < 0.86 ? 0 : Math.max(0, 1 - 4 * this.stanceHalf) * step;
+    if (this.airTime > 0) {
+      // In the air it is a matter of falling: the foot is down when the hips are a leg's length over the ground.
+      const high = s.com.y - this.landY - BODY.stand;
+      const fall = high <= 0 ? 0 : (s.velocity.y + Math.sqrt(s.velocity.y ** 2 + 2 * 9.81 * high)) / 9.81;
+      return Math.min(fall, Math.max(0.02, flight - this.airTime));
+    }
+    const passed = wrapPhase(s.phase - (this.lastFoot === 'left' ? 0 : 0.5));
+    return Math.max(0, this.stanceHalf - passed) * 2 * step + flight;
+  }
+
   /** Where a foot in mid-stride will come down, by the same rule the simulation uses when it gets there. */
   private foresee(l: LegState, s: PlayerSnapshot, eta: number, hip: Vector3): void {
     const v = this.speed;
@@ -558,9 +606,16 @@ export class Motion {
     if (lead.length() > 0.52) lead.setLength(0.52);
     const side = (this.isBeam(s) ? 0.015 : mix(0.11, 0.035, clamp01(v / 5))) * l.rig.sign * (v > 2 ? 1 : this.style.stepWidth);
     const right = v > 0.5 ? t4.set(-vel.z / v, 0, vel.x / v) : this.right;
-    const x = s.com.x + vel.x * eta + lead.x + right.x * side;
-    const z = s.com.z + vel.z * eta + lead.z + right.z * side;
-    const hit = this.world.raycast({ x, y: s.com.y - 0.2, z }, { x: 0, y: -1, z: 0 }, 1.3);
+    // Where there is nothing to stand on the foot comes down earlier, as the simulation looks for it.
+    let x = 0;
+    let z = 0;
+    let hit: ReturnType<CollisionWorld['raycast']> = null;
+    for (const part of [1, 0.6, 0.2, -0.3]) {
+      x = s.com.x + vel.x * eta + lead.x * part + right.x * side;
+      z = s.com.z + vel.z * eta + lead.z * part + right.z * side;
+      hit = this.world.raycast({ x, y: s.com.y - 0.2, z }, { x: 0, y: -1, z: 0 }, 1.15);
+      if (hit && hit.face.y > 0.6) break;
+    }
     this.ground.x = 0;
     this.ground.y = 1;
     this.ground.z = 0;
@@ -575,7 +630,13 @@ export class Motion {
     if (ahead.length() > span) {
       ahead.multiplyScalar(span / ahead.length() - 1);
       l.aim.add(ahead);
+      const nearer = this.world.raycast({ x: l.aim.x, y: s.com.y - 0.2, z: l.aim.z }, { x: 0, y: -1, z: 0 }, 1.3);
+      if (nearer) {
+        l.aim.y = nearer.point.y;
+        Object.assign(this.ground, nearer.face);
+      }
     }
+    this.landY = l.aim.y;
     l.aimed = true;
     l.yaw = s.yaw + this.pelvisTurn.x;
     l.stance = 0;
@@ -936,9 +997,9 @@ export class Motion {
     const hinge = t2.copy(freeHinge).normalize();
     if (w > 0) hinge.multiplyScalar(1 - w).addScaledVector(boundHinge.normalize(), w);
 
-    if (this.started && landed && before > 0.9 && l.at.distanceTo(target) < 0.12) {
+    if (this.started && landed && before > 0.55 && l.at.distanceTo(target) < 0.2) {
       // It was on its way and only the last bit is missing: closes it in a few hundredths of a second.
-      l.carry.start(t3.copy(l.at).sub(target), t4.set(0, 0, 0), 60);
+      l.carry.start(t3.copy(l.at).sub(target), t4.set(0, 0, 0), 50);
       l.turn.start(q2.copy(l.q).multiply(q3.copy(turn).invert()), 0.06);
     } else if (this.started && landed && l.at.distanceTo(target) > 0.03) {
       // A hold nobody announced: the limb still has to get there.
@@ -986,6 +1047,14 @@ export class Motion {
     l.shownHinge.copy(l.hinge);
   }
   private readonly rootVelocity = new Vector3();
+
+  /** Whether the foot has real ground where it is about to come down. Then it stays there, whatever spot the simulation chose. */
+  private solid(l: LegState, c: Contact): boolean {
+    const hit = this.world.raycast({ x: l.aim.x, y: l.aim.y + 0.2, z: l.aim.z }, { x: 0, y: -1, z: 0 }, 0.3);
+    if (!hit || hit.face.y < 0.75 || Math.abs(hit.point.y - l.aim.y) > 0.02 || Math.abs(hit.point.y - c.point.y) > 0.3) return false;
+    l.footing = { x: hit.face.x, y: hit.face.y, z: hit.face.z };
+    return true;
+  }
 
   /** Limits how fast knee or elbow turns about the line from the root to the end of the limb. */
   private steady(l: LimbState, root: Vector3, dt: number): void {
@@ -1046,6 +1115,8 @@ export class Motion {
   }
 }
 
+/** To −0.5 .. 0.5. */
+const wrapPhase = (x: number): number => x - Math.round(x);
 const armRest = newArm();
 /** Step between the elbow positions that are compared, radians. */
 const SWIVEL = 0.26;
