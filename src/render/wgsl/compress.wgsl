@@ -1,5 +1,5 @@
 // Mip maps and block compression at load time. Images arrive small (AVIF) and live small on the GPU (BC7, BC5).
-struct Params { size: vec2u, stride: u32, kind: u32 }  // stride: blocks per row of the output buffer
+struct Params { size: vec2u, stride: u32, kind: u32, first: vec4u }  // stride: blocks per row of the output buffer; first.y: row of blocks to start at
 @group(0) @binding(0) var<uniform> P: Params;
 @group(0) @binding(1) var src: texture_2d<f32>;
 @group(0) @binding(2) var other: texture_2d<f32>;
@@ -46,7 +46,8 @@ fn put(b: ptr<function, vec4u>, at_: u32, bits: u32, value: u32) {
 const WEIGHTS = array<f32, 16>(0., 4., 9., 13., 17., 21., 26., 30., 34., 38., 43., 47., 51., 55., 60., 64.);
 
 // BC7 mode 6: one line through colour space, 7-bit endpoints with a parity bit each, 16 steps.
-@compute @workgroup_size(8, 8) fn bc7(@builtin(global_invocation_id) id: vec3u) {
+@compute @workgroup_size(8, 8) fn bc7(@builtin(global_invocation_id) here: vec3u) {
+  let id = here + P.first.xyz;
   if (any(id.xy >= (P.size + 3u) / 4u)) { return; }
   var c: array<vec3f, 16>;
   var mean = vec3f(0.);
@@ -128,7 +129,8 @@ fn bc4(v: ptr<function, array<f32, 16>>) -> vec2u {
 }
 
 // kind 0: red and green of src. kind 1: blue of src and alpha of other.
-@compute @workgroup_size(8, 8) fn bc5(@builtin(global_invocation_id) id: vec3u) {
+@compute @workgroup_size(8, 8) fn bc5(@builtin(global_invocation_id) here: vec3u) {
+  let id = here + P.first.xyz;
   if (any(id.xy >= (P.size + 3u) / 4u)) { return; }
   var a: array<f32, 16>;
   var b: array<f32, 16>;

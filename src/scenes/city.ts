@@ -1,6 +1,7 @@
 /**
  * The built world from pipeline/city, for review. Viewpoints at random come from `reviewArea` in world.json.
  * ?quality=low|medium|high|ultra  ?optics=plain  ?view=normal|irradiance|...
+ * ?focus=3&aperture=2   depth of field
  * ?world=/build/stress   another world folder, for example the one pipeline/bake/stress.py writes
  */
 import type { App, AppScene, View } from '../core/app';
@@ -42,6 +43,8 @@ const scene: AppScene = {
     if (p.has('auto')) quality.minScale = quality.scale;
     flow = await FlowRenderer.create(app, quality);
     if (p.get('optics') === 'plain') flow.optics = { ...PLAIN_CAMERA };
+    if (p.has('focus')) flow.optics.focus = Number(p.get('focus'));
+    if (p.has('aperture')) flow.optics.aperture = Number(p.get('aperture'));
     flow.debugView = (p.get('view') ?? 'none') as DebugView;
     await flow.loadWorld(p.get('world') ?? '/assets/world');
     const first = views[0]!;

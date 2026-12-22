@@ -6,6 +6,7 @@ import * as THREE from 'three/webgpu';
 import type { App, GpuTimer } from '../core/app';
 import { fetchAsset } from '../core/fetch';
 import { Gpu, type Bound } from './gpu';
+import { DepthOfField } from './dof';
 import { DynamicPass } from './dynamic';
 import { CityLight, type LightFile } from './light';
 import { Effects } from './effects';
@@ -61,6 +62,12 @@ export interface Optics {
   autoExposure: boolean;
   /** Fixed exposure in stops around that of a sunlit roof, at once and without the meter. Null or absent leaves it to the meter. */
   exposure?: number | null;
+  /**
+   * Depth of field, for cinematics: metres to what is sharp, and the f-number of a full-frame lens with the camera's field of view.
+   * Without both it is off and costs nothing.
+   */
+  focus?: number | null;
+  aperture?: number | null;
   /** Fade to black after everything else, 0 to 1. Exact to the frame. */
   fade?: number;
   /** Local tone mapping: how far regions much darker or brighter than the metered level are pulled towards it. */
@@ -156,6 +163,7 @@ export class FlowRenderer {
   private cards: { buffer: GPUBuffer; count: number } | null = null;
   private lightScale!: GPUBuffer;
   private light!: CityLight;
+  private readonly dof: DepthOfField;
   private skySampler!: GPUSampler;
   private groups: Record<string, Bound> = {};
   private pipes: Record<string, GPUComputePipeline> = {};
@@ -185,6 +193,7 @@ export class FlowRenderer {
     this.scale = quality.scale;
     this.frame = this.gpu.buffer('frame', FRAME_BYTES, GPUBufferUsage.UNIFORM);
     this.cameraBuffer = this.gpu.buffer('camera', 80, GPUBufferUsage.UNIFORM);
+    this.dof = new DepthOfField(this.gpu, this.frame);
     this.meter = this.gpu.buffer('meter', 16, GPUBufferUsage.STORAGE);
     this.gridBins = this.gpu.buffer('tone grid bins', 56 * 32 * 24 * 8, GPUBufferUsage.STORAGE);
     this.canvasFormat = navigator.gpu.getPreferredCanvasFormat();
@@ -377,6 +386,8 @@ export class FlowRenderer {
       { uniform: l.zones }, { tex: v(l.probes), dim: '3d' }, { uniform: this.shadows.uniform }, { tex: v(this.shadows.staticMap, { dimension: '2d-array' }), ...arr, ...dep },
       { tex: v(a.noise!) }, { read: this.lightScale }, { tex: v(t.depth), ...dep }, { tex: v(a.air!), dim: '3d' }, { read: this.effects.buffer }, { tex: v(l.zoneCells), ...cells }, { tex: v(l.reflectionCells), ...cells },
     ], GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT);
+    delete g.blurDof;
+    delete g.presentDof;
     g.camera = gpu.bind('camera', [{ uniform: this.frame }, { uniform: this.cameraBuffer }, { sampler: gpu.linear }], compute | GPUShaderStage.FRAGMENT);
     for (const i of [0, 1] as const) {
       const now = t.resolved[i];
@@ -660,11 +671,16 @@ export class FlowRenderer {
     });
     run('temporal', 'temporal', [`temporal${flip}`], over(outWidth), over(outHeight));
     run('exposure', 'expose', ['camera', `expose${flip}`], 1, 1);
+    const focused = o.focus && o.aperture ? this.dof.render(encoder, t.resolved, flip, t.velocity, center * aspect, o.focus, o.aperture) : null;
+    if (focused) {
+      g.blurDof ??= gpu.bind('camera pass', [{ tex: focused.createView() }, { tex: t.tiles[1].createView() }, { write: this.meter }, { store: t.blurred.createView(), format: 'rgba16float' }]);
+      g.presentDof ??= gpu.bind('present', [{ tex: focused.createView() }, { tex: t.bloomUp[0]!.createView() }], GPUShaderStage.FRAGMENT);
+    }
     const blur = this.quality.motionBlur && o.shutter > 0 && !this.cut && dt > 0;
     if (blur) {
       run('blur tiles', 'tiles', ['camera', `tiles${flip}`], over(outWidth, 128), over(outHeight, 128));
       run('blur spread', 'spread', ['camera', `spread${flip}`], over(outWidth, 128), over(outHeight, 128));
-      run('motion blur', 'blur', ['camera', `blur${flip}`, 'velocity'], over(outWidth), over(outHeight));
+      run('motion blur', 'blur', ['camera', focused ? 'blurDof' : `blur${flip}`, 'velocity'], over(outWidth), over(outHeight));
     }
     if (o.glare > 0 || o.local > 0) {
       gpu.computePass(encoder, 'glare', (pass) => {
@@ -692,7 +708,7 @@ export class FlowRenderer {
     gpu.renderPass(encoder, 'present', { colorAttachments: [{ view: this.context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }] }, (pass) => {
       pass.setPipeline(this.presentPipe!);
       pass.setBindGroup(0, g.camera!.group);
-      pass.setBindGroup(1, g[blur ? `presentBlur${flip}` : `present${flip}`]!.group);
+      pass.setBindGroup(1, g[blur ? `presentBlur${flip}` : focused ? 'presentDof' : `present${flip}`]!.group);
       pass.setBindGroup(2, g.metered!.group);
       pass.draw(3);
     });

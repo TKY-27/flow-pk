@@ -30,6 +30,8 @@ struct Out { @builtin(position) clip: vec4f, @location(0) uv: vec2f }
 const CARD_CASCADES = 3;
 
 const HALF = [5, 18, 70, 280, 950];
+/** The distance each cascade chooses its levels by, wherever the camera is. A shadow then never changes shape while one walks towards it. */
+const LEVEL = [0, 0, 0, 46, 1e6];
 const MARGIN = 0.25;
 export const MOVING_HALF = [6, 42];
 export const MOVING_SIZE = 2048;
@@ -142,7 +144,7 @@ export class SunShadows {
       this.gpu.device.queue.writeBuffer(m.buffer, 0, new Float32Array(c.matrix.elements));
       const planes = frustumPlanes(c.matrix);
       planes.set([0, 0, 0, 1], 16); // no plane towards the sun: anything there can cast
-      world.cull(encoder, `sun ${i}`, { planes, eye: this.sun, perspective: false, lodEye: camera, pixelsPerTangent: 1000, lodScale, minRadius: c.half / this.size });
+      world.cull(encoder, `sun ${i}`, { planes, eye: this.sun, perspective: false, lodEye: camera, pixelsPerTangent: 1000, lodScale, lodDistance: LEVEL[i], minRadius: c.half / this.size });
       this.gpu.renderPass(encoder, `shadow ${i}`, {
         colorAttachments: [],
         depthStencilAttachment: { view: this.staticMap.createView({ dimension: '2d', baseArrayLayer: i, arrayLayerCount: 1 }), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
