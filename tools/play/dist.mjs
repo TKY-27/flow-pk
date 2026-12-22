@@ -90,7 +90,7 @@ if (args.measure) {
     console.log(`at ${args.mbit ?? 100} Mbit/s and ${latency} ms, cold: title after ${title.s} s and ${title.MB} MB; in control after ${since()} s`);
     console.log('stages, ms:', JSON.stringify(await page.evaluate(() => window.__flow.state().timing)));
     const group = {};
-    for (const [p, n] of log) { const k = /\/(chunks|props|textures\/low|collision)\//.exec(p) ? p.replace(/.*\/(chunks|props|low|collision)\/.*?(\.lod\d)?(\.\w+)*$/, '$1$2') : /world\/.*(avif|probes|reflection|scale)/.test(p) ? 'light' : p.split('/').slice(1, 3).join('/').replace(/\/[^/]*\.\w+$/, '/build'); group[k] = (group[k] ?? 0) + n; }
+    for (const [p, n] of log) { const k = /\/(chunks|props|textures\/low|collision)\//.exec(p) ? p.replace(/.*\/(chunks|props|low|collision)\/.*?(\.lod\d)?(\.\w+)*$/, '$1$2') : /world\/light/.test(p) ? 'light' : p.split('/').slice(1, 3).join('/').replace(/\/[^/]*\.\w+$/, '/build'); group[k] = (group[k] ?? 0) + n; }
     console.log('requested by now:', Object.entries(group).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / 1e6).toFixed(1)}`).join(', '));
     console.log(errors.length ? [...new Set(errors)].slice(0, 5) : 'no errors');
   } finally {

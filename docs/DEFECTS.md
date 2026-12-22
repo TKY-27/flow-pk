@@ -4,20 +4,13 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 
 | id | sev | area | what a player sees | repro | owner | status |
 |----|-----|------|--------------------|-------|-------|--------|
-| R-10 | S1 | render | The runner's own shadow is covered with a net of thin bright lines whenever you look down. | `?scene=game`, look down on a sunlit gravel roof; `docs/evidence/animation/play-vault-lane-roll.jpg`, frames 9 to 11 | render | open |
-| R-6 | S2 | render | Interiors sit about a stop under what a camera would choose; the dark carpet loses its texture. | `shot.mjs --scene city --random 20 --seed 1`, frames 10, 18 | render | open |
-| R-7 | S2 | render | Few true blacks outdoors: L* p1 is 17-19, photographs 0.3-11.4. Lit whites, sky and chroma are in range. | `shot.mjs --scene city --random 20 --seed 1`, frames 04, 13 with `tools/reference/compare.py` | render | open |
-| R-8 | S2 | render | Props are copied into the vertex pools. About 12,000 instances is the practical limit, 65,536 parts the hard one. Needs GPU instancing. | docs/render.md, Props | render | open |
-| R-9 | S3 | render | No depth of field; cinema has asked for it. | `optics.focus`, `optics.aperture` do not exist | render | open |
+| R-7 | S2 | render, city | Few true blacks outdoors. Small dark things are no longer lifted with their region, and props take all of their occlusion: L* p1 fell from 18 to 13 and from 17 to 9 where gaps and dark objects are in view, and stays at 20-25 on bare roofs, where nothing dark is. Photographs have 0.3-11.4. | `shot.mjs --scene city --random 20 --seed 1`, frames 04, 13 against 00, 17 | render; city: things on the roofs (G-8) | open |
 | CV-1 | S2 | city, materials | The white city reads beige. Nearly every wall is warm limewash, and streaks run evenly along whole facades. Photographs show mostly clean walls with dirt under its cause. | `shot.mjs --scene city --random 20 --seed 1`, frames 01, 09, 13, 14 | city, materials | fixed in source (a8705de), awaits export: stains as decals by cause, whites by owner |
 | CV-2 | S2 | city | Large roofs are emptier than real ones: few aerials, dishes, cables, chairs, tools or repairs, and no small rubbish. | `shot.mjs --scene city --random 20 --seed 1`, frames 00, 05, 16, 17 against rooftops/111, 115 | city | open |
 | CV-3 | S2 | city, materials | Paving is a perfect grid: no lifted, cracked or replaced slab over 20 m. | `shot.mjs --scene city --random 20 --seed 1`, frames 03, 16, 17 | city, materials | open |
 | CV-4 | S2 | city | Tree and pot leaves are large flat triangles. Leaf cards are ready to use. | `shot.mjs --scene city --random 20 --seed 1`, frames 14, 15 | city | open |
 | CV-5 | S3 | city | The unfinished level (Obra 17) is one bare slab: no props, cables, dust piles or formwork. | `shot.mjs --scene city --random 20 --seed 1`, frame 18 | city | open |
 | CV-6 | S3 | city | Window rows on the far blocks repeat without curtains, plants or open sashes. | `shot.mjs --scene city --random 20 --seed 1`, frames 09, 14 | city | open |
-| R-2 | S2 | render | In a still view, a fast shadow on gravel leaves a few dark specks for some frames. | `--scene render-block --param props=1 --file` with pos 408.6,19.62,-264.2 yaw -0.6 | render | open |
-| R-4 | S3 | render | Reflected edges in the curtain wall show fine serration where screen-space hits meet the probe. | `--scene render-block --views glass` | render | open |
-| R-5 | S3 | render | Coated glass and shadows switch LOD without a dissolve. | move along a facade past an LOD distance | render | open |
 | CH-1 | S2 | characters | Faces within 1.5 m look like computer graphics: no light scattering in skin, eyes cannot turn, no teeth. | `--scene characters-world --views ines-face,kenji-face` | characters, render | open |
 | CH-2 | S3 | characters | A few dark slivers of lining above the hem of Noor's jacket. | `--scene characters --param cast=noor --views noor-torso` | characters | open |
 | CH-3 | S3 | characters | Shoulders stay square with hanging arms; no corrective shapes. | `--scene characters --param pose=stand --views ines-front` | characters | open |
@@ -38,9 +31,7 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 | G1-1 | S1 | city | The sea shows through the ground: two slits along Travessa do Tanoeiro, one along Beco da Roupa, and the floorless workshop behind its half-open shutter (Q14.4). Collision is closed. | `node tools/shot.mjs --scene city --cam 470.5,7.6,-214,0,-0.4`; `node tools/shot.mjs --scene city --cam 425.7,8.8,-290,3.1,0`; `docs/evidence/critique/g1-1-holes.jpg` | city | fixed in source (a8705de), awaits export: `city.holes`, 2 stray rays of 792,345 |
 | G1-2 | S1 | city, props | Cars and scooters are placeholders: car glass uses `solar_glass`, the rear is open, lamps are body-coloured blocks, scooters are boxes on wheels. | `node tools/shot.mjs --scene city --cam 381.9,7.2,-206.2,0.1,-0.2,60`; `node tools/shot.mjs --scene city --cam 453.76,9.05,-328.2,-1.509,-0.18`; `docs/evidence/critique/g1-1-props.jpg` | city, props | open |
 | G1-3 | S1 | city, materials | Office walls and columns carry outdoor rain streaks. No indoor wear, switches, sockets or signs seen. Its darkness is R-6 and G-3. | `node tools/shot.mjs --scene city --cam 494,25.02,-300,-1.2,-0.05 --settle 400`; `docs/evidence/critique/g1-1-interior.jpg` | city, materials | fixed in source (91dc201), awaits export and bake |
-| G1-6 | S2 | render, city | Condenser fan guards break into dots that change every frame at about 7 m from a moving camera. | move `--cam` from 446.7,27.97,-309,0,-0.08 to z -314 in 45 frames; `docs/evidence/critique/g1-1-shimmer.jpg` | render, city | open |
 | G1-7 | S2 | city | Four chilled-water pipes on the roof of Q16.1 turn down and stop on the membrane: no curb, collar, lagging or valve. | `node tools/shot.mjs --scene city --cam 510.156,35.612,-299.059,-0.242,-0.899`; `docs/evidence/critique/g1-1-dirt-services.jpg` | city | fixed in source (91dc201), awaits export: `fittings.close_ends` |
-| G1-10 | S2 | render | Open shade on white roofs is too dark and blue: lit to shade 8.0, b* 4 to -11 (standard 3.3-6.5, shift up to -12). The floor under the slabs of Obra 17 glows blue, b* -16. | `node tools/shot.mjs --scene city --random 24 --seed 4711 --size 1600x900`, frames 10, 00 | render | open |
 | G1-11 | S2 | city | Obra 17 from outside: rubbish chute sections do not nest and show open rims; debris netting is a few flat opaque sheets. Bare decks are CV-5. | `node tools/shot.mjs --scene city --cam 492.66,22.57,-194.03,0.878,0.07`; `docs/evidence/critique/g1-1-props.jpg` | city | fixed in source (d9967ed), awaits export: chute and netting by city props, work on every deck |
 | G1-12 | S3 | city, tools | Plank texture runs across posts and bench slats; laundry hangs in rigid strips; 3 of 44 random viewpoints stand above the office ceiling. | `node tools/shot.mjs --scene city --cam 505,9.9,-329,1.8,0.08`; `--random 24 --seed 4711`, frames 04, 18; `--random 10 --seed 77`, frames 05, 06 | city | open |
 
@@ -82,7 +73,6 @@ runner for 27 to 48 % of it, and the longest stretch without a pursuer who sees 
 | AN-6 | S2 | animation | On rough ground the first steps after a landing come late: a foot is more than 5 cm off its place in 28 % of the time on the ground, and hips turn faster than a person's in 4 % of frames. | `node tests/anim/measure.mjs --bots 4 --from 300` | movement and animation | open |
 | AN-7 | S3 | animation | No hands press at the lower corners at the end of a climb-up. Hands and arms leave the picture in hangs and swings. | `node tests/anim/compare.mjs climb-up,bar-swing` | movement and animation | open |
 | AN-8 | S3 | animation | Looking back in a hang, or held by somebody in a narrow place, a sleeve fills up to a third of the picture. | `?scene=game`, lower into a hang and look away from the wall | movement and animation | open |
-| R-6 | S2 | render | The runner's own shadow shows a pattern like a net on sunlit ground. | `docs/evidence/animation/play-vault-lane-roll.jpg`, frames 9 to 11 | render | open |
 | HP-1 | S2 | props | The turning rotor throws no shadow on the roof or into the cabin. | `--scene hero --param only=gaivota --param rotor=1 --param up=3 --views gaivota-rear` | hero props, render | open |
 | HP-2 | S3 | props | The cabin lining looks slightly mottled, like plaster, in even light. | `--scene hero --param only=gaivota --views gaivota-across` | hero props | open |
 | HP-3 | S3 | props | Panes of a moving object are sorted as whole meshes, so two panes behind each other can blend in the wrong order. | look through both sliding doors from outside | render | open |
@@ -91,6 +81,15 @@ runner for 27 to 48 % of it, and the longest stretch without a pursuer who sees 
 
 | id | area | fixed in | evidence |
 |----|------|----------|----------|
+| R-10 | render | 1d9b988 | lit pixels inside the moving shadow 9.6 % before, at most 1.2 % after; `tools/shadow-holes.mjs`, `docs/evidence/render/shadow-net-before-after.jpg`. The cause was the temporal resolve of 33602e1, not the shadow map |
+| R-6 | render | 33602e1 | the meter opens as far as a camera's; median L* of the critic's office view 24 to 45, windows blown; `docs/evidence/render/camera-before-after.jpg` |
+| R-8 | render | 0bc43fb | 60,000 copies in a world of 15 M stored triangles, GPU p95 at most 10.3 ms over six views; `docs/evidence/render/perf-second-pass.txt` |
+| R-9 | render | 40baf2d | `optics.focus`, `optics.aperture`; `src/render/dof.test.ts` |
+| R-2 | render | 1d9b988 | a blade's shadow leaves nothing behind on gravel at the view of the old row |
+| R-4 | render | 4568fee | the teeth were texels of the reflection probe; mirrors now filter them with a cubic |
+| R-5 | render | 0bc43fb, 40baf2d | coated glass dissolves; each shadow cascade always draws the same level |
+| G1-6 | render | 1d9b988 | change from frame to frame on the critic's path 7.7 to 5.5 L*, broken wires gone; what is left is the pattern of the guard itself |
+| G1-10 | render | 33602e1 | lit to shade 6.3, b* 1.8 to -7.7; floor under the slabs b* -6.6 |
 | MV-1 | movement | e80a953 | bodies stop on narrow tops; nav build accepts the crossings again |
 | M1 | movement | e80a953 | taps 400 to 30 ms before the edge: median take-off 5 to 9 cm from it, 90 % within 0.3 m, worst 0.42 m, no visible change of speed; `tops.test.ts` |
 | M2 | movement | 03afa07 | tracked from video: pan 14 to 16, roll 18 to 20 deg/s, sway 5.7 to 6.6 cm; docs/movement.md, Head |

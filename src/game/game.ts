@@ -158,7 +158,9 @@ export class Game implements UiHost {
     mark('renderer');
     this.course = await json<Course>('course.json');
     this.streamer = new Streamer((message) => console.warn(message));
-    await this.flow.loadWorld(options.world, progress('city'), 0, this.streamer.first([this.course.spawn], this.titleView()));
+    const { spawn } = this.course;
+    // Light further off than 250 m arrives behind the title.
+    await this.flow.loadWorld(options.world, progress('city'), 0, this.streamer.first([spawn], this.titleView()), [[spawn.x, spawn.y, spawn.z], this.titleView().pos]);
     ui.event({ type: 'loading', stage: 'light', done: 1 });
     mark('city');
     this.audio = await sound;
