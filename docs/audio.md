@@ -55,6 +55,22 @@ The list holds 4,112 names. The theme climbs four scale steps, then one, falls o
 
 `src/audio/score.ts` performs it note by note, so density, tempo (3% either way) and form follow momentum, exposure and height, never combat. Layers enter and leave on bars. Above a long drop with little underfoot one bowed note stays for two bars, then nothing. After about two minutes the music rests.
 
+## Evidence
+
+I cannot hear. These are the tests that stand in for ears, what they said on 2026-12-22, and where they are weak.
+
+1. **Against recordings** (`check_foley`, `check_world`). Third-octave profile, envelope and modulation of each class, compared with the spread of recordings among themselves. Within or near that spread: gravel, concrete, wood, tile, carpet, soil, breath, handgun, suppressed handgun, bullet pass and impact, glass, sea, traffic, room tone, struck rails, slaps, ear wind, singing wires, slides, helicopter, plant. Outside: cloth, drone, tram bell, and heart, which is filtered on purpose to what one hears of oneself.
+2. **An independent listener** (`listen.sh`, CLAP run locally). Dry, from the files as they were before the last refit of hard-ground steps, it named breath, heart, glass, arc, gull, sea, flag, drone, wind and plant correctly every time, and gravel nearly so. It does not name hard-ground steps reliably, although it does name real ones. `fit_ear.py` searched physical parameters against it: on unseen seeds concrete rose from 0.22 to 0.37 for the right description and from 0.37 to 0.43 for likeness to real steps, where real steps reach 0.70 among themselves. This is defect AU-1.
+3. **Against theory**. Closed rooms from the tracer match Eyring decay within 6% (stair, hall, car park) and diffuse level within 1.2 dB (corridor 3 dB). Small dead rooms decay about 25% longer than Eyring. Tuned notes sit within 3 cents, except the bolts and rubbers, which are bent on purpose, and one reed at 9 cents.
+4. **In the engine** (`render_bed.mjs`, `check_bed`). Play measures -20.8 LUFS with a true peak of -1.7 dBTP, nothing clips in any take. The AAC fallback lines up with Opus to the sample. The movement simulation's own gym drives 200 footfalls, hands, drags and landings through the engine, with steps 16 to 18 dB above the bed.
+5. **Tests** (`src/audio/audio.test.ts`). Every surface and every note has sounds, eight spaces are recognised from rays alone, sound bends over walls and not through them, wind grows 50 dB per decade, the limiter holds, night and small-speaker modes do what they say.
+
+What this cannot show: whether it is beautiful, whether the theme moves anyone, whether HRTF placement convinces on headphones, and whether repetition tires over fifteen minutes. A person has to listen (AU-2).
+
+## Cost
+
+Convolution dominates, so at most two spaces and one music room run at once. Decoded assets hold about 165 MB (computed from lengths, not measured). Downloads are 11 MB in one codec, 22 MB with the fallback.
+
 ## Rebuild and check
 
 | Command | Does |
@@ -68,3 +84,10 @@ The list holds 4,112 names. The theme climbs four scale steps, then one, falls o
 | `uv run python -m audio.check_bed` | Loudness, peaks, event contrast and annotated spectrograms of those takes |
 | `pipeline/audio/listen.sh` | CLAP names each class from the shipped files and compares it with recordings |
 | `../tools/gpu-lock.sh uv run --with torch --with transformers python -m audio.fit_ear concrete` | Searches contact parameters for steps the listener accepts as real |
+
+## Next
+
+1. Someone with headphones plays the takes `run`, `exposure`, `combat` and `act2` in `?scene=audio` and writes down what is wrong.
+2. AU-1: hard-ground steps. Matching parameters has gone as far as it goes. Look at the structure instead: real steps are one short tap and a quiet scuff, ours are two overlapping bursts.
+3. The city lead supplies the source list for `setWorld`. Without it the roofs have wind and gulls but no plant.
+4. Interface sounds do not exist yet.
