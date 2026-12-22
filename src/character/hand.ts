@@ -153,7 +153,8 @@ export class Grip {
 
     // Is this the rim of something the body is below? Then the hand comes up from under it and hooks on.
     this.out.set(shoulder.x - this.point.x, 0, shoulder.z - this.point.z);
-    if (this.out.lengthSq() < 1e-6) this.out.copy(forward).negate();
+    // Who climbs faces the wall. In flight the shoulder may be reckoned to be past the edge already.
+    if (under || this.out.lengthSq() < 1e-6) this.out.copy(forward).negate();
     this.out.normalize();
     const rim = this.rim(world);
     if (rim === null) return;

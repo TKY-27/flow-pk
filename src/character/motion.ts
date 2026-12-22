@@ -100,6 +100,8 @@ interface ArmState extends LimbState {
   rig: ArmRig;
   grip: Grip;
   gripped: boolean;
+  /** The shoulder was below the hold when the grip was made: fingers hook over an edge from below and press from above. */
+  below: boolean;
   shape: Shape;
   swivel: Follow1;
   task: HandTask;
@@ -191,7 +193,7 @@ export class Motion {
   constructor(readonly rig: Rig, private readonly world: CollisionWorld, readonly style: Style = PLAIN, private readonly firstPerson = false) {
     const legState = (side: Side): LegState => ({ ...limb(), free: newLeg(), rig: rig.legs[side], pin: new Vector3(), aim: new Vector3(), aimed: false, footing: null, yaw: 0, stance: 0, prop: 0, struck: false, swing: 0, early: -1 });
     const armState = (side: Side): ArmState => ({
-      ...limb(), free: newArm(), rig: rig.arms[side], grip: new Grip(rig.arms[side], rig.scale), gripped: false, shape: newShape(), swivel: new Follow1(),
+      ...limb(), free: newArm(), rig: rig.arms[side], grip: new Grip(rig.arms[side], rig.scale), gripped: false, below: false, shape: newShape(), swivel: new Follow1(),
       task: { weight: 0, wrist: new Vector3(), q: new Quaternion(), hinge: new Vector3(), shape: newShape() },
     });
     this.between = rig.offsets[rig.arms.left.shoulder]!.clone().add(rig.offsets[rig.arms.left.upper]!).setX(0);
@@ -899,7 +901,16 @@ export class Motion {
     if (c.active || (c.eta >= 0 && c.eta < REACH.arm + 0.1)) {
       const moved = a.grip.point.distanceTo(t1.set(c.point.x, c.point.y, c.point.z)) > 0.004;
       const under = CLIMB.has(s.verb) || s.verb === 'swing' || s.verb === 'zipline' || s.verb === 'underbar' || s.verb === 'hand-over-hand';
-      if (!a.gripped || (moved && !c.sliding)) {
+      const below = shoulder.y < c.point.y - 0.1;
+      const letDown = a.gripped && a.touching && c.active && under && below && !a.below;
+      if (letDown) {
+        a.from.copy(a.at);
+        a.travel = 0;
+        a.travelTime = 0.18;
+        a.hop = true;
+      }
+      if (!a.gripped || letDown || (moved && !c.sliding)) {
+        a.below = below;
         // The arm that will hold comes from where the shoulder is by then.
         t2.copy(shoulder);
         if (c.eta > 0) t2.addScaledVector(t3.set(s.velocity.x, s.velocity.y, s.velocity.z), c.eta);

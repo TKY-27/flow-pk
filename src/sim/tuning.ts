@@ -23,7 +23,7 @@ export const BODY = {
   /** Centre of mass to the palms with straight arms overhead. */
   reach: 1.2,
   /** Centre of mass under the hands in a relaxed hang. */
-  hang: 1.0,
+  hang: 0.97,
   shoulder: 0.2,
   /** Shoulder joint to palm: 0.66 m of arm, the rest from the shoulder blade and a stretched torso. */
   arm: 0.76,

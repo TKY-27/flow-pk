@@ -14,7 +14,7 @@ const KICK = [[0, 0], [70, 4], [130, 6], [230, 0], [10000, 0]] as const;
 const DIP = [[0, 0], [130, 0], [320, -12], [550, 0], [10000, 0]] as const;
 
 /** Furthest the eyes leave the player's aim for a hold or a landing: down, up, radians. */
-const GLANCE = { down: 0.56, up: 0.3 } as const;
+const GLANCE = { down: 0.56, up: 0.5 } as const;
 /** Share of it for a landing that is run out of, which is seen from further away. */
 const FEET = 0.6;
 /** The same for palms slapping down out of a drop: the ground is all there is to see. */

@@ -397,12 +397,13 @@ export class Body {
     return e;
   }
 
-  /** Shoulder joint for the current posture. */
+  /** Shoulder joint for the current posture. A folded back is a round one, and brings the shoulders closer to the hips. */
   shoulder(side: -1 | 1): V3 {
     const pitch = this.pitch.value + this.spin;
     const roll = this.roll.value;
-    const s = mad(mad(this.p, this.facing, 0.45 * M.sin(pitch)), yawRight(this.yaw), 0.45 * M.sin(roll) * M.cos(pitch) + side * BODY.shoulder * M.cos(roll));
-    s.y += 0.45 * M.cos(pitch) * M.cos(roll) - side * BODY.shoulder * M.sin(roll);
+    const back = lerp(0.29, 0.45, clamp01((this.stature.value - 0.36) / 0.4));
+    const s = mad(mad(this.p, this.facing, back * M.sin(pitch)), yawRight(this.yaw), back * M.sin(roll) * M.cos(pitch) + side * BODY.shoulder * M.cos(roll));
+    s.y += back * M.cos(pitch) * M.cos(roll) - side * BODY.shoulder * M.sin(roll);
     return s;
   }
 
