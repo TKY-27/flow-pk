@@ -186,8 +186,31 @@ describe('tutorial', () => {
       t.real(DT);
     }
     expect(t.known.has('move')).toBe(true);
-    for (const id of shown) expect(shown.filter((x) => x === id).length).toBeLessThanOrEqual(2);
+    for (const id of shown) expect(shown.filter((x) => x === id).length).toBeLessThanOrEqual(3);
     expect(slow / 120).toBeLessThan(1.2 * Math.max(1, shown.length));
+  });
+  it('teaches a vault at a table, not at a rim, a drop or over and over', () => {
+    const run = newRun(freshWorld());
+    run.step(NO_INPUT);
+    const { player } = run.after;
+    const feet = player.position.y - 0.98;
+    const ahead = { x: player.position.x + 1, z: player.position.z };
+    /** The runner at a sprint, `height` before them, and ground `deep` below their feet behind it. */
+    const offered = (height: number, deep: number, t = new Tutorial(new Set(['move', 'look', 'sprint'] as const)), at = 30): string[] => {
+      const fake = {
+        outcome: null, after: { ...run.after, player: { ...player, mode: 'ground', supportWidth: 1, velocity: { x: 6, y: 0, z: 0 }, offer: { verb: 'speed-vault', point: { ...ahead, y: feet + height } } } },
+        hunt: { seconds: at, units: [], holds: [], gun: { held: false }, player: { position: player.position, velocity: { x: 6, y: 0, z: 0 } }, world: { clear: () => false, raycast: (o: { y: number }, _: unknown, far: number) => (o.y - far <= feet - deep ? { dist: 1 } : null) } },
+      } as unknown as Run;
+      return t.step(fake, NO_INPUT, []).filter((p) => p.type === 'prompt').map((p) => p.id);
+    };
+    expect(offered(1, 0)).toEqual(['vault']);
+    expect(offered(0.55, 0)).toEqual([]);
+    expect(offered(1, 4)).toEqual([]);
+    const seen = { vault: 3 };
+    const known = new Tutorial(new Set(['move', 'look', 'sprint'] as const), true, seen);
+    offered(1, 0, known);
+    for (let i = 0; i < 9 * 120; i++) offered(0.55, 0, known, 31 + i / 120);
+    expect(known.known.has('vault')).toBe(true);
   });
   it('says nothing when it is switched off', () => {
     const run = newRun(freshWorld());

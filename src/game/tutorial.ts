@@ -18,6 +18,14 @@ const DONE: Partial<Record<PromptId, readonly Verb[]>> = {
   vault: ['step-vault', 'speed-vault', 'kong', 'dash-vault', 'lazy-vault'], climb: ['mount', 'mantle', 'wall-climb', 'climb-up', 'cat-leap'], jump: ['jump', 'precision', 'stride', 'cat-leap', 'standing-jump'],
   wallRun: ['wall-run'], slide: ['slide'], roll: ['roll'], drop: ['drop', 'fall', 'lower'], swing: ['jump', 'precision', 'fall'],
 };
+/** How often a prompt is shown at most, over all runs, and the seconds before the same words may come again. After that the player has read it. */
+const TIMES = 3;
+const AGAIN = 45;
+/** Seconds of peace after a prompt that was not followed. */
+const PEACE = 6;
+/** Metres above the feet from which going over something is a vault. A rim is a step, and nobody needs a word for it. */
+const RIM = 0.7;
+const STAND = 0.98;
 /** Seconds a prompt stays before the moment has passed. */
 const PATIENCE = 6;
 /** The first time a move is possible the clock runs at this rate for this many real seconds. */
@@ -35,10 +43,10 @@ export class Tutorial {
   private moved = 0;
   private turned = 0;
   private yaw: number | null = null;
-  private failures = new Map<PromptId, number>();
+  private readonly last = new Map<PromptId, number>();
 
-  /** `known` holds what has been learned before, on this machine. It is added to, and the caller stores it. */
-  constructor(readonly known: Set<PromptId>, public enabled = true) {}
+  /** `known` holds what has been learned before on this machine, `seen` how often each prompt was shown. Both are added to, and the caller stores them. */
+  constructor(readonly known: Set<PromptId>, public enabled = true, readonly seen: Partial<Record<PromptId, number>> = {}) {}
 
   /** What the clock should run at now, for the caller to multiply with. */
   get timeScale(): number {
@@ -70,7 +78,7 @@ export class Tutorial {
     if (input.glance) this.learn('lookBack', out);
 
     // A narrow place is one with a drop beside it, and lasts longer than a step on a stair.
-    this.narrow = s.mode === 'ground' && s.supportWidth < 0.3 && this.above(run) ? this.narrow + DT : 0;
+    this.narrow = s.mode === 'ground' && s.supportWidth < 0.22 && this.above(run) ? this.narrow + DT : 0;
     const offered = s.offer ? OFFER[s.offer.verb] : undefined;
     const c = this.current;
     if (c) {
@@ -80,12 +88,9 @@ export class Tutorial {
       this.gone = about ? 0 : this.gone + DT;
       if (c.time > PATIENCE || this.gone > 1.2 || run.outcome) {
         out.push({ type: 'prompt-done', id: c.id, success: false });
-        // A prompt that has been ignored twice is not wanted.
-        const n = (this.failures.get(c.id) ?? 0) + 1;
-        this.failures.set(c.id, n);
-        if (n >= 2) this.known.add(c.id);
+        if ((this.seen[c.id] ?? 0) >= TIMES) this.known.add(c.id);
         this.current = null;
-        this.rest = 1.5;
+        this.rest = PEACE;
       }
       return out;
     }
@@ -93,6 +98,8 @@ export class Tutorial {
     const wanted = this.wanted(run, hunt.seconds);
     if (wanted) {
       this.current = { id: wanted, time: 0 };
+      this.last.set(wanted, hunt.seconds);
+      this.seen[wanted] = (this.seen[wanted] ?? 0) + 1;
       this.gone = 0;
       if (SLOWS.has(wanted)) this.slow = SLOW.seconds;
       out.push({ type: 'prompt', id: wanted });
@@ -115,7 +122,7 @@ export class Tutorial {
     const s = run.after.player;
     const speed = lenH(s.velocity);
     const p = hunt.player.position;
-    const fresh = (id: PromptId): boolean => !this.known.has(id);
+    const fresh = (id: PromptId): boolean => !this.known.has(id) && seconds - (this.last.get(id) ?? -Infinity) > AGAIN;
     if (seconds < 25) {
       if (fresh('move') && seconds > 1.2) return 'move';
       if (fresh('look') && !fresh('move') && seconds > 3) return 'look';
@@ -131,11 +138,11 @@ export class Tutorial {
     if (s.mode === 'air' && s.velocity.y < -6 && s.altitude > 1.5 && s.altitude < 6 && fresh('roll')) return 'roll';
     if (s.mode === 'hang' && s.verbTime > 1.5 && fresh('drop') && s.altitude < 3.2) return 'drop';
     if (s.mode === 'swing' && s.verbTime > 0.8 && fresh('swing')) return 'swing';
-    if (this.narrow > 0.5 && speed > 2.5 && fresh('balance')) return 'balance';
+    if (this.narrow > 0.6 && speed > 4 && fresh('balance')) return 'balance';
     const offer = s.offer ? OFFER[s.offer.verb] : undefined;
     if (offer && fresh(offer) && speed > 2) {
       const away = Math.hypot(s.offer!.point.x - p.x, s.offer!.point.z - p.z);
-      if (away < 1 + speed * 0.75 && this.lands(run)) return offer;
+      if (away < 1 + speed * 0.75 && this.sound(run, offer)) return offer;
     }
     if (fresh('sprint') && !fresh('move') && speed > 2.5 && speed < 5 && seconds > 6 && s.mode === 'ground') return 'sprint';
     if (fresh('lookBack') && seconds > 40 && speed > 4 && hunt.units.some((u) => u.sees && u.intent === 'chase' && dist(u.com, p) < 18 && (u.com.x - p.x) * s.velocity.x + (u.com.z - p.z) * s.velocity.z < 0)) return 'lookBack';
@@ -143,23 +150,31 @@ export class Tutorial {
     return null;
   }
 
-  /** Nobody is invited over a wall with a street behind it: there has to be ground beyond the hold, no more than a storey down. */
-  private lands(run: Run): boolean {
+  /**
+   * Whether an offer of the simulation is one to teach with. It offers a way over every rim, and what lies behind is the player's own
+   * business; words may only lead where a beginner comes down on their feet.
+   */
+  private sound(run: Run, id: PromptId): boolean {
     const { offer, velocity: v, position } = run.after.player;
+    const { point } = offer!;
+    const feet = position.y - STAND;
+    if (id === 'vault' && point.y - feet < RIM) return false;
     const l = Math.max(0.1, lenH(v));
-    return [1.2, 2.2].every((d) => {
-      const from = { x: offer!.point.x + (v.x / l) * d, y: offer!.point.y + 0.6, z: offer!.point.z + (v.z / l) * d };
-      return run.hunt.world.raycast(from, { x: 0, y: -1, z: 0 }, from.y - position.y + 3) !== null;
+    // How far behind the hold there has to be ground, and how far below the feet, or for a climb below the hold, it may lie.
+    const [behind, deep] = id === 'vault' ? [[0.9, 1.7, 2.6], feet - 0.8] : id === 'climb' ? [[0.35, 0.9], point.y - 0.8] : [[0.2, 1.2], feet - 2.4];
+    return behind.every((d) => {
+      const from = { x: point.x + (v.x / l) * d, y: point.y + 0.6, z: point.z + (v.z / l) * d };
+      return run.hunt.world.raycast(from, { x: 0, y: -1, z: 0 }, from.y - deep) !== null;
     });
   }
 
   private narrow = 0;
   private gone = 0;
-  /** Nothing to stand on for 2 m below, on one side of the feet. */
+  /** Nothing to stand on for 3 m below, on both sides of the feet: a beam or the top of a wall, not a bridge or a kerb. */
   private above(run: Run): boolean {
     const p = run.hunt.player.position;
     const yaw = run.after.player.yaw;
-    return [-1, 1].some((side) => {
+    return [-1, 1].every((side) => {
       const at = { x: p.x + M.cos(yaw) * 0.6 * side, y: p.y, z: p.z - M.sin(yaw) * 0.6 * side };
       return run.hunt.world.clear(at, { ...at, y: at.y - 3 });
     });

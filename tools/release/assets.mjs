@@ -8,6 +8,7 @@ import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { storeLevel, VERSION } from './level.mjs';
+import { files as pageFiles, headers, PAGES, pageFor } from './pages.mjs';
 
 const zip = promisify(gzip);
 /** Worlds of test scenes, and records of builds. */
@@ -74,6 +75,8 @@ export function releaseAssets() {
     async buildStart() {
       if (build && !names) await collect();
     },
+    // Development shows the English page, words and all.
+    transformIndexHtml: { order: 'pre', handler: (html) => (build ? html : pageFor(html, PAGES[0])) },
     resolveId: (id) => (id === 'virtual:assets' ? '\0virtual:assets' : undefined),
     load(id) {
       // A string is parsed several times faster than a literal of this size.
@@ -86,7 +89,17 @@ export function releaseAssets() {
         for (const f of Object.values(bundle)) if (f.type === 'asset' && /\.(css|html)$/.test(f.fileName)) f.source = rename(String(f.source));
         const page = bundle['index.html'];
         const game = Object.values(bundle).find((f) => f.type === 'chunk' && f.facadeModuleId?.endsWith('/src/scenes/game.ts'));
-        page.source = String(page.source).replace('</head>', `<script>if(navigator.gpu)for(const[a,u]of${JSON.stringify([['script', `/${game.fileName}`], ...FIRST.map((n) => ['fetch', `/assets/${names[n]}`])])}){const l=document.createElement("link");l.rel=a=="script"?"modulepreload":"preload";if(a=="fetch")l.as=a;l.crossOrigin="";l.href=u;document.head.append(l)}</script></head>`);
+        const first = [['script', `/${game.fileName}`], ...FIRST.map((n) => ['fetch', `/assets/${names[n]}`])];
+        const html = String(page.source).replace('</head>', () => `<script>if(navigator.gpu)for(const[a,u]of${JSON.stringify(first)}){const l=document.createElement("link");l.rel=a=="script"?"modulepreload":"preload";if(a=="fetch")l.as=a;l.crossOrigin="";l.href=u;document.head.append(l)}</script></head>`);
+        // The policy names what may stand inside a page by its hash. Data for search engines is not run and needs none.
+        const inside = (tag) => [...html.matchAll(new RegExp(`<${tag}>([^]*?)</${tag}>`, 'g'))].map((m) => `sha256-${createHash('sha256').update(m[1]).digest('base64')}`);
+        const emit = (fileName, source) => this.emitFile({ type: 'asset', fileName, source });
+        for (const p of PAGES) {
+          if (p.path === '/') page.source = pageFor(html, p);
+          else emit(`${p.path.slice(1)}index.html`, pageFor(html, p));
+        }
+        for (const [name, source] of Object.entries(pageFiles())) emit(name, source);
+        emit('_headers', headers(inside('script'), inside('style')));
       },
     },
   };

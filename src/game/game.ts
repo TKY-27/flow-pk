@@ -100,7 +100,7 @@ export class Game implements UiHost {
   private cast!: CastLoader;
   private dialogue: Dialogue | null = null;
   private tutorial!: Tutorial;
-  private readonly memory: Memory & { learned: string[]; intro: boolean };
+  private readonly memory: Memory & { learned: string[]; seen: Record<string, number>; intro: boolean };
   private pilot: Pilot | null = null;
   private readonly stage: Stage;
   private driven: (() => InputFrame) | null = null;
@@ -123,7 +123,7 @@ export class Game implements UiHost {
   private began = 0;
 
   constructor(readonly app: App, readonly options: GameOptions) {
-    this.memory = { heard: {}, learned: [], intro: false, ...readMemory() };
+    this.memory = { heard: {}, learned: [], seen: {}, intro: false, ...readMemory() };
     // The interface listens first: the input layer marks every key it takes as handled, pause and restart included.
     this.ui = new FlowUi(this, document.body);
     this.controls = new Controls(app.renderer.domElement);
@@ -218,7 +218,7 @@ export class Game implements UiHost {
       mark('ready');
       if (!options.automatic) this.stage.prepare('intro');
       // One after the other, in the order in which a run needs them.
-      things.catch(failed).then(() => others)
+      Promise.all([things, others]).catch(failed)
         .then(() => this.flow.finishTextures()).then(() => mark('textures'), (error: unknown) => console.warn('The small textures stay.', error));
     })();
     this.ready.catch(failed);
@@ -328,7 +328,7 @@ export class Game implements UiHost {
       world: this.world, map: this.map, course, seed, difficulty, runner, assistance: settings.assistance, head: headOf(settings), district: this.district, streetY: this.street, layout: layoutOf(this.index),
     });
     this.dialogue = new Dialogue(this.script, { speak: (s) => this.speak(s), cue: (name) => this.cue(name) }, this.memory, seed);
-    this.tutorial = new Tutorial(new Set(this.memory.learned as never[]), settings.prompts);
+    this.tutorial = new Tutorial(new Set(this.memory.learned as never[]), settings.prompts, this.memory.seen);
     this.pilot = this.options.pilot?.(this.run) ?? null;
     this.controls.face(course.yaw);
     this.last = { ...NO_INPUT, yaw: course.yaw };
@@ -611,7 +611,10 @@ export class Game implements UiHost {
       dialogue?.event(e, run);
       if (e.type === 'hurt') this.ui.event({ type: 'hurt', from: e.cause === 'fall' ? null : e.from, amount: e.amount });
       if (e.type === 'hurt' || (e.type === 'landing' && e.impact > 5)) this.jolt(e.type === 'hurt' ? 0.4 + e.amount * 2 : e.impact / 14);
-      if (e.type === 'story' && e.beat === 'turn') void this.audio?.score.play('turn', true);
+      if (e.type === 'story' && e.beat === 'turn') {
+        void this.audio?.score.play('turn', true);
+        if (!this.options.automatic) this.stage.over('turn');
+      }
     }
     dialogue?.step(DT, run);
     if (!this.options.automatic) {
@@ -791,13 +794,14 @@ export class Game implements UiHost {
 const local = new THREE.Vector3();
 const navigatorHasPad = (): boolean => navigator.getGamepads().some((p) => p?.connected && p.buttons.some((b) => b.pressed));
 
-function readMemory(): Partial<Memory & { learned: string[]; intro: boolean }> {
+function readMemory(): Partial<Memory & { learned: string[]; seen: Record<string, number>; intro: boolean }> {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(MEMORY) ?? '{}');
-    const { heard, learned, intro } = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
+    const { heard, learned, seen, intro } = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
     return {
       heard: typeof heard === 'object' && heard !== null ? (heard as Record<string, number>) : {},
       learned: Array.isArray(learned) ? learned.filter((x) => typeof x === 'string') : [],
+      seen: typeof seen === 'object' && seen !== null ? Object.fromEntries(Object.entries(seen).filter(([, n]) => Number.isInteger(n))) : {},
       intro: intro === true,
     };
   } catch {

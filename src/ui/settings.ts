@@ -156,7 +156,9 @@ export function loadSettings(): Settings {
   } catch {
     // Unreadable or forbidden storage: play with defaults.
   }
-  return readSettings(stored, browserLang());
+  // A page of one language starts in it, until its reader chooses another.
+  const page = document.documentElement.dataset['page'];
+  return readSettings(stored, LANGS.find((l) => l === page) ?? browserLang());
 }
 
 /** False when the browser refuses, for example in private windows. */

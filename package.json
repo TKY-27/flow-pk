@@ -7,7 +7,9 @@
     "dev": "vite --strictPort",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "release": "node tools/release/check.mjs --build",
+    "deploy:cloudflare": "node tools/release/check.mjs --build --final && wrangler deploy"
   },
   "dependencies": {
     "three": "0.188.0"
@@ -19,6 +21,7 @@
     "playwright": "1.66.1",
     "typescript": "7.1.2",
     "vite": "8.4.5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "4.176.1"
   }
 }

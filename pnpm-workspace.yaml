@@ -1,2 +1,6 @@
 minimumReleaseAgeExclude:
   - vite@8.4.5
+# Their install scripts only check a binary that comes with the package.
+allowBuilds:
+  esbuild: false
+  workerd: false

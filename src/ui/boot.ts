@@ -73,6 +73,8 @@ class Boot {
 
   fail(reason: Reason): void {
     this.failed = reason;
+    // The page about the game takes the place of a game that will not come.
+    document.documentElement.classList.toggle('plain', reason === 'webgpu');
     if (this.el) {
       this.el.hidden = false;
       this.el.dataset.state = 'failed';
