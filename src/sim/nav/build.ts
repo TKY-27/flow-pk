@@ -18,13 +18,40 @@ export function survey(world: CollisionWorld, bounds: Bounds): { grid: NavGrid; 
   return { grid, found: candidates(world, grid, clusters(grid).of) };
 }
 
-/** Tries every candidate whose index falls into this share. */
-export function verifyShare(world: CollisionWorld, grid: NavGrid, found: readonly Candidate[], share: number, shares: number): { index: number; link: Link }[] {
-  const out: { index: number; link: Link }[] = [];
-  for (let i = share; i < found.length; i += shares) {
-    const link = verify(world, grid, found[i]!);
-    if (link) out.push({ index: i, link });
+/** Two crossings of one kind between the same two floors are the same crossing when both ends lie this close, metres. */
+const SAME = 6;
+/** Work is dealt out in squares of this size, so that one worker sees all crossings that could stand in for each other. */
+const SQUARE = 48;
+
+/**
+ * Tries the candidates of this share, easiest first. A trial costs 0.2 s, so one is skipped when its twin a few steps along
+ * the edge has worked. Only then: more than half of all trials fail, and the twin of a failure may be the only way across.
+ */
+export function verifyShare(world: CollisionWorld, grid: NavGrid, found: readonly Candidate[], share: number, shares: number, skip: (index: number) => boolean = () => false, known: readonly Link[] = []): { index: number; link: Link }[] {
+  const floor = clusters(grid, grid.nx + grid.count).of;
+  const groups = new Map<string, V3[][]>();
+  const groupOf = (x: { kind: string; from: number; to: number }): { list: V3[][]; ends: V3[] } => {
+    const ends = [grid.at(x.from), grid.at(x.to)];
+    const key = `${x.kind} ${floor[x.from]} ${floor[x.to]} ${Math.floor(ends[0]!.x / SQUARE)} ${Math.floor(ends[0]!.z / SQUARE)}`;
+    if (!groups.has(key)) groups.set(key, []);
+    return { list: groups.get(key)!, ends };
+  };
+  const near = (p: V3, q: V3): boolean => distH(p, q) < SAME && Math.abs(p.y - q.y) < 0.6;
+  for (const l of known) {
+    const { list, ends } = groupOf(l);
+    list.push(ends);
   }
+  const out: { index: number; link: Link }[] = [];
+  found.forEach((x, index) => {
+    const p = grid.at(x.from);
+    if (Math.abs(Math.floor(p.x / SQUARE) * 31 + Math.floor(p.z / SQUARE) * 17) % shares !== share || skip(index)) return;
+    const { list, ends } = groupOf(x);
+    if (list.some((e) => near(e[0]!, ends[0]!) && near(e[1]!, ends[1]!))) return;
+    const link = verify(world, grid, x);
+    if (!link) return;
+    list.push(ends);
+    out.push({ index, link });
+  });
   return out;
 }
 

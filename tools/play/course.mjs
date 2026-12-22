@@ -13,4 +13,8 @@ await run(async (load) => {
   const course = planCourse(JSON.parse(await readFile(`${root}public/assets/world/world.json`, 'utf8')), map, streetLevel(map));
   await writeFile(`${root}public/assets/world/course.json`, `${JSON.stringify(course, null, 1)}\n`);
   console.log(JSON.stringify(course));
+  if (!course.planned) {
+    console.error('No way between the planned places on this navigation map: a stand-in course was written. The map or the city has a gap.');
+    process.exitCode = 1;
+  }
 });
