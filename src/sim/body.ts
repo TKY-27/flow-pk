@@ -33,6 +33,13 @@ export class Spring {
   }
 }
 
+export interface Hold {
+  limb: Limb;
+  point: V3;
+  normal: V3;
+  surface: number;
+}
+
 const newContact = (): Contact => ({ active: false, point: v3(), normal: v3(0, 1, 0), weight: 0, surface: 0, sliding: false, time: 0, eta: -1 });
 
 /** State and shared abilities of the runner. Modes decide; the body moves, touches, leans and reports. */
@@ -101,6 +108,8 @@ export class Body {
   plantAt: number | null = null;
   /** Speed limit on the way to it. */
   approach = Infinity;
+  /** Holds of that manoeuvre, and how far short of them the body is when the hands land, metres. */
+  coming: { holds: Hold[]; short: number } | null = null;
   /**
    * The way the player was pushing when a climb ended on a top with a deep far side. Until they ask again, that
    * push is a wish from before they could see the drop, and it does not carry them over it. Forgotten further on.

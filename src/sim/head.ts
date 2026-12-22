@@ -1,5 +1,5 @@
 import { type Body, Spring } from './body';
-import { DT, type HeadProfile, type Mode, type PlayerSnapshot } from './contract';
+import { DT, type HeadProfile, LIMBS, type Mode, type PlayerSnapshot, type Verb } from './contract';
 import { add, clamp, clamp01, len, lerp, mad, reject, sub, wrapAngle, yawRight, type V3 } from './vec';
 
 const DEG = Math.PI / 180;
@@ -11,6 +11,17 @@ const TURN = 2;
 /** Pitch after a landing in degrees at full size, over milliseconds. Kick first, then the dip of a deep one. */
 const KICK = [[0, 0], [70, 4], [130, 6], [230, 0], [10000, 0]] as const;
 const DIP = [[0, 0], [130, 0], [320, -12], [550, 0], [10000, 0]] as const;
+
+/** Furthest the eyes leave the player's aim for a hold or a landing: down, up, radians. */
+const GLANCE = { down: 0.56, up: 0.3 } as const;
+/** Share of it for a landing that is run out of, which is seen from further away. */
+const FEET = 0.6;
+/** The same for palms slapping down out of a drop: the ground is all there is to see. */
+const SLAP = 1.45;
+/** Verbs that end with the eyes on the place where the feet come down. */
+const DOWNWARD: ReadonlySet<Verb> = new Set<Verb>(['precision', 'standing-jump', 'kong', 'dash-vault', 'speed-vault', 'lazy-vault', 'mount']);
+/** Chin on the chest in the middle of a roll: the eyes get ahead of the back and see the runner's own knees. */
+const TUCK = 0.8;
 
 const curve = (table: readonly (readonly [number, number])[], x: number): number => {
   for (let i = 1; i < table.length; i++) {
@@ -43,6 +54,7 @@ export class Head {
   private apart = 0;
   private readonly held = new Spring(0, 16);
   private push: V3 = { x: 0, y: 0, z: 0 };
+  private readonly glance = new Spring(0, 14);
 
   constructor(
     public profile: HeadProfile,
@@ -64,8 +76,34 @@ export class Head {
     return again ? mad(at, rest, Math.max(0, again.dist - 0.01) / Math.max(1e-6, len(rest))) : add(at, rest);
   }
 
+  /** The place the eyes are on: the next hold until the palm lies on it, or the ground at the end of a deep fall. */
+  private target(b: Body, mode: Mode): { at: V3; share: number } | null {
+    let at: V3 | null = null;
+    let share = 1;
+    let soonest = 0.6;
+    for (const limb of LIMBS) {
+      const c = b.contacts[limb];
+      const foot = limb === 'leftFoot' || limb === 'rightFoot';
+      // Over a gap the eyes stay on the way ahead; down a drop they are on the ground.
+      if (foot && (at || mode !== 'air' || (b.apex - c.point.y < 2.3 && !DOWNWARD.has(b.verb)))) continue;
+      const due = c.active ? (!foot && !c.sliding && c.time < 0.07 ? 0 : -1) : c.eta;
+      if (due < 0 || due >= soonest) continue;
+      at = c.point;
+      soonest = due;
+      share = foot && b.verb !== 'precision' && b.verb !== 'standing-jump' ? FEET : mode === 'ground' && b.stature.value < 0.8 ? SLAP : 1;
+    }
+    return at && { at, share };
+  }
+
   step(b: Body, mode: Mode): void {
     const { profile } = this;
+    const target = this.target(b, mode);
+    if (target) {
+      const { eye, facing } = b;
+      const { at, share } = target;
+      const away = Math.max(0.05, (at.x - eye.x) * facing.x + (at.z - eye.z) * facing.z);
+      this.glance.to(clamp(Math.atan2(at.y - eye.y, away) - b.input.pitch, -GLANCE.down * share, GLANCE.up));
+    } else this.glance.to(0, 7);
     const eyeY = b.eye.y;
     const ms = (b.tick - b.landed.tick) * DT * 1000;
     const striding = mode === 'ground' && b.speed > 0.6;
@@ -129,7 +167,7 @@ export class Head {
     return {
       position: { ...(this.camera ?? b.eye) },
       yaw: this.yaw * profile.pan + this.held.value,
-      pitch: (profile.level ? 0 : -b.spin) + clamp(posture, -0.12, 0.12) + this.pitch * profile.pitch + this.kick * profile.landing,
+      pitch: (profile.level ? 0 : -b.spin - TUCK * Math.sin(b.spin / 2) ** 2) + clamp(posture, -0.12, 0.12) + this.pitch * profile.pitch + this.kick * profile.landing + this.glance.value * profile.gaze,
       // In a roll the head goes the way of the shoulder, and the horizon with it.
       roll: this.roll * profile.roll - b.roll.value * 0.3 * profile.roll + (profile.level ? 0 : b.roll.value * 1.2 * Math.sin(b.spin / 2)),
     };

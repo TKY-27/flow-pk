@@ -139,7 +139,8 @@ export interface PlayerSnapshot {
   /**
    * Neutral camera pose: `eye` with bob, nod, sway and landing scaled by the chosen `HeadProfile`.
    * The angles are offsets to add to the view, radians: yaw left, pitch up and roll right are positive. Yaw is large
-   * when the body has turned away from the view, as in a hang: a neck only turns so far.
+   * when the body has turned away from the view, as in a hang: a neck only turns so far. Pitch includes the glance at the
+   * next hold, up to 26 degrees, from about 0.4 s before a hand touches until just after it.
    */
   head: { position: V3; yaw: number; pitch: number; roll: number };
 
@@ -177,14 +178,16 @@ export interface HeadProfile {
   /** Share of the up-and-down bob that is kept. */
   height: number;
   landing: number;
+  /** Share of the glance that people cast at what their hands or feet are about to meet. */
+  gaze: number;
   /** Keep the horizon level through rolls instead of tumbling. */
   level: boolean;
 }
 
 export const HEAD: Record<'authentic' | 'comfortable' | 'motion_safe', HeadProfile> = {
-  authentic: { pitch: 1, pan: 0.7, roll: 0.8, height: 1, landing: 1, level: false },
-  comfortable: { pitch: 0.3, pan: 0.2, roll: 0.35, height: 0.6, landing: 0.5, level: false },
-  motion_safe: { pitch: 0, pan: 0, roll: 0, height: 0, landing: 0, level: true },
+  authentic: { pitch: 1, pan: 0.7, roll: 0.8, height: 1, landing: 1, gaze: 1, level: false },
+  comfortable: { pitch: 0.3, pan: 0.2, roll: 0.35, height: 0.6, landing: 0.5, gaze: 0.8, level: false },
+  motion_safe: { pitch: 0, pan: 0, roll: 0, height: 0, landing: 0, gaze: 0, level: true },
 };
 
 export type LandingClass = 'soft' | 'absorbed' | 'rolled' | 'hard' | 'fatal';

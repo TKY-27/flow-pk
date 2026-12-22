@@ -134,8 +134,8 @@ export function airLeg(out: LegPose, verb: PlayerSnapshot['verb'], air: Air): Le
   if (verb === 'precision' || verb === 'standing-jump' || air.both) {
     // Knees come up, then the feet are put down in front.
     const tuck = smooth(since / 0.2);
-    const l = leg(out, mix(-8, 74, tuck), mix(16, 92, tuck), 6, mix(-28, 4, tuck));
-    return mixInto(l, 50, 26, 6, 6, near);
+    const l = leg(out, mix(-8, 84, tuck), mix(16, 78, tuck), 6, mix(-28, 4, tuck));
+    return mixInto(l, 58, 30, 6, 6, near);
   }
   if (verb === 'drop' || verb === 'fall') {
     const pedal = Math.sin(2 * Math.PI * (air.time * 1.1) + (air.side > 0 ? Math.PI : 0)) * ramp(since, 0.5, 1);
@@ -224,7 +224,7 @@ export function vaultLeg(out: LegPose, verb: PlayerSnapshot['verb'], c: Crossing
     // Speed vault: both legs swing out to the free side, one after the other, and run on.
     const outer = c.support !== c.side;
     const go = outer ? ramp(past, -0.8, -0.25) : ramp(past, -0.62, -0.05);
-    const on = ramp(past, 0.25, 0.9);
+    const on = ramp(past, 0.7, 1.5);
     const away = outer ? 34 : -26;
     leg(out, mix(mix(outer ? 20 : -14, outer ? 84 : 92, go), outer ? 50 : 24, on), mix(mix(44, outer ? 34 : 62, go), outer ? 34 : 70, on), mix(mix(3, away, go), 4, on), mix(0, 6, go));
   }
@@ -239,7 +239,7 @@ export function vaultArm(out: ArmPose, verb: PlayerSnapshot['verb'], c: Crossing
   if (verb === 'dash-vault') return arm(out, mix(-34, 22, on), mix(20, 38, on), 6, mix(24, 56, on), 74, -14);
   if (verb === 'step-vault') return arm(out, 24, 34, 16, 66, 66, -8);
   // Up and out for balance, away from the leaning side.
-  return arm(out, mix(40, 30, on), mix(56, 36, on), 10, mix(52, 60, on), 78, -12);
+  return arm(out, mix(52, 34, on), mix(34, 34, on), 14, mix(48, 58, on), 78, -12);
 }
 
 export const isVault = (verb: PlayerSnapshot['verb']): boolean => verb === 'kong' || verb === 'dash-vault' || verb === 'lazy-vault' || verb === 'speed-vault' || verb === 'step-vault';
@@ -249,5 +249,5 @@ export function balanceArm(out: ArmPose, sway: number, phase: number, side: -1 |
   const lean = clamp(sway, -1.2, 1.2) * side;
   const step = Math.sin(2 * Math.PI * phase + (side > 0 ? Math.PI : 0));
   // The arm on the falling side drops, the other goes up: the body turns against its lean.
-  return arm(out, 44 + 9 * step + 3 * drift(time * 0.7, side), 50 - 36 * lean, 2, 34 + 14 * lean + 4 * drift(time, side + 7), 82, -14);
+  return arm(out, 62 + 14 * step + 3 * drift(time * 0.7, side), 34 - 26 * lean, 2, 36 + 14 * lean + 4 * drift(time, side + 7), 82, -14);
 }

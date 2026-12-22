@@ -1,4 +1,4 @@
-import type { Body } from './body';
+import { type Body, other, sideOf } from './body';
 import type { Verb } from './contract';
 import { Follow, type Plan } from './follow';
 import { aimAt, bestPushOff, harms, type Launch, type Option, plantContact, pushOff, type Toe } from './launch';
@@ -27,12 +27,12 @@ interface Style {
 function style(b: Body, o: Obstacle, square: number): Style {
   const v = b.speed;
   if (o.depth > 0.6) {
-    return { verb: 'kong', clear: 0.36, on: -0.6, off: clamp(o.depth * 0.5, 0.35, 0.8), hands: 'both', pitch: 1.05, roll: 0, keep: 0.95 };
+    return { verb: 'kong', clear: 0.36, on: -0.66, off: clamp(o.depth * 0.5, 0.35, 0.8), hands: 'both', pitch: 1.25, roll: 0, keep: 0.95 };
   }
   if (o.height < 0.72) return { verb: 'step-vault', clear: 0.62, on: -0.12, off: 0.3, hands: 'none', pitch: 0.35, roll: 0, keep: 0.97 };
   if (square < 0.82) return { verb: 'lazy-vault', clear: 0.28, on: -0.42, off: 0.42, hands: 'near', pitch: -0.12, roll: 0.3, keep: 0.93 };
   if (v > 6 && o.height > 0.8) return { verb: 'dash-vault', clear: 0.28, on: -0.05, off: 0.62, hands: 'behind', pitch: -0.5, roll: 0, keep: 0.97 };
-  if (v > 3.4) return { verb: 'speed-vault', clear: 0.3, on: -0.74, off: 0.56, hands: 'near', pitch: 0.75, roll: 0.68, keep: 0.97, leave: 0.1 };
+  if (v > 3.4) return { verb: 'speed-vault', clear: 0.3, on: -0.75, off: 0.56, hands: 'near', pitch: 0.75, roll: 0.68, keep: 0.97, leave: 0.1 };
   return { verb: 'lazy-vault', clear: 0.28, on: -0.42, off: 0.42, hands: 'near', pitch: -0.12, roll: 0.3, keep: 0.94 };
 }
 
@@ -100,12 +100,35 @@ export function vault(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nul
     hurts,
     score: (hurts ? 1.6 : 3) - (from.standing ? 0.5 : 0) - 0.3 * clamp01(o.height - 1),
     wait: wait ? o.dist - ideal + 0.45 : undefined,
+    coming: wait ? announce(b, from, dir, o, s, stride) : null,
     make: () => {
       if (!path) return null;
       b.takeJump();
       return new Follow(b, path);
     },
   };
+}
+
+/** The palms on the top, for a take-off that is still a step or more away. */
+function announce(b: Body, from: Launch, dir: V3, o: Obstacle, s: Style, stride: number): Body['coming'] {
+  if (!o.ledge || (s.hands !== 'both' && s.hands !== 'near')) return null;
+  const grip = palms(b, o.ledge.point, dir, inset(s, o));
+  if (!grip) return null;
+  const foot = Math.round((o.dist - 1) / Math.max(0.5, stride)) % 2 === 1 ? other(from.foot) : from.foot;
+  const side = support(dir, o, foot);
+  const holds = ([-1, 1] as const)
+    .filter((k) => s.hands === 'both' || k === side)
+    .map((k) => ({ limb: k < 0 ? ('leftHand' as const) : ('rightHand' as const), point: k < 0 ? grip.left : grip.right, normal: grip.normal, surface: grip.surface }));
+  return { holds, short: inset(s, o) - s.on };
+}
+
+/** How far onto the top the palms go. Deep things are reached into, which keeps the hands in front of the eyes. */
+const inset = (s: Style, o: Obstacle): number => (s.hands === 'both' ? Math.min(0.4, o.depth * 0.4) : Math.min(0.12, o.depth * 0.5));
+
+/** The carrying side: the one the obstacle is on, or opposite the push-off foot when it is straight ahead. */
+function support(dir: V3, o: Obstacle, foot: 0 | 1): number {
+  const across = -dot(yawRight(yawOf(dir)), o.ledge?.out ?? o.out);
+  return Math.abs(across) > 0.25 ? Math.sign(across) : -sideOf(foot);
 }
 
 function solve(b: Body, from: Launch, dir: V3, o: Obstacle, s: Style, ideal: number): Plan | null {
@@ -192,10 +215,8 @@ function assemble(b: Body, from: Launch, dir: V3, o: Obstacle, s: Style, segment
   const T2 = T1 + (segments[2] as Segment).time;
   const contacts: PathContact[] = [...plantContact(b, from, T0)];
   const inward = mul(ledge.out, -1);
-  const grip = palms(b, ledge.point, norm(v3(dir.x + inward.x, 0, dir.z + inward.z), dir), s.hands === 'both' ? Math.min(0.3, o.depth * 0.4) : Math.min(0.12, o.depth * 0.5));
-  // The supporting side is the one the obstacle is on, or opposite the push-off foot when it is straight ahead.
-  const across = dot(yawRight(yawOf(dir)), inward);
-  const side = Math.abs(across) > 0.25 ? Math.sign(across) : from.foot === 0 ? 1 : -1;
+  const grip = palms(b, ledge.point, norm(v3(dir.x + inward.x, 0, dir.z + inward.z), dir), inset(s, o));
+  const side = support(dir, o, from.foot);
   if (s.hands === 'none') {
     const spot = mad(ledge.point, dir, Math.min(0.14, o.depth * 0.5));
     const hold = footAt(b.world, spot.x, spot.z, ledge.point.y + 0.2, ledge.point.y - 0.2);

@@ -32,6 +32,7 @@ export class Follow implements ModeRun {
     private readonly plan: Plan,
   ) {
     this.total = pathTime(plan);
+    b.coming = null;
     b.act(plan.verb);
     b.technique = { verb: plan.verb, quality: plan.quality, error: plan.error, tick: b.tick };
     for (const limb of ['leftHand', 'rightHand', 'leftFoot', 'rightFoot'] as Limb[]) {
@@ -76,13 +77,16 @@ export class Follow implements ModeRun {
     for (const c of this.plan.contacts) {
       const live = b.contacts[c.limb];
       // A palm is down only while an arm of human length reaches it, a sole only while the leg does.
+      const arm = live.active || this.plan.exit === 'hang' ? BODY.arm : BODY.touch;
       const stretch =
-        c.limb === 'leftHand' ? dist(c.point, b.shoulder(-1)) > BODY.arm : c.limb === 'rightHand' ? dist(c.point, b.shoulder(1)) > BODY.arm : dist(c.point, b.p) > BODY.leg + 0.1;
+        c.limb === 'leftHand' ? dist(c.point, b.shoulder(-1)) > arm : c.limb === 'rightHand' ? dist(c.point, b.shoulder(1)) > arm : dist(c.point, b.p) > BODY.leg + 0.1;
       if (t >= c.from && t < c.to && !stretch) {
         const fresh = !live.active;
         b.touch(c.limb, c.point, c.normal, c.surface, c.weight);
         if (fresh) this.announce(b, c.limb, s.force);
       } else if (live.active && t >= c.from && (stretch || (t >= c.to && t - DT < c.to))) b.lift(c.limb);
+      // Almost there: the hand stays on its way until the arm is long enough.
+      else if (t >= c.from && t < c.to && t - c.from < 0.12 && live.time > t - c.from) b.plan(c.limb, c.point, c.normal, c.surface, 0);
       else if (c.from > t && c.from - t < 0.8) b.plan(c.limb, c.point, c.normal, c.surface, c.from - t);
     }
     const pose = poseAt(this.plan.poses, t);
@@ -162,7 +166,7 @@ function rollAt(b: Body, hold: Foothold, impact: number, speed: number): ModeRun
   const slope = travel.y / over;
   const tilted = v3(v.x, slope, v.z);
   const right = yawRight(yawOf(dir));
-  const hands = mad(low, dir, 0.25);
+  const hands = mad(low, dir, 0.56);
   hands.y = hold.point.y;
   const lean = b.rng.next() < 0.5 ? -1 : 1;
   b.takeCrouch();
@@ -174,7 +178,7 @@ function rollAt(b: Body, hold: Foothold, impact: number, speed: number): ModeRun
     if (spot) contacts.push({ limb, from, to, ...spot, weight });
   };
   for (const s of [-1, 1]) {
-    place(s < 0 ? 'leftHand' : 'rightHand', mad(hands, right, s * 0.2), hold.point.y, down * 0.8, down + over * 0.35, 0.25);
+    place(s < 0 ? 'leftHand' : 'rightHand', mad(hands, right, s * 0.17), hold.point.y, down * 0.8, down + over * 0.35, 0.25);
     const at = s < 0 ? down + over * 0.85 : down + over;
     place(s < 0 ? 'leftFoot' : 'rightFoot', mad(mad(reach, dir, s < 0 ? 0.15 : 0.45), right, s * 0.1), ground.point.y, at, down + over + up, 0.5);
   }

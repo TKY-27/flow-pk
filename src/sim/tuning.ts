@@ -27,6 +27,8 @@ export const BODY = {
   shoulder: 0.2,
   /** Shoulder joint to palm: 0.66 m of arm, the rest from the shoulder blade and a stretched torso. */
   arm: 0.76,
+  /** The same for a hand that sets down: nobody lands on a wall with the shoulder pulled out to the last centimetre. */
+  touch: 0.73,
 } as const;
 
 export const RUN = {

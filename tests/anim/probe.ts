@@ -4,7 +4,7 @@ import { PLAIN } from '../../src/character/poses';
 import { Rig, SIDES, type Side } from '../../src/character/rig';
 import { Quaternion, Vector3 } from '../../src/character/math';
 import type { CollisionWorld } from '../../src/sim/collision';
-import type { InputFrame, PlayerSnapshot } from '../../src/sim/contract';
+import type { Contact, InputFrame, PlayerSnapshot } from '../../src/sim/contract';
 import { interpolate, Player } from '../../src/sim/player';
 
 export interface Step { foot: Side; verb: string; at: number; slide: number; off: number; miss: number; speed: number }
@@ -12,6 +12,10 @@ export interface Hold { hand: Side; verb: string; at: number; error: number; set
   /** Furthest the simulated hold lay beyond the reach of the arm, and for how long. */
   beyond: number; beyondTime: number }
 export interface Pop { joint: string; verb: string; at: number; value: number }
+
+/** Place in the picture, −1..1 from the left and from the bottom; `inside` when a finger, the knuckles or a toe show. */
+export interface Spot { x: number; y: number; inside: boolean; active: boolean; eta: number; /** Metres the arm is too short. */ miss: number }
+export interface Sight { at: number; verb: string; mode: string; gaze: number; hands: Spot[]; shoes: Spot[] }
 
 export interface Report {
   frames: number;
@@ -26,6 +30,8 @@ export interface Report {
   rates: Record<string, number>;
   /** Share of running frames with a hand in the picture, both hands, a shoe. */
   seen: { frames: number; one: number; both: number; shoe: number };
+  /** What the camera shows of hands and shoes, frame by frame. */
+  sights: Sight[];
   cpu: number[];
 }
 
@@ -45,15 +51,15 @@ const NAMES = { hip: 'thigh', knee: 'calf', ankle: 'foot' } as const;
 
 export class Probe {
   readonly motion: Motion;
-  readonly report: Report = { frames: 0, away: [], steps: [], holds: [], pops: [], rates: {}, seen: { frames: 0, one: 0, both: 0, shoe: 0 }, cpu: [] };
+  readonly report: Report = { frames: 0, away: [], steps: [], holds: [], pops: [], rates: {}, seen: { frames: 0, one: 0, both: 0, shoe: 0 }, sights: [], cpu: [] };
   private readonly feet = SIDES.map(() => ({ on: false, since: 0, start: new Vector3(), last: new Vector3(), slide: 0, off: 0, miss: 0, verb: '', speed: 0, at: 0  }));
   private readonly hands = SIDES.map(() => ({ on: false, error: 0, settle: 0, since: 0, verb: '', at: 0, announced: false, warned: false, beyond: 0, beyondTime: 0, point: new Vector3() }));
   private readonly ends = [...SIDES, ...SIDES].map(() => ({ p: new Vector3(), v: new Vector3(), n: 0 }));
   private readonly turns = new Map<number, Quaternion>();
-  private readonly eyes: { fov: number; pitch: number } = { fov: 74, pitch: 0 };
 
-  constructor(readonly rig: Rig, world: CollisionWorld) {
-    this.motion = new Motion(rig, world, PLAIN);
+  /** `gaze`: pitch added to that of the input, radians. */
+  constructor(readonly rig: Rig, world: CollisionWorld, private readonly gaze = 0) {
+    this.motion = new Motion(rig, world, PLAIN, true);
   }
 
   frame(s: PlayerSnapshot, dt: number): void {
@@ -155,32 +161,50 @@ export class Probe {
         } else this.turns.set(j, local.clone());
       }
     }
-    if ((s.verb === 'run' || s.verb === 'sprint') && speed > 3) this.look(s);
+    const sight = this.look(s);
+    report.sights.push(sight);
+    if ((s.verb !== 'run' && s.verb !== 'sprint') || speed <= 3) return;
+    const shown = sight.hands.filter((h) => h.inside).length;
+    report.seen.frames++;
+    if (shown > 0) report.seen.one++;
+    if (shown > 1) report.seen.both++;
+    if (sight.shoes.some((h) => h.inside)) report.seen.shoe++;
   }
 
-  /** What the camera would show of the body in a level gaze. */
-  private look(s: PlayerSnapshot): void {
-    const { motion, rig, report, eyes } = this;
+  /** The body through the camera of `Actor.camera`, at 74 degrees and 16:9. */
+  private look(s: PlayerSnapshot): Sight {
+    const { motion, rig } = this;
     const { p, q } = motion.pose;
-    const pitch = s.viewPitch + s.head.pitch + eyes.pitch;
-    const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), s.viewYaw + s.head.yaw).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch)).invert();
-    const eye = new Vector3(s.head.position.x, s.head.position.y - motion.sink.x, s.head.position.z);
-    const tan = Math.tan((eyes.fov * Math.PI) / 360);
-    const inside = (w: Vector3): boolean => {
-      const v = w.sub(eye).applyQuaternion(turn);
-      return v.z < -0.05 && Math.abs(v.y / v.z) < tan && Math.abs(v.x / v.z) < (tan * 16) / 9;
+    const yaw = new Quaternion().setFromAxisAngle(UP, s.viewYaw);
+    const nod = new Quaternion().setFromAxisAngle(RIGHT, s.viewPitch + this.gaze);
+    const neck = EYES.clone().applyQuaternion(nod).applyQuaternion(yaw).sub(EYES.clone().applyQuaternion(new Quaternion().setFromAxisAngle(UP, s.yaw)));
+    const eye = new Vector3(s.head.position.x, s.head.position.y - motion.sink.x, s.head.position.z).addScaledVector(neck, Math.abs(s.torsoPitch) > 1.2 ? 0 : 0.8);
+    const pitch = s.viewPitch + this.gaze + s.head.pitch;
+    const turn = new Quaternion().setFromAxisAngle(UP, s.viewYaw + s.head.yaw).multiply(new Quaternion().setFromAxisAngle(RIGHT, pitch)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -s.head.roll)).invert();
+    const tan = Math.tan((74 * Math.PI) / 360);
+    const spot = (points: Vector3[], c: Contact, miss = 0): Spot => {
+      const at = points.map((w) => {
+        const v = w.sub(eye).applyQuaternion(turn);
+        return v.z < -0.05 ? { x: (v.x / -v.z / tan) * (9 / 16), y: v.y / -v.z / tan } : { x: 9, y: -9 };
+      });
+      const best = at.reduce((a, b) => (Math.max(Math.abs(b.x), Math.abs(b.y)) < Math.max(Math.abs(a.x), Math.abs(a.y)) ? b : a));
+      return { ...best, inside: Math.abs(best.x) < 1 && Math.abs(best.y) < 1, active: c.active, eta: c.eta, miss };
     };
-    const hands = SIDES.map((side) => {
-      const { fingers, knuckle, hand } = rig.arms[side];
-      return [0, 0.045].some((d) => inside(knuckle.clone().addScaledVector(fingers, d).applyQuaternion(q[hand]!).add(p[hand]!)));
-    });
-    report.seen.frames++;
-    if (hands[0] || hands[1]) report.seen.one++;
-    if (hands[0] && hands[1]) report.seen.both++;
-    if (SIDES.some((side) => inside(p[rig.legs[side].toes]!.clone()))) report.seen.shoe++;
+    return {
+      at: s.tick / 120, verb: s.verb, mode: s.mode, gaze: (pitch * 180) / Math.PI,
+      hands: SIDES.map((side) => {
+        const { fingers, knuckle, hand } = rig.arms[side];
+        return spot([0, 0.045].map((d) => knuckle.clone().addScaledVector(fingers, d).applyQuaternion(q[hand]!).add(p[hand]!)), s.contacts[side === 'left' ? 'leftHand' : 'rightHand'], motion.arms[side].miss);
+      }),
+      shoes: SIDES.map((side) => spot([p[rig.legs[side].toes]!.clone()], s.contacts[side === 'left' ? 'leftFoot' : 'rightFoot'])),
+    };
   }
 }
 
+const UP = new Vector3(0, 1, 0);
+const RIGHT = new Vector3(1, 0, 0);
+/** Eyes from the joint at the top of the neck, as in actor.ts. */
+const EYES = new Vector3(0, 0.1, -0.1);
 const w1 = new Vector3();
 const q1 = new Quaternion();
 /** Knuckle position a press asks for; the palm may lift off behind it. */
@@ -190,8 +214,8 @@ function knuckleOf(grip: Motion['arms']['left']['grip'], arm: Rig['arms']['left'
 }
 
 /** Simulates `seconds` and shows them at `fps`. */
-export function play(world: CollisionWorld, rig: Rig, player: Player, input: (p: Player) => InputFrame, seconds: number, fps = 60): Report {
-  const probe = new Probe(rig, world);
+export function play(world: CollisionWorld, rig: Rig, player: Player, input: (p: Player) => InputFrame, seconds: number, fps = 60, gaze = 0): Report {
+  const probe = new Probe(rig, world, gaze);
   let before = player.snapshot();
   let after = before;
   let ticks = 0;

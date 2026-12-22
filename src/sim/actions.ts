@@ -75,6 +75,7 @@ export const act = {
       if (o.wait !== undefined) {
         if (canWait(b, from)) {
           b.plantAt = o.wait;
+          b.coming = o.coming ?? null;
           b.approach = o.pace ?? Infinity;
           b.promise(o.wait / Math.max(1, b.speed) + 0.12);
           return null;

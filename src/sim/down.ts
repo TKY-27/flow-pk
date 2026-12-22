@@ -5,7 +5,10 @@ import { Slide } from './slide';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { BODY, G } from './tuning';
-import { add, clamp, clampLen, len, lerp, mad, mul, smooth, v3, yawRight } from './vec';
+import { add, clamp, clampLen, dot, len, lerp, mad, mul, smooth, sub, v3, yawRight } from './vec';
+
+/** Seconds from the feet to the palms. */
+const SLAP = 0.14;
 
 /**
  * Knocked down: the body folds, slides to a stop under friction and gets up. Harder falls take longer. With way on it
@@ -61,9 +64,13 @@ export class Down implements ModeRun {
       // Getting up over one side, that hand stays down longest.
       if (!supported || rise > (this.back ? (s === this.side ? 0.7 : 0.12) : 0.6)) b.lift(limb);
       else if (!b.contacts[limb].active) {
-        const spot = mad(mad(b.p, b.facing, this.back ? -0.24 : 0.3), yawRight(b.yaw), s * 0.27);
+        // Forward the palms go down as far ahead as the arms reach, where the eyes are, a moment after the feet.
+        const ahead = this.back ? -0.24 : clamp(Math.sqrt(Math.max(0, BODY.touch ** 2 - (b.shoulder(s).y - this.groundY) ** 2)) + dot(sub(b.shoulder(s), b.p), b.facing), 0.3, 0.85);
+        const wait = this.back ? 0 : SLAP - this.t;
+        const spot = mad(mad(mad(b.p, b.facing, ahead), yawRight(b.yaw), s * 0.24), vh, Math.max(0, wait));
         const palm = footAt(b.world, spot.x, spot.z, b.p.y + 0.2, b.p.y - 0.8);
-        if (palm) {
+        if (palm && wait > 0) b.plan(limb, palm.point, palm.normal, palm.surface, wait);
+        else if (palm) {
           b.touch(limb, palm.point, palm.normal, palm.surface, 0.3, true);
           b.handEvent(limb, 'slap', 1.5);
         }

@@ -281,7 +281,8 @@ export class Motion {
       return 0;
     }
     if (l.reach === 0) l.reach = Math.max(eta, 0.05);
-    return ease(1 - eta / l.reach);
+    // Limbs are early: they get there with a quarter of the time to spare and wait for the body.
+    return ease(clamp01((1 - eta / l.reach) * 1.33));
   }
 
   /** Whether the limb was already on this very place in the last frame. */
@@ -874,7 +875,8 @@ export class Motion {
         return 'slide';
       case 'roll': {
         const open = ramp(s.phase, 0.62, 0.95);
-        armPose(out, mix(34, 22, open), mix(26, 22, open), 30, mix(106, 82, open), 28, 6);
+        // Over the shoulder the arms lead the way round, bent in front of the face.
+        armPose(out, mix(112, 26, open), mix(16, 22, open), 34, mix(58, 82, open), 40, -4);
         shape.set(LOOSE);
         return 'roll';
       }
@@ -949,7 +951,7 @@ export class Motion {
     // Collar bone: rises with the arm and comes forward with a reach.
     const dirIn = t1.copy(a.w > 0.5 && this.started ? t2.copy(a.at).sub(pose.p[r.upper]!) : free).normalize().applyQuaternion(q2.copy(chest).invert());
     const raise = 30 * ramp(-dirIn.y < 1 ? Math.acos(clamp(-dirIn.y, -1, 1)) : 0, 0.7, 2.9) + (this.loose.x.y * 40);
-    const forth = 17 * clamp(-dirIn.z, -0.5, 1);
+    const forth = mix(17, 30, a.w) * clamp(-dirIn.z, -0.5, 1);
     pose.place(rig, r.shoulder);
     pose.q[r.shoulder]!.copy(chest).multiply(q2.setFromAxisAngle(Y, r.sign * forth * DEG)).multiply(q2.setFromAxisAngle(Z, r.sign * raise * DEG));
     const shoulder = pose.place(rig, r.upper);
@@ -977,7 +979,7 @@ export class Motion {
       a.grip.place(shoulder, bound, boundQ);
       if (!c.active) {
         // Comes in from above the surface and only then presses.
-        bound.addScaledVector(a.grip.normal, 0.05 * (1 - w));
+        bound.addScaledVector(a.grip.normal, 0.05 * (1 - w) + 0.1 * ease(clamp01(c.eta / 0.12)));
       }
       // Elbows out and back when pressing, down when hanging.
       t2.copy(this.right).multiplyScalar(r.sign * (under ? 0.45 : 0.8)).addScaledVector(Y, under ? -1 : -0.35).addScaledVector(this.fwd, under ? 0.05 : -0.6);

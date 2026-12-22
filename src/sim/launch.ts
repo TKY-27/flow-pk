@@ -31,6 +31,8 @@ export interface Option {
   deadly?: boolean;
   /** Speed at which it has to be approached, while waiting for it. */
   pace?: number;
+  /** Where the hands will go, so that they can set out during the last strides. */
+  coming?: Body['coming'];
   make: () => ModeRun | null;
 }
 
