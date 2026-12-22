@@ -62,7 +62,7 @@ export interface CullView {
   pyramid?: { viewProj: Matrix4; width: number; height: number; mips: number };
 }
 
-interface Packed {
+export interface Packed {
   vertices: ArrayBuffer;
   indices: Uint32Array;
   clusters: ArrayBuffer;
@@ -81,7 +81,7 @@ function octahedral(x: number, y: number, z: number): [number, number] {
 }
 
 /** Turns one contract primitive into pool format. `anchor` is where LOD distance is measured from. */
-function pack(
+export function pack(
   geometry: import('three').BufferGeometry, matrix: Matrix4, lightmap: number, vertexBase: number, indexBase: number,
   anchor: Vector3, near: number, far: number,
 ): Packed {
@@ -176,7 +176,7 @@ function pack(
 }
 
 /** A placed copy of a packed prop: moves positions, normals, culling bounds and the LOD anchor. */
-function place(p: Packed, m: Matrix4, rand: number | undefined, vertexShift: number, indexBase: number): Packed {
+export function place(p: Packed, m: Matrix4, rand: number | undefined, vertexShift: number, indexBase: number): Packed {
   const e = m.elements;
   const scale = Math.hypot(e[0]!, e[1]!, e[2]!);
   const point = (x: number, y: number, z: number): [number, number, number] => [e[0]! * x + e[4]! * y + e[8]! * z + e[12]!, e[1]! * x + e[5]! * y + e[9]! * z + e[13]!, e[2]! * x + e[6]! * y + e[10]! * z + e[14]!];

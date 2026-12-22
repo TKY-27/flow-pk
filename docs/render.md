@@ -1,0 +1,90 @@
+# Renderer
+
+Owner: render lead. Code: `src/render/`, `pipeline/bake/`, `src/scenes/render-block.ts`, `tools/perf.mjs`.
+
+## Use it
+
+```ts
+import { FlowRenderer, QUALITY } from '../render/renderer';
+
+const flow = await FlowRenderer.create(app, QUALITY.high);   // in AppScene.init
+await flow.loadWorld('/assets/world', (done, total) => {});  // folder with world.json and light.json
+flow.dynamic.add(mesh);                                      // any three.js mesh
+flow.effects.spawn({ kind: 'dust', pos, normal, strength: 1 });
+flow.time = simTime;                                         // water and wind follow slow motion
+flow.render(app.camera, dt);                                 // in AppScene.render, once per frame
+flow.resetHistory();                                         // after a teleport or a hard cut
+```
+
+- **Moving objects.** Add `MeshStandard`, `MeshPhysical` or node materials to `flow.dynamic`. Skinning, instancing and morphs work. Base colour, normal, roughness, metalness and emissive are used. three.js lights are ignored: sun, probe light, shadows and reflections come from the renderer. Everything in the scene casts a shadow within 42 m. Transparent three.js materials are not supported; ask for a forward pass.
+- **Camera.** `camera.fov` is the vertical field of view through the centre of the lens. The renderer builds its own projection (reversed infinite depth, jitter, lens), so changing `near` or `far` does nothing. The near plane is 4 cm.
+- **Optics.** `flow.optics` holds distortion, shutter, glare, noise, sharpening, vignette, fringe, exposure bias and auto exposure. Each can be set to 0 alone. `ACTION_CAMERA` is the default and `PLAIN_CAMERA` switches everything off.
+- **Quality.** `QUALITY.low | medium | high | ultra`. With `minScale < scale` the renderer lowers the internal resolution when GPU frames run over 14.8 ms and raises it again below 11.5 ms.
+- **Effects.** `dust`, `chips`, `sparks`, `foam`, `smoke`. `color` takes the linear colour of the material that was hit.
+- **Units of light.** A white Lambertian surface that faces the sun has radiance 1. Use this for emissive values.
+
+## Frame
+
+1. Static shadow cascades, only when the camera has left the inner region of one. At most one per frame.
+2. Cull clusters against last frame's depth pyramid, draw the survivors into the G-buffer.
+3. Build the pyramid, retest what was rejected, draw the rest, then decals.
+4. three.js draws moving objects into the same G-buffer and into two small shadow maps.
+5. Ambient occlusion (half resolution), reflections, lighting, sky, sea, aerial perspective.
+6. Clear glass and particles over the lit image.
+7. Temporal resolve to output resolution and through the lens, exposure, motion blur, glare, tone curve.
+
+G-buffer: albedo or F0 as a square root plus metalness; octahedral normal, roughness, class; irradiance or emission; baked sun, micro occlusion, relief sun; motion of moving objects.
+
+| File | Holds |
+|------|-------|
+| `renderer.ts` | frame graph, targets, quality, optics |
+| `world.ts`, `wgsl/cull.wgsl` | pools, clusters, visibility |
+| `wgsl/world.wgsl` | uber-material, weathering, relief, curtain-wall glass with rooms, decals |
+| `wgsl/lighting.wgsl`, `wgsl/shadow.wgsl` | sun, soft shadows, sky, sea |
+| `wgsl/reflect.wgsl`, `wgsl/probes.wgsl` | screen-space rays, box-projected probes |
+| `wgsl/ao.wgsl` | occlusion that skips what the bake already holds |
+| `wgsl/temporal.wgsl` | anti-aliasing, upscaling, lens |
+| `wgsl/camera.wgsl` | exposure, motion blur, glare, tone curve, sharpening, noise |
+| `wgsl/forward.wgsl`, `effects.ts` | clear glass, particles |
+| `dynamic.ts` | bridge to three.js |
+| `textures.ts`, `wgsl/compress.wgsl` | loading, mips, BC compression |
+
+## Bake
+
+`pipeline/bake/run.sh [draft]` rebuilds the test world and its light. For another world folder:
+
+```
+uv run --project pipeline python pipeline/bake/atmosphere.py        # only when world.toml changes
+uv run --project pipeline python pipeline/bake/pack_textures.py     # when build/textures changes
+tools/gpu-lock.sh blender -b --factory-startup -P pipeline/bake/bake.py -- <world dir> <raw dir> [draft] [--only lightmaps,probes,reflections] [--chunks a,b]
+uv run --project pipeline python pipeline/bake/finish.py <world dir> <raw dir>
+```
+
+What a chunk needs, beyond the contract in ARCHITECTURE.md:
+
+- **Lightmap charts.** Put chart edges on texel centres and leave at least 2 texels between charts. The test block uses 12 texels per metre close to the player and 0.6 for the backdrop.
+- **No lightmap.** A vertex with `TEXCOORD_1` exactly (0, 0) is lit by the probe volume. Use it for pipes, rails, cables and other thin parts.
+- **Triangle order.** Runs of 128 triangles in the index buffer become clusters. Sort by facing inside small cells (`meshkit.coherent`), or culling loses most of its value.
+- **Coated glass** (`glass_facade`): `TEXCOORD_0.v` is 0 at a floor line. `COLOR_0` means storey height / 8 m, room width / 16 m, random id, occlusion. Red 1.0 marks an opaque panel between floors. Panes are assumed 1.5 m wide.
+- **Reflection probes** in `world.json` run from the smallest box to the largest. At most 16.
+- **Decals** in `world.json`: name from `build/textures/decals`, centre, normal, up, optional size, opacity, flip.
+
+How it works:
+
+- Cycles bakes irradiance / pi. A light-path gate lets the sun light a surface only after one bounce, so sky and bounce come from one bake and direct sun stays real-time.
+- Three more bakes with the normal tilted by 40 degrees give the dominant direction. The runtime uses it to make normal maps respond in shade.
+- Sun visibility is a separate bake with the receiver turned to the sun.
+- A leak test marks texels that see the back of geometry; they take the value of their nearest good neighbour.
+- The denoiser gets a constant albedo as a guide. Without it, it keeps noise in dark areas as if it were texture.
+
+## Measure
+
+`tools/gpu-lock.sh node tools/perf.mjs --scene render-block --passes` prints GPU timestamps. `--prove` plants a known load and fails if the numbers do not follow it. Do not edit files under `src/` during a run against a dev server: Vite reloads the page.
+
+## Known limits
+
+- One probe volume per world. Zones need a list and a blend.
+- All lightmaps share one size. All chunks load at start; there is no streaming yet.
+- Chunk LODs switch without a crossfade.
+- Decals change colour and roughness, not normals.
+- Clear glass does not cast a shadow and is not sorted.

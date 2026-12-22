@@ -47,7 +47,7 @@ Produced by `pipeline/`, consumed by `src/world` and by the bake.
 - Chunk mesh: GLB with meshopt compression. Attributes: `POSITION`, `NORMAL`, `TEXCOORD_0` in **metres** along the surface, `TEXCOORD_1` lightmap UV, `_MAT` (uint8 material id), `COLOR_0` (r cavity and edge wear, g dirt and streaks, b per-element random, a baked vertex AO). One primitive per chunk and LOD.
 - Collision is separate geometry: `collision/<chunk>.bin` with positions, indices and a surface id per triangle. It carries real ledges, rails, sills and pipes, and drops anything a body cannot touch. Thin round members are also exported as analytic segments in `rods.json` (`a`, `b`, `radius`, `surface`), derived from the geometry by the exporter.
 - Materials are listed in `pipeline/materials.toml`: id, name, physical tile size, surface class (sound, friction, dust), shading flags. Optional keys: `detail` (close-range layer), `relief`, `pattern`, `tint`. Their meaning and the texture folder layout are in `docs/materials.md`.
-- Lightmaps store indirect plus sky irradiance in HDR. Sun visibility is a separate channel, used beyond the shadow cascades. The sun itself is evaluated at runtime.
+- Lightmaps store indirect plus sky irradiance in HDR. Sun visibility is a separate channel, used beyond the shadow cascades. The sun itself is evaluated at runtime. `light.json` next to `world.json` holds the encodings. A vertex with `TEXCOORD_1` exactly (0, 0) has no lightmap and takes the probe volume. For `glass_facade`, `COLOR_0` carries storey height, room width and element id. Details: `docs/render.md`.
 
 ## Rendering budget (M5, High, 1080p output)
 

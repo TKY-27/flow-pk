@@ -193,8 +193,8 @@ fn localGain(c: vec3f, uv: vec2f) -> f32 {
   let base = select(g.x / max(g.y, 1e-3), l, g.y < .02);
   let stops = base + log2(metered.exposure) - log2(.42);  // distance of this region from a comfortable mid level
   // Highlights give way first; deep shade is opened, but never to the brightness of the sun.
-  // Ordinary sun and shade, about two and a half stops, keep their full contrast.
-  return exp2(-C.local * (clamp(stops + 1.7, -5., 0.) + clamp(stops - .75, 0., 4.) * 1.15));
+  // Ordinary sun and shade, about three stops, keep their full contrast.
+  return exp2(-C.local * (clamp(stops + 2.5, -5., 0.) + clamp(stops - .75, 0., 4.) * 1.15));
 }
 
 @vertex fn screen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i & 1u) * 4. - 1., f32(i >> 1u) * 4. - 1., 0., 1.); }
@@ -205,7 +205,7 @@ fn toneCurve(x: vec3f) -> vec3f {
   let straight = .34;
   let start = m + straight;
   let k = 1. / (1. - start);
-  let toe = m * pow(max(x, vec3f(1e-5)) / m, vec3f(1.27));
+  let toe = m * pow(max(x, vec3f(1e-5)) / m, vec3f(1.36));
   let shoulder = 1. - (1. - start) * exp(-k * (x - start));
   let w0 = 1. - smoothstep(vec3f(0.), vec3f(m), x);
   let w2 = step(vec3f(start), x);
