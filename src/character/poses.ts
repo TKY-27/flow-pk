@@ -99,7 +99,7 @@ export function swingArm(out: ArmPose, phase: number, speed: number, style: Styl
   const run = ramp(speed, 1.8, 3);
   const fast = ramp(speed, 4, 7.6);
   const size = mix(mix(4, 17, clamp01(speed / 1.6)), mix(39, 49.5, fast), run) * style.armSwing;
-  const middle = mix(1, mix(-19, -28, fast), run);
+  const middle = mix(1, mix(-16, -25, fast), run);
   // Quick through the front, longer behind: the hand is in sight for a short part of the swing only.
   const lift = middle + size * (s + 0.5 * run * (s * s - 0.5));
   // The forearm closes in front and opens as the hand passes the hip.

@@ -432,7 +432,8 @@ export class Stride implements ModeRun {
     if (this.beam) {
       // On something narrow the feet can only push along it. Off-line drift is caught by the ankles.
       const along = dot(wish, this.beam);
-      wish = mul(this.beam, clamp(along, -3.4, lerp(2.2, 5, b.can.steady)));
+      // Pushing across it means looking over the edge, not shuffling sideways along it.
+      wish = Math.abs(along) < 0.6 * len(wish) ? v3() : mul(this.beam, clamp(along, -3.4, lerp(2.2, 5, b.can.steady)));
       const off = sub(b.p, foot);
       const drift = v3(off.x - this.beam.x * dot(off, this.beam), 0, off.z - this.beam.z * dot(off, this.beam));
       wish = add(wish, mul(drift, -3));

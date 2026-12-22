@@ -149,4 +149,17 @@ describe('never stuck, never left lying', () => {
       expect(end.stature, `wall at ${at.toFixed(1)}`).toBeGreaterThan(0.85);
     }
   });
+
+  it('pushing across a wall top does not send the runner sideways along it', () => {
+    const w = env.worldOf((g) => {
+      g.block(-20, 20, -14, -13, 20, -20, MAT.asphalt);
+      g.box({ x: 0, y: -0.5, z: 0 }, { x: 0.15, y: 0.5, z: 9 }, MAT.brick, 0.5);
+    });
+    // Facing 65 degrees away from the way the wall runs.
+    const yaw = 0.5 - 1.13;
+    const { snapshots } = env.run(w, 1.2, () => ({ moveY: 1, yaw }), { yaw });
+    const last = snapshots.at(-1) as PlayerSnapshot;
+    expect(last.com.y).toBeGreaterThan(0.6);
+    expect(Math.hypot(last.com.x, last.com.z)).toBeLessThan(0.6);
+  });
 });
