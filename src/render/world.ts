@@ -12,7 +12,7 @@ export type Triple = [number, number, number];
 
 export interface WorldFile {
   version: number;
-  chunks: { id: string; lightmap: string; lods: { file: string; distance: number }[]; min: Triple; max: Triple }[];
+  chunks: { id: string; lightmap: string; lods: { file: string; distance: number }[]; min: Triple; max: Triple; offset?: Triple }[];
   lightmaps: Record<string, { size: number }>;
   probeVolumes: { id: string; min: Triple; max: Triple; spacing: number }[];
   reflectionProbes: { id: string; pos: Triple; min: Triple; max: Triple }[];
@@ -32,6 +32,8 @@ const VERTEX_BYTES = 36;
 const CLUSTER_TRIANGLES = 128;
 const CLUSTER_WORDS = 16;
 const GLASS_FACADE = 28;
+const GLASS_CLEAR = 29;
+const DRAW_BYTES = 60;
 const VIEW_BYTES = 224;
 
 export const worldVertexLayout: GPUVertexBufferLayout = {
@@ -118,7 +120,10 @@ function pack(
   if (!index) throw new Error('Chunk mesh must be indexed');
   const src = index.array;
   const triangles = src.length / 3;
-  const bin = (t: number): number => (mat.getX(src[t * 3] as number) === GLASS_FACADE ? 1 : 0);
+  const bin = (t: number): number => {
+    const m = mat.getX(src[t * 3] as number);
+    return m === GLASS_FACADE ? 1 : m === GLASS_CLEAR ? 2 : 0;
+  };
   const ranges: [number, number][] = [];
   for (let start = 0; start < triangles; ) {
     let end = start + 1;
@@ -172,6 +177,7 @@ export class World {
   vertices: GPUBuffer | null = null;
   triangles = 0;
   clusterCount = 0;
+  hasClearGlass = false;
   /** Statistics of the last main view, read back a few frames late. */
   drawn = { triangles: 0, clusters: 0 };
 
@@ -180,7 +186,10 @@ export class World {
   private output: GPUBuffer | null = null;
   private survivors: GPUBuffer | null = null;
   private rejected: GPUBuffer | null = null;
-  private opaqueIndices = 0;
+  /** Where each bin starts in the output buffer. */
+  private binStart = [0, 0, 0];
+  /** For measurements only: cull whole 64 m chunks instead of clusters. */
+  chunkCulling = false;
   private readonly draws: GPUBuffer;
   private readonly counters: GPUBuffer;
   private readonly sizes: GPUBuffer;
@@ -194,11 +203,11 @@ export class World {
 
   constructor(private readonly gpu: Gpu) {
     this.module = gpu.shader('cull', cullCode);
-    this.draws = gpu.buffer('draws', 40, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC);
+    this.draws = gpu.buffer('draws', DRAW_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC);
     this.counters = gpu.buffer('cull counters', 16, GPUBufferUsage.STORAGE);
     this.sizes = gpu.buffer('dispatch sizes', 32, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT);
     this.sizesGroup = gpu.bind('dispatch sizes', [{ write: this.sizes }]);
-    this.stats = gpu.device.createBuffer({ size: 40, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    this.stats = gpu.device.createBuffer({ size: DRAW_BYTES, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     this.noPyramid = gpu.target('no pyramid', 1, 1, 'r32float').createView();
   }
 
@@ -213,6 +222,8 @@ export class World {
     const total = file.chunks.reduce((s, c) => s + c.lods.length, 0);
     for (const chunk of file.chunks) {
       const anchor = new Vector3().fromArray(chunk.min).add(new Vector3().fromArray(chunk.max)).multiplyScalar(0.5);
+      const move = new Matrix4().makeTranslation(...(chunk.offset ?? [0, 0, 0]));
+      anchor.applyMatrix4(move);
       for (const [i, lod] of chunk.lods.entries()) {
         const response = await fetch(`${base}/${lod.file}`);
         if (!response.ok) throw new Error(`${lod.file}: HTTP ${response.status}`);
@@ -221,7 +232,7 @@ export class World {
         gltf.scene.traverse((o) => {
           if (!('isMesh' in o)) return;
           const mesh = o as import('three').Mesh;
-          const p = pack(mesh.geometry, mesh.matrixWorld, lightmapIds.indexOf(chunk.lightmap), vertexBase, indexBase, anchor, i === 0 ? 0 : lod.distance, chunk.lods[i + 1]?.distance ?? 65535);
+          const p = pack(mesh.geometry, mesh.matrixWorld.clone().premultiply(move), lightmapIds.indexOf(chunk.lightmap), vertexBase, indexBase, anchor, i === 0 ? 0 : lod.distance, chunk.lods[i + 1]?.distance ?? 65535);
           parts.push(p);
           vertexBase += p.vertices.byteLength / VERTEX_BYTES;
           indexBase += p.indices.length;
@@ -246,11 +257,13 @@ export class World {
     this.clusters = join('world clusters', parts.map((p) => p.clusters), GPUBufferUsage.STORAGE);
     this.clusterCount = parts.reduce((s, p) => s + p.clusters.byteLength, 0) / (CLUSTER_WORDS * 4);
     this.triangles = indexBase / 3;
-    this.opaqueIndices = 0;
+    const sizes = [0, 0, 0];
     for (const p of parts) {
       const u = new Uint32Array(p.clusters);
-      for (let i = 0; i < u.length; i += CLUSTER_WORDS) if (u[i + 14] === 0) this.opaqueIndices += u[i + 13] as number;
+      for (let i = 0; i < u.length; i += CLUSTER_WORDS) sizes[u[i + 14] as number]! += u[i + 13] as number;
     }
+    this.hasClearGlass = sizes[2]! > 0;
+    this.binStart = [0, sizes[0]!, sizes[0]! + sizes[1]!];
     this.output = this.gpu.buffer('visible indices', indexBase * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.INDEX);
     this.survivors = this.gpu.buffer('visible clusters', this.clusterCount * 8, GPUBufferUsage.STORAGE);
     this.rejected = this.gpu.buffer('hidden clusters', this.clusterCount * 4, GPUBufferUsage.STORAGE);
@@ -294,9 +307,9 @@ export class World {
     if (useful) data.set(v.pyramid!.viewProj.elements, 0);
     data.set(v.planes, 16);
     data.set([v.eye.x, v.eye.y, v.eye.z, v.perspective ? 1 : 0], 40);
-    data.set(useful ? [v.pyramid!.width, v.pyramid!.height, v.pyramid!.mips - 1, 1] : [1, 1, 0, 0], 44);
+    data.set(useful ? [v.pyramid!.width, v.pyramid!.height, v.pyramid!.mips - 1, 1] : [1, 1, 0, this.chunkCulling ? 2 : 0], 44);
     data.set([v.lodEye.x, v.lodEye.y, v.lodEye.z, v.pixelsPerTangent], 48);
-    new Uint32Array(data.buffer).set([0, this.opaqueIndices, 0, this.clusterCount], 52);
+    new Uint32Array(data.buffer).set([...this.binStart, this.clusterCount], 52);
     this.gpu.device.queue.writeBuffer(buffer, 0, data);
     const p = this.pipelines!;
     this.gpu.computePass(encoder, `cull ${name}`, (pass) => {
@@ -314,8 +327,8 @@ export class World {
     });
   }
 
-  /** Draws the opaque clusters (0) or the coated glass (1) of the last culled view. */
-  draw(pass: GPURenderPassEncoder, bin: 0 | 1): void {
+  /** Draws the opaque clusters (0), coated glass (1) or clear glass (2) of the last culled view. */
+  draw(pass: GPURenderPassEncoder, bin: 0 | 1 | 2): void {
     if (!this.vertices || !this.output) return;
     pass.setVertexBuffer(0, this.vertices);
     pass.setIndexBuffer(this.output, 'uint32');
@@ -325,12 +338,12 @@ export class World {
   /** Copies the draw arguments of the current view so `drawn` can report them. */
   readStats(encoder: GPUCommandEncoder): () => void {
     if (this.statsBusy) return () => {};
-    encoder.copyBufferToBuffer(this.draws, 0, this.stats, 0, 40);
+    encoder.copyBufferToBuffer(this.draws, 0, this.stats, 0, DRAW_BYTES);
     this.statsBusy = true;
     return () => {
       void this.stats.mapAsync(GPUMapMode.READ).then(() => {
         const u = new Uint32Array(this.stats.getMappedRange());
-        this.drawn.triangles = ((u[0] as number) + (u[5] as number)) / 3;
+        this.drawn.triangles = ((u[0] as number) + (u[5] as number) + (u[10] as number)) / 3;
         this.stats.unmap();
         this.statsBusy = false;
       }, () => {});

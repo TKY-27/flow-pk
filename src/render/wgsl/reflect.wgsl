@@ -1,8 +1,5 @@
 // Environment light arriving along the mirror direction: last frame's image where the ray hits something on screen,
 // then the box-projected probe around the point, then the sky.
-struct Probe { pos: vec4f, lo: vec4f, hi: vec4f }
-struct Probes { count: vec4f, list: array<Probe, 16> }
-
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var smp: sampler;
 @group(0) @binding(2) var skySmp: sampler;
@@ -14,26 +11,6 @@ struct Probes { count: vec4f, list: array<Probe, 16> }
 @group(1) @binding(1) var depthTex: texture_depth_2d;
 @group(1) @binding(2) var history: texture_2d<f32>;
 @group(1) @binding(3) var output: texture_storage_2d<rgba16float, write>;
-
-fn probeLight(p: vec3f, r: vec3f, rough: f32) -> vec3f {
-  let lod = rough * 6.;
-  var sum = vec3f(0.);
-  var left = 1.;
-  // Probes are ordered smallest first, so a tight one wins and larger ones fill in towards its edge.
-  for (var i = 0; i < i32(P.count.x); i++) {
-    let b = P.list[i];
-    let inset = min(p - b.lo.xyz, b.hi.xyz - p);
-    let w = saturate(min(inset.x, min(inset.y, inset.z)) / 1.5) * left;
-    if (w <= 0.) { continue; }
-    let t = max((b.lo.xyz - p) / r, (b.hi.xyz - p) / r);
-    let hit = p + r * min(t.x, min(t.y, t.z)) - b.pos.xyz;
-    let d = normalize(mix(hit, r, saturate(rough * 1.4 - .4)));
-    sum += textureSampleLevel(maps, smp, octMapUv(d), i, lod).rgb * w;
-    left -= w;
-    if (left <= .01) { return sum; }
-  }
-  return sum + left * textureSampleLevel(maps, smp, octMapUv(r), i32(P.count.x) - 1, lod).rgb;
-}
 
 fn lensToOutput(uv: vec2f, lens: vec4f) -> vec2f {
   let q = (uv * 2. - 1.) * vec2f(lens.z, 1.) * lens.w / lens.y;

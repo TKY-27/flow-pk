@@ -471,6 +471,18 @@ def build_block():
 
 
 
+def build_glass():
+    """Clear glass has no lightmap: a balustrade along the south edge of roof B."""
+    global m
+    m = Mesh(5)
+    for i in range(16):
+        x = 401 + i * 1.5
+        m.box((x + .02, 280.9, Z_B + .1), (x + 1.48, 280.918, Z_B + 1.15), CLEAR, .003, chart=False, col=(0, .4, None, 1))
+        m.box((x - .02, 280.88, Z_B), (x + .02, 280.94, Z_B + 1.18), ALU, .004, chart=False)
+    m.tube([(400.98, 280.91, Z_B + 1.18), (425.02, 280.91, Z_B + 1.18)], .021, ALU, 12)
+    return coherent(m.finish(64))
+
+
 def build_backdrop():
     # --- Backdrop: ordinary white buildings to the hills, windows as inset quads -----------------------
     global m
@@ -592,13 +604,13 @@ def build_backdrop():
 
 name = sys.argv[1] if len(sys.argv) > 1 else "all"
 if name in ("all", "near"):  # the two chunks are independent, so build them side by side; "near" skips the slow backdrop
-    jobs = [subprocess.Popen([sys.executable, __file__, n]) for n in (("block", "backdrop") if name == "all" else ("block",))]
+    jobs = [subprocess.Popen([sys.executable, __file__, n]) for n in (("block", "glass", "backdrop") if name == "all" else ("block", "glass"))]
     if any([j.wait() for j in jobs]):
         sys.exit("block generation failed")
     chunks = []
-    for name in ("block", "backdrop"):
+    for name in ("block", "glass", "backdrop"):
         lo, hi = np.load(BUILD / f"{name}-bounds.npy")
-        chunks.append(dict(id=name, lightmap=name, lods=[dict(file=f"{name}.glb", distance=0)], min=[float(lo[0]), float(lo[2]), float(-hi[1])], max=[float(hi[0]), float(hi[2]), float(-lo[1])]))
+        chunks.append(dict(id=name, lightmap="block" if name == "glass" else name, lods=[dict(file=f"{name}.glb", distance=0)], min=[float(lo[0]), float(lo[2]), float(-hi[1])], max=[float(hi[0]), float(hi[2]), float(-lo[1])]))
     world = dict(version=1, decals=json.loads((BUILD / "decals.json").read_text()), chunks=chunks, lightmaps=dict(block=dict(size=2048), backdrop=dict(size=2048)),
                  probeVolumes=[dict(id="block", min=[394, 0, -300], max=[446, 28, -236], spacing=2.0)],
                  reflectionProbes=[dict(id="roof", pos=[413, 20.4, -263], min=[370, 0, -312], max=[446, 60, -236]), dict(id="lane", pos=[412, 5, -278], min=[392, 0, -281], max=[448, 22, -275]),
@@ -607,7 +619,7 @@ if name in ("all", "near"):  # the two chunks are independent, so build them sid
     world["reflectionProbes"].sort(key=lambda p: np.prod(np.subtract(p["max"], p["min"])))
     (OUT / "world.json").write_text(json.dumps(world, indent=1))
 else:
-    g = dict(block=build_block, backdrop=build_backdrop)[name]()
+    g = dict(block=build_block, glass=build_glass, backdrop=build_backdrop)[name]()
     bad = ~np.isfinite(g["position"]).all(1) | ~np.isfinite(g["normal"]).all(1)
     if bad.any():
         sys.exit(f"{name}: {bad.sum()} broken vertices, materials {np.unique(g['mat'][bad])}, first index {np.nonzero(bad)[0][0]}")

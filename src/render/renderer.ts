@@ -6,13 +6,16 @@ import * as THREE from 'three/webgpu';
 import type { App, GpuTimer } from '../core/app';
 import { Gpu, type Bound } from './gpu';
 import { DynamicPass } from './dynamic';
+import { Effects } from './effects';
 import { MOVING_SIZE, SunShadows } from './shadows';
 import { TextureLoader, noiseTexture, type MaterialSet } from './textures';
 import { World, frustumPlanes, worldVertexLayout, type LightFile, type WorldFile } from './world';
 import aoCode from './wgsl/ao.wgsl?raw';
 import cameraCode from './wgsl/camera.wgsl?raw';
+import forwardCode from './wgsl/forward.wgsl?raw';
 import lightingCode from './wgsl/lighting.wgsl?raw';
 import prefilterCode from './wgsl/prefilter.wgsl?raw';
+import probeCode from './wgsl/probes.wgsl?raw';
 import pyramidCode from './wgsl/pyramid.wgsl?raw';
 import reflectCode from './wgsl/reflect.wgsl?raw';
 import shadowCode from './wgsl/shadow.wgsl?raw';
@@ -104,6 +107,7 @@ export class FlowRenderer {
   readonly world: World;
   /** Add three.js meshes here: they get probe light, sun, shadows, reflections and motion vectors. */
   readonly dynamic = new THREE.Scene();
+  readonly effects: Effects;
   readonly textures: TextureLoader;
   quality: Quality;
   optics: Optics = { ...ACTION_CAMERA };
@@ -136,6 +140,7 @@ export class FlowRenderer {
   private pipes: Record<string, GPUComputePipeline> = {};
   private worldPipes: { opaque: GPURenderPipeline; glass: GPURenderPipeline; decals: GPURenderPipeline } | null = null;
   private presentPipe: GPURenderPipeline | null = null;
+  private forward: { glass: GPURenderPipeline; particles: GPURenderPipeline } | null = null;
   private index = 0;
   private cut = true;
   private readonly previous = { viewProj: new THREE.Matrix4(), raster: new THREE.Matrix4(), position: new THREE.Vector3(), lens: [0, 1, 1, 1] };
@@ -151,6 +156,7 @@ export class FlowRenderer {
       set onTimings(f) { gpu.onTimings = f; },
       drawnTriangles: () => world.drawn.triangles,
     };
+    this.effects = new Effects(this.gpu);
     this.textures = new TextureLoader(this.gpu);
     this.quality = quality;
     this.scale = quality.scale;
@@ -202,13 +208,16 @@ export class FlowRenderer {
   }
 
   /** Loads a world folder: world.json, chunk meshes, lightmaps, probes. Replaces the current one. */
-  async loadWorld(base: string, onProgress?: (done: number, total: number) => void): Promise<void> {
+  async loadWorld(base: string, onProgress?: (done: number, total: number) => void, copies = 0): Promise<void> {
     const json = async <T>(name: string): Promise<T> => {
       const r = await fetch(`${base}/${name}`);
       if (!r.ok) throw new Error(`${base}/${name}: HTTP ${r.status}`);
       return (await r.json()) as T;
     };
     const [file, light] = await Promise.all([json<WorldFile>('world.json'), json<LightFile>('light.json')]);
+    // Scale test: repeat the largest chunk further east.
+    const widest = file.chunks.toSorted((a, b) => b.max[0] - b.min[0] - (a.max[0] - a.min[0]))[0];
+    for (let i = 1; i <= copies && widest; i++) file.chunks.push({ ...widest, id: `${widest.id}-${i}`, offset: [i * 1700, 0, 0] });
     const ids = Object.keys(file.lightmaps);
     const size = Math.max(...Object.values(file.lightmaps).map((l) => l.size));
     const [, lights, dirs] = await Promise.all([
@@ -372,6 +381,11 @@ export class FlowRenderer {
     ], compute);
     g.ao = gpu.bind('ao', [{ uniform: this.frame }, { tex: v(t.depth), ...dep }, { tex: v(t.normal) }, { tex: v(t.reflection) }, { store: v(t.aoHalf), format: 'rgba16float' }, { store: v(t.lit), format: 'rgba16float' }], compute);
     g.aoUp = gpu.bind('ao up', [{ uniform: this.frame }, { tex: v(t.depth), ...dep }, { tex: v(t.normal) }, { tex: v(t.aoHalf) }, { store: v(t.lit), format: 'rgba16float' }, { store: v(t.ao), format: 'rgba16float' }], compute);
+    g.forward = gpu.bind('forward', [
+      { uniform: this.frame }, { sampler: this.skySampler }, { sampler: gpu.compare, type: 'comparison' }, { uniform: this.probeList }, { tex: v(a.reflections!, { dimension: '2d-array' }), ...arr },
+      { uniform: this.zone }, { tex: v(a.probes!), dim: '3d' }, { uniform: this.shadows.uniform }, { tex: v(this.shadows.staticMap, { dimension: '2d-array' }), ...arr, ...dep },
+      { tex: v(a.noise!) }, { read: this.lightScale }, { tex: v(t.depth), ...dep }, { tex: v(a.air!), dim: '3d' }, { read: this.effects.buffer },
+    ], GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT);
     g.camera = gpu.bind('camera', [{ uniform: this.frame }, { uniform: this.cameraBuffer }, { sampler: gpu.linear }], compute | GPUShaderStage.FRAGMENT);
     for (const i of [0, 1] as const) {
       const now = t.resolved[i];
@@ -407,7 +421,7 @@ export class FlowRenderer {
     const camPipe = (entry: string): GPUComputePipeline => gpu.compute(entry, cameraModule, entry, [g.camera!, g.expose0!, ...(entry === 'blur' ? [g.velocity!] : [])]);
     this.pipes = {
       light: gpu.compute('light', `${shadowCode}\n${lightingCode}`, 'main', [g.lightCommon, g.light]),
-      reflect: gpu.compute('reflect', reflectCode, 'main', [g.reflectCommon, g.reflect0!]),
+      reflect: gpu.compute('reflect', `${probeCode}\n${reflectCode}`, 'main', [g.reflectCommon, g.reflect0!]),
       aoTrace: gpu.compute('ao trace', aoModule, 'trace', [g.ao]),
       aoUp: gpu.compute('ao upsample', aoModule, 'upsample', [g.aoUp]),
       temporal: gpu.compute('temporal', temporalCode, 'main', [g.temporal0!]),
@@ -437,6 +451,19 @@ export class FlowRenderer {
       depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: false },
     });
     this.worldPipes = { opaque: pipe('world', 'fs'), glass: pipe('glass', 'fsGlass'), decals };
+    const forwardModule = gpu.shader('forward', `${shadowCode}\n${probeCode}\n${forwardCode}`);
+    const forwardLayout = gpu.device.createPipelineLayout({ bindGroupLayouts: [g.forward.layout] });
+    const seeThrough = (label: string, vs: string, fs: string, buffers: GPUVertexBufferLayout[], topology: GPUPrimitiveTopology): GPURenderPipeline => gpu.device.createRenderPipeline({
+      label, layout: forwardLayout,
+      vertex: { module: forwardModule, entryPoint: vs, buffers },
+      fragment: { module: forwardModule, entryPoint: fs, targets: [{ format: 'rgba16float', blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] },
+      primitive: { topology, cullMode: 'none' },
+      depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: false },
+    });
+    this.forward = {
+      glass: seeThrough('clear glass', 'vsGlass', 'fsGlass', [{ ...worldVertexLayout, attributes: [...worldVertexLayout.attributes].filter((x) => [0, 1, 2, 4].includes(x.shaderLocation)) }], 'triangle-list'),
+      particles: seeThrough('particles', 'vsParticle', 'fsParticle', [], 'triangle-strip'),
+    };
     this.presentPipe = gpu.device.createRenderPipeline({
       label: 'present',
       layout: gpu.device.createPipelineLayout({ bindGroupLayouts: [g.camera.layout, g.present0!.layout, g.metered.layout] }),
@@ -577,6 +604,21 @@ export class FlowRenderer {
     run('ao upsample', 'aoUp', ['aoUp'], over(width), over(height));
     run('reflections', 'reflect', ['reflectCommon', `reflect${flip}`], over(width), over(height));
     run('lighting', 'light', ['lightCommon', 'light'], over(width), over(height));
+    this.effects.update(dt, position);
+    gpu.renderPass(encoder, 'forward', {
+      colorAttachments: [{ view: t.lit.createView(), loadOp: 'load', storeOp: 'store' }],
+      depthStencilAttachment: { view: t.depth.createView(), depthReadOnly: true },
+    }, (pass) => {
+      pass.setBindGroup(0, g.forward!.group);
+      if (this.world.hasClearGlass) {
+        pass.setPipeline(this.forward!.glass);
+        this.world.draw(pass, 2);
+      }
+      if (this.effects.count) {
+        pass.setPipeline(this.forward!.particles);
+        pass.draw(4, this.effects.count);
+      }
+    });
     run('temporal', 'temporal', [`temporal${flip}`], over(outWidth), over(outHeight));
     run('exposure', 'expose', ['camera', `expose${flip}`], 1, 1);
     const blur = this.quality.motionBlur && o.shutter > 0 && !this.cut && dt > 0;

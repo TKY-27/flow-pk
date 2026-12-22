@@ -5,16 +5,16 @@ struct Cluster {
   lod: vec4f,         // LOD anchor, unused w
   first: u32,         // first index in the source buffer
   count: u32,         // number of indices, at most 384
-  bin: u32,           // 0 opaque, 1 coated glass
+  bin: u32,           // 0 opaque, 1 coated glass, 2 clear glass
   range: u32,         // min and max distance in metres from the anchor, 16 bits each; max 65535 means no limit
 }
 struct View {
   viewProj: mat4x4f,   // of the frame the depth pyramid was built from
   planes: array<vec4f, 6>,
   eye: vec4f,          // xyz: position for a perspective view or direction to the light, w: 1 perspective, 0 parallel
-  pyramid: vec4f,      // size of its first mip (half the render size), its last mip, 1 if occlusion testing is on
+  pyramid: vec4f,      // size of its first mip (half the render size), its last mip, mode: 0 frustum and facing, 1 also occlusion, 2 frustum per 64 m chunk (for comparison)
   lodEye: vec4f,       // position LODs are chosen from, w: pixels per unit tangent
-  offsets: vec4u,      // first output index of each bin, base cluster, cluster count
+  offsets: vec4u,      // first output index of each bin, cluster count
 }
 struct Draw { indexCount: atomic<u32>, instances: u32, firstIndex: u32, baseVertex: i32, firstInstance: u32 }
 struct Survivor { cluster: u32, target_: u32 }
@@ -25,7 +25,7 @@ const ROW = 32768u;  // one dispatch dimension stops at 65535 groups
 @group(0) @binding(1) var<storage, read> clusters: array<Cluster>;
 @group(0) @binding(2) var<storage, read> source: array<u32>;
 @group(0) @binding(3) var<storage, read_write> output: array<u32>;
-@group(0) @binding(4) var<storage, read_write> draws: array<Draw, 2>;
+@group(0) @binding(4) var<storage, read_write> draws: array<Draw, 3>;
 @group(0) @binding(5) var<storage, read_write> survivors: array<Survivor>;
 @group(0) @binding(6) var<storage, read_write> counters: Counters;
 @group(0) @binding(7) var<storage, read_write> rejected: array<u32>;
@@ -34,12 +34,13 @@ const ROW = 32768u;  // one dispatch dimension stops at 65535 groups
 @group(1) @binding(0) var<storage, read_write> sizes: array<u32, 8>;
 
 @compute @workgroup_size(1) fn reset() {
-  atomicStore(&draws[0].indexCount, 0u);
-  atomicStore(&draws[1].indexCount, 0u);
-  draws[0].instances = 1u; draws[1].instances = 1u;
-  draws[0].firstIndex = V.offsets.x; draws[1].firstIndex = V.offsets.y;
-  draws[0].baseVertex = 0; draws[1].baseVertex = 0;
-  draws[0].firstInstance = 0u; draws[1].firstInstance = 0u;
+  for (var i = 0; i < 3; i++) {
+    atomicStore(&draws[i].indexCount, 0u);
+    draws[i].instances = 1u;
+    draws[i].firstIndex = V.offsets[i];
+    draws[i].baseVertex = 0;
+    draws[i].firstInstance = 0u;
+  }
   atomicStore(&counters.kept, 0u);
   atomicStore(&counters.late, 0u);
 }
@@ -50,8 +51,8 @@ const ROW = 32768u;  // one dispatch dimension stops at 65535 groups
   sizes[4] = (n + 63u) / 64u;
   sizes[5] = 1u;
   sizes[6] = 1u;
-  atomicStore(&draws[0].indexCount, 0u);
-  atomicStore(&draws[1].indexCount, 0u);
+  // Clear glass is drawn after both phases and never waits for the second, so its draw stays as the first phase left it.
+  for (var i = 0; i < 2; i++) { atomicStore(&draws[i].indexCount, 0u); }
   atomicStore(&counters.kept, 0u);
 }
 
@@ -86,7 +87,10 @@ fn inView(c: Cluster) -> bool {
   let lodMin = f32(c.range & 0xffffu);
   let lodMax = f32(c.range >> 16u);
   if (toLod < lodMin || (toLod >= lodMax && lodMax < 65535.)) { return false; }
-  for (var i = 0; i < 6; i++) { if (dot(V.planes[i].xyz, c.sphere.xyz) + V.planes[i].w < -c.sphere.w) { return false; } }
+  let whole = V.pyramid.w > 1.5;
+  let radius = select(c.sphere.w, 45., whole);
+  for (var i = 0; i < 6; i++) { if (dot(V.planes[i].xyz, c.sphere.xyz) + V.planes[i].w < -radius) { return false; } }
+  if (whole) { return true; }
   if (V.eye.w > .5) {
     let d = c.sphere.xyz - V.eye.xyz;
     let l = length(d);
@@ -103,11 +107,10 @@ fn keep(id: u32) {
 }
 
 @compute @workgroup_size(64) fn cull(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x + id.y * 64u * 1024u;
-  if (i >= V.offsets.w) { return; }
-  let k = V.offsets.z + i;
+  let k = id.x + id.y * 64u * 1024u;
+  if (k >= V.offsets.w) { return; }
   if (!inView(clusters[k])) { return; }
-  if (V.pyramid.w > .5 && hidden(clusters[k].sphere)) {
+  if (V.pyramid.w == 1. && clusters[k].bin != 2u && hidden(clusters[k].sphere)) {
     rejected[atomicAdd(&counters.late, 1u)] = k;
     return;
   }
@@ -128,7 +131,7 @@ fn keep(id: u32) {
   let c = clusters[s.cluster];
   let t = l * 3u;
   if (t >= c.count) { return; }
-  let to = select(V.offsets.x, V.offsets.y, c.bin == 1u) + s.target_ + t;
+  let to = V.offsets[c.bin] + s.target_ + t;
   output[to] = source[c.first + t];
   output[to + 1u] = source[c.first + t + 1u];
   output[to + 2u] = source[c.first + t + 2u];

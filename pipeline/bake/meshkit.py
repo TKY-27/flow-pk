@@ -170,6 +170,8 @@ class Mesh:
     def finish(self, size, pad=2):
         """Packs charts into a size x size atlas and returns contract arrays."""
         p, n, uv, tri, mat, chart, cuv, col = (np.concatenate(a) for a in zip(*self.parts))
+        if not self.charts:
+            self.charts = [(.1, .1, 1)]
         rect = np.array([(max(2, np.ceil(w * d) + 1), max(2, np.ceil(h * d) + 1)) for w, h, d in self.charts]).reshape(-1, 2)
         turn = rect[:, 1] > rect[:, 0]
         wh = np.where(turn[:, None], rect[:, ::-1], rect)

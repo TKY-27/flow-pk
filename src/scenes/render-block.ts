@@ -1,6 +1,8 @@
 /**
  * Renderer test bed: the block from pipeline/bake/block.py.
  * ?quality=low|medium|high|ultra  ?optics=plain  ?view=normal|irradiance|...  ?off=ao,ssr,blur,occlusion  ?props=1
+ * ?copies=2 adds copies of the backdrop to the east for a 10 M triangle scale test  ?cull=chunk culls 64 m chunks instead of clusters
+ * ?fx=1 fires one effect of each kind every half second
  * ?run=1 runs a loop over the roof at 7 m/s with head motion and quick turns, for temporal tests
  */
 import * as THREE from 'three/webgpu';
@@ -48,7 +50,8 @@ const scene: AppScene = {
     flow = await FlowRenderer.create(app, quality);
     if (p.get('optics') === 'plain') flow.optics = { ...PLAIN_CAMERA };
     flow.debugView = (p.get('view') ?? 'none') as DebugView;
-    await flow.loadWorld('/assets/block');
+    flow.world.chunkCulling = p.get('cull') === 'chunk';
+    await flow.loadWorld('/assets/block', undefined, Number(p.get('copies') ?? 0));
     flow.plantedLoad = Number(p.get('load') ?? 0);
     if (p.has('props')) {
       const mesh = (g: THREE.BufferGeometry, color: number, rough: number, metal: number, x: number, y: number, z: number): THREE.Mesh => {
@@ -71,6 +74,9 @@ const scene: AppScene = {
     clock += dt;
     flow.time = clock;
     spinner.rotation.y = clock * 6;
+    if (app.params.has('fx') && Math.floor(clock * 2) !== Math.floor((clock - dt) * 2)) {
+      (['dust', 'chips', 'sparks', 'foam', 'smoke'] as const).forEach((kind, i) => flow.effects.spawn({ kind, pos: at(407 + i * 0.9, 266.2, 18.06), normal: [0, 1, 0], strength: 1.5 }));
+    }
     if (app.params.has('run') && !app.viewOverride) {
       const a = (clock * 7) / 7.5; // 7.5 m radius
       const step = clock * Math.PI * 2 * 1.45;

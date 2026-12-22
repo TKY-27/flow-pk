@@ -205,7 +205,7 @@ print(f"scene built in {time.time() - t0:.1f} s", flush=True)
 TILT = np.radians(40)
 
 if "lightmaps" in ONLY:
-    for c in (c for c in world["chunks"] if not CHUNKS or c["id"] in CHUNKS):
+    for c in (c for c in world["chunks"] if c["lightmap"] == c["id"] and (not CHUNKS or c["id"] in CHUNKS)):
         name, near = c["id"], c["lightmap"] == c["id"] and c["id"] != "backdrop"
         g, ob, size = chunks[name], objects[name], world["lightmaps"][c["lightmap"]]["size"]
         spp = (64 if DRAFT else 512) if near else (32 if DRAFT else 128)
