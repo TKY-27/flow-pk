@@ -138,7 +138,7 @@ export class FlowRenderer {
   private materials!: MaterialSet;
   private decals: { buffer: GPUBuffer; count: number } | null = null;
   private lightScale!: GPUBuffer;
-  private zone!: GPUBuffer;
+  private zones: GPUBuffer | null = null;
   private probeList!: GPUBuffer;
   private skySampler!: GPUSampler;
   private groups: Record<string, Bound> = {};
@@ -242,14 +242,7 @@ export class FlowRenderer {
       if (!r.ok) throw new Error(`${base}/${id}.scale.bin: HTTP ${r.status}`);
       this.gpu.device.queue.writeTexture({ texture: this.assets.lightPeak!, origin: [0, 0, layer] }, await r.arrayBuffer(), { bytesPerRow: cells * 2 }, [cells, cells]);
     }));
-    const volume = file.probeVolumes[0];
-    if (volume) {
-      const d = light.probeVolumes[volume.id]!.dims;
-      const data = await (await fetch(`${base}/${volume.id}.probes.bin`)).arrayBuffer();
-      const t = this.gpu.device.createTexture({ label: 'probes', size: [d[0], d[1], d[2] * 6], dimension: '3d', format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-      this.gpu.device.queue.writeTexture({ texture: t }, data, { bytesPerRow: d[0] * 8, rowsPerImage: d[1] }, [d[0], d[1], d[2] * 6]);
-      this.assets.probes = t;
-    }
+    if (file.probeVolumes.length) await this.loadProbeVolumes(base, file, light);
     if (file.reflectionProbes.length) {
       const raw = await Promise.all(file.reflectionProbes.map(async (p) => (await fetch(`${base}/${p.id}.reflection.bin`)).arrayBuffer()));
       this.assets.reflections = this.prefilter(raw, light.reflectionProbes[file.reflectionProbes[0]!.id]!.size);
@@ -257,6 +250,28 @@ export class FlowRenderer {
     this.setLight(light, file);
     this.shadows.invalidate();
     this.cut = true;
+  }
+
+  /** Stacks all probe volumes along z in one texture, smallest box first so a room wins over the block around it. */
+  private async loadProbeVolumes(base: string, file: WorldFile, light: LightFile): Promise<void> {
+    if (file.probeVolumes.length > 8) throw new Error('At most 8 probe volumes per world');
+    const volumes = file.probeVolumes
+      .map((v) => ({ ...v, dims: light.probeVolumes[v.id]!.dims, size: (v.max[0] - v.min[0]) * (v.max[1] - v.min[1]) * (v.max[2] - v.min[2]) }))
+      .sort((a, b) => a.size - b.size);
+    const size = [Math.max(...volumes.map((v) => v.dims[0])), Math.max(...volumes.map((v) => v.dims[1])), volumes.reduce((s, v) => s + v.dims[2] * 6, 0)] as const;
+    const texture = this.gpu.device.createTexture({ label: 'probes', size: [...size], dimension: '3d', format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    const zones = new Float32Array(4 + 8 * 12);
+    zones.set([...size, volumes.length]);
+    let z = 0;
+    for (const [i, v] of volumes.entries()) {
+      const r = await fetch(`${base}/${v.id}.probes.bin`);
+      if (!r.ok) throw new Error(`${base}/${v.id}.probes.bin: HTTP ${r.status}`);
+      this.gpu.device.queue.writeTexture({ texture, origin: [0, 0, z] }, await r.arrayBuffer(), { bytesPerRow: v.dims[0] * 8, rowsPerImage: v.dims[1] }, [v.dims[0], v.dims[1], v.dims[2] * 6]);
+      zones.set([...v.min, 0, ...v.max, 0, ...v.dims, z], 4 + i * 12);
+      z += v.dims[2] * 6;
+    }
+    this.assets.probes = texture;
+    this.zones = this.gpu.upload('probe zones', zones, GPUBufferUsage.UNIFORM);
   }
 
   private setLight(light: LightFile, file: WorldFile | null): void {
@@ -271,9 +286,7 @@ export class FlowRenderer {
     scale.set(this.sky.skyIrradiance.map((v) => v / Math.PI), 4);
     scale.set(this.sky.groundRadiance, 8);
     this.lightScale = this.gpu.upload('light scale', scale, GPUBufferUsage.STORAGE);
-    const v = file?.probeVolumes[0];
-    const dims = v ? light.probeVolumes[v.id]!.dims : [1, 1, 1];
-    this.zone = this.gpu.upload('probe zone', new Float32Array([...(v?.min ?? [1e6, 1e6, 1e6]), 0, ...(v?.max ?? [1e6 + 1, 1e6 + 1, 1e6 + 1]), 0, ...dims, 0]), GPUBufferUsage.UNIFORM);
+    this.zones ??= this.gpu.upload('probe zones', new Float32Array(4 + 8 * 12), GPUBufferUsage.UNIFORM); // no volumes yet
     const list = new Float32Array(4 + 16 * 12);
     const volumeOf = (p: WorldFile['reflectionProbes'][number]): number => (p.max[0] - p.min[0]) * (p.max[1] - p.min[1]) * (p.max[2] - p.min[2]);
     const probes = file?.reflectionProbes ?? [];
@@ -386,14 +399,14 @@ export class FlowRenderer {
       { uniform: this.frame }, { sampler: gpu.repeat }, { sampler: gpu.linear }, { read: this.materials.table },
       { tex: ca, ...arr }, { tex: na, ...arr }, { tex: sa, ...arr }, { tex: cb, ...arr }, { tex: nb, ...arr }, { tex: sb, ...arr },
       { tex: v(a.noise!) }, { tex: v(a.lightmaps!, { dimension: '2d-array' }), ...arr }, { tex: v(a.lightDirs!, { dimension: '2d-array' }), ...arr },
-      { read: this.lightScale }, { uniform: this.zone }, { tex: v(a.probes!), dim: '3d' },
+      { read: this.lightScale }, { uniform: this.zones! }, { tex: v(a.probes!), dim: '3d' },
       ...[...this.materials.details, this.materials.reliefs, ...this.materials.decals].map((x) => ({ tex: v(x, { dimension: '2d-array' }), ...arr })),
       { read: this.decals!.buffer }, { read: this.materials.tints }, { tex: v(a.lightPeak!, { dimension: '2d-array' }), ...arr },
       { read: this.world.parts ?? this.lightScale },
     ], GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT);
     g.lightCommon = gpu.bind('light common', [
       { uniform: this.frame }, { sampler: gpu.linear }, { sampler: this.skySampler }, { tex: v(a.sky!) }, { tex: v(a.air!), dim: '3d' }, { tex: v(a.noise!) },
-      { uniform: this.zone }, { tex: v(a.probes!), dim: '3d' }, { read: this.lightScale },
+      { uniform: this.zones! }, { tex: v(a.probes!), dim: '3d' }, { read: this.lightScale },
     ], compute);
     g.light = gpu.bind('light', [
       { tex: v(t.albedo) }, { tex: v(t.normal) }, { tex: v(t.light) }, { tex: v(t.extra) }, { tex: v(t.depth), ...dep }, { tex: v(t.ao) }, { tex: v(t.reflection) },
@@ -407,7 +420,7 @@ export class FlowRenderer {
     g.aoUp = gpu.bind('ao up', [{ uniform: this.frame }, { tex: v(t.depth), ...dep }, { tex: v(t.normal) }, { tex: v(t.aoHalf) }, { store: v(t.lit), format: 'rgba16float' }, { store: v(t.ao), format: 'rgba16float' }], compute);
     g.forward = gpu.bind('forward', [
       { uniform: this.frame }, { sampler: this.skySampler }, { sampler: gpu.compare, type: 'comparison' }, { uniform: this.probeList }, { tex: v(a.reflections!, { dimension: '2d-array' }), ...arr },
-      { uniform: this.zone }, { tex: v(a.probes!), dim: '3d' }, { uniform: this.shadows.uniform }, { tex: v(this.shadows.staticMap, { dimension: '2d-array' }), ...arr, ...dep },
+      { uniform: this.zones! }, { tex: v(a.probes!), dim: '3d' }, { uniform: this.shadows.uniform }, { tex: v(this.shadows.staticMap, { dimension: '2d-array' }), ...arr, ...dep },
       { tex: v(a.noise!) }, { read: this.lightScale }, { tex: v(t.depth), ...dep }, { tex: v(a.air!), dim: '3d' }, { read: this.effects.buffer },
     ], GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT);
     g.camera = gpu.bind('camera', [{ uniform: this.frame }, { uniform: this.cameraBuffer }, { sampler: gpu.linear }], compute | GPUShaderStage.FRAGMENT);

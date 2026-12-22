@@ -4,7 +4,7 @@
 @group(0) @binding(2) var cmp: sampler_comparison;
 @group(0) @binding(3) var<uniform> P: Probes;
 @group(0) @binding(4) var maps: texture_2d_array<f32>;
-@group(0) @binding(5) var<uniform> zone: ProbeZone;
+@group(0) @binding(5) var<uniform> zones: ProbeZones;
 @group(0) @binding(6) var probes: texture_3d<f32>;
 @group(0) @binding(7) var<uniform> S: Shadows;
 @group(0) @binding(8) var staticMap: texture_depth_2d_array;
@@ -22,9 +22,8 @@ struct Particle {
 }
 
 fn ambientAt(p: vec3f, n: vec3f) -> vec4f {
-  let v = sampleProbes(&zone, probes, smp, p, n);
-  let w = probeInside(&zone, p);
-  return vec4f(mix(ambient[1].rgb * (.62 + .38 * n.y) + ambient[2].rgb * (.5 - .5 * n.y), v.rgb, w), mix(1., v.a, w));
+  let v = sampleProbes(&zones, probes, smp, p, n);
+  return vec4f(mix(ambient[1].rgb * (.62 + .38 * n.y) + ambient[2].rgb * (.5 - .5 * n.y), v.light, v.inside), mix(1., v.sun, v.inside));
 }
 fn sunAt(p: vec3f, fallback: f32) -> f32 {
   let q = lightSpace(&S, p, F.sunDir);

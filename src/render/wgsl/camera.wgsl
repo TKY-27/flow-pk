@@ -216,7 +216,7 @@ fn develop(c: vec3f) -> vec3f {
   // Sensor channels overlap: strong light of any colour drifts towards white instead of clipping one channel at a time.
   let l = luma(x);
   // Shadows lose colour too: raw skylight on white is far bluer than any finished photograph shows.
-  x = mix(vec3f(l), x, mix(.66, 1.05, smoothstep(.03, .5, l)) - .40 * smoothstep(.9, 6., l));
+  x = mix(vec3f(l), x, mix(.7, 1.08, smoothstep(.02, .36, l)) - .40 * smoothstep(.9, 6., l));
   return toneCurve(x);
 }
 fn toSrgb(c: vec3f) -> vec3f { return select(1.055 * pow(max(c, vec3f(1e-6)), vec3f(1. / 2.4)) - .055, c * 12.92, c <= vec3f(.0031308)); }

@@ -5,7 +5,7 @@
 @group(0) @binding(3) var sky: texture_2d<f32>;
 @group(0) @binding(4) var air: texture_3d<f32>;
 @group(0) @binding(5) var noise: texture_2d<f32>;
-@group(0) @binding(6) var<uniform> zone: ProbeZone;
+@group(0) @binding(6) var<uniform> zones: ProbeZones;
 @group(0) @binding(7) var probes: texture_3d<f32>;
 @group(0) @binding(8) var<storage, read> ambient: array<vec4f>;  // 1: sky irradiance / pi, 2: ground irradiance / pi
 
@@ -124,10 +124,9 @@ fn background(d: vec3f) -> vec3f {
   if (class_ >= 2u) {
     emission = g2.rgb;
     let q = p + n * .12;
-    let v = sampleProbes(&zone, probes, smp, q, n);
-    let inside = probeInside(&zone, q);
-    irradiance = mix(ambient[1].rgb * (.62 + .38 * n.y) + ambient[2].rgb * (.5 - .5 * n.y), v.rgb, inside);
-    bakedSun = mix(1., v.a, inside);
+    let v = sampleProbes(&zones, probes, smp, q, n);
+    irradiance = mix(ambient[1].rgb * (.62 + .38 * n.y) + ambient[2].rgb * (.5 - .5 * n.y), v.light, v.inside);
+    bakedSun = mix(1., v.sun, v.inside);
   }
 
   // Direct sun.

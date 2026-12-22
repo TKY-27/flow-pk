@@ -95,20 +95,36 @@ fn envBrdf(rough: f32, nv: f32) -> vec2f {
   return vec2f(-1.04, 1.04) * a + r.zw;
 }
 
-// Six slabs along z hold irradiance / pi arriving along +X -X +Y -Y +Z -Z; alpha is sun visibility.
-struct ProbeZone { lo: vec4f, hi: vec4f, dims: vec4f }
-fn probeInside(z: ptr<uniform, ProbeZone>, p: vec3f) -> f32 {
-  let d = min(p - (*z).lo.xyz, (*z).hi.xyz - p);
-  return saturate(min(d.x, min(d.y, d.z)) / 2. + 1.);
-}
-fn sampleProbes(z: ptr<uniform, ProbeZone>, tex: texture_3d<f32>, smp: sampler, p: vec3f, n: vec3f) -> vec4f {
-  let t = saturate((p - (*z).lo.xyz) / ((*z).hi.xyz - (*z).lo.xyz));
-  let q = (t * ((*z).dims.xyz - 1.) + .5) / (*z).dims.xyz;
+// Probe volumes, smallest first, share one texture. Each holds six slabs along z: irradiance / pi arriving along
+// +X -X +Y -Y +Z -Z; alpha is sun visibility.
+struct ProbeZone { lo: vec4f, hi: vec4f, dims: vec4f }  // dims.w: first z texel in the shared texture
+struct ProbeZones { size: vec4f, list: array<ProbeZone, 8> }  // size: of the shared texture, w: number of zones
+struct ProbeLight { light: vec3f, sun: f32, inside: f32 }
+
+fn sampleZone(z: ProbeZone, size: vec3f, tex: texture_3d<f32>, smp: sampler, p: vec3f, n: vec3f) -> vec4f {
+  let q = saturate((p - z.lo.xyz) / (z.hi.xyz - z.lo.xyz)) * (z.dims.xyz - 1.) + .5;
   let w = n * n;
   let side = select(vec3f(1.), vec3f(0.), n >= vec3f(0.));
-  let clampZ = clamp(q.z, .5 / (*z).dims.z, 1. - .5 / (*z).dims.z);
-  let a = textureSampleLevel(tex, smp, vec3f(q.xy, (clampZ + side.x) / 6.), 0.);
-  let b = textureSampleLevel(tex, smp, vec3f(q.xy, (clampZ + 2. + side.y) / 6.), 0.);
-  let c = textureSampleLevel(tex, smp, vec3f(q.xy, (clampZ + 4. + side.z) / 6.), 0.);
+  let slab = vec3f(side.x, 2. + side.y, 4. + side.z) * z.dims.z + z.dims.w;
+  let a = textureSampleLevel(tex, smp, vec3f(q.xy, q.z + slab.x) / size, 0.);
+  let b = textureSampleLevel(tex, smp, vec3f(q.xy, q.z + slab.y) / size, 0.);
+  let c = textureSampleLevel(tex, smp, vec3f(q.xy, q.z + slab.z) / size, 0.);
   return a * w.x + b * w.y + c * w.z;
+}
+// Light on a surface at p facing n. inside falls to 0 where no volume reaches.
+fn sampleProbes(z: ptr<uniform, ProbeZones>, tex: texture_3d<f32>, smp: sampler, p: vec3f, n: vec3f) -> ProbeLight {
+  var sum = vec4f(0.);
+  var left = 1.;
+  for (var i = 0; i < i32((*z).size.w); i++) {
+    let zone = (*z).list[i];
+    let d = min(p - zone.lo.xyz, zone.hi.xyz - p);
+    let w = saturate(min(d.x, min(d.y, d.z)) / .7 + 1.) * left;
+    if (w <= 0.) { continue; }
+    sum += sampleZone(zone, (*z).size.xyz, tex, smp, p, n) * w;
+    left -= w;
+    if (left < .01) { break; }
+  }
+  let inside = 1. - left;
+  let v = sum / max(inside, 1e-4);
+  return ProbeLight(v.rgb, v.a, inside);
 }

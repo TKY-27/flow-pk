@@ -28,7 +28,7 @@ struct Material {
 @group(0) @binding(11) var lightmaps: texture_2d_array<f32>;
 @group(0) @binding(12) var lightDirs: texture_2d_array<f32>;
 @group(0) @binding(13) var<storage, read> lightScale: array<vec4f>;
-@group(0) @binding(14) var<uniform> zone: ProbeZone;
+@group(0) @binding(14) var<uniform> zones: ProbeZones;
 @group(0) @binding(15) var probes: texture_3d<f32>;
 @group(0) @binding(16) var details: texture_2d_array<f32>;
 @group(0) @binding(17) var detailTones: texture_2d_array<f32>;
@@ -172,10 +172,9 @@ struct Baked { e: vec3f, dir: vec2f, sun: f32 }
 fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
   if (uv1.x + uv1.y <= 0.) {
     let q = p + n * .25;
-    let v = sampleProbes(&zone, probes, smooth_, q, n);
-    let inside = probeInside(&zone, q);
+    let v = sampleProbes(&zones, probes, smooth_, q, n);
     let far = lightScale[1].rgb * (.62 + .38 * n.y) + lightScale[2].rgb * (.5 - .5 * n.y);
-    return Baked(mix(far, v.rgb, inside), vec2f(0.), mix(1., v.a, inside));
+    return Baked(mix(far, v.light, v.inside), vec2f(0.), mix(1., v.sun, v.inside));
   }
   let l = textureSampleLevel(lightmaps, smooth_, uv1, layer, 0.).rgb;
   let d = textureSampleLevel(lightDirs, smooth_, uv1, layer, 0.).rgb;
