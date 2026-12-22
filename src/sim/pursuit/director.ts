@@ -73,7 +73,10 @@ export class Director {
     const turn = (phase: Director['phase']): void => {
       this.phase = phase;
       this.phaseT = 0;
-      if (phase === 'rest') this.restFor = h.rng.range(d.rest[0], d.rest[1]) * (h.act === 3 ? 0.55 : 1);
+      if (phase !== 'rest') return;
+      this.restFor = h.rng.range(d.rest[0], d.rest[1]) * (h.act === 3 ? 0.55 : 1);
+      // A new wave has to earn its peak again.
+      this.stress = Math.min(this.stress, 0.35);
     };
     if (this.phase === 'rest' && this.phaseT > this.restFor && !weak) turn('build');
     else if (this.phase === 'build' && this.stress > 0.6) turn('peak');
@@ -119,8 +122,8 @@ export class Director {
       h.goal = { site: second.id, position: { ...second.at } };
       h.act = 3;
       h.legLength = distH(p, second.at);
-      this.phase = 'build';
-      this.phaseT = 0;
+      // The last act comes soon, but a rest that is due is still taken.
+      if (this.phase === 'rest') this.restFor = Math.min(this.restFor, this.phaseT + 12);
       say('turn-done');
     }
     if (h.act !== 3) return;

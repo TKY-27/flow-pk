@@ -168,13 +168,14 @@ export class Hold {
    * the hold loose. Returns 'break' when it slips off, 'secured' when it is over.
    */
   step(rules: Rules, player: Player, pull: number, jerk: number, viewYaw: number, helpers: number): 'break' | 'secured' | null {
-    const twist = Math.min(0.16, Math.abs(Math.atan2(Math.sin(viewYaw - this.lastYaw), Math.cos(viewYaw - this.lastYaw))));
+    // Turning helps, shaking the mouse does not help more.
+    const twist = Math.min(0.05, Math.abs(Math.atan2(Math.sin(viewYaw - this.lastYaw), Math.cos(viewYaw - this.lastYaw))));
     const speed = lenH(player.velocity);
     const surge = Math.max(0, speed - this.lastSpeed);
     this.lastYaw = viewYaw;
     this.lastSpeed = speed;
     const power = rules.struggle * lerp(0.45, 1, player.condition);
-    this.grip -= ((Math.max(0, pull) * 0.55 + surge * 6) * DT + twist * 0.11 + jerk) * (power / (this.strength * (1 + helpers * 0.8)));
+    this.grip -= ((Math.max(0, pull) * 0.4 + surge * 5) * DT + twist * 0.045 + jerk * 0.85) * (power / (this.strength * (1 + helpers * 0.8)));
     // Fresh hands find a better hold when nobody fights them.
     this.grip = Math.min(1, this.grip + 0.12 * DT);
     if (this.grip <= 0) return 'break';

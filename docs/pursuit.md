@@ -73,3 +73,39 @@ npx vitest run tests/pursuit
 ```
 
 Rebuild the nav files whenever collision or the movement controller changes: links are proofs about both.
+
+Node and Chrome agree until the first rounding difference in `Math.exp` or `sin`, then a hunt drifts apart. Replays are exact within one engine only. `node tests/pursuit/engines.mjs` shows the tick where it starts.
+
+## Measured
+
+`matrix.mjs --seeds 10`, test quarter, 2026-12-22: 90 runs, 12,759 simulated seconds. The runner is `pursuit/bot.ts`, not a person.
+
+| | Easy | Normal | Hard |
+|---|---|---|---|
+| Runs that end in the helicopter | 77 % | 53 % | 27 % |
+| Seen by somebody, share of the run | 14-25 % | 36-44 % | 43-51 % |
+| Seen by somebody within 25 m | 1-3 % | 10-20 % | 13-23 % |
+| Rounds per minute, share that hits | 0.1-0.5 | 1.5-2.0, 17-27 % | 3.2-6.1, 14-25 % |
+
+- Fairness: 436 rounds, no string without a call, no hit by somebody who had seen the runner for under half a second.
+- Plausibility: 1,310 arrivals, none in the runner's line of sight, nearest 23 m.
+- Ways: 0 of 48,838 unit seconds stuck, 30 hard landings, 30 refusals, 33 collisions, 7 out of breath.
+- Cost with 14 active people, `cost.mjs`: mean 0.47 ms, p95 1.0, p99 3.7 per tick, on a machine at load 20. In ordinary runs with up to 16 people the mean is 0.10 to 0.31 ms.
+- Pictures: `docs/evidence/pursuit/`.
+
+## What is weak
+
+1. **The bots are not players.** Within a setting, better bots do not do better: faster ones fall and get shot more. Difficulty separates the settings, not yet the skills. Balance needs people.
+2. **Capture is rare**, 1 in 90 runs. Runs end by falling or by gunfire. One pair of hands is always shaken off; a second pair seldom arrives in time. Try `Hold` in `combat/runner.ts` and `Net.pressers`.
+3. **Pace is untested at full length.** The quarter takes a bot 2 to 3 minutes. Rests of 14 to 60 s and peaks of 35 to 80 s are set for 10 to 15 minutes and have never been played at that length.
+4. **Falls while held or tethered** feel unfair near edges. The cable was made weaker once already.
+5. A route search takes about a millisecond and lands in one tick. Spread it if p99 matters on slower machines.
+6. Wardens on the street run to and fro under a runner on the roofs before they take a stair.
+7. Interceptors know no hang drop and no bar.
+
+## Waiting for the full city
+
+- Nav for the whole district: run `bake.mjs --city`. Extrapolated from the slice it is about 33 MB raw and 3 MB with Brotli, so it must be shipped compressed (one file may not exceed 25 MiB) and unpacked in `loadNav`'s caller.
+- Door positions. Stair cores come from the plan tables; the exporter should list roof doors and street doors in `world.json`, so that people come out of real ones.
+- `layout` (laundry lines and breakable panes) from `world.json`. Panes must then be left out of the static collision.
+- `district(p)` for the dispatcher's place names, with the keys of the `last_seen` pool, and `streetY(p)`, because streets there are not level.
