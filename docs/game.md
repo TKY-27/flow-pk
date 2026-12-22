@@ -40,7 +40,7 @@ SEQUENCES.intro = (): Sequence => ({
   seconds: null,                       // a length, or null if the sequence calls set.end()
   live: true,                          // false holds the simulation still while it plays
   async start(set) { ... },            // load actors with set.actor(id), add objects with set.add(object), set.dialogue('intro')
-  frame(t, dt, set) { ...; return true; },   // true: the camera you have set is used. false: the runner's own eyes
+  frame(t, dt, set) { ...; return true; },   // true: your camera. 'own': your camera and the runner's body. false: the runner's eyes
   cue(name, set) { ... },              // every `! event` of docs/story/lines/00-scenes.txt, for example `clicks.runner`, `control`
   finish(set, skipped) { ... },        // always called, also after a skip
 });
@@ -53,8 +53,10 @@ SEQUENCES.intro = (): Sequence => ({
 | `failure` | first failed run of a session | "run again" |
 | `turn` | not a sequence yet: it plays over live control. The hunt decides the moment (`story` event, beat `turn`), the helicopter breaks away by itself and the dialogue scene starts. Ask for more if a camera is needed | |
 
-Registration: import your module from `src/game/plain.ts`'s neighbour line in `game.ts` (`import './plain'`), or tell the integration
-lead the path. `plain.ts` uses `??=`, so whoever registers first wins.
+Registration: `game.ts` loads `src/cinema/index.ts` if it exists. Assign with `=`; `plain.ts` only fills what is empty.
+`set` also has `me` (the runner's Actor), `flow` (optics, `resetHistory()` at cuts; optics go back to the settings at the end),
+`audio`, and `say(id)` for one line. `live` is read every tick. While it is false the hunt stands still and the dialogue goes on.
+`dt` is the clamped loop time. `course.json` may carry `restart: { at, yaw }`: runs without the intro start there.
 
 **Hand-over without a cut.** The run exists and is simulated during the intro. `set.drive(() => input)` gives the runner's body a
 recorded or invented `InputFrame` per tick. Return `false` from `frame` from shot 6 on, and the picture is the runner's eyes on

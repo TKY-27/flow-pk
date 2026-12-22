@@ -27,7 +27,7 @@ const scene: AppScene = {
   async init(a) {
     app = a;
     const { params } = a;
-    const automatic = params.has('auto');
+    const automatic = params.get('auto') === '1'; // auto=0 gives tests the automation API and the game a person
     const bot = params.get('bot') as keyof typeof SKILLS | null;
     const quality = params.get('quality');
     if (quality) localStorage.setItem('flowpk.settings', JSON.stringify({ version: 1, values: { quality, dynamicResolution: !automatic } }));

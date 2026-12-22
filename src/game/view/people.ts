@@ -66,9 +66,12 @@ export class People {
     }
   }
 
-  update(run: Run, now: RunSnapshot, alpha: number, dt: number, eye: V3): void {
-    this.me.runner(now.hunt.runner, dt);
-    this.me.update(run.before.player, run.after.player, alpha, dt);
+  /** `own` leaves the runner's body to somebody else. */
+  update(run: Run, now: RunSnapshot, alpha: number, dt: number, eye: V3, own = false): void {
+    if (!own) {
+      this.me.runner(now.hunt.runner, dt);
+      this.me.update(run.before.player, run.after.player, alpha, dt);
+    }
     for (const [id, after] of run.after.units) {
       let slot = this.shown.get(id);
       if (!slot) {

@@ -8,6 +8,8 @@ import type { SiteId } from '../ui/contract';
 export interface Course {
   spawn: V3;
   yaw: number;
+  /** Where a run without the intro begins, if that is another place. */
+  restart?: { at: V3; yaw: number };
   sites: readonly { id: SiteId; at: V3 }[];
   /** False while the exported city lacks collision between the planned places, so that stand-ins are used. */
   planned: boolean;

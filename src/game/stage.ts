@@ -1,5 +1,7 @@
 import type * as THREE from 'three/webgpu';
+import type { AudioEngine } from '../audio';
 import type { Actor } from '../character/actor';
+import type { FlowRenderer } from '../render/renderer';
 import type { InputFrame } from '../sim/contract';
 import type { Run } from './run';
 
@@ -10,15 +12,23 @@ export interface Set {
   readonly camera: THREE.PerspectiveCamera;
   /** Vertical angle of view that play uses, so that a sequence can end on it. */
   readonly playFov: number;
+  /** The runner's own body as the camera wears it: its head only casts a shadow. */
+  readonly me: Actor;
+  /** Exposure through `optics`, `resetHistory()` at a cut, effects. `optics` goes back to the player's settings at the end. */
+  readonly flow: FlowRenderer;
+  /** Null where the browser gives no sound. */
+  readonly audio: AudioEngine | null;
   /** Adds a person to the scene for this sequence. Ids are the files of src/character/assets. */
   actor(id: string): Promise<Actor>;
   /** Any three.js object for this sequence. Taken away when it ends. */
   add(object: THREE.Object3D): void;
   /** Plays a scene of docs/story/lines/00-scenes.txt; its `! events` arrive at `Sequence.cue`. */
   dialogue(scene: string, from?: string): void;
+  /** One line by its id, at once, with its subtitles. Returns its length in seconds. */
+  say(id: string): number;
   /** Gives the body to a recorded or invented input. Null gives it back to the player. */
   drive(input: (() => InputFrame) | null): void;
-  /** Hides HUD, marker and prompts are the game's business; this ends the sequence where it stands. */
+  /** Ends the sequence where it stands. */
   end(): void;
 }
 
@@ -30,17 +40,21 @@ export interface Set {
 export interface Sequence {
   /** Length in seconds, or null if the sequence ends itself. */
   seconds: number | null;
-  /** The simulation keeps running under it. */
+  /** The simulation runs under it. Read every tick, so it may change on the way. The dialogue runs either way. */
   live: boolean;
   start?(set: Set): void | Promise<void>;
-  /** Return true to use the camera this has set; false keeps the runner's eyes for this frame. */
-  frame?(t: number, dt: number, set: Set): boolean;
+  /**
+   * `dt` is the clamped time of the loop. Returns whose picture this is: `false` the runner's eyes, `true` the camera this has
+   * set, `'own'` the camera and the runner's body `me` as well, which the game then leaves alone.
+   */
+  frame?(t: number, dt: number, set: Set): Shown;
   /** An event from the dialogue scene, such as `clicks.runner` or `control`. */
   cue?(name: string, set: Set): void;
   /** Always called, also after a skip: leaves the world as the next part needs it. */
   finish?(set: Set, skipped: boolean): void;
 }
 
+export type Shown = boolean | 'own';
 export type SceneName = 'intro' | 'turn' | 'extraction' | 'failure';
 
 /**
@@ -85,8 +99,8 @@ export class Stage {
     if (this.playing && this.set) this.playing.sequence.cue?.(name, this.set);
   }
 
-  /** Returns whether the sequence has set the camera for this frame. */
-  frame(dt: number): boolean {
+  /** See `Sequence.frame`. */
+  frame(dt: number): Shown {
     const p = this.playing;
     if (!p || !this.set || !p.ready) return false;
     p.time += dt;

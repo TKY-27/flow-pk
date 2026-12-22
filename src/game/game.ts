@@ -33,6 +33,9 @@ import { Tutorial } from './tutorial';
 import { People } from './view/people';
 import { Props } from './view/props';
 
+// The cinema track registers its sequences here as soon as it exists, over the plain ones.
+import.meta.glob('../cinema/index.ts', { eager: true });
+
 type State = 'loading' | 'title' | 'run' | 'paused' | 'over';
 
 const RUNNERS: readonly RunnerInfo[] = [
@@ -112,8 +115,9 @@ export class Game implements UiHost {
 
   constructor(readonly app: App, private readonly options: GameOptions) {
     this.memory = { heard: {}, learned: [], intro: false, ...readMemory() };
-    this.controls = new Controls(app.renderer.domElement);
+    // The interface listens first: the input layer marks every key it takes as handled, pause and restart included.
     this.ui = new FlowUi(this, document.body);
+    this.controls = new Controls(app.renderer.domElement);
     this.stage = new Stage(() => this.dress());
     const { signal } = this.off;
     if (!options.automatic) {
@@ -276,16 +280,19 @@ export class Game implements UiHost {
     this.end();
     if (this.pose) this.unpose();
     if (runner !== this.people.me.character.id) await this.people.wear(runner);
+    const intro = !again && !this.options.automatic ? SEQUENCES.intro : undefined;
+    const { restart } = this.course;
+    const course = intro || !restart ? this.course : { ...this.course, spawn: restart.at, yaw: restart.yaw };
     const seed = this.options.seed ?? Math.floor(Math.random() * 2 ** 31);
     const { settings } = ui;
     this.run = new Run({
-      world: this.world, map: this.map, course: this.course, seed, difficulty, runner, assistance: settings.assistance, head: headOf(settings), district: this.district, streetY: this.street,
+      world: this.world, map: this.map, course, seed, difficulty, runner, assistance: settings.assistance, head: headOf(settings), district: this.district, streetY: this.street,
     });
     this.dialogue = new Dialogue(this.script, { speak: (s) => this.speak(s), cue: (name) => this.cue(name) }, this.memory, seed);
     this.tutorial = new Tutorial(new Set(this.memory.learned as never[]), settings.prompts);
     this.pilot = this.options.pilot?.(this.run) ?? null;
-    this.controls.face(this.course.yaw);
-    this.last = { ...NO_INPUT, yaw: this.course.yaw };
+    this.controls.face(course.yaw);
+    this.last = { ...NO_INPUT, yaw: course.yaw };
     this.people.group.visible = this.props.group.visible = true;
     this.shake = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
     this.flow.resetHistory();
@@ -294,7 +301,6 @@ export class Game implements UiHost {
     this.audio?.setMix(null);
     if (!again && !this.options.automatic) void this.capture();
     this.controls.active = !this.options.automatic;
-    const intro = !again && !this.options.automatic ? SEQUENCES.intro : undefined;
     if (intro) {
       ui.event({ type: 'cinematic', playing: true });
       const skipped = await this.stage.play(intro());
@@ -310,6 +316,7 @@ export class Game implements UiHost {
     this.stage.stop(true);
     this.dialogue?.stop();
     this.dialogue = null;
+    this.captions = [];
     if (!this.run) return;
     this.run.dispose();
     this.run = null;
@@ -404,6 +411,10 @@ export class Game implements UiHost {
       run: this.run,
       camera: app.camera,
       playFov: verticalFov(this.ui.settings.fov, this.flow.optics.distortion),
+      me: this.people.me,
+      flow: this.flow,
+      audio: this.audio,
+      say: (id) => this.dialogue?.say(id) ?? 0,
       actor: async (id) => {
         const actor = await Actor.create(this.cast, id, this.world);
         extras.add(actor.group);
@@ -422,6 +433,7 @@ export class Game implements UiHost {
       clear: () => {
         extras.removeFromParent();
         app.camera.fov = set.playFov;
+        this.flow.optics = opticsOf(this.ui.settings);
       },
     };
   }
@@ -429,19 +441,28 @@ export class Game implements UiHost {
   /** Plays one spoken line and its subtitles. */
   private speak({ line, speaker, channel, at, unit }: Spoken): () => void {
     const { ui, audio } = this;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    // Shown by the voice's own timing. A pause stops both, because it stops the audio context as well.
-    line.cues.forEach(([from, to], i) => {
-      const text = Object.fromEntries(Object.entries(line.text).map(([lang, cues]) => [lang, cues[i]])) as never;
-      timers.push(setTimeout(() => ui.event({ type: 'subtitle', speaker, channel, text, seconds: to - from }), from * 1000));
-    });
+    const caption = { time: 0, next: 0, line, speaker, channel };
+    this.captions.push(caption);
     if (unit !== null) this.people.speak(unit, line);
     if (line.audio && audio) void audio.say(line.audio, { treatment: at ? 'world' : 'none', ...(at && { at }) });
     return () => {
-      timers.forEach(clearTimeout);
+      this.captions = this.captions.filter((c) => c !== caption);
       if (unit !== null) this.people.hush(unit);
       ui.event({ type: 'subtitle-stop' });
     };
+  }
+
+  private captions: { time: number; next: number; line: Spoken['line']; speaker: Spoken['speaker']; channel: Spoken['channel'] }[] = [];
+  /** Subtitles follow the voice's own timing on the clock of the picture. */
+  private caption(dt: number): void {
+    for (const c of this.captions) {
+      c.time += dt;
+      for (let cue = c.line.cues[c.next]; cue && c.time >= cue[0]; cue = c.line.cues[++c.next]) {
+        const text = Object.fromEntries(Object.entries(c.line.text).map(([lang, cues]) => [lang, cues[c.next]])) as never;
+        this.ui.event({ type: 'subtitle', speaker: c.speaker, channel: c.channel, text, seconds: cue[1] - cue[0] });
+      }
+    }
+    this.captions = this.captions.filter((c) => c.next < c.line.cues.length);
   }
 
   private cue(name: string): void {
@@ -507,7 +528,8 @@ export class Game implements UiHost {
   fixed(): void {
     const { run, dialogue } = this;
     if (this.pose && this.state === 'title') this.pose.player.step({ ...NO_INPUT, yaw: this.course.yaw + 2.5 });
-    if (!run || (this.state !== 'run' && this.state !== 'over') || !this.stage.live) return;
+    if (!run || (this.state !== 'run' && this.state !== 'over')) return;
+    if (!this.stage.live) return void dialogue?.step(DT, run);
     if (this.began) {
       this.restarted = performance.now() - this.began;
       this.began = 0;
@@ -556,8 +578,9 @@ export class Game implements UiHost {
     }
     const snapshot = run.snapshot();
     const staged = this.state === 'paused' ? false : this.stage.frame(real);
-    this.people.update(run, snapshot, alpha, dt, camera.position);
+    this.people.update(run, snapshot, alpha, dt, camera.position, staged === 'own');
     if (!staged) this.eyes(run, real);
+    if (this.state !== 'paused') this.caption(real);
     this.props.update(snapshot.hunt, snapshot.helicopter, dt, camera.position);
     camera.updateMatrixWorld();
     this.app.loop.timeScale = this.state === 'paused' ? 0 : snapshot.hunt.timeScale * (this.state === 'run' ? this.tutorial.timeScale : 1);

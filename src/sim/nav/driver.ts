@@ -278,11 +278,13 @@ export class Driver {
     const mode = player.mode;
     this.crossing = true;
     player.assist = FREE;
-    if (mode !== 'ground' && mode !== 'slide') this.flown = true;
+    if (mode !== 'ground' && mode !== 'slide' && along > -1.5) this.flown = true;
 
     const feet = p.y - BODY.stand;
     const beyond = distH(p, stage.at);
-    if (mode === 'ground' && Math.abs(feet - stage.at.y) < 0.6 && (beyond < 0.9 || (along > link.gap + 0.2 && beyond < (this.flown ? 9 : 3)))) {
+    // A step of half a metre is only behind somebody who stands on it.
+    const level = link.gap < 0.8 && Math.abs(link.rise) < 0.9 ? Math.abs(link.rise) * 0.5 : 0.6;
+    if (mode === 'ground' && Math.abs(feet - stage.at.y) < level && (beyond < 0.9 || (along > link.gap + 0.2 && beyond < (this.flown ? 9 : 3)))) {
       if (stage.narrow && lenH(v) > 0.6) {
         player.assist = SAFE;
         return { ...NO_INPUT, yaw: this.yaw };
@@ -339,7 +341,9 @@ export class Driver {
     const want = drop ? Math.min(pace, 3.2) : link.kind === 'ladder' ? Math.min(pace, 2.2) : long ? pace : Math.min(pace, 4.6 + link.gap);
     // No faster than the landing has room for, and never slower than the gap allows.
     const roomy = Math.max(neededSpeed(link.gap, link.rise) * 1.2 + 0.6, Math.sqrt(2 * 4 * (link.out ?? 12)) + 1);
-    const input = this.go(Math.min(want, roomy), player);
+    // Onto a wall top with a drop behind it nobody runs: walk up, then step up from close by.
+    const perch = stage.narrow && link.gap < 0.8 && link.rise > 0 && link.rise < 1.4;
+    const input = this.go(Math.min(want, roomy, perch ? 2.0 : Infinity), player);
 
     if (mode === 'hang') return { ...input, moveY: 1, sprint: false, jump: this.tap() };
     if (mode === 'ladder') return { ...input, moveY: 1, pitch: 0.7 };
@@ -349,6 +353,7 @@ export class Driver {
     // Letting go of the stick in flight asks for a landing on the spot.
     if (stage.narrow && mode === 'air' && beyond < 2.4) return { ...input, moveX: 0, moveY: 0, sprint: false };
     // From a standstill a held button is not a wish to jump: press again.
+    if (perch) return along > -0.4 ? { ...input, sprint: false, jump: this.committed && this.tap() } : input;
     const again = speed > 1.5 || mode !== 'ground' || this.tap();
     return { ...input, jump: again && this.committed && !(mode === 'air' && v.y < 0 && link.gap < 0.8) };
   }
