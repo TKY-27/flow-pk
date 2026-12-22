@@ -132,6 +132,30 @@ const checks = {
     return page;
   },
 
+  async 'the marker lies on its side only while its roof is out of view, also after a resize'() {
+    const page = await open('lang=en&screen=hud');
+    // All in one step: the mock's own frames would otherwise repair a wrong marker before it is read.
+    const sides = await page.evaluate(() => {
+      const { ui, host } = window.__ui;
+      const at = (yaw) => {
+        // The mock projects for its own runner, so the projection is replaced along with the runner.
+        host.project = (p, out) => {
+          const a = Math.atan2(-(p.x - 100), -(p.z + 500)) - yaw, z = Math.cos(a);
+          out.behind = z < 0.05;
+          out.x = innerWidth / 2 - (Math.sin(a) / z) * 480;
+          out.y = 300;
+        };
+        ui.hud.frame({ dt: 0, runTime: 1, player: { pos: { x: 100, y: 30, z: -500 }, yaw, condition: 1 }, objective: { id: 'hospital', pos: { x: 860, y: 44, z: -518 } }, pursuers: [], rounds: null });
+        return document.querySelector('.marker').dataset.side ?? '';
+      };
+      const ahead = -Math.PI / 2, seen = [at(ahead), at(0), at(Math.PI)];
+      dispatchEvent(new Event('resize'));
+      return [...seen, at(ahead)];
+    });
+    assert.deepEqual(sides, ['', 'right', 'left', '']);
+    return page;
+  },
+
   async 'holding skips a cinematic and a tap does not'() {
     const page = await open('lang=en&screen=skip');
     await press(page, 'Space');
