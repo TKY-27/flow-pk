@@ -74,6 +74,8 @@ export interface CullView {
   perspective: boolean;
   lodEye: Vector3;
   pixelsPerTangent: number;
+  /** Multiplies distances for LOD choice: below 1 for a long lens, which enlarges what is far away. */
+  lodScale: number;
   /** Set when a depth pyramid may be used; the view-projection the pyramid was drawn with. */
   pyramid?: { viewProj: Matrix4; width: number; height: number; mips: number };
 }
@@ -414,6 +416,7 @@ export class World {
     data.set(useful ? [v.pyramid!.width, v.pyramid!.height, v.pyramid!.mips - 1, 1] : [1, 1, 0, this.chunkCulling ? 2 : 0], 44);
     data.set([v.lodEye.x, v.lodEye.y, v.lodEye.z, v.pixelsPerTangent], 48);
     new Uint32Array(data.buffer).set([...this.binStart, this.clusterCount], 52);
+    data[57] = v.lodScale;
     this.gpu.device.queue.writeBuffer(buffer, 0, data);
     const p = this.pipelines!;
     this.gpu.computePass(encoder, `cull ${name}`, (pass) => {

@@ -56,6 +56,10 @@ export interface Optics {
   /** Stops added to the meter's choice. */
   exposureBias: number;
   autoExposure: boolean;
+  /** Fixed exposure in stops around that of a sunlit roof, at once and without the meter. Null or absent leaves it to the meter. */
+  exposure?: number | null;
+  /** Fade to black after everything else, 0 to 1. Exact to the frame. */
+  fade?: number;
   /** Local tone mapping: how far regions much darker or brighter than the metered level are pulled towards it. */
   local: number;
 }
@@ -69,6 +73,8 @@ const DEBUG: DebugView[] = ['none', 'albedo', 'normal', 'irradiance', 'occlusion
 const FRAME_BYTES = 5 * 64 + 4 * 16 + 3 * 16 + 4 * 16;
 const NEAR = 0.04;
 const CLEAR_MOTION = 8;
+/** Vertical field of view that LOD distances in world.json are chosen for, degrees. */
+const PLAY_FOV = 74;
 const OUTPUT_SIZED = new Set(['resolved', 'velocity', 'tiles', 'blurred', 'bloomDown', 'bloomUp', 'grid']);
 
 interface SkyFile {
@@ -600,6 +606,7 @@ export class FlowRenderer {
     const center = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * (1 - k);
     const corner = center / (1 - k * (aspect * aspect + 1));
     const lens = [k, center, aspect, corner];
+    const lodScale = Math.min(1.15, center / Math.tan(THREE.MathUtils.degToRad(PLAY_FOV) / 2));
     const phase = (this.index % 32) + 1;
     const halton = (i: number, b: number): number => { let f = 1, r = 0; for (let n = i; n > 0; n = Math.floor(n / b)) { f /= b; r += f * (n % b); } return r; };
     const jitter = [(halton(phase, 2) - 0.5) / width, (halton(phase, 3) - 0.5) / height] as const;
@@ -636,17 +643,18 @@ export class FlowRenderer {
       outWidth, outHeight, 1 / outWidth, 1 / outHeight,
       jitter[0], jitter[1], corner * aspect, corner,
       ...lens, ...prev.lens,
-      this.quality.ambientOcclusion ? 1 : 0, this.quality.screenReflections && !this.cut ? 1 : 0, 1, DEBUG.indexOf(this.debugView),
+      this.quality.ambientOcclusion ? 1 : 0, this.quality.screenReflections && !this.cut ? 1 : 0, lodScale, DEBUG.indexOf(this.debugView),
       1, Math.atan2(this.sunDirection.x, -this.sunDirection.z), Math.max(dt, 1e-4), NEAR,
     ], 80);
     device.queue.writeBuffer(this.frame, 0, f);
-    const [darkest, brightest] = o.autoExposure ? [0.6, 10] : [1.05, 1.05];
+const fixed = o.exposure ?? (o.autoExposure ? null : 0);
+    const [darkest, brightest] = fixed === null ? [0.6, 10] : [1.05 * 2 ** fixed, 1.05 * 2 ** fixed];
     device.queue.writeBuffer(this.cameraBuffer, 0, new Float32Array([
       dt > 0 ? Math.min(o.shutter / Math.max(dt, 1e-3), 1) : 0, o.glare, o.noise, o.sharpen,
-      0.915, 1, 1.09, o.exposureBias,
+      0.915, 1, 1.09, fixed === null ? o.exposureBias : 0,
       darkest, brightest, 1.6, 3.4,
-      o.vignette, o.fringe, this.cut ? 1 : 0, this.debugView === 'none' ? 0 : 1,
-      o.local, 0, 0, 0,
+      o.vignette, o.fringe, this.cut || fixed !== null ? 1 : 0, this.debugView === 'none' ? 0 : 1,
+      o.local, o.fade ?? 0, 0, 0,
     ]));
 
     // --- Scene --------------------------------------------------------------------------------
@@ -655,7 +663,7 @@ export class FlowRenderer {
     const g = this.groups;
     let encoder = device.createCommandEncoder({ label: 'scene' });
     this.shadows.movingLive = this.dynamicPass.hasCasters();
-    this.shadows.update(encoder, this.world, position, this.cut);
+    this.shadows.update(encoder, this.world, position, this.cut, lodScale);
     const movingMatrices = this.shadows.placeMoving(position);
     this.shadows.writeUniform();
 
@@ -664,7 +672,7 @@ export class FlowRenderer {
     const occlusion = this.quality.occlusionCulling && !this.cut && this.pyramidValid;
     const pyramidInfo = { width: Math.ceil(width / 2), height: Math.ceil(height / 2), mips: t.pyramid.mipLevelCount };
     const pyramidView = t.pyramid.createView();
-    const eye = { planes, eye: position, perspective: true, lodEye: position, pixelsPerTangent };
+    const eye = { planes, eye: position, perspective: true, lodEye: position, pixelsPerTangent, lodScale };
     this.world.cull(encoder, 'main', occlusion ? { ...eye, pyramid: { viewProj: prev.raster, ...pyramidInfo } } : eye, occlusion ? pyramidView : undefined);
     const afterStats = this.world.readStats(encoder);
     const attachments = (first: boolean): Omit<GPURenderPassDescriptor, 'timestampWrites'> => ({

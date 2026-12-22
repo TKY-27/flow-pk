@@ -191,7 +191,7 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
 @fragment fn fsDissolve(v: VOut) -> GBuffer {
   const BAND = .07;
   let part = parts[v.ids.z];
-  let d = distance(F.cam, part.anchor);
+  let d = distance(F.cam, part.anchor) * F.flags.z;
   let near = f32(part.range & 0xffffu);
   let far = f32(part.range >> 16u);
   let pattern = ign(v.clip.xy, F.index);
@@ -392,7 +392,7 @@ struct DecalOut { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @locat
   let corner = vec2f(f32(i & 1u), f32((i >> 1u) & 1u));
   let c = corner - .5;
   // Stains fade out early; signs stay until they are a few pixels wide.
-  let gone = distance(F.cam, d.pos.xyz) / (select(22., 110., d.up.w >= 2.) * max(d.pos.w, d.right.w));
+  let gone = distance(F.cam, d.pos.xyz) * F.flags.z / (select(22., 110., d.up.w >= 2.) * max(d.pos.w, d.right.w));
   let normal = cross(d.right.xyz, d.up.xyz);
   let p = d.pos.xyz + d.right.xyz * c.x * d.pos.w + d.up.xyz * c.y * d.right.w + normal * .0025;
   var o: DecalOut;
@@ -421,7 +421,7 @@ struct CardOut { @builtin(position) clip: vec4f, @location(0) pos: vec3f, @locat
   let d = cards[k];
   let corner = vec2f(f32(i & 1u), f32((i >> 1u) & 1u));
   // Far trees keep fewer, larger cards, so the crown holds its density at a fraction of the cost.
-  let far = distance(F.cam, d.pos.xyz) / 45.;
+  let far = distance(F.cam, d.pos.xyz) * F.flags.z / 45.;
   let kept = clamp(1. / max(far, 1.), .12, 1.);
   var o: CardOut;
   if (d.up.w > kept) { o.clip = vec4f(0., 0., -1., 1.); return o; }

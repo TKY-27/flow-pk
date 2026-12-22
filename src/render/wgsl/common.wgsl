@@ -15,7 +15,7 @@ struct Frame {
   jitter: vec2f, tanHalf: vec2f,  // jitter in uv units; tangent of half the rectilinear field of view
   lens: vec4f,                    // see temporal.wgsl
   prevLens: vec4f,
-  flags: vec4f,                   // x: ambient occlusion, y: screen-space reflections, z: unused, w: debug view
+  flags: vec4f,                   // x: ambient occlusion, y: screen-space reflections, z: LOD distance scale of the lens, w: debug view
   mist: vec4f,                    // aerial distance scale, sun azimuth, dt, near plane
 }
 

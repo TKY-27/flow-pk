@@ -15,7 +15,8 @@ struct Camera {
   reset: f32,
   raw: f32,          // 1: skip the tone curve (debug views)
   local: f32,        // local tone mapping: 0 none, 1 flattens large light differences completely
-  pad0: f32, pad1: f32, pad2: f32,
+  fade: f32,         // to black, after everything
+  pad1: f32, pad2: f32,
 }
 struct Meter { exposure: f32, average: f32 }
 
@@ -256,5 +257,5 @@ fn toSrgb(c: vec3f) -> vec3f { return select(1.055 * pow(max(c, vec3f(1e-6)), ve
   let chroma = vec3f(hash21(at_.xy * .71 + F.index % 97.), n1, hash21(at_.yx * .83 + F.index % 89.)) - .5;
   s += (gauss + chroma * .35) * C.noise * (.012 + .022 * (1. - luma(s))) ;
   s += (n2 - .5) / 255.;
-  return vec4f(saturate(s), 1.);
+  return vec4f(saturate(s) * (1. - C.fade), 1.);
 }

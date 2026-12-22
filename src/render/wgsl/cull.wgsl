@@ -15,7 +15,7 @@ struct View {
   pyramid: vec4f,      // size of its first mip (half the render size), its last mip, mode: 0 frustum and facing, 1 also occlusion, 2 frustum per 64 m chunk (for comparison)
   lodEye: vec4f,       // position LODs are chosen from, w: pixels per unit tangent
   offsets: vec4u,      // first output index of each bin
-  size: vec4u,         // cluster count
+  size: vec4u,         // cluster count, LOD distance scale of the lens as float bits
 }
 struct Draw { indexCount: atomic<u32>, instances: u32, firstIndex: u32, baseVertex: i32, firstInstance: u32 }
 struct Survivor { cluster: u32, target_: u32 }  // target_ is an absolute index into the output
@@ -88,7 +88,7 @@ fn hidden(s: vec4f) -> bool {
 
 // Which draw a cluster belongs to at this distance, or -1 if another LOD stands in for it.
 fn binOf(c: Cluster) -> i32 {
-  let d = distance(V.lodEye.xyz, c.lod.xyz);
+  let d = distance(V.lodEye.xyz, c.lod.xyz) * bitcast<f32>(V.size.y);
   let near = f32(c.range & 0xffffu);
   let far = select(f32(c.range >> 16u), 1e9, (c.range >> 16u) == 0xffffu);
   if (c.bin == 0u && V.eye.w > .5) {

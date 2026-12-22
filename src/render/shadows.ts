@@ -116,7 +116,7 @@ export class SunShadows {
     for (const c of this.cascades) c.center = null;
   }
 
-  update(encoder: GPUCommandEncoder, world: World, camera: Vector3, all: boolean): void {
+  update(encoder: GPUCommandEncoder, world: World, camera: Vector3, all: boolean, lodScale: number): void {
     if (!world.vertices) return;
     const stale = this.cascades
       .map((c, i) => ({ c, i, drift: c.center ? Math.max(Math.abs(camera.clone().sub(c.center).dot(this.right)), Math.abs(camera.clone().sub(c.center).dot(this.up))) / (c.half * MARGIN) : Infinity }))
@@ -130,7 +130,7 @@ export class SunShadows {
       this.gpu.device.queue.writeBuffer(m.buffer, 0, new Float32Array(c.matrix.elements));
       const planes = frustumPlanes(c.matrix);
       planes.set([0, 0, 0, 1], 16); // no plane towards the sun: anything there can cast
-      world.cull(encoder, `sun ${i}`, { planes, eye: this.sun, perspective: false, lodEye: camera, pixelsPerTangent: 1000 });
+      world.cull(encoder, `sun ${i}`, { planes, eye: this.sun, perspective: false, lodEye: camera, pixelsPerTangent: 1000, lodScale });
       this.gpu.renderPass(encoder, `shadow ${i}`, {
         colorAttachments: [],
         depthStencilAttachment: { view: this.staticMap.createView({ dimension: '2d', baseArrayLayer: i, arrayLayerCount: 1 }), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
