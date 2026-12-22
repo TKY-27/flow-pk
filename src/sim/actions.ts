@@ -90,8 +90,8 @@ export const act = {
     return null;
   },
 
-  /** Kicks away from a wall. The look decides where to, the leg decides how hard. */
-  kickOff(b: Body, out: V3, foot: 0 | 1): ModeRun | null {
+  /** Kicks away from a wall. The look decides where to, the leg decides how hard. `safe` asks for something to arrive at. */
+  kickOff(b: Body, out: V3, foot: 0 | 1, safe = false): ModeRun | null {
     const inward = mul(out, -1);
     const o = { ...b.p, y: b.p.y - 0.45 };
     const wall = b.world.raycast(o, inward, 1.05);
@@ -120,6 +120,7 @@ export const act = {
     }
     if (!best) return null;
     const { state, time, arc } = best;
+    if (safe && (arc.kind === 'none' || (arc.kind === 'land' && -dot(arc.velocity, arc.normal) > FALL.roll) || (arc.kind === 'wall' && arc.time > 1))) return null;
     b.takeJump();
     const limb = footLimb(foot);
     return new Follow(b, {

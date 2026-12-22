@@ -62,14 +62,14 @@ export class Hang implements ModeRun {
     const away = dot(b.look, l.out) > 0.35 || (b.wishSpeed > 0 && dot(b.wish, l.out) > 0.6);
     if (wantsUp && this.t > 0.05) {
       if (away) {
-        const off = act.kickOff(b, l.out, 0);
+        const off = act.kickOff(b, l.out, 0, true);
         if (off) return off;
-      } else {
-        const over = overLedge(b, { p: b.p, v: b.v }, 0, l, v3(b.force.x, b.force.y - G, b.force.z));
-        if (over) {
-          b.takeJump();
-          return new Follow(b, { verb: 'climb-up', ...over, poses: over.poses, quality: 1, error: 0, yaw: yawOf(inward) });
-        }
+      }
+      // With nothing to land on out there, up is what is left.
+      const over = overLedge(b, { p: b.p, v: b.v }, 0, l, v3(b.force.x, b.force.y - G, b.force.z));
+      if (over) {
+        b.takeJump();
+        return new Follow(b, { verb: 'climb-up', ...over, poses: over.poses, quality: 1, error: 0, yaw: yawOf(inward) });
       }
     }
     // Pulling back means down, where down is harmless.

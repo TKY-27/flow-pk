@@ -279,4 +279,22 @@ describe('never stuck, never left lying', () => {
       }
     }
   });
+
+  it('does not let go of an edge into nothing: looking away, a jump press climbs up', () => {
+    for (const floor of [-18, -2.6]) {
+      const w = env.worldOf((g) => {
+        g.block(-9, 9, -19, 0, -3, -12, MAT.concrete);
+        g.block(-40, 40, floor - 1, floor, 40, -60, MAT.asphalt);
+      });
+      const player = new Player(w, { at: { x: 0, y: -1.6, z: -2.55 } });
+      let hung = 0;
+      for (let i = 0; i < 480; i++) {
+        hung = player.mode === 'hang' ? hung + 1 : hung;
+        // Turned round in the hang, then jump.
+        player.step({ ...NO_INPUT, yaw: hung > 60 ? Math.PI : 0, jump: hung === 0 || (hung > 100 && hung < 110) });
+      }
+      if (floor < -10) expect(player.position.y, 'on top').toBeGreaterThan(0.5);
+      else expect(player.position.z, 'kicked off to the floor').toBeGreaterThan(-2);
+    }
+  });
 });
