@@ -20,7 +20,7 @@ async function make(set: Set): Promise<Script> {
   const [first, second] = lines.lines.find((l) => l.id === 'intro.01')!.cues as [[number, number], [number, number]];
 
   // 1. The wall. A gust comes round the house once.
-  const wall = await washing(places.wall, [[0, 1], [1.4, 1.2], [2.1, 3.6], [2.7, 3.9], [3.6, 1.6], [4.6, 1.2]]);
+  const wall = await washing(places.wall, [[0, 1], [1.4, 1.2], [2.1, 2.5], [2.7, 2.8], [3.6, 1.6], [4.6, 1.2]]);
   const shots: Shot[] = [{ ...wall.shot, name: '1', at: 0, black: 0.7 }];
 
   // 2 to 4. The city goes along with it.

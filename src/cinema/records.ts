@@ -17,11 +17,16 @@ import { from, type Places } from './places';
 /** Smoke out of a flue: burnt paper on a still day. Goes on in every shot that lists it. */
 class Smoke implements Act {
   private owed = 0;
+  private puffs = 0;
   constructor(private readonly set: Set, private readonly at: { x: number; y: number; z: number }) {}
   reset(): void {}
+  /** The plume is there at once: every puff is born somewhere along it, larger and further downwind the higher it is. */
   update(_t: number, dt: number): void {
     this.owed += dt;
-    for (; this.owed > 0.07; this.owed -= 0.07) this.set.flow.effects.spawn({ kind: 'smoke', pos: [this.at.x, this.at.y + 0.1, this.at.z], normal: [0.12, 1, 0.05], strength: 3.2, color: [0.13, 0.125, 0.12] });
+    for (; this.owed > 0.04; this.owed -= 0.04) {
+      const h = 6.5 * (this.puffs++ * 0.618 % 1) ** 1.4;
+      this.set.flow.effects.spawn({ kind: 'smoke', pos: [this.at.x + 0.05 * h * h, this.at.y + 0.1 + h, this.at.z], normal: [0.3, 1, 0.05], strength: 2.4 + h * 0.5, color: [0.09, 0.087, 0.084] });
+    }
   }
 }
 
@@ -60,7 +65,8 @@ export async function records(set: Set, loader: HeroLoader, places: Places, beat
   const cup = eyes([-0.025, low - 0.035, D], [0.86, 0.05, 0.5], [0, 1, 0.05], CAN, [-0.7, -0.9, -0.2]);
   const press = T(words.boiler) + 2.2;
   const turn = T(words.names) - 1.3;
-  const pocket = T(words.dry) + 0.75;
+  // The can is gone just before the cut, and the zip closes over the first step.
+  const pocket = Math.max(T(words.dry) + 0.75, T(beats.stairs) - 0.8);
   const show = eyes([-0.03, low + 0.02, D - 0.1], [0.95, 0.28, 0.1], [0, 0.22, -0.97], CAN, [-0.75, -0.85, 0]);
   const over = (h: number): Hold => eyes([0.03, low + h, D], [-0.72, -0.12, 0.68], [0, -1, 0.05], RIM, [0.9, -0.5, -0.2]);
   const drawer = eyes([0.17, -0.56, 0.4], [-0.3, -0.75, 0.6], [-0.5, -0.4, -0.7], RIM, [0.8, -0.4, -0.5]);
@@ -166,7 +172,8 @@ export async function records(set: Set, loader: HeroLoader, places: Places, beat
         take: {
           rig: 'shoulder', lens: 35, seed: 55, stop: 2.8, place: { x: stand.eye.x, y: stand.eye.y + 0.02, z: stand.eye.z },
           // The hands low in the picture, the window and what comes out of the flue above them.
-          subject: from(window, 0.02, stand.eye.y - window.pos.y - 0.09, 0),
+          // On "boiler" the operator looks up at the smoke, and comes back to the hands.
+          subject: (t) => from(window, 0.02, stand.eye.y - window.pos.y - 0.09 + 0.1 * along([[T(words.boiler) - 0.5, 0], [T(words.boiler) + 0.3, 1], [T(words.boiler) + 1.5, 1], [T(words.boiler) + 2.4, 0]], t), 0),
           focus: [[0, D], [T(words.boiler) - 0.1, D], [T(words.boiler) + 0.45, 22], [T(words.boiler) + 1.5, 22], [T(words.boiler) + 2.0, D], [turn, D], [turn + 0.8, D - 0.06]],
         },
       },

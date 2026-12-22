@@ -145,7 +145,7 @@ class Fallen implements Act {
 async function make(set: Set): Promise<Script> {
   if (!set.run) throw new Error('Nothing has failed');
   const loader = new HeroLoader(set.flow);
-  const [{ places }, can, officer] = await Promise.all([loadPlaces(), loader.load('can'), set.actor('interceptor')]);
+  const [{ places }, can, officer] = await Promise.all([loadPlaces(), loader.load('can'), set.actor('interceptor_b')]);
   const fallen = new Fallen(set, can.group, officer);
   const wall = await washing(places.wall, [[0, 1], [3, 1.1], [4, 2.6], [4.8, 1.4], [8, 1]]);
   return {

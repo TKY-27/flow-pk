@@ -179,7 +179,7 @@ const PILOT = v(0.34, 1.7, -1.24);
 const RADIO = v(-0.17, 1.26, -0.33);
 const LAP = v(-0.16, 1.12, -0.3);
 /** Where the can is held out for the pilot to read, and where the runner turns it afterwards. */
-const TIN = v(-0.12, 1.22, -0.52);
+const TIN = v(-0.12, 1.34, -0.52);
 const KEPT = v(-0.42, 1.16, -0.3);
 
 /** In space of the cabin. */
@@ -267,8 +267,12 @@ function plan(h: HelicopterSnapshot, city: V3, roof: V3): Plan {
       { t: TIMES.dark + 0.4, at: PILOT, take: 0.6 },
       { t: TIMES.sea + 0.9, at: v(0.03, 1.5, -6), take: 0.9 },
       { t: TIMES.alvar + 0.5, at: v(PILOT.x - 0.08, PILOT.y - 0.05, PILOT.z), take: 0.7 },
+      // The city he speaks for, and back to the man who has to answer.
+      { t: TIMES.alvar + 3.1, at: v(-12, -0.6, -5), take: 0.9 },
+      { t: TIMES.alvar + 6, at: v(PILOT.x - 0.08, PILOT.y - 0.05, PILOT.z), take: 0.8 },
       { t: TIMES.turns + 0.5, at: TIN, take: 0.6 },
-      { t: TIMES.turns + 1.7, at: v(PILOT.x - 0.12, PILOT.y - 0.1, PILOT.z), take: 0.5 },
+      // His face and the can in one picture.
+      { t: TIMES.turns + 1.4, at: v(PILOT.x - 0.12, PILOT.y - 0.33, PILOT.z), take: 0.6 },
       { t: TIMES.answer + 2.1, at: v(0.05, 1.55, -7), take: 1.3 },
       { t: TIMES.can, at: KEPT, take: 1 },
       { t: TIMES.handler + 0.02, at: v(-0.3, 1.14, -0.3), take: 0.3 },
@@ -280,7 +284,7 @@ async function make(set: Set): Promise<Script> {
   const craft = set.heli;
   if (!craft || !set.run) throw new Error('No helicopter to board');
   const loader = new HeroLoader(set.flow);
-  const [can, radio, lines, him, ...officers] = await Promise.all([loader.load('can'), loader.load('radio'), loadLines(), set.actor('pilot'), set.actor('warden'), set.actor('warden')]);
+  const [can, radio, lines, him, ...officers] = await Promise.all([loader.load('can'), loader.load('radio'), loadLines(), set.actor('pilot'), set.actor('warden'), set.actor('warden_d')]);
   const site = set.run.options.course.sites[0]!.at;
   const pilot = new Person(new Actor(him.character, floor(), { seed: 7 }), {
     body: seated(standing(floor(), v(0.365, FLOOR, -1.21), 0), 0.58, 0.62), left: [{ t: -1, to: LEVER }], right: PILOT_RIGHT,
@@ -333,7 +337,7 @@ async function make(set: Set): Promise<Script> {
       can.group.quaternion.copy(label).multiply(spin.setFromAxisAngle(UP, along([[TIMES.turns - 0.5, 0], [TIMES.turns + 0.9, Math.PI + 0.35], [TIMES.answer + 1, Math.PI + 0.35], [TIMES.answer + 2.8, -0.25]], t)));
       for (const l of late) l.person.object.visible = t < TIMES.shut + 0.5;
       // The eye opens for the room and closes again for the city.
-      set.flow.optics.exposureBias = along([[0, 0], [5.8, 0], [7.2, -0.75], [10.6, -0.75], [12, -0.3], [44, -0.3]], t);
+      set.flow.optics.exposureBias = along([[0, 0], [5.8, 0], [7.2, -0.75], [10.6, -0.75], [12, -0.3], [TIMES.alvar + 3.2, -0.3], [TIMES.alvar + 4, -0.8], [TIMES.alvar + 5.9, -0.8], [TIMES.alvar + 6.8, -0.3], [TIMES.can, -0.3], [TIMES.can + 1, -0.75]], t);
     });
   const home = set.me.group.parent;
 

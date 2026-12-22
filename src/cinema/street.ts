@@ -26,7 +26,7 @@ export async function street(set: Set, loader: HeroLoader, places: Places, house
   const { world } = set;
   const [cafe, phone, terminal, orange, coach, far, waiter, guest, officer, second, inside, driver] = await Promise.all([
     loader.load('cafe'), loader.load('phone'), loader.load('terminal'), loader.load('orange'), loader.load('coach'), loader.load('coach_far'),
-    set.actor('civilian_b'), set.actor('civilian_a'), set.actor('warden'), set.actor('warden'), set.actor('civilian_a'), set.actor('civilian_b'),
+    set.actor('civilian_b'), set.actor('civilian_a'), set.actor('warden_b'), set.actor('warden_c'), set.actor('civilian_a'), set.actor(set.me.character.id === 'tomas' ? 'kenji' : 'tomas'),
   ]);
   const ground = (p: V3, above = 3): V3 => world.raycast({ ...p, y: p.y + above }, { x: 0, y: -1, z: 0 }, above + 25)?.point ?? p;
 
@@ -155,17 +155,18 @@ export async function street(set: Set, loader: HeroLoader, places: Places, house
   const eats = ground({ x: step.x, y: step.y, z: step.z });
   const fruit = body([-0.07, 1.2, 0.27], [0.72, 0.35, 0.55], [0.15, 0.75, -0.6], CURVED, [-0.6, -0.9, -0.2]);
   const picks = body([0.0, 1.245, 0.3], [-0.6, -0.2, 0.7], [-0.45, -0.75, -0.4], CURVED, [0.7, -0.8, -0.1]);
-  const mouth = body([0.025, 1.5, 0.155], [-0.55, 0.72, -0.35], [-0.2, 0.25, -0.95], CURVED, [0.6, -0.8, 0.1]);
+  const bite = body([-0.03, 1.455, 0.235], [0.62, 0.62, 0.35], [0.3, 0.45, -0.84], CURVED, [-0.7, -0.75, 0]);
   const eating = new Person(driver, {
     body: standing(world, eats, EAST - 2.45),
-    gaze: (t) => (t < 1.5 || (t > 2.9 && t < 4.2) ? from({ pos: eats, yaw: EAST - 2.45 }, -0.05, 1.15, 0.4) : from({ pos: eats, yaw: EAST - 2.45 }, 5, 0.6, 9)),
+    gaze: (t) => (t < 1.5 ? from({ pos: eats, yaw: EAST - 2.45 }, -0.05, 1.15, 0.4) : from({ pos: eats, yaw: EAST - 2.45 }, 5, 0.6, 9)),
     lean: [[0, 4], [1.6, 4], [2.4, -1], [3.4, 3]],
-    left: [{ t: -1, to: fruit }],
-    right: [{ t: -1, to: picks }, { t: 0.7, take: 0.25, to: body([0.05, 1.26, 0.3], [-0.6, -0.1, 0.7], [-0.45, -0.75, -0.4], CURVED, [0.7, -0.8, -0.1]) }, { t: 1.75, take: 0.8, to: mouth }, { t: 2.05, take: 0.3, to: mouth }, { t: 2.95, take: 0.7, to: picks }, { t: 4.3, take: 0.7, to: picks }],
+    // He bites into it, with the peel in the other hand.
+    left: [{ t: -1, to: fruit }, { t: 4.05, take: 0.75, to: bite }, { t: 4.6, take: 0.3, to: bite }, { t: 5.3, take: 0.6, to: fruit }],
+    right: [{ t: -1, to: picks }, { t: 0.9, take: 0.3, to: body([0.06, 1.27, 0.3], [-0.6, -0.1, 0.7], [-0.45, -0.75, -0.4], CURVED, [0.7, -0.8, -0.1]) }, { t: 1.9, take: 0.7, to: null }],
     with: (t, p) => {
       // Chews with his mouth shut.
-      const c = t > 1.95 && t < 5.4 ? 0.09 + 0.09 * Math.sin((t - 1.95) * 9.4) : t > 1.55 && t < 1.95 ? 0.35 : 0;
-      p.actor.character.setFace({ jawOpen: c, lipsClose: t > 2 ? c * 0.9 : 0 });
+      const c = t > 4.4 ? 0.09 + 0.09 * Math.sin((t - 4.4) * 9.4) : t > 3.75 ? 0.4 : 0;
+      p.actor.character.setFace({ jawOpen: c, lipsClose: t > 4.4 ? c * 0.9 : 0 });
     },
   });
   const nest = driver.motion.rig.arms.left;
