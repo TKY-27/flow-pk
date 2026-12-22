@@ -23,6 +23,12 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 | P-2 | S2 | pursuit | Wardens in the street run back and forth below a runner on the roofs. | `node tests/pursuit/replay.mjs --seed 2 --skill expert`, blue lines | pursuit | open |
 | P-3 | S3 | pursuit | A runner held or tethered at a roof edge can be dragged over it. | `node tests/pursuit/replay.mjs --seed 5 --difficulty hard --skill average` | pursuit | open |
 | P-4 | S2 | pursuit | On Hard the pressure reaches its maximum after about a minute and never lets up. There is no quiet, so nothing stands out. | `docs/evidence/pursuit/replay-hard-seed7.png`, orange line and phase band | pursuit | open, for the pacing pass on the full city |
+| CN-1 | S1 | city, for cinema | The Records Annex has no inside: archive room, stairwell of 1.5 storeys with a lift door, stair head opening east. 40 s of the intro and the start of play happen there. | `docs/story/script.md`, intro shots 5 to 9 | city | open |
+| CN-2 | S2 | city, for cinema | Doors that move need their leaf as a separate prop, hinge at the origin, with an empty opening in mesh and collision: roof door of the annex, house door in Travessa das Amoras. | same, shots 3 and 8 | city | open |
+| CN-3 | S2 | city, for cinema | Travessa das Amoras 14: a house door with doorbell, mat and step, and room for a camera 8 to 14 m away. | same, shot 3 | city | open |
+| CN-4 | S2 | city, for cinema | Largo da Cisterna: a cafe front with tables, and a window or roof edge 8 to 12 m above that sees them. | same, shot 2 | city | open |
+| CN-5 | S2 | city, for cinema | Avenida do Hospital seen north from the metro deck: a clear kerb lane of 350 m for the coaches. | same, shot 4 | city | open |
+| CN-6 | S3 | city, for cinema | A `places` map in world.json with the anchors named above, so that shots survive a rebuild of the city. | `src/cinema/places.ts` | city | open |
 
 ## Closed
 
