@@ -144,5 +144,5 @@ describe('collision world', () => {
     // Loose on purpose: this machine is shared. The point is microseconds, not tens of them.
     expect(report.sweepTickUs).toBeLessThan(40);
     expect(report.rayDown3us).toBeLessThan(20);
-  });
+  }, 30000);
 });

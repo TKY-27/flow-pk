@@ -163,7 +163,7 @@ export function leaps(b: Body, from: Launch, dir: V3, edge: number | null): Leap
   const out: Leap[] = [];
   const top = (from.standing ? JUMP.standing : JUMP.running) * b.can.power;
   const feetY = b.contacts[footLimb(from.foot)].point.y;
-  const still = from.standing && b.wishSpeed === 0;
+  const still = b.speed < 1.2 && b.wishSpeed === 0;
   const pace = still ? [0] : speeds(b, from).slice(0, from.standing || b.speed < 2.2 ? 5 : 3);
   // A tap that is already released asks for less than a held button.
   const strength = b.input.jump ? [1, 0.82, 0.62] : [0.78, 0.6];

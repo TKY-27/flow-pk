@@ -78,7 +78,13 @@ export function peakForce(s: Segment): number {
 
 const LIMIT: Record<Support, number> = { none: 0.01, ...FORCE };
 export const withinStrength = (s: Segment, power: number): boolean =>
-  s.support === 'none' || peakForce(s) <= LIMIT[s.support] * power;
+  s.support === 'none' || (peakForce(s) <= LIMIT[s.support] * power && !(s.support.startsWith('leg') && pulls(s)));
+
+/** Feet push. A segment that would need them to pull the ground up is not a movement a body can make. */
+function pulls(s: Segment): boolean {
+  for (let i = 1; i < 10; i++) if (segForce(s, (s.time * i) / 10).y < -1.5) return true;
+  return false;
+}
 
 export interface PathContact {
   limb: Limb;

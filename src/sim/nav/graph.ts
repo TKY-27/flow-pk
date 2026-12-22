@@ -82,6 +82,8 @@ export class NavMap {
   readonly centre: V3[] = [];
   /** Size of each tile in cells. */
   readonly size: Int32Array;
+  /** 1 for tiles that are nothing but wall top or beam. */
+  readonly beam: Uint8Array;
   /** Tiles that touch and can be walked between. */
   readonly beside: number[][] = [];
   /** Links leaving and entering each tile. */
@@ -103,6 +105,7 @@ export class NavMap {
     this.count = count;
     this.rep = new Int32Array(count).fill(-1);
     this.size = new Int32Array(count);
+    this.beam = new Uint8Array(count).fill(1);
     this.cost = new Float32Array(grid.count);
     this.prev = new Int32Array(grid.count);
     this.seen = new Uint32Array(grid.count);
@@ -115,6 +118,7 @@ export class NavMap {
       s.y += p.y;
       s.z += p.z;
       this.size[k]!++;
+      if (!grid.narrow(c)) this.beam[k] = 0;
     }
     const best = new Float32Array(count).fill(Infinity);
     const touching = Array.from({ length: count }, () => new Set<number>());
@@ -155,7 +159,8 @@ export class NavMap {
   private walkTime(a: number, b: number, mover: Mover): number {
     const p = this.centre[a]!;
     const q = this.centre[b]!;
-    return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) / (FITNESS[mover].pace * 0.8);
+    const beam = this.beam[a]! || this.beam[b]! ? 3 : 1;
+    return (beam * Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)) / (FITNESS[mover].pace * 0.8);
   }
 
   private linkTime(i: number, a: number, b: number, mover: Mover, dread: Dread): number {
@@ -163,7 +168,7 @@ export class NavMap {
     const t = l.time[mover];
     if (t === Infinity) return Infinity;
     const pace = FITNESS[mover].pace * 0.8;
-    const care = this.narrow(l.to) ? 1.5 : 0;
+    const care = this.grid.narrow(l.to) ? 1.5 : 0;
     return distH(this.centre[a]!, this.grid.at(l.from)) / pace + t + care + l.risk[mover] * RISK_COST + dread(i) + distH(this.grid.at(l.to), this.centre[b]!) / pace;
   }
 
@@ -265,7 +270,7 @@ export class NavMap {
         if (n < 0 || !allowed(this.of[n]!)) continue;
         // Nobody runs along a rim or brushes a wall when there is room.
         const r = grid.room[n]!;
-        const sum = cost[c]! + (d & 1 ? 1.4142 : 1) * (r === 0 ? 2.6 : r === 1 ? 1.25 : 1);
+        const sum = cost[c]! + (d & 1 ? 1.4142 : 1) * (r === 0 ? (grid.narrow(n) ? 6 : 2.6) : r === 1 ? 1.25 : 1);
         if (seen[n] === s && sum >= cost[n]!) continue;
         seen[n] = s;
         cost[n] = sum;
@@ -274,12 +279,6 @@ export class NavMap {
       }
     }
     return null;
-  }
-
-  /** A wall top, a beam or a corner: nothing to step on along one of the axes. */
-  narrow(c: number): boolean {
-    const w = this.grid.walk[c]!;
-    return (w & 0b00010001) === 0 || (w & 0b01000100) === 0;
   }
 
   /** Straightens a cell path into corners. */
@@ -292,7 +291,7 @@ export class NavMap {
       while (j > i + 1 && !grid.straight(cells[i]!, cells[j]!, Math.min(1, grid.room[cells[i]!]!, grid.room[cells[j]!]!))) j -= Math.max(1, (j - i) >> 3);
       let room = 7;
       for (let k = i; k <= j; k++) room = Math.min(room, grid.room[cells[k]!]!);
-      out.push({ at: grid.at(cells[j]!), cross: null, tight: room === 0, narrow: this.narrow(cells[j]!) });
+      out.push({ at: grid.at(cells[j]!), cross: null, tight: room === 0, narrow: grid.narrow(cells[j]!) });
       i = j;
     }
     return out;
@@ -341,7 +340,7 @@ export class NavMap {
         }
       }
       if (!link) return { stages, done: true };
-      stages.push({ at: grid.at(link.to), narrow: this.narrow(link.to), cross: { kind: link.kind, off: grid.at(link.from), gap: link.gap, rise: link.rise, index: route[j]!.link } });
+      stages.push({ at: grid.at(link.to), narrow: grid.narrow(link.to), cross: { kind: link.kind, off: grid.at(link.from), gap: link.gap, rise: link.rise, index: route[j]!.link } });
       at = link.to;
       far += link.gap + 2;
       if (link.kind === 'stair' || far > reach) return { stages, done: j === route.length - 1 && at === to };

@@ -89,10 +89,10 @@ export function overLedge(b: Body, s: State, t0: number, l: Ledge, a0: V3): Over
       return { segments: [pull], contacts, poses, exit: 'air', then: (body) => drop(body) };
     }
     const exitSpeed = 1.5 + flow;
-    const stand: State = { p: { ...mad(l.point, inward, 0.66), y: step.point.y + BODY.stand * 0.93 }, v: v3(inward.x * exitSpeed, 0.1, inward.z * exitSpeed) };
+    const stand: State = { p: { ...mad(l.point, inward, 0.66), y: step.point.y + BODY.stand * 0.9 }, v: v3(inward.x * exitSpeed, 0.9, inward.z * exitSpeed) };
     const length = 0.64;
     const tStep = clamp(length / ((0.9 + flow + exitSpeed) / 2), 0.26, 0.55);
-    const press = push('leg', mount, stand, tStep, v3(0, -3, 0), v3(0, 0, 0));
+    const press = push('leg', mount, stand, tStep, v3(0, -3, 0));
     if (!withinStrength(press, b.can.power) || !b.fits(stand.p, false, 0.85) || !passable(b, [press], 0.16)) continue;
     contacts.push({ limb: 'rightFoot', from: t1, to: t1 + tStep, ...step, weight: 1 });
     poses.push({ t: t1 + tStep, pitch: 0.2, roll: 0, stature: 0.93 });
@@ -129,13 +129,13 @@ export function catchSegment(b: Body, s: State, l: Ledge): Segment | null {
   const end: State = { p: hangPoint(l), v: v3() };
   // With a wall under the edge the legs take the speed into it and the arms only hold the weight.
   const support = wallFoot(b, end.p, l.out, 0, 0.5) ? 'brace' : 'mixed';
-  for (const time of [0.2, 0.24, 0.3, 0.38, 0.48, 0.6]) {
+  for (const time of [0.2, 0.24, 0.28, 0.33, 0.38, 0.48, 0.6]) {
     const seg = push(support, s, end, time, v3(0, -G, 0), v3());
     if (!withinStrength(seg, 0.6 + 0.4 * strength)) continue;
     let clear = true;
     for (let i = 1; i < 8; i++) {
       const { p } = segState(seg, (time * i) / 8);
-      if (dot(sub(p, l.point), l.out) < 0.16 || len(sub(l.point, p)) > BODY.reach + 0.12) clear = false;
+      if (dot(sub(p, l.point), l.out) < 0.16 || (i > 1 && len(sub(l.point, p)) > BODY.reach)) clear = false;
     }
     if (clear && passable(b, [seg], 0.12)) return seg;
   }

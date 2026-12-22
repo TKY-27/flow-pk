@@ -29,15 +29,17 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
   const at = g.at(c.to);
   const dir = heading(c.dir);
   const run = Math.min(c.run, wantedRun(c.gap, c.rise) + (seed % 3) * 0.5);
-  const start = mad(off, dir, -run);
+  // Nobody arrives at a run-up exactly on the line and square to the edge.
+  const side = ((seed % 3) - 1) * 0.28;
+  const start = mad(mad(off, dir, -run), { x: -dir.z, y: 0, z: dir.x }, side);
   const under = g.near(start, 0.6);
-  if (under >= 0) start.y = g.y[under]!;
+  if (under >= 0) Object.assign(start, g.room[under] === 0 ? g.at(under) : { y: g.y[under]! });
   const yaw = Math.atan2(-dir.x, -dir.z);
   const player = new Player(world, { at: start, yaw, seed });
   player.condition = FITNESS[m].condition;
   const driver = new Driver();
-  driver.face(yaw);
-  driver.slip = { late: 0, aim: ((seed % 5) - 2) * 0.012 };
+  driver.slip = { late: 0, aim: -side * 0.1 };
+  driver.face(yaw + side * 1.2);
   driver.follow([{ at, cross: { kind: c.kind, off, gap: c.gap, rise: c.rise, index: 0 } }]);
   let t = 0;
   let hurt = false;
@@ -46,10 +48,13 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
     for (const e of player.drain()) if (e.type === 'landing' && (e.result === 'hard' || e.result === 'fatal')) hurt = true;
     t += DT;
   }
-  // It only counts when the body is still there half a second later.
-  for (let i = 0; i < 60; i++) player.step(driver.rest(player, null));
+  // It only counts when the body then comes to rest there on its feet.
+  for (let i = 0; i < 160 && !hurt; i++) {
+    player.step(driver.rest(player, null));
+    for (const e of player.drain()) if (e.type === 'landing' && e.drop > 2) hurt = true;
+  }
   const p = player.position;
-  const ok = driver.state === 'arrived' && !hurt && !player.dead && Math.abs(p.y - BODY.stand - at.y) < 0.7 && distH(p, at) < 3.5;
+  const ok = driver.state === 'arrived' && player.mode === 'ground' && Math.abs(player.velocity.y) < 1 && !hurt && !player.dead && Math.abs(p.y - BODY.stand - at.y) < 0.7 && distH(p, at) < 3.5;
   return { ok, time: t, end: { ...p } };
 }
 
@@ -58,8 +63,10 @@ export function verify(world: CollisionWorld, g: NavGrid, c: Candidate, trials =
   const time: Link['time'] = [Infinity, Infinity, Infinity];
   const risk: Link['risk'] = [1, 1, 1];
   let any = false;
+  // On a wall top one failure in three is a fall into the street, so it must never fail.
+  const perch = g.narrow(c.to);
   for (const m of [RUNNER, INTERCEPTOR, WARDEN] as const) {
-    if (!willing(m, c)) continue;
+    if (!willing(m, c) || (m === WARDEN && perch)) continue;
     let made = 0;
     let sum = 0;
     let done = 0;
@@ -71,7 +78,7 @@ export function verify(world: CollisionWorld, g: NavGrid, c: Candidate, trials =
         sum += r.time;
       } else if (i === 1 && made === 0) break;
     }
-    if (made === 0) continue;
+    if (made < (perch ? trials : 2)) continue;
     any = true;
     time[m] = sum / made;
     risk[m] = 1 - made / done;

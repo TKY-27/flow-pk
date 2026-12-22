@@ -5,7 +5,7 @@ import { type Path, pathAt, pathTime, poseAt, push } from './path';
 import { footAt, type Foothold } from './perceive';
 import { Stride } from './stride';
 import { BODY, G } from './tuning';
-import { clamp, clamp01, dist, lenH, mad, mul, norm, sub, UP, v3, yawOf, yawRight, type V3 } from './vec';
+import { clamp, clamp01, dist, lenH, mad, mul, sub, UP, v3, yawOf, yawRight, type V3 } from './vec';
 
 export interface Plan extends Path {
   then: (b: Body) => ModeRun;
@@ -170,7 +170,8 @@ export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | nul
     segments: [
       push('legs', { p: b.p, v: b.v }, { p: low, v: tilted }, down, v3(0, -G, 0), flat),
       push('legs', { p: low, v: tilted }, { p: reach, v }, over, flat, flat),
-      push('legs', { p: reach, v }, { p: end, v }, up, flat, flat),
+      // Out of the roll the body is still rising into the first step.
+      push('legs', { p: reach, v }, { p: end, v: { ...v, y: 0.9 } }, up, flat, v3(0, -G, 0)),
     ],
     contacts,
     poses: [
@@ -185,7 +186,6 @@ export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | nul
     yaw: yawOf(dir),
     turns: { from: down * 0.3, to: down + over + up * 0.2 },
     then: (body) => {
-      body.v = mul(norm(v3(body.v.x, 0, body.v.z), dir), lenH(body.v));
       body.liftAll();
       body.normal = UP;
       return new Stride('flight', { leg: 0.92 });

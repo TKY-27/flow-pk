@@ -1,6 +1,6 @@
 export type SurfaceClass =
   | 'plaster' | 'concrete' | 'gravel' | 'membrane' | 'bitumen' | 'asphalt' | 'stone' | 'tile' | 'sheet_metal'
-  | 'steel' | 'wood' | 'carpet' | 'rubber' | 'glass' | 'fabric' | 'plastic' | 'soil' | 'brick';
+  | 'steel' | 'wood' | 'carpet' | 'rubber' | 'glass' | 'fabric' | 'plastic' | 'soil' | 'brick' | 'foliage';
 
 export interface SurfaceProps {
   class: SurfaceClass;
@@ -31,6 +31,7 @@ const CLASSES: Record<SurfaceClass, Omit<SurfaceProps, 'class'>> = {
   plastic: { sole: 0.65, cloth: 0.3, grip: 0.75 },
   soil: { sole: 0.65, cloth: 0.55, grip: 0.5 },
   brick: { sole: 0.9, cloth: 0.55, grip: 0.95 },
+  foliage: { sole: 0.5, cloth: 0.6, grip: 0.3 },
 };
 
 /** Surface ids are material ids from pipeline/materials.toml, in order. tests/sim/surfaces.test.ts keeps them aligned. */
@@ -38,7 +39,7 @@ export const SURFACE_CLASSES: readonly SurfaceClass[] = [
   'plaster', 'plaster', 'concrete', 'concrete', 'concrete', 'gravel', 'membrane', 'bitumen', 'concrete', 'asphalt',
   'stone', 'stone', 'tile', 'sheet_metal', 'sheet_metal', 'steel', 'steel', 'steel', 'steel', 'sheet_metal',
   'wood', 'wood', 'wood', 'stone', 'plaster', 'plaster', 'carpet', 'rubber', 'glass', 'glass',
-  'fabric', 'plastic', 'soil', 'brick', 'glass', 'gravel',
+  'fabric', 'plastic', 'soil', 'brick', 'glass', 'gravel', 'foliage', 'wood', 'tile', 'steel',
 ];
 
 const PROPS = SURFACE_CLASSES.map((c): SurfaceProps => ({ class: c, ...CLASSES[c] }));

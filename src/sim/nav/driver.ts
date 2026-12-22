@@ -51,6 +51,7 @@ export class Driver {
   private t = 0;
   private flown = false;
   private stuck = 0;
+  private balk = 0;
   private mark: V3 = v3();
   private pulse = 0;
   private yaw = 0;
@@ -115,7 +116,9 @@ export class Driver {
       if (s.cross) break;
       const speed = lenH(player.velocity);
       const last = this.index === this.stages.length - 1;
-      const reach = last ? 0.35 : clamp(0.3 + speed * 0.09, 0.4, 0.95);
+      const cross = this.stages[this.index + 1]?.cross;
+      const exact = last || (cross && (cross.gap > 1 || cross.rise > 1));
+      const reach = exact ? 0.35 : clamp(0.3 + speed * 0.09, 0.4, 0.95);
       const before = this.stages[this.index - 1];
       const passed = before !== undefined && !last && dot(sub(p, s.at), norm(v3(s.at.x - before.at.x, 0, s.at.z - before.at.z))) > 0 && distH(p, s.at) < 1.2;
       if (s.narrow ? distH(p, s.at) > 0.3 || speed > 0.8 : distH(p, s.at) > reach && !passed) break;
@@ -131,6 +134,7 @@ export class Driver {
     this.stuck = 0;
     this.flown = false;
     this.crossing = false;
+    this.balk = 0;
     if (this.index < this.stages.length) return true;
     this.state = 'arrived';
     return false;
@@ -147,7 +151,7 @@ export class Driver {
     if (after && !stage.narrow) {
       const target = after.cross ? after.cross.off : after.at;
       const turn = dot(norm(to), norm(v3(target.x - stage.at.x, 0, target.z - stage.at.z), norm(to)));
-      exit = pace * clamp(0.35 + 0.65 * turn, 0.3, 1);
+      exit = pace * clamp(0.35 + 0.65 * turn, 0.3, 1) * (after.cross && turn < 0.9 ? 0.5 : 1);
     }
     const limit = Math.sqrt(exit * exit + 2 * 4.5 * Math.max(0, far - 0.3));
     let want = Math.min(pace, stage.tight ? 3.4 : pace, Math.max(stage.narrow ? 0.5 : 1.2, limit));
@@ -190,6 +194,9 @@ export class Driver {
       this.advance();
       return this.state === 'going' ? this.frame(player, pace) : this.rest(player, null);
     }
+    // At the rim without speed: the moment for it has gone. Better to step back and think.
+    this.balk = mode === 'ground' && along > -0.9 && lenH(v) < 0.8 && link.kind !== 'ladder' ? this.balk + DT : 0;
+    if (this.balk > 0.55) this.state = 'lost';
     const lowest = Math.min(link.off.y, stage.at.y);
     if ((mode === 'ground' && this.flown && feet < lowest - 0.9) || this.t > (link.kind === 'ladder' ? 14 : 7)) this.state = 'lost';
 

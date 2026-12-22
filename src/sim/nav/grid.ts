@@ -187,6 +187,12 @@ export class NavGrid {
     return this.walk[c]! & (1 << d) ? this.beside(c, d, STEP_UP) : -1;
   }
 
+  /** A wall top, a beam or a corner: nothing to step on along one of the axes. */
+  narrow(c: number): boolean {
+    const w = this.walk[c]!;
+    return (w & 0b00010001) === 0 || (w & 0b01000100) === 0;
+  }
+
   /** The walkable cell nearest to a point, searching outwards. `up` and `down` bound the height difference to the feet. */
   near(p: V3, radius = 1.5, up = 0.7, down = 1.6): number {
     const reach = Math.ceil(radius / this.size);

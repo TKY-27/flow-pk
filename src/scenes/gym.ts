@@ -17,7 +17,7 @@ import { DebugFigure } from './gym-figure';
  * Movement test bed. Query parameters:
  *   sit=NAME   play one hand-built situation with its scripted inputs
  *   seed=N     a random yard instead of the hand-built lanes; bot=1 lets the bot run it
- *   cam=fp|side|chase   hud=1   assist=off|light|full   head=authentic|comfortable|motion_safe   health=0..1
+ *   cam=fp|side|chase   pitch=RADIANS (fixed gaze)   hud=1   assist=off|light|full   head=authentic|comfortable|motion_safe   health=0..1
  * Without sit and bot the devices drive: click to capture the mouse.
  */
 const PALETTE = [0xd9d7d0, 0xd6d2c6, 0xcfd1d2, 0xb9bbba, 0xaeb0ad, 0xa8a196, 0xdadcda, 0x6d6f70, 0xc4c2ba, 0x5e6063, 0xc9c0ac, 0xb8b4ab, 0xe0e2e0, 0xd8dadb, 0xa9afb3, 0xe2e3e2, 0x4d5459, 0xb6babd, 0x8b5a3c, 0x7fa393, 0xb08a5e, 0x9b8062];
@@ -38,6 +38,7 @@ class GymScene implements AppScene {
   private hud: HTMLElement | null = null;
   private readonly log: SimEvent[] = [];
   private cam = 'fp';
+  private pitch: number | null = null;
   private side = new THREE.Vector3();
 
   async init(app: App): Promise<void> {
@@ -68,6 +69,7 @@ class GymScene implements AppScene {
     scene.add(greybox(mesh));
 
     this.cam = params.get('cam') ?? 'fp';
+    if (params.has('pitch')) this.pitch = Number(params.get('pitch'));
     this.figure = new DebugFigure(this.cam === 'fp');
     scene.add(this.figure.group);
 
@@ -111,7 +113,8 @@ class GymScene implements AppScene {
   private restart: () => void = () => {};
 
   fixed(): void {
-    const input = this.driver ? this.driver(this.player) : this.devices ? this.devices.state.frame(Loop.STEP) : this.scripted;
+    const raw = this.driver ? this.driver(this.player) : this.devices ? this.devices.state.frame(Loop.STEP) : this.scripted;
+    const input = this.pitch === null ? raw : { ...raw, pitch: this.pitch };
     this.player.step(input);
     this.before = this.after;
     this.after = this.player.snapshot();

@@ -12,7 +12,7 @@ import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { Cable, rodUse, Swing } from './swing';
 import { BODY, G, JUMP } from './tuning';
-import { clamp, clamp01, distH, dot, lenH, mad, mul, norm, reject, sub, turn, v3, wrapAngle, yawOf, yawRight, type V3 } from './vec';
+import { clamp, clamp01, dist, distH, dot, lenH, mad, mul, norm, reject, sub, turn, v3, wrapAngle, yawOf, yawRight, type V3 } from './vec';
 import { passable, vault } from './vault';
 import { WallRun, wallRun } from './wall';
 
@@ -258,7 +258,7 @@ function rods(b: Body, from: Launch, dir: V3): Option[] {
       if (!toe) continue;
       const time = solved?.time ?? 0.12;
       const path = ballistic(toe.state, time);
-      if (!passable(b, [path], 0.14)) continue;
+      if (!passable(b, [path], 0.14) || dist(segEnd(path).p, grip) > BODY.reach) continue;
       const T = toe.segment.time + time;
       const point = grip;
       const right = yawRight(yawOf(dir));
@@ -363,10 +363,10 @@ function grabRod(b: Body): ModeRun | null {
   for (const rod of list) {
     const use = rodUse(rod, travel);
     if (!use) continue;
-    const { point, dist } = onRod(rod, chest);
+    const { point, dist: away } = onRod(rod, chest);
     const reach = Math.sqrt((point.x - b.p.x) ** 2 + (point.y - b.p.y) ** 2 + (point.z - b.p.z) ** 2);
-    if (point.y - b.p.y < 0.55 || reach > 1.22 || dist > 0.5 || (best && dist > best.dist)) continue;
-    best = { rod, point, use, dist };
+    if (point.y - b.p.y < 0.55 || reach > 1.22 || away > 0.5 || (best && away > best.dist)) continue;
+    best = { rod, point, use, dist: away };
   }
   if (best) {
     b.takeJump();

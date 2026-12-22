@@ -70,9 +70,32 @@ export class Stride implements ModeRun {
     if (b.shaken > 0) b.shaken -= DT;
     const next = this.phase === 'stand' ? this.stand(b) : this.phase === 'stance' ? this.stance(b) : this.flight(b);
     if (next) return next;
+    if (this.balance(b)) return null;
     this.posture(b);
     this.name(b);
     return null;
+  }
+
+  /**
+   * On something narrow the body is an inverted pendulum. Steps disturb it, ankles and arms correct it, and the
+   * player helps by steering against the lean. Returns true when the player has just fallen off.
+   */
+  private balance(b: Body): boolean {
+    if (!this.beam || this.phase === 'flight') {
+      b.sway *= Math.exp(-5 * DT);
+      return false;
+    }
+    const reflex = 1.15 + 1.5 * b.can.steady + 2 * b.assist.balance;
+    b.sway += (1.9 * b.sway - reflex * b.sway + 1.7 * b.input.moveX * (b.supportWidth < 0.35 ? 1 : 0)) * DT;
+    if (Math.abs(b.sway) < 1) return false;
+    const off = mul(yawRight(yawOf(this.beam)), Math.sign(b.sway) * (dot(this.beam, b.heading) >= 0 ? 1 : -1));
+    b.emit({ type: 'stumble', tick: b.tick, cause: 'balance', severity: 0.6 });
+    b.v = mad(mul(b.v, 0.5), off, 1.1);
+    b.sway = Math.sign(b.sway) * 0.5;
+    this.leave(b);
+    this.launched = true;
+    b.act('stumble');
+    return true;
   }
 
   // Standing ---------------------------------------------------------------------------------------------------
@@ -204,6 +227,7 @@ export class Stride implements ModeRun {
       }
     }
 
+    if (b.tick % 8 === 0 && this.care < Infinity) this.watchOut(b);
     // Coming to a stop, the last steps lose their flight.
     if (this.flightTime > 0 && Math.min(b.wishSpeed, this.care) < 1.6 && b.speed < 2.8) this.flightTime = 0;
     const rest = this.contactTime - this.t;
@@ -219,7 +243,7 @@ export class Stride implements ModeRun {
     let v1 = rise / (this.contactTime + this.flightTime);
     if (this.flightTime > 0) v1 = (ahead + height - y1) / this.flightTime + (G * this.flightTime) / 2;
     y1 = Math.min(y1, b.p.y + 1.6 * rest + 0.12);
-    let ay = this.pushY(b.p.y, b.v.y, y1, v1, rest);
+    let ay = this.flightTime > 0 || this.limit === LANDING_FORCE ? this.pushY(b.p.y, b.v.y, y1, v1, rest) : this.vault(b, foot.point.y + height, rise);
     // Never leave the ground faster than this step set out to, however hard the landing pressed.
     const top = clamp(v1 + 0.3, 0.8, 2.2);
     ay = clamp(Math.min(ay, (top - b.v.y) / DT), -G, this.limit * b.can.power - G);
@@ -257,6 +281,17 @@ export class Stride implements ModeRun {
     const fit = clamp(left / (steps * step), 1 - freedom, 1 + freedom);
     this.flightTime = clamp(fit * (this.contactTime + this.flightTime) - this.contactTime, 0.05, 0.25);
     if (steps === 1) this.leg = Math.min(this.leg, 0.93);
+  }
+
+  /** Walking: the body vaults over a straight leg, highest in the middle of the stance, about 4 cm in all. */
+  private vault(b: Body, height: number, rise: number): number {
+    const T = Math.max(0.2, this.contactTime);
+    const w = (2 * Math.PI) / T;
+    const size = 0.02 * clamp01(b.speed / 1.3);
+    const y = height + rise * (this.t / T - 0.5) - size * Math.cos(w * this.t);
+    const v = rise / T + size * w * Math.sin(w * this.t);
+    const omega = 13;
+    return size * w * w * Math.cos(w * this.t) + (y - b.p.y) * omega * omega + 2 * omega * (v - b.v.y);
   }
 
   /** Acceleration that starts a minimum-jerk course to (y1, v1) in `rest` seconds and ends in free fall. */
@@ -555,6 +590,11 @@ export class Stride implements ModeRun {
       const cycle = this.contactTime + this.flightTime;
       b.step(foot, 'step', this.flightTime > 0 ? (cycle / this.contactTime) * 1.45 : 1.15);
     }
+    if (this.beam) {
+      // Every step on a narrow support throws the body a little to one side, more at speed and when hurt.
+      const width = clamp01(1 - b.supportWidth / 0.35);
+      b.sway += b.rng.range(-1, 1) * (0.1 + 0.3 * width) * (0.7 + b.speed * 0.22) * (1.6 - b.can.steady) * (1 - b.assist.balance * 0.8);
+    }
     this.lastY = hold.point.y;
     this.aim = null;
     b.apex = b.p.y;
@@ -612,13 +652,15 @@ export class Stride implements ModeRun {
     this.care = Infinity;
     if (b.wishSpeed === 0) return;
     const v = b.speed;
-    const range = Math.min(4, (v * v) / (2 * 5.5) + 0.9);
+    // Brakes only work with a foot down, so count off the ground covered in the air before the next one.
+    const glide = v * 0.14;
+    const range = Math.min(4.5, (v * v) / (2 * 6.6) + 0.9 + glide);
     const ground = b.contacts[footLimb(this.foot)].active ? b.contacts[footLimb(this.foot)].point.y : b.p.y - BODY.stand;
     const ahead = lookAhead(b.world, b.p, ground, b.wish, range);
-    const limit = (d: number): number => Math.sqrt(2 * 5.5 * Math.max(0, d));
-    if (ahead.obstacle && dot(ahead.obstacle.out, b.wish) < -0.55 && !b.input.jump) this.care = Math.max(0.3, limit(ahead.obstacle.dist - 0.42));
+    const limit = (d: number): number => Math.sqrt(2 * 6.6 * Math.max(0, d));
+    if (ahead.obstacle && dot(ahead.obstacle.out, b.wish) < -0.55 && b.plantAt === null) this.care = Math.max(0.3, limit(ahead.obstacle.dist - 0.42 - glide));
     if (ahead.edge !== null && ahead.drop > 1 && b.assist.edges && !b.input.sprint && !b.input.jump && !b.input.crouch) {
-      this.care = Math.min(this.care, limit(ahead.edge - 0.28));
+      this.care = Math.min(this.care, limit(ahead.edge - 0.28 - glide));
       if (this.care < 0.35) this.care = 0;
     }
   }
@@ -626,7 +668,7 @@ export class Stride implements ModeRun {
   // Decisions --------------------------------------------------------------------------------------------------
 
   private tryAction(b: Body, jump: boolean, fresh: number): ModeRun | null {
-    const from: Launch = { foot: this.foot, fresh, standing: this.phase === 'stand', nextGround: this.nextGround, contactTime: this.contactTime };
+    const from: Launch = { foot: this.foot, fresh, standing: this.phase === 'stand' || b.speed < 1, nextGround: this.nextGround, contactTime: this.contactTime };
     return act.onGround(b, from, jump);
   }
 
