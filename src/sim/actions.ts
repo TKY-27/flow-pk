@@ -80,7 +80,7 @@ export const act = {
       for (const up of [2.9, 2.4]) {
         const vh = mad(mad(mul(tangent, 0.85), out, push1 * k), steer, 1.1 * power);
         const v = v3(vh.x, up * power, vh.z);
-        for (const time of [0.13, 0.16, 0.2, 0.25]) {
+        for (const time of [0.17, 0.2, 0.24, 0.28]) {
           const p = { x: b.p.x + ((b.v.x + v.x) / 2) * time, y: b.p.y + ((b.v.y + v.y) / 2) * time * 0.8, z: b.p.z + ((b.v.z + v.z) / 2) * time };
           const state = { p, v };
           const seg = push('legs', { p: b.p, v: b.v }, state, time, v3(b.force.x, b.force.y - G, b.force.z));

@@ -2,7 +2,7 @@ import type { Body, ModeRun } from './body';
 import type { Verb } from './contract';
 import { Follow, type Plan } from './follow';
 import { Hang } from './hang';
-import { bestPushOff, type Launch, type Option, plantContact, pushOffTo, speeds } from './launch';
+import { bestPushOff, type Launch, type Option, plantContact, pushOffTo } from './launch';
 import { ballistic, type Path, type PathContact, peakForce, push, type Segment, segEnd, segState, type State, withinStrength } from './path';
 import { footAt, type Ledge, type Obstacle } from './perceive';
 import { Stride } from './stride';
@@ -58,8 +58,10 @@ export function overLedge(b: Body, s: State, t0: number, l: Ledge, a0: V3): Over
   const rise = Math.max(0.2, mount.p.y - s.p.y);
   const grip = hands(b, l, t0, 0);
   if (!grip) return null;
-  for (const time of [0.3, 0.36, 0.44, 0.54, 0.66, 0.8, 0.95]) {
-    if (time < rise / 2.6) continue;
+  // From a dead hang the pull takes most of a second. Momentum from a climb or a jump shortens it.
+  const fastest = rise / clamp(1.65 + Math.max(0, s.v.y) * 0.45 + flow * 0.3, 1.65, 3);
+  for (const time of [0.3, 0.36, 0.44, 0.54, 0.66, 0.78, 0.9, 1.05]) {
+    if (time < fastest) continue;
     const pull = push('mixed', s, mount, time, a0, v3(0, -3, 0));
     if (!withinStrength(pull, strength)) continue;
     // Keep in front of the wall until the chest is over the edge.
@@ -89,7 +91,7 @@ export function overLedge(b: Body, s: State, t0: number, l: Ledge, a0: V3): Over
     const exitSpeed = 1.5 + flow;
     const stand: State = { p: { ...mad(l.point, inward, 0.66), y: step.point.y + BODY.stand * 0.93 }, v: v3(inward.x * exitSpeed, 0.1, inward.z * exitSpeed) };
     const length = 0.64;
-    const tStep = clamp(length / ((0.9 + flow + exitSpeed) / 2), 0.24, 0.5);
+    const tStep = clamp(length / ((0.9 + flow + exitSpeed) / 2), 0.26, 0.55);
     const press = push('leg', mount, stand, tStep, v3(0, -3, 0), v3(0, 0, 0));
     if (!withinStrength(press, b.can.power) || !b.fits(stand.p, false, 0.85) || !passable(b, [press], 0.16)) continue;
     contacts.push({ limb: 'rightFoot', from: t1, to: t1 + tStep, ...step, weight: 1 });
@@ -292,8 +294,8 @@ export function wallClimb(b: Body, from: Launch, o: Obstacle, l: Ledge | null): 
   const refuse = (reason: string): void => b.why?.(`wall-climb: ${reason}`);
   const inward = mul(o.out, -1);
   const mu = surfaceProps(o.surface).sole;
-  for (const s of speeds(b, from)) {
-    const toe = bestPushOff(b, from, mul(inward, Math.max(s, 1)), JUMP.running * 0.92 * b.can.power);
+  for (const s of [3, 2.4, 3.6, 4.4, 1.8].map((v) => Math.max(v, b.speed * 0.6))) {
+    const toe = bestPushOff(b, from, mul(inward, Math.min(s, b.speed + 2.4)), JUMP.running * 0.92 * b.can.power);
     if (!toe) {
       refuse(`no push-off at ${s.toFixed(1)} m/s`);
       continue;
@@ -314,7 +316,8 @@ export function wallClimb(b: Body, from: Launch, o: Obstacle, l: Ledge | null): 
       continue;
     }
     // The wall can only lift as hard as it is pushed: friction times the impulse that stops the body.
-    const contact = clamp((2 * (first - 0.4)) / into, 0.13, 0.26);
+    // A foot stays on the wall for about a third of a second; sprinting at a wall leaves less time and gains nothing.
+    const contact = clamp((2 * (first - 0.4)) / into, 0.2, 0.37);
     const up = Math.min(3.35 * b.can.power, at.v.y + mu * (into + 0.5) * 1.05 - G * contact);
     if (up < 0.8) {
       refuse('no speed to climb with');

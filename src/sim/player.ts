@@ -1,7 +1,8 @@
 import { Rng } from '../core/rng';
 import { Body, type ModeRun } from './body';
 import type { CollisionWorld } from './collision';
-import { ASSIST, DT, LIMBS, type Assist, type Contact, type InputFrame, type Limb, type PlayerSnapshot, type SimEvent } from './contract';
+import { ASSIST, DT, HEAD, LIMBS, type Assist, type Contact, type HeadProfile, type InputFrame, type Limb, type PlayerSnapshot, type SimEvent } from './contract';
+import { Head } from './head';
 import { Stride } from './stride';
 import { BODY, G } from './tuning';
 import { clamp01, lerp, mad, v3, yawRight, type V3 } from './vec';
@@ -12,6 +13,7 @@ export interface PlayerOptions {
   yaw?: number;
   seed?: number;
   assist?: Assist;
+  head?: HeadProfile;
 }
 
 /** The runner. Call `step` once per tick with an input frame, then read `snapshot()` and `drain()`. */
@@ -19,11 +21,13 @@ export class Player {
   private readonly b: Body;
   private run: ModeRun;
   private near = 0;
+  private readonly head: Head;
 
   constructor(world: CollisionWorld, options: PlayerOptions) {
-    const { at, yaw = 0, seed = 1, assist = ASSIST.light } = options;
+    const { at, yaw = 0, seed = 1, assist = ASSIST.light, head = HEAD.comfortable } = options;
     this.b = new Body(world, new Rng(seed), assist, { x: at.x, y: at.y + BODY.stand, z: at.z }, yaw);
     this.run = new Stride('stand');
+    this.head = new Head(head, this.b.eye.y);
   }
 
   /** Movement-relevant health, 0..1. Scales speed, jump power, grip and steadiness together. */
@@ -38,6 +42,9 @@ export class Player {
   }
   get assist(): Assist {
     return this.b.assist;
+  }
+  set headProfile(value: HeadProfile) {
+    this.head.profile = value;
   }
   get position(): V3 {
     return this.b.p;
@@ -77,6 +84,7 @@ export class Player {
       if (next) this.run = next;
     }
     this.effort();
+    this.head.step(b, this.run.mode);
     if (b.tick % 6 === 0) this.passing();
   }
 
@@ -124,6 +132,7 @@ export class Player {
       mode: this.run.mode,
       verb: b.verb,
       phase: b.phase,
+      cadence: this.run.mode === 'ground' ? b.cadence : 0,
       verbTime: (b.tick - b.verbTick) * DT,
       com: { ...b.p },
       position: { ...b.p, y: b.p.y - BODY.stand * lerp(1, b.stature.value, 0.8) },
@@ -136,12 +145,8 @@ export class Player {
       torsoRoll: b.roll.value,
       stature: b.stature.value,
       contacts,
-      head: {
-        position: b.eye,
-        // The neck takes out most of the torso's lean, except while rolling.
-        pitch: -b.spin - (b.pitch.value - 0.1) * 0.12,
-        roll: -b.roll.value * 0.3,
-      },
+      eye: b.eye,
+      head: this.head.pose(b),
       surface: b.surface,
       normal: { ...b.normal },
       altitude: down ? Math.max(0, down.dist - BODY.stand) : 60,
@@ -173,6 +178,7 @@ export function interpolate(a: PlayerSnapshot, b: PlayerSnapshot, t: number): Pl
     torsoRoll: lerp(a.torsoRoll, b.torsoRoll, t),
     stature: lerp(a.stature, b.stature, t),
     sway: lerp(a.sway, b.sway, t),
-    head: { position: mix(a.head.position, b.head.position), pitch: angle(a.head.pitch, b.head.pitch), roll: lerp(a.head.roll, b.head.roll, t) },
+    eye: mix(a.eye, b.eye),
+    head: { position: mix(a.head.position, b.head.position), yaw: lerp(a.head.yaw, b.head.yaw, t), pitch: angle(a.head.pitch, b.head.pitch), roll: lerp(a.head.roll, b.head.roll, t) },
   };
 }

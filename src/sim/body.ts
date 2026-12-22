@@ -56,6 +56,9 @@ export class Body {
   readonly roll = new Spring(0, 11);
   readonly stature = new Spring(1, 16);
   readonly sideways = new Spring(0, 14);
+  cadence = 0;
+  /** The last landing worth feeling. */
+  landed = { tick: -1e9, impact: 0 };
   /** Full turns of a roll, added on top of the pitch spring. */
   spin = 0;
   /** Hull is folded to fit low places. */

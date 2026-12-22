@@ -25,13 +25,13 @@ interface Style {
 function style(b: Body, o: Obstacle, square: number): Style {
   const v = b.speed;
   if (o.depth > 0.6) {
-    return { verb: 'kong', clear: 0.44, on: -0.5, off: clamp(o.depth * 0.55, 0.35, 0.95), hands: 'both', pitch: 1.05, roll: 0, keep: 0.95 };
+    return { verb: 'kong', clear: 0.4, on: -0.55, off: clamp(o.depth * 0.55, 0.5, 1), hands: 'both', pitch: 1.05, roll: 0, keep: 0.95 };
   }
   if (o.height < 0.72) return { verb: 'step-vault', clear: 0.62, on: -0.12, off: 0.3, hands: 'none', pitch: 0.35, roll: 0, keep: 0.97 };
-  if (square < 0.82) return { verb: 'lazy-vault', clear: 0.42, on: -0.28, off: 0.35, hands: 'near', pitch: 0.1, roll: 0.4, keep: 0.93 };
-  if (v > 6.4 && o.height > 0.8) return { verb: 'dash-vault', clear: 0.44, on: 0.05, off: 0.6, hands: 'behind', pitch: -0.45, roll: 0, keep: 0.97 };
-  if (v > 3.4) return { verb: 'speed-vault', clear: 0.46, on: -0.35, off: 0.3, hands: 'near', pitch: 0.45, roll: 0.5, keep: 0.97 };
-  return { verb: 'lazy-vault', clear: 0.42, on: -0.28, off: 0.35, hands: 'near', pitch: 0.15, roll: 0.35, keep: 0.94 };
+  if (square < 0.82) return { verb: 'lazy-vault', clear: 0.38, on: -0.42, off: 0.5, hands: 'near', pitch: 0.1, roll: 0.4, keep: 0.93 };
+  if (v > 6.4 && o.height > 0.8) return { verb: 'dash-vault', clear: 0.4, on: 0, off: 0.85, hands: 'behind', pitch: -0.45, roll: 0, keep: 0.97 };
+  if (v > 3.4) return { verb: 'speed-vault', clear: 0.4, on: -0.42, off: 0.62, hands: 'near', pitch: 0.5, roll: 0.55, keep: 0.97 };
+  return { verb: 'lazy-vault', clear: 0.38, on: -0.42, off: 0.5, hands: 'near', pitch: 0.15, roll: 0.35, keep: 0.94 };
 }
 
 /** Whether a tucked body passes along these segments without touching anything. */

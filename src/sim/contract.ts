@@ -98,8 +98,13 @@ export interface PlayerSnapshot {
   tick: number;
   mode: Mode;
   verb: Verb;
-  /** Progress through the current verb, 0..1. Cyclic verbs report the stride phase, where 0 is a left foot strike. */
+  /**
+   * Progress through the current verb, 0..1. On the feet it is the stride phase of docs/reference/motion-standard.md:
+   * 0 is the middle of the left stance, 0.5 the middle of the right one.
+   */
   phase: number;
+  /** Steps per second while walking or running, 0 otherwise. */
+  cadence: number;
   verbTime: number;
 
   /** Centre of mass. This is what physics moves. */
@@ -121,8 +126,13 @@ export interface PlayerSnapshot {
   stature: number;
 
   contacts: Record<Limb, Contact>;
-  /** Neutral eye pose with the true trajectory. Orientation is the view plus these small offsets. */
-  head: { position: V3; pitch: number; roll: number };
+  /** Where the eyes really are. Hands, body and shadow belong to this point. */
+  eye: V3;
+  /**
+   * Neutral camera pose: `eye` with bob, nod, sway and landing scaled by the chosen `HeadProfile`.
+   * The angles are offsets to add to the view, radians: yaw left, pitch up and roll right are positive.
+   */
+  head: { position: V3; yaw: number; pitch: number; roll: number };
 
   /** Ground under the player, or the last one. */
   surface: number;
@@ -144,6 +154,24 @@ export interface PlayerSnapshot {
   /** Set once the player has suffered a fall nobody survives. */
   dead: boolean;
 }
+
+/** Gains on natural head motion, from the camera profiles in docs/reference/motion-standard.md. */
+export interface HeadProfile {
+  pitch: number;
+  pan: number;
+  roll: number;
+  /** Share of the up-and-down bob that is kept. */
+  height: number;
+  landing: number;
+  /** Keep the horizon level through rolls instead of tumbling. */
+  level: boolean;
+}
+
+export const HEAD: Record<'authentic' | 'comfortable' | 'motion_safe', HeadProfile> = {
+  authentic: { pitch: 1, pan: 0.7, roll: 0.8, height: 1, landing: 1, level: false },
+  comfortable: { pitch: 0.3, pan: 0.2, roll: 0.35, height: 0.6, landing: 0.5, level: false },
+  motion_safe: { pitch: 0, pan: 0, roll: 0, height: 0, landing: 0, level: true },
+};
 
 export type LandingClass = 'soft' | 'absorbed' | 'rolled' | 'hard' | 'fatal';
 
@@ -189,6 +217,6 @@ export interface Assist {
 
 export const ASSIST: Record<'off' | 'light' | 'full', Assist> = {
   off: { buffer: 0.1, coyote: 0.05, aim: 0.035, stride: 0.04, air: 0.3, hold: false, auto: false, edges: false, balance: 0, catch: false },
-  light: { buffer: 0.2, coyote: 0.1, aim: 0.14, stride: 0.1, air: 0.8, hold: true, auto: false, edges: true, balance: 0.4, catch: true },
-  full: { buffer: 0.3, coyote: 0.15, aim: 0.3, stride: 0.18, air: 1.6, hold: true, auto: true, edges: true, balance: 0.85, catch: true },
+  light: { buffer: 0.15, coyote: 0.1, aim: 0.14, stride: 0.1, air: 0.8, hold: true, auto: false, edges: true, balance: 0.4, catch: true },
+  full: { buffer: 0.25, coyote: 0.14, aim: 0.3, stride: 0.18, air: 1.6, hold: true, auto: true, edges: true, balance: 0.85, catch: true },
 };

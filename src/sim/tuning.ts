@@ -2,7 +2,7 @@ import { clamp, clamp01, lerp } from './vec';
 
 /**
  * Human limits of the runner: 1.78 m, 72 kg, a fit and skilled traceur, not a record holder.
- * docs/movement.md lists where each number comes from. Lengths in metres, speeds in m/s, accelerations in m/s².
+ * Numbers follow docs/reference/motion-standard.md; docs/movement.md lists the choices it leaves open. Lengths in metres, speeds in m/s, accelerations in m/s².
  */
 export const G = 9.81;
 
@@ -30,28 +30,28 @@ export const BODY = {
 export const RUN = {
   walk: 1.5,
   run: 4.2,
-  sprint: 7.6,
+  sprint: 7.9,
   crouch: 1.6,
   back: 2.4,
   strafe: 3.6,
   /** Initial acceleration averaged over a step. It falls off linearly towards the speed being asked for. */
-  accel: 7.5,
+  accel: 7.4,
   /** Hardest braking and cornering averaged over a step; friction may allow less. */
   brake: 7.2,
   corner: 6.8,
 } as const;
 
 export const JUMP = {
-  /** Vertical take-off speed. A standing jump of 3.05 m/s raises the body 0.47 m. */
-  standing: 3.05,
-  running: 3.25,
+  /** Vertical take-off speed. 3.35 m/s raises the body 0.57 m; traceurs average 0.59 m with arms. */
+  standing: 3.35,
+  running: 3.2,
   hop: 1.9,
   /** Time from the decision to toe-off with both feet down. */
   gather: 0.22,
   /** Contact time of a running take-off. */
   plant: 0.14,
   /** Horizontal speed a standing broad jump can add. */
-  broad: 3.4,
+  broad: 3.5,
 } as const;
 
 /** Limits on contact acceleration, i.e. force per mass including the part that carries the body weight. */
@@ -68,8 +68,10 @@ export const FORCE = {
 export const FALL = {
   /** Impact speeds into the surface: below `soft` a running step swallows it. */
   soft: 3.4,
-  /** Legs alone absorb up to here (about 2.6 m). */
-  legs: 7.2,
+  /** Legs alone absorb up to here (about 2.4 m). The laboratory saw 2.3 m on two feet. */
+  legs: 6.9,
+  /** Above this both hands go down to help, which is a normal way to land hard. */
+  hands: 5.5,
   /** A clean roll saves up to here (about 5.6 m). */
   roll: 10.5,
   /** Nobody walks away above this (about 9 m). */
@@ -96,11 +98,11 @@ const GAIT: readonly Row[] = [
   [0.4, 0.62, 0],
   [1.4, 0.52, 0],
   [2.2, 0.39, 0],
-  [2.8, 0.29, 0.07],
-  [4.2, 0.215, 0.135],
-  [5.5, 0.17, 0.145],
-  [7, 0.135, 0.14],
-  [8.5, 0.115, 0.13],
+  [2.8, 0.285, 0.08],
+  [3.49, 0.243, 0.132],
+  [5.17, 0.188, 0.143],
+  [6.96, 0.145, 0.142],
+  [8.99, 0.118, 0.11],
 ];
 
 /** Everything that scales with health: 1 healthy, 0 barely moving. */

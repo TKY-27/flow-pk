@@ -151,10 +151,12 @@ export class Stride implements ModeRun {
     this.foot = foot;
     this.t = 0;
     const v = Math.max(b.speed, minSpeed);
+    // No two steps are alike, and the left one is always a little different from the right.
+    const uneven = 1 + (foot === 0 ? 0.05 : -0.05) + b.rng.range(-0.06, 0.06);
     // When speeding up from rest the legs already turn over for the speed to come.
     const pace = gait(b.wishSpeed > v ? Math.min(b.wishSpeed, v + 2.4) : v);
     this.contactTime = pace.contact;
-    this.flightTime = pace.flight;
+    this.flightTime = pace.flight * uneven;
     if (b.jumpPressed && this.flightTime > 0) this.flightTime = Math.min(this.flightTime, 0.05);
     this.limit = FORCE.leg;
     this.drag = 0;
@@ -448,10 +450,11 @@ export class Stride implements ModeRun {
     const v = b.speed;
     if (impact > 1.2 && airborne) {
       // Absorb: fold as far as the impact needs, for as long as the planted foot stays under the body.
-      const depth = Math.min(BODY.stand * 0.42, (impact * impact) / (2 * 26));
+      const depth = Math.min(BODY.stand * 0.42, (impact * impact) / (2 * 18));
       const stop = (2 * depth) / impact;
       const under = v > 0.5 ? 1.05 / v : 1;
       const both = (aim?.stick ?? false) || v < 2.5;
+      const palms = impact > FALL.hands;
       this.contactTime = clamp(stop * (both ? 2.1 : 1.7), 0.12, Math.max(0.14, under));
       const finished = clamp01(this.contactTime / (stop * 1.7));
       this.leg = clamp(1 - (depth / BODY.stand) * (1.25 - finished), 0.62, 1);
@@ -459,7 +462,7 @@ export class Stride implements ModeRun {
       this.limit = LANDING_FORCE;
       this.ay = -G;
       const hard = clamp01((impact - FALL.soft) / (FALL.legs - FALL.soft));
-      const loss = 0.04 + 0.3 * hard * hard;
+      const loss = palms ? 0.45 : 0.04 + 0.2 * hard;
       this.drag = (loss * v) / (impact + G * this.contactTime);
       if (both) {
         const spot = mad(hold.point, yawRight(b.yaw), sideOf(other(foot)) * 0.22);
@@ -490,6 +493,7 @@ export class Stride implements ModeRun {
   }
 
   private report(b: Body, result: LandingClass, hold: Foothold, impact: number, drop: number): void {
+    b.landed = { tick: b.tick, impact };
     b.emit({ type: 'landing', tick: b.tick, result, point: { ...hold.point }, surface: hold.surface, impact, drop: Math.max(0, drop), speed: b.speed });
   }
 
@@ -576,7 +580,10 @@ export class Stride implements ModeRun {
     b.sideways.to(v > 0.3 ? swayWidth : 0);
     const step = Math.max(0.05, this.contactTime + this.flightTime);
     const part = (this.phase === 'flight' ? this.contactTime + this.t : this.t) / step;
-    b.phase = this.phase === 'stand' ? 0 : clamp(part, 0, 0.999) * 0.5 + (this.foot === 1 ? 0.5 : 0);
+    // Counted from the middle of the left stance, as the motion standard does.
+    const middle = this.contactTime / step / 2;
+    b.phase = this.phase === 'stand' ? 0 : ((clamp(part, 0, 0.999) - middle) * 0.5 + (this.foot === 1 ? 0.5 : 0) + 1) % 1;
+    b.cadence = this.phase === 'stand' ? 0 : 1 / step;
     // The chest follows the view when standing or moving slowly and settles between view and travel at speed.
     const target = b.look;
     b.face(yawOf(v > 1 && dot(b.heading, target) > 0.2 ? add(mul(b.heading, 0.5), mul(target, 0.5)) : target));

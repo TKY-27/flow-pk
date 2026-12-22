@@ -118,8 +118,9 @@ export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | nul
   const drop = b.p.y - (hold.point.y + 0.36);
   if (drop < 0.05) return null;
   const down = clamp((2 * drop) / Math.max(impact, 2.5), 0.1, 0.3);
-  const over = 0.4;
-  const up = 0.26;
+  // Upside down a third of a second after the feet touch, eyes level again after a bit more than one.
+  const over = 0.52;
+  const up = 0.42;
   const enter = (Math.max(entry, 1.2) + speed) / 2;
   const low = mad(b.p, dir, enter * down);
   low.y = hold.point.y + 0.36;
@@ -180,7 +181,7 @@ export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | nul
     quality,
     error: 0,
     yaw: yawOf(dir),
-    turns: { from: down * 0.5, to: down + over + up * 0.3 },
+    turns: { from: down * 0.3, to: down + over + up * 0.2 },
     then: (body) => {
       body.v = mul(norm(v3(body.v.x, 0, body.v.z), dir), lenH(body.v));
       body.liftAll();
