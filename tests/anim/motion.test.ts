@@ -55,3 +55,11 @@ test('at a sprint a hand shows now and then, and never both', () => {
   expect(seen.both).toBe(0);
   expect(seen.one / seen.frames).toBeLessThan(0.35);
 });
+
+test('out of a roll the arms come down once and do not start over', () => {
+  const { sights } = reports['drop-roll']!;
+  const end = sights.findIndex((s, i) => s.verb === 'roll' && s.mode === 'path' && sights[i + 1]?.mode !== 'path');
+  expect(end).toBeGreaterThan(0);
+  // Heights in the picture: 1 is its upper edge. The hands were below the lower one by then.
+  for (const s of sights.slice(end - 3, end + 12)) for (const h of s.hands) expect(h.y, `at ${s.at.toFixed(2)} s`).toBeLessThan(0);
+});

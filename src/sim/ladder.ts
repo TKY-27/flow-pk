@@ -3,10 +3,13 @@ import type { Body, ModeRun } from './body';
 import { catchNow, HANG_OUT, overLedge } from './climb';
 import { DT, type Limb, type Mode } from './contract';
 import { Follow } from './follow';
-import { type LadderHold, ledgeInFront } from './perceive';
+import { harms } from './launch';
+import { push, segEnd } from './path';
+import { fly, type LadderHold, ledgeInFront } from './perceive';
 import { Regrip } from './regrip';
 import { Stride } from './stride';
 import { BODY, G } from './tuning';
+import { passable } from './vault';
 import { add, clamp, clampLen, dist, dot, mad, mul, norm, sub, v3, yawOf, type V3 } from './vec';
 
 /** Seconds a hand or foot takes from one rung to the next. */
@@ -111,8 +114,16 @@ export class Ladder implements ModeRun {
     if (b.input.jump && b.jumpPressed && this.t > 0.1) {
       const kick = act.kickOff(b, hold.out, 0);
       if (kick) return kick;
-      // Nothing to kick against: off it, if that is no fall.
-      if (climb <= 0 && b.world.raycast(b.p, v3(0, -1, 0), BODY.stand + b.safeFall)) return this.leave(b, true);
+      // Nothing to kick against: a leap off the rungs, the way the player looks or back, wherever that is no fall.
+      for (const way of [b.look, hold.out]) {
+        const v = v3(way.x * 2.2, 2.2 * b.can.power, way.z * 2.2);
+        const off = push('legs', { p: b.p, v: b.v }, { p: mad(b.p, v, 0.09), v }, 0.18, v3(a.x, a.y, a.z));
+        const arc = fly(b.world, segEnd(off).p, v, 2.4);
+        if (arc.kind !== 'land' || harms(b, arc) || !passable(b, [off], 0.13)) continue;
+        b.takeJump();
+        const pose = { pitch: b.pitch.value, roll: 0, stature: 0.85 };
+        return new Follow(b, { verb: 'jump', segments: [off], contacts: [], poses: [{ t: 0, ...pose }, { t: 0.18, ...pose, stature: 1 }], exit: 'air', quality: 1, error: 0, yaw: yawOf(way), then: (body) => this.leave(body, true) });
+      }
     }
     // Off at the top, or at any floor on the way that the climber is looking at.
     if (climb > 0 && b.tick % 4 === 0 && (this.y > top - 0.45 || b.input.pitch < 0.35)) {

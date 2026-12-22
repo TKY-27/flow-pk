@@ -104,6 +104,13 @@ Hands in the picture, share of frames at a gaze of 10 degrees down, through the 
 
 The measure counts brief passes: in the running game a sheet of twelve sprint frames often shows a hand in one or two.
 
+**Last pass, 2026-12-23** (lanes, same instruments): foot slide 95 % / worst 1.3 / 7.9 cm, holds 95 % within 1.0 cm, 2 of 83 over 2 cm, worst 4.4 (lowering over an edge, was 18.3). New in the picture, `docs/evidence/animation/last-pass.jpg`, two rows each: a landing from 2.4 m, running into a wall, a tap before a wall under a projecting roof, a hang and up.
+
+- In a deep landing both palms are in view for 0.35 s before they strike and 0.08 s after, because the eyes go down earlier and further.
+- Hands go up against a wall and the chest follows (`brace.ts`).
+- A finished roll or climb holds its last pose until the first step. Before, its arms swung up through the view a second time.
+- After a wall run the free arm settles about twice as fast. Set by calculation, not looked at in pictures.
+
 ## Beside real footage
 
 Judged at the same phase around the first contact. Ranked by how much the difference still betrays the game, worst first. Pictures: `docs/evidence/animation/verbs-before-after.jpg` (red line above the row before today), `docs/evidence/animation/play-vault-lane-roll.jpg` (real city).
@@ -129,7 +136,7 @@ Judged at the same phase around the first contact. Ranked by how much the differ
 2. **Shoes and knees** are missing in precision landings, drops and most vaults.
 3. **The first steps** after a landing on rough ground: feet arrive late, hips turn too fast.
 4. **A shoulder close to the lens:** looking back in a hang, or with somebody holding on, a sleeve fills up to a third of the picture.
-5. **Hands just after a roll** pass very close to the eyes for a few frames.
+5. **In the middle of a roll** the runner's own clothes fill most of the picture for about 0.1 s. Footage shows knees there.
 6. **Ragdoll** has no twist in the forearms and no hands that brace.
 7. Lips use English spelling, not phonemes. Good enough at two metres, not in a close-up.
 

@@ -104,10 +104,11 @@ function others(b: Body, l: Ledge, low: number, high: number, tried: readonly V3
 /** Hand over hand from one edge to another on the same wall. */
 export function change(b: Body, l: Ledge, next: Ledge, tried: readonly V3[]): ModeRun | null {
   const goal: State = { p: hangPoint(next), v: v3() };
-  const time = clamp(dist(goal.p, b.p) / 2.1, 0.28, 0.8);
   // Out round whatever the edge juts out over.
   const out = Math.max(0, dot(sub(next.point, l.point), l.out)) + 0.12;
-  const via: State = { p: mad(mad(b.p, sub(goal.p, b.p), 0.5), l.out, out), v: mul(sub(goal.p, b.p), 1.2 / time) };
+  const round = mad(mad(b.p, sub(goal.p, b.p), 0.5), l.out, out);
+  const time = clamp((dist(round, b.p) + dist(goal.p, round)) / 2.1, 0.28, 1.1);
+  const via: State = { p: round, v: mul(sub(goal.p, b.p), 1.2 / time) };
   const segments = [push('brace', { p: b.p, v: b.v }, via, time / 2, v3(), v3()), push('brace', via, goal, time / 2, v3(), v3())];
   const grip = hands(b, next, 0, 0);
   if (!grip || !b.fits(goal.p, false, 0.95) || !passable(b, segments, 0.12)) {

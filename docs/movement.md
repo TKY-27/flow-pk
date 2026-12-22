@@ -45,6 +45,8 @@ Keep the last two snapshots and call `interpolate(a, b, alpha)` for display. Sca
 | `body.ts` | state, input buffers, posture springs, hull movement |
 | `stride.ts`, `slide.ts`, `down.ts` | on the feet, on the hip, knocked down |
 | `actions.ts`, `launch.ts`, `vault.ts`, `climb.ts`, `top.ts`, `wall.ts` | choosing and solving |
+| `onto.ts` | the answers that always exist: up a wall from any foot, and from a dead-end edge to the next one |
+| `brace.ts` | hands and chest against something the runner runs into |
 | `follow.ts`, `path.ts` | executing a solved path |
 | `regrip.ts` | a limb on its way from one hold to the next, announced all the way |
 | `hang.ts`, `swing.ts`, `bars.ts`, `ladder.ts` | holds: edges, bars and slopes, underbar and hand over hand, rungs and single pipes |
@@ -73,6 +75,20 @@ Rods (bars, cables, rungs) come from `rods.json`; everything else comes from tri
 - **After a vault** the legs stay drawn up for 0.2 s, and the flight that was solved is checked to its end before the vault is offered.
 - **Reflexes:** ducking under anything 1.1 to 1.75 m high, shorter steps on stairs, half a step aside for a pole or a railing end, also from standing (light and full assistance), slipping along a wall instead of stopping at it.
 
+### Every press leads somewhere
+
+Rule 1 of `docs/FUN.md`. The clean manoeuvres give up where a body could not do them well. Behind them stand answers that hardly ever fail, at the price of grace:
+
+- **At a wall within 2.5 m** a press climbs now, from this foot (`scale` in `onto.ts`): one foot and the hands meet the wall, what was speed becomes height, then over the edge or into a hang from it. "A step later would be better" is only for walls further off. Up to 17 g for some hundredths of a second are accepted here; response wins over realism.
+- **In a hang** a press goes over the edge; if there is no room, on to the next edge up, along to a place with room (over gaps of a metre, too), off to something across, down to the ground or the next edge, or at least along. Edges that led nowhere are remembered, so nobody climbs up and down between two of them. Leaning on the stick alone only ever goes up or along. Nothing lets go into a fall that hurts.
+- **A press stays owed** while the button is down, for up to 0.65 s. With every way ahead blocked it becomes a hop on the spot.
+- **Heed** also after getting up from a fall, and in the direction the body really slides, not only where the stick points.
+
+### Landings and walls
+
+- **One curve from a hop to a four-metre drop.** Legs alone up to about 2 m, legs and both palms up to 4.3 m (`FALL.knock`), and the run goes on. What it costs rises evenly: 8 % of the speed from 1.5 m, 27 % from 2.2 m, 32 % from 2.4 m, 53 % from 3.9 m. The palms lie still for 167 ms while the body passes over them, and the head is half way up again 0.6 s after touching down. From 2.4 m it still counts as `hard` and hurts. Only above 4.3 m does the runner lie down, for 1.2 to 1.3 s.
+- **Walls** (`brace.ts`): hands up about 0.2 s before the chest, 3 g instead of 57, chest folds 21 degrees, 15 cm back. Not while a jump is wanted.
+
 ## Controls and assistance
 
 Keyboard: WASD, Space (up), C or Ctrl (down), Shift (sprint), Alt (walk). Gamepad: A up, B down, left stick click or right trigger sprint. All remappable in `ControlState.bindings`. Sticks use a radial dead zone (0.14 move, 0.10 look) and a power curve (1.15 and 1.9).
@@ -85,7 +101,7 @@ Up is one intent: vault, jump, climb, wall run, kick off, let go of a bar, which
 | light (default) | 150 ms, or until the step it was promised to (at most 650 ms) | 100 ms | 8 deg | 10 % | 0.8 m/s² | holding jump keeps asking, pushing on climbs out of a hang, stops joggers at drops over 1.5 m, catches a ledge when the fall would hurt, a crouch pressed anywhere in the air is a roll |
 | full | 250 ms | 140 ms | 17 deg | 18 % | 1.6 m/s² | also vaults without a press while sprinting |
 
-Skill shows in `technique`: distance of the take-off from the ideal costs up to 14 % speed in a vault, and distance in a jump. Rolls keep more speed when pressed just before the impact. A steep wall-run approach carries higher, a flat one further. Letting go of a bar at about 35 degrees carries furthest.
+Skill shows in `technique`: distance of the take-off from the ideal costs up to 12 % speed in a vault, and distance in a jump. A press within 0.2 s of the take-off adds 4 %: timed vaults keep 101 to 102 % of the speed, a button held all the way 90 to 95 %. Rolls keep more speed when pressed just before the impact. A steep wall-run approach carries higher, a flat one further. Letting go of a bar at about 35 degrees carries furthest.
 
 ## Measured envelope
 
@@ -102,9 +118,10 @@ Skill shows in `technique`: distance of the take-off from the ideal costs up to 
 | Level gap, jog | 3.5 m | none |
 | Wall run, first to last foot | 3.6 m in 0.52 s | 3.49 is the record |
 | Highest ledge from a run | 3.6 m | 3.0 (2.6 to 3.5) |
-| Slide from sprint | 4.7 m | 3.4 to 5 |
+| Slide from sprint | **8.6 m** | 3.4 to 5 |
+| Speed kept by a slide of half a second, a roll from 2.4 or 3.9 m, a timed vault or kong | 99 %, 96 to 99 %, 101 % | 95 % (`docs/FUN.md`) |
 | Stop from sprint | 4.3 m, 1.2 s | none |
-| Drop: legs / roll / fatal | 2.4 / 5.5 / 9 m | 2.3 seen in the laboratory / 2.5 seen, 6.1 reported / none |
+| Drop: legs / legs and palms / roll / fatal | 2 / 4.3 / 5.5 / 9 m | 2.3 seen in the laboratory / 2.5 seen, 6.1 reported / none |
 | Jump press to toe-off, moving | median 142, worst 233 ms | 120 ms of that is the plant itself |
 | Jump press to toe-off, standing | 225 ms | none |
 | Take-off before the edge, sprint, tap 400 to 30 ms before it | median 6 to 10 cm, 90 % within 23 cm, worst 42 cm | none |
@@ -112,9 +129,11 @@ Skill shows in `technique`: distance of the take-off from the ideal costs up to 
 | Palm on the wall, speed vault at 5 m/s | at least 1.05 m of travel | 1.2 m |
 | Palms after a 2.1 m drop (MV-5) | down 167 ms after the feet, for 165 to 200 ms; was 90 ms | 170 to 210 ms, for 130 to 200 ms |
 
-**Deliberate excess.** The level gap goes 0.5 m past the standard's upper end, because lanes in Alvar reach 6 m. It is ordinary ballistics from a full sprint with 3.2 m/s of rise; timing and gravity are untouched. The wall run sits at the human record. Rolls save up to 5.5 m, far more than the 2.5 m seen in footage.
+**Deliberate excess.** The level gap goes 0.5 m past the standard's upper end, because lanes in Alvar reach 6 m. It is ordinary ballistics from a full sprint with 3.2 m/s of rise; timing and gravity are untouched. The wall run sits at the human record. Rolls save up to 5.5 m, far more than the 2.5 m seen in footage. A slide skims for its first 0.45 s and only then feels its full friction, so that going under something does not cost the flow.
 
-**Gaze.** People look at what their hands are about to meet. From about 0.6 s before a hold the view leaves the player's aim towards it, by at most 37 degrees down and 29 up, and comes back just after the palm lies on it. `HeadProfile.gaze` scales that: 1 authentic, 0.8 comfortable, 0 motion_safe. Landings take 60 % of it, palms on the ground 145 %.
+**Gaze.** People look at what their hands are about to meet. From about 0.6 s before a hold the view leaves the player's aim towards it, by at most 37 degrees down and 29 up, and comes back just after the palm lies on it. `HeadProfile.gaze` scales that: 1 authentic, 0.8 comfortable, 0 motion_safe. Landings take 60 % of it, palms on the ground 165 %, beginning 0.3 s before a landing that needs them. In full flow the glance is shorter (0.4 s) and takes 70 %.
+
+**One camera path.** The camera follows the true place of the eyes exactly while a neck can keep up, and in one smooth movement of at most 4.2 m/s against the body where it cannot: when something comes between chest and face, or a verb changes the posture. It comes as close as 6 cm to a surface before it backs into the collar. `motion_safe` now takes out all of the bob; before, a follower half a step late left two thirds of it.
 
 **Head.** Tracked again from rendered video with the camera on the neck (jog, authentic profile, three windows, 2026-12-22): cadence 2.9, bob 7.0 cm, sway 5.9 cm, nod 2.3 to 2.8 deg per step with phase 358 deg, pan 2.3 to 2.7, roll 1.6 to 2.3 deg, rates 20.6 to 22.5 (pitch), 14 (pan) and 20 to 21 deg/s (roll). All inside the raw-footage ranges except one window whose pitch rate is 0.4 deg/s under the lower bound of 21. The standard gives no measured phase for pan and roll; roll leans over the stance foot by our choice.
 
@@ -122,8 +141,10 @@ Skill shows in `technique`: distance of the take-off from the ideal costs up to 
 
 | Command | What it shows |
 |---------|---------------|
-| `node_modules/.bin/vitest run tests/sim` | 101 tests, 10 to 60 s depending on the load of the machine; run the files side by side |
-| `node tests/sim/fuzz-run.mjs --seconds 2600 --from 400000` | erratic input on unseen random gyms; every tick checks displacement, tunnelling, embedding, contact slip, contact on a real surface, limb reach, force, energy, stuck states |
+| `node_modules/.bin/vitest run tests/sim` | 114 tests, 10 to 60 s depending on the load of the machine; run the files side by side |
+| `node tests/sim/answers.mjs [--seed N] [--hold]` | rule 1 on real roofs: taps before walls, presses in hangs, falls behind climbed walls |
+| `node tests/sim/flow-run.mjs` | rule 2: speed kept by each move, landings from 0.75 to 6 m, running into a wall |
+| `node tests/sim/fuzz-run.mjs --seconds 2600 --from 400000` | erratic input on unseen random gyms; every tick checks displacement, tunnelling, embedding, contact slip, contact on a real surface, limb reach, force, energy, camera jumps over 5 cm, and a second without any answer, also in hangs, swings and on ladders. `--city` does the same on real roofs, `--seed N --trace TICK` tells what happened |
 | `node tests/sim/trace.mjs kong --every 2 --why` | one situation in numbers, with every refused manoeuvre and its reason |
 | `node tests/sim/tops-run.mjs --deep 14,4` | what happens at walls of every height and thickness with a drop behind them, for three ways of asking |
 | `node tests/sim/measure.mjs` | the table above |
@@ -134,15 +155,17 @@ Skill shows in `technique`: distance of the take-off from the ideal costs up to 
 | `node tools/shot.mjs --scene gym --param sit=kong --param cam=side --param hud=1 --video 3` | a gym situation on video; `cam=fp`, `seed=7&bot=1` for a random yard |
 | `?scene=slice-run` | the block with keyboard and mouse, drawn from its collision mesh; `take=/build/lines/now/take-worst.json` plays a recorded line |
 
-Gate G2 on the final controller, 2026-12-22, night:
+Gate G2 after the last pass, 2026-12-23:
 
 | Point | State | Evidence |
 |-------|-------|----------|
 | Every verb on arbitrary geometry | PASS | 34 hand-built situations (`player.test.ts`), 18 details found by playing (`details.test.ts`), unseen yards (`unseen.test.ts`) |
-| Position never jumps, no tunnelling, not stuck over 1 s | PASS: 0 violations in 12,000 fuzzed seconds on gyms no version had seen. The run before it found 2 runners jammed under slabs in 12,000 s; that was fixed and the gate repeated from the start. The stuck check needs 4 s of trying | `fuzz-run.mjs --seconds 4000 --from 8100000`, `8200000`, `8300000` |
+| Position never jumps, no tunnelling, not stuck over 1 s | PASS: 0 violations in 2,000 fuzzed seconds on yards no version had seen and 1,500 s on real roofs, with the stricter checks (a second without an answer, hangs, swings and ladders included; camera). The 3,000 s before found an edge change that was too fast and a ladder that ignored jump; both are fixed | `fuzz-run.mjs --seconds 2000 --from 6000`, `--seconds 1500 --city --from 3000` |
 | Same result at 30, 60, 120, 144 Hz | PASS: identical, for recordings with one input per tick | `determinism.test.ts` |
 | Planted feet under 2 cm, hands within 2 cm | PASS in the simulation (same runs). On the visible body 95 % of steps slide under 1.4 to 1.7 cm, worst 9.7 cm; hands 95 % under 0.9 cm in the lanes. The tails do not meet the gate: `docs/animation.md`, Measured | `fuzz.ts`, `tests/anim/measure.mjs` |
-| Head motion and timing inside the footage ranges | PASS with the one exception named above | video tracking |
+| Head motion and timing inside the footage ranges | PASS with the one exception named above; a 1.5 m drop lowers the head 25 cm, half of it back after 0.4 s | video tracking, `flow-run.mjs` |
+| Every press answered (rule 1) | PASS, narrowly: 95 to 97 % of taps before walls of 1.7 to 2.6 m get up, on three seeds (37 % before this pass). 97 to 99 % of hangs lead on, 88 to 90 % have left the edge within 1.5 s; wherever there is room above, all but 1 in 18 get up | `answers.mjs` |
+| Speed kept (rule 2) | PASS | `flow-run.mjs` |
 
 ## Collision backend
 
@@ -152,23 +175,16 @@ Replays are exact within one engine. Between Node 26 and Chrome 159, three 4 s r
 
 ## On the real block
 
-90 lines of 30 s each over roofs, lanes, the viaduct and the unfinished house, the same bot, the same ways and the same frozen copy of the block for both controllers (`tests/sim/ways.ts` picks crossings a trained person would expect, not those the controller can do).
+Lines of 30 s each over roofs, lanes, the viaduct and the unfinished house, on one frozen copy of the block (`tests/sim/ways.ts` picks crossings a trained person would expect, not those the controller can do).
 
-| | Controller of 19:45 (ae92164) | Now |
-|---|---|---|
-| Time above 4 m/s | 62.9 % | 62.4 %, difference -0.5 +- 1.7 |
-| Way gained | 4.11 m/s | 4.13 m/s |
-| Presses without an answer | 95 | 81 |
-| Stuck for more than 1 s | 138 s | 127 s |
+| | 22 December, 90 lines | Last pass, same bot, 30 lines | Last pass, bot that values flow, 45 lines |
+|---|---|---|---|
+| Time above 4 m/s | 62.4 % | 62.2 % | **70.1 %**; roofs 73, lanes 66, unfinished house 62 |
+| Way gained | 4.13 m/s | 4.03 m/s | 4.18 m/s |
+| Presses without an answer in 0.5 s, per minute | 2.7 | 1.8 | 2.3 |
+| Stuck for more than 1 s | 5.1 % | 6.0 % | 1.8 % |
 
-Measured before the fixes for walls, railings and hangs of the last hours.
-
-**Why only 62 %?** Mostly the bot, then the city, hardly the controller.
-
-- On an empty plane, with a turn of up to 80 degrees every 6 m, the same bot is above 4 m/s for 92 to 97 % of the time.
-- A third of its slow time lies in stops of more than 3 s. There it hangs on a ledge and shimmies to and fro because its plan of 1.5 s sees no way on (seed 41 at 446, 20, -283; seed 34 at 497, 8, -228), or it crawls under the scaffold of CI-1 (seed 9 at 502, 7, -262, 19 s). The 51 lines without such a stop reach 73 %.
-- The rest is about 23 short dips a minute: corners, rolls, landings and climbs, most of them under 1.5 s. From a standstill a person needs 0.8 s to 4 m/s.
-- By place: roofs 67 %, unfinished house 50 %, lanes 62 %.
+**The target of 75 % is not reached.** The controller of the last pass changed nothing for the old bot: it lost its time in places where its plan of 1.5 s saw no way on, not in the moves. Weighing the speed at the end of a plan three times as much (`bot.ts`) brought 8 points. On an empty plane with a turn every 6 m the same bot is above 4 m/s for 92 to 97 % of the time, and from a standstill a person needs 0.8 s to get there. What is left are stops where the course turns back on itself, about one given-up way per line, and the scaffold of CI-1.
 
 ### What playing it by hand turned up
 
@@ -191,9 +207,11 @@ Earlier, on the block without the game: overshooting low parapets, rolls ignored
 - A tap long before a wall is a hop. Crouch on the ground at speed is a slide, also a moment before a parapet.
 - Crossing a lane 20 degrees or more off square makes it a metre wider; the runner then stops on the parapet.
 - Springing off a parapet onto a roof 2.5 to 5 m lower hurts unless the player adds a roll.
-- With a wall less than about 2.5 m ahead there is no room for a roll, and a deep landing is a hard one.
+- With a wall less than about 2.5 m ahead there is no room for a full roll; up to 2.4 m the legs then take the landing, deeper ones become a short, slow roll.
 - Running along a rim with sprint, the end of the rim is the end: nothing stops a sprinter at an open edge.
 - Underbar, pipes and hand over hand are proven in the gym and rare in fuzzing.
 - The step-aside for poles is off with assistance `off`.
-- The bot is a local planner. Use `src/sim/nav` for routes. `nav.bin` has to be rebuilt after today's changes.
-- Aborting a repeated press at a wall in the wrong 10 ms still fails once in 369.
+- The bot is a local planner. Use `src/sim/nav` for routes. `nav.bin` has to be rebuilt with the controller of 23 December.
+- Under an awning that juts out more than an arm's length, a tap before the wall behind it gets nobody up. Half of the taps that still fail are of that kind; the rest end on a pipe, a bar or a cable instead.
+- A 5 m gap right behind a 0.6 m parapet is at the limit: over half of the presses make it, most others stop on the parapet, and one in twenty falls (MV-6).
+- A runner who climbs a wall and keeps sprinting blindly for three metres can still run off the far side: about 1 in 140.

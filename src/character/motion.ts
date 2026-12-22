@@ -144,6 +144,8 @@ function attitude(out: Quaternion, yaw: number, pitch: number, roll: number): Qu
 const HOLDS: ReadonlySet<Verb> = new Set<Verb>(['swing', 'zipline', 'underbar', 'hand-over-hand', 'ladder', 'pipe', 'hang', 'lower', 'slide']);
 /** Eyes of the simulated runner over the ground, standing. */
 export const RUNNER_EYE = 1.66;
+/** Progress of a solved movement. Until the first step after it the verb still stands, but its phase already counts strides. */
+const done = (s: PlayerSnapshot): number => (s.mode === 'path' ? s.phase : 1);
 const CLIMB: ReadonlySet<Verb> = new Set<Verb>(['wall-climb', 'cat-leap', 'mantle', 'climb-up', 'hang', 'shimmy', 'corner', 'ladder', 'catch', 'mount', 'lower', 'pipe']);
 
 export class Motion {
@@ -483,7 +485,7 @@ export class Motion {
         return 'cat';
       case 'wall-climb': case 'mantle': case 'climb-up': case 'mount': {
         // The free knee comes up over the edge as the body rises.
-        const rise = ramp(s.phase, 0.35, 0.8);
+        const rise = ramp(done(s), 0.35, 0.8);
         legPose(out, mix(30, side === 'right' ? 96 : 22, rise), mix(58, side === 'right' ? 104 : 42, rise), 8, -8);
         return 'climb';
       }
@@ -495,7 +497,7 @@ export class Motion {
         return 'slide';
       case 'roll': {
         // Tucked over the shoulder, then one foot comes under the body and the other pushes off behind it.
-        const up = ramp(s.phase, 0.58, 0.98);
+        const up = ramp(done(s), 0.58, 0.98);
         const lead = side !== this.lastFoot;
         legPose(out, mix(108, lead ? 44 : -10, up), mix(lead ? 118 : 100, lead ? 52 : 46, up), 8, mix(-14, lead ? 4 : -24, up));
         return 'roll';
@@ -791,12 +793,12 @@ export class Motion {
         return 'balance';
       case 'hang': case 'shimmy': case 'corner': case 'cat-leap': case 'catch': case 'ladder': case 'pipe': case 'lower':
         // In flight the hands wait in the upper half of the view, where the eyes already are.
-        if (s.verb === 'cat-leap') armPose(out, mix(44, 88, ramp(s.phase, 0.1, 0.55)), 12, 12, 34, 90, -30);
+        if (s.verb === 'cat-leap') armPose(out, mix(44, 88, ramp(done(s), 0.1, 0.55)), 12, 12, 34, 90, -30);
         else armPose(out, s.mode === 'path' && s.verb !== 'corner' ? 84 : 128, 14, 10, 46, 86, -14);
         mixShape(shape, LOOSE, OPEN, 0.55);
         return 'overhead';
       case 'wall-climb': case 'mantle': case 'climb-up': case 'mount': {
-        const over = ramp(s.phase, 0.4, 0.9);
+        const over = ramp(done(s), 0.4, 0.9);
         armPose(out, mix(80, 34, over), mix(12, 22, over), 14, mix(38, 66, over), 90, -28);
         mixShape(shape, LOOSE, OPEN, 0.4);
         return 'climb';
@@ -810,7 +812,7 @@ export class Motion {
         mixShape(shape, LOOSE, OPEN, 0.4);
         return 'slide';
       case 'roll': {
-        const open = ramp(s.phase, 0.62, 0.95);
+        const open = ramp(done(s), 0.62, 0.95);
         // Over the shoulder the arms lead the way round, bent in front of the face.
         armPose(out, mix(112, 26, open), mix(16, 22, open), 34, mix(58, 82, open), 40, -4);
         shape.set(LOOSE);
