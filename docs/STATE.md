@@ -37,7 +37,7 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 
 All agents stopped on the account's five-hour usage limit at about 20:00. Nine at full effort used it up in three and a half hours, so at most five run at once. Loose work is in the `wip(...)` commits 005cc29 to 982d136.
 
-1. Running: city (rule fixes, export), city props lead, render engineer 2 (R-10 first), hero props, pursuit engineer 2, people (cloth first), audio (hard-ground steps, effort sounds, whole-run mix).
+1. Running: city (export, bake and navigation of the corrected world; everything waits for this), city props lead, hero props, pursuit engineer 2, people (cloth first), audio, cinema.
 2. Next, at most seven at once: G1 critic round 2 after the export and bake, G2 critic, materials pass 2, cinema, integration pass 2 on the full district. `nav.bin` must be rebuilt after the export (about 7 minutes).
 3. Then the G1 and G2 critics with fresh contexts, a pursuit pacing pass on the full city (P-1 to P-4), and a second materials pass.
 
@@ -52,7 +52,7 @@ All agents stopped on the account's five-hour usage limit at about 20:00. Nine a
 | Pursuit and combat | done for a first game: five opponent kinds, squads, director, ragdolls, scoring, all in simulation. Open P-1 to P-4. Needs the full-city navigation file, compressed, and a pacing pass at 10-15 min. | `docs/pursuit.md`, `docs/evidence/pursuit/` |
 | Materials | library complete: 40 surfaces, detail layers, decals, signs. Weak: copper, leaf cards, pine bark. 13 surfaces judged only in a previewer. | `docs/materials.md` |
 | Gate G1, environment | **REJECTED** in round 1 (three S1, eight S2). District production is on hold until the rules are fixed on the slice; then one export, one bake, a second fresh critic. | `docs/evidence/critique/g1-round1.md` |
-| Frame rate | proven tool (`--prove` passes). 1080p High: city views p95 6.4-14.0 ms, bot run p95 12.5 ms. | `docs/evidence/render/perf-city-and-game.txt` |
+| Renderer | second pass done: 60,000 prop copies, 303 MB static memory, neutral whites (b* 3.9), rooms, depth of field, R-10 closed. 1080p High GPU p95: game 13.1-13.7 ms, city views up to 15.7 ms. No late frames at 60 Hz after the first 5 s. Open: R-7 true blacks, office lamps, plain far houses. | `docs/evidence/render/perf-second-pass.txt` |
 | Characters | eleven on one 67-joint skeleton, licences recorded. Weak: faces within 1.5 m (CH-1), hair, shoulders. Player options that need the user: Digital Reality Lab consent, MetaHuman account, Sketchfab sign-in. | `docs/characters.md`, `docs/evidence/characters/` |
 | Cinema | assigned (port 5179) | `docs/cinema.md` when it appears |
 | Story and voice | complete: 234 lines in the game, four subtitle languages, 3.4 MB. Never heard by a person; Portuguese names, Japanese and Chinese unchecked by natives. G-12 to re-measure on the full course. | `docs/story/voice.md`, `docs/evidence/voice/` |
