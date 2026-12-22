@@ -3,7 +3,7 @@ import { DT } from '../contract';
 import { Player } from '../player';
 import { BODY } from '../tuning';
 import { distH, mad, type V3 } from '../vec';
-import { Driver, FITNESS } from './driver';
+import { Driver, FITNESS, type Stage } from './driver';
 import type { NavGrid } from './grid';
 import { type Candidate, heading, INTERCEPTOR, type Link, type Mover, RUNNER, WARDEN } from './links';
 
@@ -29,18 +29,29 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
   const at = g.at(c.to);
   const dir = heading(c.dir);
   const run = Math.min(c.run, wantedRun(c.gap, c.rise) + (seed % 3) * 0.5);
-  // Nobody arrives at a run-up exactly on the line and square to the edge.
+  // Nobody arrives at a run-up exactly on the line and square to the edge, and most people come round a corner.
   const side = ((seed % 3) - 1) * 0.28;
-  const start = mad(mad(off, dir, -run), { x: -dir.z, y: 0, z: dir.x }, side);
+  const across = { x: -dir.z, y: 0, z: dir.x };
+  const line = mad(off, dir, -run);
+  const start = mad(line, across, side);
   const under = g.near(start, 0.6);
   if (under >= 0) Object.assign(start, g.room[under] === 0 ? g.at(under) : { y: g.y[under]! });
-  const yaw = Math.atan2(-dir.x, -dir.z);
-  const player = new Player(world, { at: start, yaw, seed });
+  const stages: Stage[] = [{ at, narrow: g.narrow(c.to), cross: { kind: c.kind, off, gap: c.gap, rise: c.rise, index: 0 } }];
+  let from = start;
+  if (seed % 3 === 0 && under >= 0) {
+    const corner = [1, -1].map((s) => g.near(mad(line, across, s * 2.2), 0.5)).find((k) => k >= 0 && g.straight(k, under));
+    if (corner !== undefined) {
+      stages.unshift({ at: g.at(under), cross: null, rim: g.room[under]! < 3 });
+      from = g.at(corner);
+    }
+  }
+  const yaw = Math.atan2(from === start ? -dir.x : from.x - start.x, from === start ? -dir.z : from.z - start.z);
+  const player = new Player(world, { at: from, yaw, seed });
   player.condition = FITNESS[m].condition;
   const driver = new Driver();
   driver.slip = { late: 0, aim: -side * 0.1 };
   driver.face(yaw + side * 1.2);
-  driver.follow([{ at, cross: { kind: c.kind, off, gap: c.gap, rise: c.rise, index: 0 } }]);
+  driver.follow(stages, from);
   let t = 0;
   let hurt = false;
   while (driver.state === 'going' && t < 14) {

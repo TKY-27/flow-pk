@@ -44,6 +44,7 @@ export class RunnerBot {
   private wiggle = 0;
   private duck = 0;
   fails = 0;
+  metAt = -1e9;
 
   constructor(
     private readonly h: Hunt,
@@ -82,7 +83,7 @@ export class RunnerBot {
       this.avoid.clear();
       return;
     }
-    this.driver.follow(way.stages);
+    this.driver.follow(way.stages, h.player.position);
   }
 
   frame(): { input: InputFrame; action: ActionFrame } {
@@ -99,20 +100,24 @@ export class RunnerBot {
     if (!d.crossing && (d.state !== 'going' || h.tick - this.planned > every)) {
       const s = d.way[d.index];
       if (d.state === 'lost' && s?.cross) this.avoid.set(s.cross.index, (this.avoid.get(s.cross.index) ?? 0) + 25);
-      if (h.tick - this.planned > 30 && p.mode === 'ground') this.plan();
+      if (h.tick - this.planned > 30 && p.mode === 'ground' && !d.caught) this.plan();
     }
+    const dodge = this.dodge();
+    if (dodge) return { input: dodge, action };
     const near = this.near();
     if (near && !d.crossing) {
       const answer = this.meet(near, action);
+      if (answer) this.metAt = h.tick;
       if (answer) return { input: answer, action };
     }
     // A door or a window of courage: weaker players stop and look first.
     const cross = d.next?.cross ?? d.stage?.cross;
+    const before = d.next?.cross !== undefined && d.next.cross !== null && !d.stage?.cross;
     if (cross && this.judged !== cross.index && distH(at, cross.off) < 9) {
       this.judged = cross.index;
       const g = (): number => this.rng.next() + this.rng.next() - 1;
       d.slip = skill.timing > 0 ? { late: g() * skill.timing, aim: g() * skill.aim } : NO_SLIP;
-      if (cross.gap > 2 && !d.crossing) this.wait = this.rng.next() * skill.pause;
+      if (cross.gap > 2 && before) this.wait = this.rng.next() * skill.pause;
     }
     if (this.wait > 0 && !d.crossing) {
       this.wait -= 1 / 120;
@@ -122,6 +127,37 @@ export class RunnerBot {
     // Pace drops when hurt people nurse themselves out of sight.
     const pace = 7.9 * skill.pace;
     return { input: d.frame(p, pace), action };
+  }
+
+  private laser = 0;
+  private juke = 0;
+  private jukeYaw = 0;
+  /** A red dot that stops moving is about to become something else. Whoever sees it in time is elsewhere by then. */
+  private dodge(): InputFrame | null {
+    const { h, driver } = this;
+    const p = h.player;
+    if (this.juke > 0) {
+      this.juke -= 1 / 120;
+      return { ...NO_INPUT, yaw: this.jukeYaw, moveY: 1, sprint: true };
+    }
+    const aimed = h.units.some((u) => u.laser && u.laser.lock >= 0.45 && dist(u.laser.to, p.position) < 3);
+    this.laser = aimed ? this.laser + 1 / 120 : 0;
+    if (this.laser < this.skill.react + 0.35 || driver.crossing || p.mode !== 'ground' || this.skill.react > 0.5) return null;
+    this.laser = 0;
+    const yaw = lenH(p.velocity) > 1 ? yawOf(p.velocity) : p.yaw;
+    for (const turn of [1.2, -1.2, 2.4, -2.4]) {
+      const ok = [1.2, 2.4, 3.6].every((d) => {
+        const q = mad(p.position, yawDir(yaw + turn), d);
+        const c = h.map.grid.near({ ...q, y: q.y - 0.98 }, 0.5);
+        return c >= 0 && h.map.grid.room[c]! > 0;
+      });
+      if (!ok) continue;
+      this.juke = 0.55;
+      this.jukeYaw = yaw + turn;
+      this.planned = -1e9;
+      return null;
+    }
+    return null;
   }
 
   /** Somebody close enough to matter, in front or on the heels. */

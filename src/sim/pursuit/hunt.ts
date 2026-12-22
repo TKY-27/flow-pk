@@ -362,7 +362,7 @@ export class Hunt {
       if (u.refused === tick) this.speech.say(tick, 'gap', u, u.kind === 'interceptor' ? [u.voice === 'i1' ? 'i1a' : 'i2a'] : [], () => u.able);
       if (u.gesture === 'refuse' && u.kind === 'warden' && u.refused === tick) this.speech.say(tick, 'stairs', u, [`${u.voice}a`], () => u.able);
     }
-    const waiting = this.units.filter((u) => u.wantsWay && u.able && !u.driver.crossing && u.player.mode === 'ground');
+    const waiting = this.units.filter((u) => u.wantsWay && u.able && !u.driver.crossing && !u.driver.caught && u.player.mode === 'ground');
     const next = waiting.find((u) => u.id > this.planTurn) ?? waiting[0];
     if (!next) return;
     this.planTurn = next.id;
@@ -587,7 +587,7 @@ export class Hunt {
     this.shot(u, eye, at, wide ? error * 0.4 : error, 'handgun', this.rules.round);
   }
   rifle(u: Unit, at: V3): void {
-    this.shot(u, mad(u.eye, u.gaze, 0.6), at, 0.0022, 'rifle', Math.min(0.75, this.rules.round * 2));
+    this.shot(u, mad(u.eye, u.gaze, 0.6), at, 0.0022, 'rifle', this.rules.round * 1.6);
   }
 
   private shot(u: Unit, from: V3, at: V3, error: number, weapon: 'handgun' | 'rifle', harm: number): void {
@@ -607,7 +607,9 @@ export class Hunt {
     if (hit) {
       this.score.stats.hitsOnRunner++;
       this.player.push(mul(hit.dir, 0.9 * hit.energy));
-      this.hurt(harm * PART[hit.part] * hit.energy, 'round', hit.part, u.com);
+      // One round never ends a healthy run.
+      const harmed = Math.min(harm * PART[hit.part] * hit.energy, this.runnerHealth.value > 0.55 ? this.runnerHealth.value - 0.08 : 2);
+      this.hurt(harmed, 'round', hit.part, u.com);
       return;
     }
     const near = passes(f.path, this.player.eye);

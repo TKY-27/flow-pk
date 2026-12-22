@@ -1,6 +1,6 @@
 import { ASSIST, DT, NO_INPUT, type Assist, type InputFrame } from '../contract';
 import type { Player } from '../player';
-import { ability, BODY, RUN } from '../tuning';
+import { ability, BODY, G, RUN } from '../tuning';
 import { clamp, clamp01, distH, dot, lenH, mad, norm, sub, v3, wrapAngle, yawOf, type V3 } from '../vec';
 import type { LinkKind } from './links';
 
@@ -42,6 +42,42 @@ export interface Slip {
 }
 export const NO_SLIP: Slip = { late: 0, aim: 0 };
 
+/** Slowest run that still carries a body over a gap, feet first or hands first. */
+export function neededSpeed(gap: number, rise: number): number {
+  const up = 3.05;
+  const fall = up * up - 2 * G * Math.min(rise, 0.45);
+  return Math.max(0, gap - 0.55) / ((up + Math.sqrt(Math.max(0, fall))) / G);
+}
+
+/**
+ * How fast each stage may be reached so that every corner after it can still be taken. Worked out from the end
+ * backwards, as a driver reads a road.
+ */
+function profile(stages: readonly Stage[], from: V3 | null): number[] {
+  const out = new Array<number>(stages.length).fill(0);
+  for (let i = stages.length - 1; i >= 0; i--) {
+    const s = stages[i] as Stage;
+    const next = stages[i + 1];
+    if (s.narrow) {
+      out[i] = 0.5;
+      continue;
+    }
+    if (!next) {
+      out[i] = 0.8;
+      continue;
+    }
+    const before = i > 0 ? (stages[i - 1] as Stage).at : from;
+    const aim = next.cross ? next.cross.off : next.at;
+    const out2 = v3(aim.x - s.at.x, 0, aim.z - s.at.z);
+    const into = before ? norm(v3(s.at.x - before.x, 0, s.at.z - before.z)) : norm(out2);
+    const straight = lenH(out2) < 0.3 ? 1 : dot(into, norm(out2));
+    let corner = straight > 0.97 ? 9 : 1.7 + 4.4 * Math.max(0, straight) ** 2;
+    if (straight <= 0.97 && (s.rim || next.cross)) corner = Math.min(corner, next.cross && next.cross.gap > 1 ? 1.5 : 2.3);
+    out[i] = next.cross ? corner : Math.min(corner, Math.sqrt((out[i + 1] as number) ** 2 + 2 * 4.2 * distH(s.at, next.at)));
+  }
+  return out;
+}
+
 /** Turns a way into the inputs of a person who runs it. Knows only the way and its own body. */
 export class Driver {
   /** Stage being worked on. */
@@ -50,22 +86,42 @@ export class Driver {
   crossing = false;
   slip: Slip = NO_SLIP;
   private stages: Stage[] = [];
+  /** Speed with which each stage may be reached. */
+  private arrive: number[] = [];
+  /** The jump is on. Before that the crossing can still be refused. */
+  private committed = false;
   private t = 0;
   private flown = false;
   private stuck = 0;
   private balk = 0;
+  /** Seconds off the ground during what should have been a walk. */
+  private astray = 0;
+  /** Getting onto the line of a run-up. */
+  private lining = false;
+  /** Seconds left of stepping back from whatever the body is caught on. */
+  private shuffle = 0;
+  private shuffles = 0;
   private mark: V3 = v3();
   private pulse = 0;
   private yaw = 0;
 
-  follow(stages: Stage[]): void {
+  /** Takes a new way. `from` is where the body stands, for judging the first corner. */
+  follow(stages: Stage[], from: V3 | null = null): void {
     this.stages = stages;
+    this.arrive = profile(stages, from);
+    this.committed = false;
+    this.lining = false;
+    this.astray = 0;
     this.index = 0;
     this.state = stages.length > 0 ? 'going' : 'arrived';
     this.crossing = false;
     this.flown = false;
     this.t = 0;
     this.stuck = 0;
+  }
+  /** Busy getting free: no new way until that is done. */
+  get caught(): boolean {
+    return this.shuffle > 0;
   }
   get way(): readonly Stage[] {
     return this.stages;
@@ -85,7 +141,13 @@ export class Driver {
     if (player.mode === 'hang') return { ...input, moveY: 1, jump: this.tap() };
     if (player.mode === 'cable' || player.mode === 'swing') return { ...input, crouch: this.tap() };
     if (player.mode === 'ladder') return { ...input, moveY: 1 };
-    return input;
+    if (this.shuffle > 0) {
+      this.shuffle -= DT;
+      if (this.shuffle <= 0) this.shuffles++;
+      const side = [2.6, -2.2, 1.4, -1.4][this.shuffles % 4] as number;
+      return { ...input, moveX: Math.sin(side), moveY: Math.cos(side), jump: this.shuffle < 0.4 && this.shuffle > 0.3 };
+    }
+    return player.mode === 'ground' && lenH(player.velocity) > 1.2 ? this.brake(player) : input;
   }
 
   private turn(to: number, rate: number): void {
@@ -116,7 +178,20 @@ export class Driver {
       this.mark = { ...p };
       this.stuck = 0;
     } else this.stuck += DT;
-    if (this.stuck > 1.6) this.state = 'lost';
+    if (this.stuck > 1.6) {
+      this.state = 'lost';
+      this.shuffle = 0.55;
+    }
+
+    // Landed somewhere else than the way says: whatever comes next was planned for another roof.
+    if (!this.stages[this.index]?.cross) {
+      if (player.mode === 'air' || player.mode === 'path' || player.mode === 'hang') this.astray += DT;
+      else if (this.astray > 0.2) {
+        this.astray = 0;
+        this.state = 'lost';
+        return this.rest(player, null);
+      } else this.astray = 0;
+    }
 
     // Walk on to the next stage while the present one is behind.
     for (let guard = 0; guard < 4; guard++) {
@@ -126,9 +201,9 @@ export class Driver {
       const last = this.index === this.stages.length - 1;
       const cross = this.stages[this.index + 1]?.cross;
       const exact = last || (cross && (cross.gap > 1 || cross.rise > 1));
-      const reach = exact ? 0.35 : clamp(0.3 + speed * 0.09, 0.4, 0.95);
+      const reach = exact ? 0.35 + speed * 0.06 : clamp(0.3 + speed * 0.09, 0.4, 0.95);
       const before = this.stages[this.index - 1];
-      const passed = before !== undefined && !last && dot(sub(p, s.at), norm(v3(s.at.x - before.at.x, 0, s.at.z - before.at.z))) > 0 && distH(p, s.at) < 1.2;
+      const passed = before !== undefined && !exact && dot(sub(p, s.at), norm(v3(s.at.x - before.at.x, 0, s.at.z - before.at.z))) > 0 && distH(p, s.at) < 1.2;
       if (s.narrow ? distH(p, s.at) > 0.3 || speed > 0.8 : distH(p, s.at) > reach && !passed) break;
       if (!this.advance()) return this.rest(player, null);
     }
@@ -147,6 +222,8 @@ export class Driver {
     this.stuck = 0;
     this.flown = false;
     this.crossing = false;
+    this.committed = false;
+    this.lining = false;
     this.balk = 0;
     if (this.index < this.stages.length) return true;
     this.state = 'arrived';
@@ -158,15 +235,8 @@ export class Driver {
     const to = v3(stage.at.x - p.x, 0, stage.at.z - p.z);
     const far = lenH(to);
     const v = lenH(player.velocity);
-    // Slow down for what comes after this point: a corner, or the end.
-    const after = this.stages[this.index + 1];
-    let exit = 0;
-    if (after && !stage.narrow) {
-      const target = after.cross ? after.cross.off : after.at;
-      const turn = dot(norm(to), norm(v3(target.x - stage.at.x, 0, target.z - stage.at.z), norm(to)));
-      exit = pace * clamp(0.35 + 0.65 * turn, 0.3, 1) * (after.cross && turn < 0.9 ? 0.5 : 1);
-      if (stage.rim && turn < 0.97) exit = Math.min(exit, 2.4);
-    }
+    // Slow down in time for this corner and those behind it.
+    const exit = stage === this.stages[this.index] ? Math.min(pace, this.arrive[this.index] ?? 0) : 0.4;
     const limit = Math.sqrt(exit * exit + 2 * 4.5 * Math.max(0, far - 0.3));
     let want = Math.min(pace, stage.tight ? (stage.at.y < p.y - BODY.stand - 0.8 ? 2.6 : 3.2) : pace, Math.max(stage.narrow ? 0.5 : 1.2, limit));
     // Turning on the spot beats running in a circle.
@@ -191,6 +261,14 @@ export class Driver {
     return { ...NO_INPUT, yaw: this.yaw, moveX: -Math.sin(side) * size, moveY: Math.cos(side) * size, sprint };
   }
 
+  /** Full stick against the way the body moves. */
+  private brake(player: Player): InputFrame {
+    const v = player.velocity;
+    const side = wrapAngle(yawOf(v3(-v.x, 0, -v.z)) - this.yaw);
+    const size = clamp01(lenH(v) / 2);
+    return { ...NO_INPUT, yaw: this.yaw, moveX: -Math.sin(side) * size, moveY: Math.cos(side) * size };
+  }
+
   private over(player: Player, stage: Stage, link: NonNullable<Stage['cross']>, pace: number): InputFrame {
     const p = player.position;
     const v = player.velocity;
@@ -213,13 +291,41 @@ export class Driver {
     }
     // At the rim without speed: the moment for it has gone. Better to step back and think.
     this.balk = mode === 'ground' && along > -0.9 && lenH(v) < 0.8 && link.kind !== 'ladder' ? this.balk + DT : 0;
-    if (this.balk > 0.55) this.state = 'lost';
+    if (this.balk > 0.55) {
+      this.state = 'lost';
+      player.assist = SAFE;
+      return this.brake(player);
+    }
     // Beside the line of the run-up: get onto it first. A jump at a slant ends in the street.
     const off = sub(p, mad(link.off, dir, along));
     const aside = Math.hypot(off.x, off.z);
-    if (mode === 'ground' && !this.flown && aside > 0.75 && this.t < 5) {
-      this.balk = 0;
-      return this.walk(player, { at: mad(link.off, dir, Math.min(along - 0.4, -Math.min(1.2 + link.gap, 4))), cross: null, tight: true }, pace);
+    const speed = lenH(v);
+    const rate = Math.max(0, dot(v, dir));
+    const press = -(0.5 + speed * 0.42) + this.slip.late;
+    if (mode === 'ground' && !this.flown && !this.committed) {
+      if (aside > (this.lining ? 0.25 : 0.6) && -along - 0.5 - (speed * speed) / 9 > 0.4 && this.t < 5) {
+        this.lining = true;
+        this.balk = 0;
+        return this.walk(player, { at: mad(link.off, dir, Math.min(along - 0.4, -Math.min(1.2 + link.gap, 4))), cross: null, tight: true, narrow: true }, pace);
+      }
+      this.lining = false;
+      // Plant and turn before running up: speed to the side is still there at the rim.
+      const drift = Math.hypot(v.x - dir.x * dot(v, dir), v.z - dir.z * dot(v, dir));
+      if (drift > 0.9 && along < press - 0.3) {
+        this.turn(yawOf(dir), 9);
+        player.assist = SAFE;
+        return this.brake(player);
+      }
+      if (along > press) {
+        // The last moment to say no. Speed at the rim against what the gap asks for, and the line against the plan.
+        const atRim = Math.sqrt(rate ** 2 + 2 * 4 * Math.max(0, -along - 0.4));
+        if (link.gap > 1.2 && (aside > 1.1 || drift > 2.2 || atRim < 0.85 * neededSpeed(link.gap, link.rise))) {
+          this.state = 'lost';
+          player.assist = SAFE;
+          return this.brake(player);
+        }
+        this.committed = true;
+      }
     }
     const lowest = Math.min(link.off.y, stage.at.y);
     if ((mode === 'ground' && this.flown && feet < lowest - 0.9) || this.t > (link.kind === 'ladder' ? 14 : 7)) this.state = 'lost';
@@ -227,7 +333,6 @@ export class Driver {
     // Hold the line of the run-up until the edge, then look at the landing.
     const lead = along < -0.5 ? mad(link.off, dir, Math.min(0, along + 2.5)) : stage.at;
     this.turn(yawOf(v3(lead.x - p.x, 0, lead.z - p.z)) + (along < 0 ? this.slip.aim : 0), 9);
-    const speed = lenH(v);
     const long = link.gap > 2 || link.rise > 1.4;
     const drop = link.kind === 'drop' || (link.gap < 0.8 && link.rise < -0.42);
     const want = drop ? Math.min(pace, 3.2) : link.kind === 'ladder' ? Math.min(pace, 2.2) : long ? pace : Math.min(pace, 4.6 + link.gap);
@@ -240,9 +345,8 @@ export class Driver {
     if (drop || link.kind === 'ladder') return input;
     // Letting go of the stick in flight asks for a landing on the spot.
     if (stage.narrow && mode === 'air' && beyond < 2.4) return { ...input, moveX: 0, moveY: 0, sprint: false };
-    const press = -(0.45 + speed * 0.42) + this.slip.late;
     // From a standstill a held button is not a wish to jump: press again.
     const again = speed > 1.5 || mode !== 'ground' || this.tap();
-    return { ...input, jump: again && along > press && !(mode === 'air' && v.y < 0 && link.gap < 0.8) };
+    return { ...input, jump: again && this.committed && !(mode === 'air' && v.y < 0 && link.gap < 0.8) };
   }
 }

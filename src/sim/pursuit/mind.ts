@@ -518,7 +518,8 @@ function scope(h: Hunt, u: Unit): void {
     u.fireAt = h.tick + secs(0.34);
   }
   if (h.tick < u.fireAt) return;
-  h.rifle(u, l.to);
+  // The first round from a new position lands beside the runner: it finds the range, and it is the last warning.
+  h.rifle(u, u.fired === 0 ? mad(mad(l.to, norm(v3(t.velocity.x, 0, t.velocity.z), v3(1, 0, 0)), u.rng.range(0.9, 1.5)), v3(0, 1, 0), -0.5) : l.to);
   u.fired++;
   u.laser = null;
   u.aimT = 0;

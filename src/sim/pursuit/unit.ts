@@ -210,7 +210,7 @@ export class Unit {
     }
     this.noWay = 0;
     this.whole = way.done;
-    this.driver.follow(way.stages);
+    this.driver.follow(way.stages, this.player.position);
     if (way.stages.length === 0) this.arrived = true;
     return true;
   }

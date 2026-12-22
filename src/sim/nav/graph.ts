@@ -74,7 +74,8 @@ const NO_DREAD: Dread = () => 0;
 /** Tiles walked before the way is looked at again. */
 const LONG_WALK = 9;
 
-/** Seconds that one failed try in `risk` costs somebody who plans sensibly. */
+/** Seconds of detour that avoiding one certain failure is worth: over a gap, and where a slip only costs time. */
+const RISK_OVER = 60;
 const RISK_COST = 9;
 
 export class NavMap {
@@ -172,7 +173,7 @@ export class NavMap {
     if (t === Infinity || this.grid.shut[l.from]! > 0 || this.grid.shut[l.to]! > 0) return Infinity;
     const pace = FITNESS[mover].pace * 0.8;
     const care = this.grid.narrow(l.to) ? 1.5 : 0;
-    return distH(this.centre[a]!, this.grid.at(l.from)) / pace + t + care + l.risk[mover] * RISK_COST + dread(i) + distH(this.grid.at(l.to), this.centre[b]!) / pace;
+    return distH(this.centre[a]!, this.grid.at(l.from)) / pace + t + care + l.risk[mover] * (l.gap > 1.2 ? RISK_OVER : RISK_COST) + dread(i) + distH(this.grid.at(l.to), this.centre[b]!) / pace;
   }
 
   /** Coarse route between two cells as tiles and links, or null. */

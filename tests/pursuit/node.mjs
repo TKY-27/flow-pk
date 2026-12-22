@@ -4,7 +4,7 @@ import { createServer } from 'vite';
 
 export const root = new URL('../..', import.meta.url).pathname;
 export async function run(main) {
-  const vite = await createServer({ configFile: false, root, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
+  const vite = await createServer({ configFile: false, root, server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true } });
   try {
     await main((path) => vite.ssrLoadModule(path));
   } finally {
