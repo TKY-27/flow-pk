@@ -73,7 +73,8 @@ function begin(t: number): void {
   ui.event({ type: 'run-started' });
 }
 
-const say = (): void => ui.event({ type: 'subtitle', speaker: 'handler', channel: 'radio', text: SAMPLE, seconds: 2.6 });
+/** Stays up for as long as a review may take. */
+const say = (): void => ui.event({ type: 'subtitle', speaker: 'handler', channel: 'radio', text: SAMPLE, seconds: 90 });
 
 /** Puts the interface into the state named in the address. */
 async function pose(name: string, p: URLSearchParams): Promise<void> {
@@ -86,7 +87,7 @@ async function pose(name: string, p: URLSearchParams): Promise<void> {
   if (p.has('boot')) await new Promise((r) => setTimeout(r, 300));
   else document.getElementById('boot')?.setAttribute('hidden', '');
   ui.event({ type: 'ready' });
-  await Promise.resolve();
+  while (!document.querySelector('.ui[data-screen]')) await new Promise((r) => setTimeout(r, 10));
   if (name === 'hud') {
     begin(Number(p.get('t') ?? 150));
     say();
@@ -95,6 +96,8 @@ async function pose(name: string, p: URLSearchParams): Promise<void> {
   } else if (name === 'skip') {
     ui.event({ type: 'cinematic', playing: true });
     say();
+    // Any key brings up the offer to skip.
+    setInterval(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' })), 500);
   } else if (name === 'dead') {
     begin(284);
     ui.event({ type: 'run-ended', result: result((p.get('outcome') ?? 'caught') as 'caught') });
@@ -104,6 +107,7 @@ async function pose(name: string, p: URLSearchParams): Promise<void> {
     ui.event({ type: 'run-ended', result: result('extracted', p.has('slow') ? 1.08 : 1) });
   } else if (name === 'pause') {
     begin(151);
+    start = 0;
     ui.frame({ ...frame, runTime: 151.3 });
     host.send({ type: 'pause' });
   } else {

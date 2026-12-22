@@ -1,6 +1,6 @@
 import './style.css';
 import { LOAD_STAGES, type LoadStage, type UiEvent } from './contract';
-import { h } from './dom';
+import { h, levelMark } from './dom';
 import { text, type Key } from './i18n';
 import { languages } from './languages';
 import { loadSettings, saveSettings, type Settings } from './settings';
@@ -17,6 +17,8 @@ class Boot {
   private readonly el = document.getElementById('boot');
   private readonly words = h('div', { class: 'boot-words', role: 'status' });
   private readonly choices = h('div', { class: 'boot-languages' });
+  /** Stands where the drawing has got to. */
+  private readonly front = h('div', { class: 'boot-front', 'aria-hidden': 'true' });
   private readonly done: Record<LoadStage, number> = { city: 0, light: 0, people: 0, sound: 0 };
   private owner: { settings: Settings; set(change: Partial<Settings>): void } = {
     settings: loadSettings(),
@@ -30,7 +32,7 @@ class Boot {
   private failed: Reason | null = null;
 
   constructor() {
-    this.el?.append(this.words, this.choices);
+    this.el?.append(this.front, this.words, this.choices);
     this.restyle();
   }
 
@@ -51,12 +53,14 @@ class Boot {
     this.choices.replaceChildren(languages(this.owner));
     const say = (key: Key): string => text(lang, key);
     if (this.failed) {
+      this.front.replaceChildren();
       this.words.replaceChildren(h('h1', null, say(`boot.${this.failed}`)), h('p', null, say(`boot.${this.failed}.note`)),
         this.failed === 'webgpu' ? '' : h('button', { type: 'button', onclick: () => location.reload() }, say('boot.reload')));
       return;
     }
     const stage = LOAD_STAGES.find((s) => this.done[s] < 1) ?? 'sound';
-    this.words.replaceChildren(h('p', { class: 'stage' }, say(`boot.${stage}`)), h('p', null, say('boot.headphones')));
+    this.words.replaceChildren(h('p', { class: 'lead' }, say('boot.headphones')), h('p', { class: 'sr' }, say(`boot.${stage}`)));
+    this.front.replaceChildren(h('span', null, say(`boot.${stage}`)), levelMark());
   }
 
   progress(stage: LoadStage, done: number): void {

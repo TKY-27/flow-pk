@@ -3,7 +3,7 @@ import type { Channel, Lang, Projected, PromptId, PursuerView, Speaker, UiFrame,
 import { h, levelMark, svg } from './dom';
 import { withGlyphs, type Device } from './glyphs';
 import { number, text, type Key } from './i18n';
-import type { Roof, RoofMap } from './map';
+import { bearing, edge, tone, type Roof, type RoofMap, type Tone } from './map';
 import type { Settings } from './settings';
 
 export const INK = '#12181c';
@@ -15,21 +15,7 @@ const READING: Record<Lang, number> = { en: 20, ja: 7, 'zh-Hans': 9, 'zh-Hant': 
 
 /** Metres from the runner to the edge of the map, straight ahead and to the side. */
 const REACH = { ahead: 78, side: 62 };
-/** The levels a roof can lie on, relative to the soles, metres. The upper bound is what a wall climb reaches. */
-export type Tone = 'wall' | 'climb' | 'level' | 'drop' | 'deep';
-export const tone = (dy: number): Tone => (dy > 3.4 ? 'wall' : dy > 1.2 ? 'climb' : dy > -1.6 ? 'level' : dy > -5.5 ? 'drop' : 'deep');
 const FILL: Record<Exclude<Tone, 'wall'>, string> = { climb: '#93a0a6', level: '#ffffff', drop: 'rgb(255 255 255 / .5)', deep: 'rgb(255 255 255 / .2)' };
-
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
-/** Angle from the view to a point, radians, positive to the left as `yaw` is. */
-export const bearing = (from: V3, yaw: number, to: V3): number => wrap(Math.atan2(from.x - to.x, from.z - to.z) - yaw);
-
-/** Where the marker goes when its site is out of view: a side, and how far down the side. */
-export function edge(rel: number, last: -1 | 1): { side: -1 | 1; down: number } {
-  // Straight behind, the side it came from wins, so the marker does not flicker across the screen.
-  const side = Math.abs(rel) > 2.9 ? last : rel > 0 ? -1 : 1;
-  return { side, down: Math.min(1, Math.max(0, (Math.abs(rel) - 0.7) / (Math.PI - 0.7))) };
-}
 
 interface Settled {
   settings: Settings;
@@ -168,7 +154,7 @@ export class Hud {
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, n, n);
-    c.fillStyle = 'rgb(18 24 28 / .66)';
+    c.fillStyle = 'rgb(18 24 28 / .72)';
     c.fillRect(0, 0, n, n);
     // Heading up: what is ahead of the runner is at the top.
     c.setTransform(k * cos, k * sin, -k * sin, k * cos, cx - k * (pos.x * cos - pos.z * sin), cy - k * (pos.x * sin + pos.z * cos));
@@ -185,7 +171,7 @@ export class Hud {
       c.fill(r.outline, 'evenodd');
       c.globalCompositeOperation = 'source-over';
       if (t !== 'wall' && t !== 'level') {
-        c.fillStyle = 'rgb(18 24 28 / .66)';
+        c.fillStyle = 'rgb(18 24 28 / .72)';
         c.fill(r.outline, 'evenodd');
       }
       c.fillStyle = t === 'wall' ? (this.hatch ?? INK) : FILL[t];

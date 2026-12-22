@@ -35,6 +35,7 @@ export class FlowUi implements Ui, Shell {
   private readonly off = new AbortController();
 
   private screen: { name: ScreenName; made: Screen } | null = null;
+  private here: HTMLElement | null = null;
   /** Where `back` leads, innermost last. Each entry remembers its focused line. */
   private trail: { name: ScreenName; focus: string }[] = [];
   private phase: 'boot' | 'menu' | 'starting' | 'run' | 'cinematic' | 'ended' = 'boot';
@@ -55,8 +56,11 @@ export class FlowUi implements Ui, Shell {
     addEventListener('keydown', (e) => this.runKey(e), { signal });
     addEventListener('keyup', (e) => this.held.keys.delete(e.code), { signal });
     addEventListener('blur', () => this.held.keys.clear(), { signal });
-    this.sheet.addEventListener('pointerover', (e) => (e.target as Element).closest('.row')?.querySelector<HTMLElement>('[data-nav]')?.focus({ preventScroll: true }), { signal });
-    this.sheet.addEventListener('focusin', (e) => this.focused(e.target as HTMLElement), { signal });
+    this.sheet.addEventListener('pointerover', (e) => {
+      const line = (e.target as Element).closest('.row')?.querySelector<HTMLElement>('[data-nav]');
+      if (line && line !== this.here) this.choose(line);
+    }, { signal });
+    this.sheet.addEventListener('focusin', (e) => this.choose((e.target as Element).closest<HTMLElement>('[data-nav]'), false), { signal });
     this.apply();
     boot.bind(this);
     void readKeyboardLayout().then(() => this.deviceChanged());
@@ -166,8 +170,21 @@ export class FlowUi implements Ui, Shell {
   // ---- Screens
 
   private focusId(): string {
-    const el = document.activeElement;
-    return el instanceof HTMLElement && this.sheet.contains(el) ? (el.dataset.id ?? '') : '';
+    return this.here?.dataset.id ?? '';
+  }
+
+  /**
+   * Makes a line the chosen one. The choice is kept here and not read from the browser's focus,
+   * which is gone whenever the window is not in front or the player clicks beside the menu.
+   */
+  private choose(line: HTMLElement | null, focus = true): void {
+    if (!line) return;
+    const changed = line !== this.here;
+    this.here?.closest('.row')?.classList.remove('on');
+    this.here = line;
+    line.closest('.row')?.classList.add('on');
+    if (focus) line.focus({ preventScroll: true });
+    if (changed && line.dataset.id) this.screen?.made.focused?.(line.dataset.id);
   }
 
   private show(name: ScreenName, focus = '', same = false): void {
@@ -175,31 +192,26 @@ export class FlowUi implements Ui, Shell {
     this.screen = { name, made };
     this.el.dataset.screen = name;
     this.sheet.style.setProperty('--w', made.width === null ? '100vw' : `min(${made.width} * var(--u), 100vw)`);
-    this.sheet.replaceChildren(h('div', { class: `body ${name}${same ? '' : ' enters'}` }, ...made.body));
+    this.sheet.replaceChildren(h('div', { class: `body on-${name}${same ? '' : ' enters'}` }, ...made.body));
     this.sheet.setAttribute('aria-label', made.body.find((n) => n instanceof HTMLHeadingElement)?.textContent ?? 'FlowPK');
-    const lines = this.lines();
-    (lines.find((l) => l.dataset.id === focus) ?? lines.find((l) => l.dataset.id === made.focus) ?? lines[0])?.focus({ preventScroll: true });
+    const lines = [...this.sheet.querySelectorAll<HTMLElement>('[data-nav]')];
+    this.here = null;
+    this.choose(lines.find((l) => l.dataset.id === focus) ?? lines.find((l) => l.dataset.id === made.focus) ?? lines[0] ?? null);
   }
 
   private close(): void {
     this.screen = null;
+    this.here = null;
     this.trail = [];
     delete this.el.dataset.screen;
     this.sheet.replaceChildren();
   }
 
-  private lines(): HTMLElement[] {
-    return [...this.sheet.querySelectorAll<HTMLElement>('[data-nav]')];
-  }
-
-  private focused(el: HTMLElement): void {
-    if (el.dataset.id) this.screen?.made.focused?.(el.dataset.id);
-  }
-
   private step(key: NavKey): void {
     const screen = this.screen;
     if (!screen) return;
-    const el = document.activeElement as HTMLElement | null;
+    const el = this.here;
+    if (el && document.activeElement !== el) el.focus({ preventScroll: true });
     const row = el ? ROWS.get(el) : undefined;
     if (row?.key?.(key)) return;
     if (key !== 'up' && key !== 'down' && screen.made.key?.(key)) return;
@@ -219,12 +231,12 @@ export class FlowUi implements Ui, Shell {
     let lines = [...within.querySelectorAll<HTMLElement>('[data-nav]')];
     // The language line counts as one stop on the way down the title.
     if (within === this.sheet) {
-      const at = document.activeElement?.closest('.languages');
-      lines = lines.filter((l) => !l.closest('.languages') || l === document.activeElement || (!at && l.getAttribute('aria-pressed') === 'true'));
+      const at = this.here?.closest('.languages');
+      lines = lines.filter((l) => !l.closest('.languages') || l === this.here || (!at && l.getAttribute('aria-pressed') === 'true'));
     }
-    const i = lines.indexOf(document.activeElement as HTMLElement);
+    const i = lines.indexOf(this.here as HTMLElement);
     const next = lines[(i + (forward ? 1 : -1) + lines.length) % lines.length];
-    next?.focus({ preventScroll: true });
+    this.choose(next ?? null);
     next?.scrollIntoView({ block: 'nearest' });
     this.send({ type: 'sound', cue: 'move' });
   }
@@ -263,8 +275,14 @@ export class FlowUi implements Ui, Shell {
       case 'run-ended':
         return this.ended(e.result);
       case 'cinematic':
-        this.phase = e.playing ? 'cinematic' : this.phase === 'cinematic' ? 'run' : this.phase;
         this.held.time = 0;
+        if (!e.playing) {
+          if (this.phase === 'cinematic') this.phase = 'run';
+          return;
+        }
+        this.phase = 'cinematic';
+        this.close();
+        this.dead.replaceChildren();
         this.lift();
         return;
       case 'paused':

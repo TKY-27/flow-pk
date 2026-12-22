@@ -11,6 +11,7 @@ const HELP = `node tools/ui/review.mjs --port N [options]
   --out DIR       default: build/ui/review
   --bg MODE       still (default, fast) or block (the real renderer)
   --dpr N         device pixel ratio (default 1)
+  --motion        with animations; by default they are off, which is quicker and repeatable
   --no-shots      only the checks`;
 
 const args = parseArgs(process.argv.slice(2).map((a) => (a === '--help' ? '--help' : a)));
@@ -41,18 +42,21 @@ function inspect() {
     const leaves = [...root.querySelectorAll('*')].filter((el) => shown(el) && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !el.closest('.sr'));
     const boxes = [];
     for (const el of leaves) {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const box = range.getBoundingClientRect();
+      // Only the words of this element itself; children are measured on their own.
+      const rects = [...el.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).flatMap((n) => { const r = document.createRange(); r.selectNode(n); return [...r.getClientRects()]; });
+      if (!rects.length) continue;
+      const box = { left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)), top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)) };
+      box.width = box.right - box.left;
+      box.height = box.bottom - box.top;
       if (!box.width) continue;
       if (!el.closest('.credits') && (box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1)) say(el, 'outside the screen');
       const body = el.closest('.body');
-      if (body && !el.closest('.place, .score, .credits')) {
+      if (body && !el.closest('.place, .sample, .on-score, .credits')) {
         const b = body.getBoundingClientRect(), pad = parseFloat(getComputedStyle(body).paddingRight);
         if (box.right > b.right - pad + 2) say(el, `past the margin by ${Math.round(box.right - b.right + pad)}`);
       }
       if (parseFloat(getComputedStyle(el).fontSize) < 12.5 && !el.closest('svg')) say(el, `small text ${getComputedStyle(el).fontSize}`);
-      if (!el.closest('svg, .credits')) boxes.push([el, box]);
+      if (!el.closest('.credits') && (!el.closest('svg') || el.closest('.section'))) boxes.push([el, box]);
     }
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       const [a, p] = boxes[i], [b, q] = boxes[j];
@@ -78,18 +82,20 @@ async function work() {
     const [screen, size, lang] = job;
     if (!SCREENS[screen]) throw new Error(`Unknown screen ${screen}`);
     const [width, height] = size.split('x').map(Number);
-    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Number(args.dpr ?? 1) });
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Number(args.dpr ?? 1), reducedMotion: args.motion ? 'no-preference' : 'reduce' });
+    // Several pages are open at once, and only one of them would have the focus.
+    await (await page.context().newCDPSession(page)).send('Emulation.setFocusEmulationEnabled', { enabled: true });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     try {
       await page.goto(`http://127.0.0.1:${args.port}/?scene=ui&auto=1&bg=${args.bg ?? 'still'}&lang=${lang}&${SCREENS[screen]}`);
       await page.waitForFunction(() => document.documentElement.dataset.ready || document.documentElement.dataset.error, null, { timeout: 40000 });
-      await page.evaluate(async () => {
+      await page.evaluate(async (wait) => {
+        await new Promise((r) => setTimeout(r, wait));
         await document.fonts.ready;
-        await new Promise((r) => setTimeout(r, 900));
-        await document.fonts.ready;
-      });
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      }, args.motion ? 900 : 200);
       const found = [...errors, ...(await page.evaluate(inspect))];
       if (found.length) bad++, console.log(`${screen} ${size} ${lang}\n  ${[...new Set(found)].join('\n  ')}`);
       if (!args['no-shots']) await page.screenshot({ path: `${out}/${screen}.${size}.${lang}.png` });

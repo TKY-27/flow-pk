@@ -199,7 +199,7 @@ function settings(s: Shell): Screen {
   };
   return {
     width: 1176,
-    focus: (rows[0] as Row).el.dataset.row as string,
+    focus: page === 'language' ? `lang-${s.lang}` : ((rows[0] as Row).el.dataset.row as string),
     focused(id) {
       const key = `${id}.note` as Key;
       note.textContent = NOTES.has(key) ? s.t(key) : '';
@@ -241,7 +241,7 @@ function controls(s: Shell): Screen {
       if (loser) words = s.t('controls.swapped', { a: s.t(`action.${a}`), b: s.t(`action.${loser}`) });
     }
     s.redraw();
-    if (words) for (const n of document.querySelectorAll('.controls + .note')) n.textContent = words;
+    if (words) for (const n of document.querySelectorAll('.bindings + .note')) n.textContent = words;
   };
   const actions = device === 'desk' ? ACTIONS : PAD_ACTIONS;
   const rows = actions.map((a) => {
@@ -261,7 +261,7 @@ function controls(s: Shell): Screen {
     body: [
       heading(s.t('controls.title')),
       h('h2', null, s.t(device === 'desk' ? 'controls.desk' : 'controls.pad')),
-      column('controls', rows), note,
+      column('bindings', rows), note,
       foot(s, backHint(s), ['KeyR', 3, s.t('common.reset'), reset]),
     ],
   };
@@ -349,7 +349,9 @@ function figures(s: Shell, r: RunResult): HTMLElement {
 function score(s: Shell): Screen {
   const { run, before } = s.memory.result as NonNullable<Shell['memory']['result']>;
   const best = !before || run.time < before.time;
-  const d = runDrawings(s, run, before, 640, 340);
+  // What the words above and the ground below leave over, in design units.
+  const free = innerHeight / s.u - 132 - 505;
+  const d = runDrawings(s, run, before, Math.min(660, (free + 290) * 1.06), Math.min(400, Math.max(230, free)));
   return {
     width: null,
     focus: 'again',
@@ -393,6 +395,7 @@ function runsScreen(s: Shell): Screen {
     key: (k) => (k === 'previous' || k === 'left' ? turn(-1) : k === 'next' || k === 'right' ? turn(1) : false),
     body: [
       heading(s.t('runs.title')),
+      h('p', { class: 'aside' }, s.t('runs.local')),
       h('div', { class: 'pages' },
         h('div', { class: 'tabs', role: 'tablist' }, ...DIFFICULTIES.map((d) =>
           h('button', { type: 'button', role: 'tab', tabIndex: -1, 'aria-selected': String(d === s.memory.runsOf), onclick: () => { s.memory.runsOf = d; s.redraw(); } }, s.t(`difficulty.${d}`)))),
@@ -400,7 +403,6 @@ function runsScreen(s: Shell): Screen {
           ? h('div', { class: 'best' }, column('menu', list.map((r, i) => action(`run-${i}`, clock(r.time), () => undefined, date.format(r.when)))), view)
           : h('p', { class: 'lead', tabIndex: 0, 'data-nav': '', 'data-id': 'none' }, s.t('runs.empty'))),
       foot(s, backHint(s), ['KeyQ', 4, '', () => turn(-1)], ['KeyE', 5, s.t(`difficulty.${DIFFICULTIES[(DIFFICULTIES.indexOf(s.memory.runsOf) + 1) % 3] as Difficulty}`), () => turn(1)]),
-      h('p', { class: 'aside' }, s.t('runs.local')),
     ],
   };
 }

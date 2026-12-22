@@ -118,3 +118,18 @@ export function section(map: RoofMap, route: readonly RouteSample[]): Section {
     },
   };
 }
+
+/** The levels a roof can lie on, relative to the soles, metres. The upper bound is what a wall climb reaches. */
+export type Tone = 'wall' | 'climb' | 'level' | 'drop' | 'deep';
+export const tone = (dy: number): Tone => (dy > 3.4 ? 'wall' : dy > 1.2 ? 'climb' : dy > -1.6 ? 'level' : dy > -5.5 ? 'drop' : 'deep');
+
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+/** Angle from the view to a point, radians, positive to the left as `yaw` is. */
+export const bearing = (from: V3, yaw: number, to: V3): number => wrap(Math.atan2(from.x - to.x, from.z - to.z) - yaw);
+
+/** Where the marker goes when its site is out of view: a side, and how far down the side. */
+export function edge(rel: number, last: -1 | 1): { side: -1 | 1; down: number } {
+  // Straight behind, the side it came from wins, so the marker does not flicker across the screen.
+  const side = Math.abs(rel) > 2.9 ? last : rel > 0 ? -1 : 1;
+  return { side, down: Math.min(1, Math.max(0, (Math.abs(rel) - 0.7) / (Math.PI - 0.7))) };
+}

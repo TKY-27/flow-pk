@@ -112,11 +112,11 @@ const KEY = 'flowpk.settings';
 /** Raise when a field changes meaning, and convert old values in `migrate`. New fields need no new version. */
 const VERSION = 1;
 
-/** The browser's preferred language that we have. Regions decide between the two Chinese scripts. */
+/** The browser's preferred language that we have. `maximize` knows the script each Chinese-speaking region writes. */
 export function browserLang(preferred: readonly string[] = navigator.languages): Lang {
   for (const tag of preferred) {
-    const { language, script, region } = new Intl.Locale(tag).maximize();
-    if (language === 'zh') return script === 'Hant' || region === 'HK' || region === 'MO' ? 'zh-Hant' : 'zh-Hans';
+    const { language, script } = new Intl.Locale(tag).maximize();
+    if (language === 'zh') return script === 'Hant' ? 'zh-Hant' : 'zh-Hans';
     if (language === 'ja' || language === 'en') return language;
   }
   return 'en';
