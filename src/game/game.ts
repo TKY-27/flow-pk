@@ -110,7 +110,7 @@ export class Game implements UiHost {
   private readonly off = new AbortController();
   private began = 0;
 
-  constructor(private readonly app: App, private readonly options: GameOptions) {
+  constructor(readonly app: App, private readonly options: GameOptions) {
     this.memory = { heard: {}, learned: [], intro: false, ...readMemory() };
     this.controls = new Controls(app.renderer.domElement);
     this.ui = new FlowUi(this, document.body);
