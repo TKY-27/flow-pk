@@ -134,12 +134,22 @@ export class Tutorial {
     const offer = s.offer ? OFFER[s.offer.verb] : undefined;
     if (offer && fresh(offer) && speed > 2) {
       const away = Math.hypot(s.offer!.point.x - p.x, s.offer!.point.z - p.z);
-      if (away < 1 + speed * 0.75) return offer;
+      if (away < 1 + speed * 0.75 && this.lands(run)) return offer;
     }
     if (fresh('sprint') && !fresh('move') && speed > 2.5 && speed < 5 && seconds > 6 && s.mode === 'ground') return 'sprint';
     if (fresh('lookBack') && seconds > 40 && speed > 4 && hunt.units.some((u) => u.sees && u.intent === 'chase' && dist(u.com, p) < 18 && (u.com.x - p.x) * s.velocity.x + (u.com.z - p.z) * s.velocity.z < 0)) return 'lookBack';
     if (fresh('slide') && s.mode === 'ground' && speed > 5 && seconds > 20 && this.low(run)) return 'slide';
     return null;
+  }
+
+  /** Nobody is invited over a wall with a street behind it: there has to be ground beyond the hold, no more than a storey down. */
+  private lands(run: Run): boolean {
+    const { offer, velocity: v, position } = run.after.player;
+    const l = Math.max(0.1, lenH(v));
+    return [1.2, 2.2].every((d) => {
+      const from = { x: offer!.point.x + (v.x / l) * d, y: offer!.point.y + 0.6, z: offer!.point.z + (v.z / l) * d };
+      return run.hunt.world.raycast(from, { x: 0, y: -1, z: 0 }, from.y - position.y + 3) !== null;
+    });
   }
 
   private narrow = 0;
