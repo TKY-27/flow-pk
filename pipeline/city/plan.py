@@ -1,11 +1,16 @@
-"""The master plan as data: terrain, streets, parcels and buildings. Everything else reads geometry from here."""
+"""The master plan as data: terrain, plots and buildings. Everything else reads geometry from here.
+
+`buildings.tbl` and `parts.tbl` are the slice, drawn by hand. `district.tbl` holds institutions with their plots and zones of
+houses; `grow.settle` divides the zones along the streets and water lines of `fabric`.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cached_property, lru_cache
 from pathlib import Path
 
 import numpy as np
+import shapely
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
@@ -26,7 +31,7 @@ def ground(x, y):
 #: Linha 2: axis, half width of the deck, top of the walkway, underside.
 LINHA = dict(y=340.0, half=4.6, top=16.6, under=14.7, x0=-60.0, x1=1060.0, span=26.0)
 
-
+#: Halls stay solid: they are lit from above.
 HALLS = {"sawtooth", "vaults", "acoteia"}
 TOWERS = {"Q23.1", "Q25.1", "Q18.1", "Q02.4"}
 
@@ -46,7 +51,7 @@ class Building:
     address: str
     use: str
     year: int
-    rect: tuple[float, float, float, float]
+    poly: Polygon
     floors: int
     gf: float
     fh: float
@@ -58,10 +63,16 @@ class Building:
     note: str
     neighbours: list[str] = field(default_factory=list)
     parts: list[Part] = field(default_factory=list)
+    #: Export chunk. The houses of one zone share it.
+    chunk: str = ""
 
-    @cached_property
-    def poly(self) -> Polygon:
-        return box(*self.rect)
+    def __post_init__(self):
+        self.chunk = self.chunk or self.slug
+
+    @property
+    def rect(self) -> tuple[float, float, float, float]:
+        """Bounding box. Only plots of the slice and halls are true rectangles."""
+        return self.poly.bounds
 
     @property
     def base(self) -> float:
@@ -78,18 +89,14 @@ class Building:
         """Structural floor level k. level(floors) is the roof."""
         return self.base + (0 if k == 0 else self.gf + (k - 1) * self.fh)
 
-    @property
+    @cached_property
     def court(self) -> Polygon | None:
         """Courtyard of a deep plot. Rooms need a window within 13 m, so only halls stay solid."""
         x0, y0, x1, y1 = self.rect
-        if min(x1 - x0, y1 - y0) < 34 or self.roof in HALLS or in_slice(self) or self.id in TOWERS or "car park" in self.use:
+        if min(x1 - x0, y1 - y0) < 30 or self.roof in HALLS or in_slice(self) or self.id in TOWERS or "car park" in self.use:
             return None
-        wing = 11.5 if "flats" in self.use or "house" in self.use else 13.0
-        # Off centre, toward the street side that has the deeper rooms.
-        yard = box(x0 + wing, y0 + wing, x1 - wing - self.year % 3, y1 - wing - self.year % 2)
-        # Terrace steps and the rooms behind them come first; the yard takes the shape that is left.
-        for p in self.parts:
-            yard = yard.difference(p.poly.buffer(3.6, join_style="mitre"))
+        wing = 11.5 + self.year % 3
+        yard = self.poly.buffer(-wing, join_style="mitre").difference(unary_union([p.poly.buffer(3.6, join_style="mitre") for p in self.parts]))
         yard = max(getattr(yard, "geoms", [yard]), key=lambda g: g.area)
         return yard if yard.area > 60 else None
 
@@ -97,7 +104,8 @@ class Building:
     def main(self) -> Polygon:
         """The plot without its lower parts and its courtyard."""
         cut = [p.poly for p in self.parts] + ([self.court] if self.court else [])
-        return self.poly.difference(unary_union(cut)) if cut else self.poly
+        left = self.poly.difference(unary_union(cut)) if cut else self.poly
+        return max(getattr(left, "geoms", [left]), key=lambda g: g.area)
 
     def regions(self) -> list[tuple[Polygon, float, str]]:
         """Every roof of the building as (outline, level, what it is), main roof first."""
@@ -117,75 +125,49 @@ class Building:
         return float(np.clip(1.45 - self.upkeep + min(2026 - self.year, 100) / 400, 0.3, 1.5))
 
 
-def load(paths=(HERE / "buildings.tbl", HERE / "district.tbl")) -> list[Building]:
-    """Every building of the district, with the ids of the buildings within 7 m of it."""
+def rows(path: Path) -> list[Building]:
+    """One table as written, with rectangular plots."""
     out = []
-    for path, no, line in ((p, i, l) for p in paths for i, l in enumerate(p.read_text().splitlines(), 1)):
+    for no, line in enumerate(path.read_text().splitlines(), 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         c = [x.strip() for x in line.split("|")]
         if len(c) != 12:
             raise ValueError(f"{path.name}:{no}: expected 12 columns, found {len(c)}")
         n, gf, fh = c[5].split()
-        out.append(Building(c[0], c[1], c[2], int(c[3]), tuple(map(float, c[4].split())), int(n), float(gf), float(fh), c[6], c[7], c[8], float(c[9]),
-                            tuple(map(float, c[10].split())), c[11]))
-    ids = [b.id for b in out]
-    if len(set(ids)) != len(ids):
-        raise ValueError(f"duplicate building ids: {sorted({i for i in ids if ids.count(i) > 1})}")
-    for a in out:
-        a.neighbours = [b.id for b in out if b is not a and a.poly.distance(b.poly) < 7.0]
-    by = {b.id: b for b in out}
+        out.append(Building(c[0], c[1], c[2], int(c[3]), box(*map(float, c[4].split())), int(n), float(gf), float(fh), c[6], c[7], c[8], float(c[9]), tuple(map(float, c[10].split())), c[11]))
+    return out
+
+
+@lru_cache(maxsize=1)
+def _settled():
+    from . import grow
+
+    slice_ = rows(HERE / "buildings.tbl")
+    by = {b.id: b for b in slice_}
     for line in (HERE / "parts.tbl").read_text().splitlines():
         if line.strip() and not line.startswith("#"):
             i, rect, k, what = (c.strip() for c in line.split("|"))
             by[i].parts.append(Part(box(*map(float, rect.split())), int(k), what))
+    town, yards = grow.settle(rows(HERE / "district.tbl"), slice_, Building, Part, ground)
+    out = slice_ + town
+    ids = [b.id for b in out]
+    if len(set(ids)) != len(ids):
+        raise ValueError(f"duplicate building ids: {sorted({i for i in ids if ids.count(i) > 1})}")
+    tree = shapely.STRtree([b.poly for b in out])
     for a in out:
-        if not in_slice(a):
-            a.parts = steps(a, by)
-    return out
+        a.neighbours = [out[i].id for i in sorted(tree.query(a.poly, predicate="dwithin", distance=7.0)) if out[i] is not a]
+    return out, yards
 
 
-STEP = 3.6  # depth of one terrace
+def load() -> list[Building]:
+    """Every building of the district, with the ids of the buildings within 7 m of it."""
+    return _settled()[0]
 
 
-def steps(a: Building, by: dict[str, Building]) -> list[Part]:
-    """Building code of 1936: next to a lower neighbour a house comes down in terraces of one floor each.
-
-    The terraces take a stretch of the side, not all of it, placed toward the stair that serves them.
-    """
-    if a.id in TOWERS:
-        return []
-    out: list[Part] = []
-    x0, y0, x1, y1 = a.rect
-    for n in a.neighbours:
-        c = by[n]
-        gap = a.poly.distance(c.poly)
-        if a.top - c.top < 1.4 or gap > 5.6 or c.id in TOWERS:
-            continue
-        k = max([i for i in range(1, a.floors) if a.level(i) <= c.top + 1.3], default=0)
-        if k == 0 or a.level(k) < c.top - 4.6 or a.floors - k > 4:
-            continue
-        cx0, cy0, cx1, cy1 = c.rect
-        vertical = cx0 >= x1 - 0.1 or cx1 <= x0 + 0.1  # neighbour lies east or west
-        lo, hi = (max(y0, cy0), min(y1, cy1)) if vertical else (max(x0, cx0), min(x1, cx1))
-        run, depth = hi - lo, (x1 - x0 if vertical else y1 - y0)
-        count = a.floors - k
-        if run < 6 or depth < STEP * count + 8:
-            continue
-        w = min(run, 7.0 + (a.year % 5) * 1.3)
-        core = a.core[1] if vertical else a.core[0]
-        s = float(np.clip(core - w / 2, lo, hi - w))
-        for i in range(count):
-            d0, d1 = STEP * i, STEP * (i + 1)
-            if vertical:
-                r = (x1 - d1, s, x1 - d0, s + w) if cx0 >= x1 - 0.1 else (x0 + d0, s, x0 + d1, s + w)
-            else:
-                r = (s, y1 - d1, s + w, y1 - d0) if cy0 >= y1 - 0.1 else (s, y0 + d0, s + w, y0 + d1)
-            p = box(*r)
-            if any(p.intersection(q.poly).area > 0.01 for q in out):
-                break
-            out.append(Part(p, k + i, f"terrace step toward {n}"))
-    return out
+def yards() -> list[Polygon]:
+    """Unbuilt ground inside the blocks."""
+    return _settled()[1]
 
 
 def in_slice(b: Building) -> bool:

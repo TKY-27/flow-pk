@@ -1,6 +1,7 @@
 """Drawings of the master plan into docs/city/. From pipeline/: uv run python -m city.draw"""
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 
 import matplotlib
@@ -9,9 +10,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.collections import PolyCollection
-from shapely.geometry import box
+from shapely.geometry import LineString, box
 
-from . import plan, traverse
+from . import fabric, plan, traverse
 
 OUT = Path(__file__).resolve().parents[2] / "docs/city"
 HEIGHT = plt.get_cmap("YlGnBu")
@@ -36,6 +37,7 @@ def draw_plan(path: Path):
     ns = traverse.nodes()
     es = traverse.edges(ns)
     at = {n.id: n for n in ns}
+    houses = {m.id for m in ns} - {m.id for m in traverse.structures()}
     fig, ax = plt.subplots(figsize=(22, 18))
     site(ax)
     for b in plan.load():
@@ -45,12 +47,19 @@ def draw_plan(path: Path):
                 for h in g.interiors:
                     ax.fill(*h.xy, fc="white", ec="#30383c", lw=0.35)
         ax.plot(*b.poly.exterior.xy, color="#1d2326", lw=0.9)
-        ax.plot(*b.core, "s", ms=2.6, color="#1d2326")
-        x0, y0, x1, y1 = b.rect
-        dark = b.top > 27
-        ax.text((x0 + x1) / 2, (y0 + y1) / 2, f"{b.id[1:]}\n{b.top:.0f}", ha="center", va="center", fontsize=6.4, color="white" if dark else "#1d2326", linespacing=0.95)
+        spot = b.main.representative_point()
+        big = b.id in fabric.ANCHORS or plan.in_slice(b)
+        ax.text(spot.x, spot.y, f"{b.id[1:]}\n{b.top:.0f}" if big else f"{b.top:.0f}", ha="center", va="center", fontsize=6.4 if big else 4.4, color="white" if b.top > 27 else "#1d2326", linespacing=0.95)
+    for y in plan.yards():
+        ax.fill(*y.exterior.xy, fc="#d9e4c8", ec="none")
+    for name, (line, width) in fabric.LANES.items():  # the old water lines, dotted where later streets cut them
+        ax.plot(*zip(*line), color="#5a8ca8", lw=0.8, ls=(0, (1, 2)))
+        p = LineString(line)
+        q, ahead = p.interpolate(0.5, normalized=True), p.interpolate(0.53, normalized=True)
+        turn = np.degrees(np.arctan2(ahead.y - q.y, ahead.x - q.x))
+        ax.text(q.x, q.y, name.split(",")[0], fontsize=4.2, color="#2f5d78", ha="center", va="center", rotation=(turn + 90) % 180 - 90)
     for n in ns:
-        if not n.id.startswith("Q0") and not n.id[1:].split("/")[0].replace(".", "").isdigit() or n.id in ("Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9", "Q10", "Q11"):
+        if n.id not in houses:
             deck = n.id.startswith("V1")
             ax.fill(*n.poly.exterior.xy, fc="#f4f1ea" if deck else "#b9c9b0", ec="#3d4a3a", lw=0.7, alpha=0.85 if n.id not in ("F10", "F13", "D1", "H1") else 0.35)
             if not deck:
@@ -68,10 +77,13 @@ def draw_plan(path: Path):
     x0, y0, x1, y1 = plan.SLICE
     ax.add_patch(plt.Rectangle((x0, y0), x1 - x0, y1 - y0, fill=False, ec="#111", lw=1.6, ls=":"))
     ax.text(x0 + 2, y1 + 2, "slice", fontsize=9)
-    for name, x, y in (("Avenida da Linha", 610, 349), ("Rua do Telégrafo", 610, 452), ("Rua do Mirante", 610, 566), ("Rua do Sal", 720, 190), ("Rua do Cais", 560, 76)):
-        ax.text(x, y, name, fontsize=8, color="#444", style="italic", ha="center")
+    for name, (line, *_) in fabric.STREETS.items():
+        p = LineString(line)
+        q, ahead = p.interpolate(0.36, normalized=True), p.interpolate(0.4, normalized=True)
+        turn = np.degrees(np.arctan2(ahead.y - q.y, ahead.x - q.x))
+        ax.text(q.x, q.y + (8 if name == "Avenida da Linha" else 0), name, fontsize=7.5, color="#333", style="italic", ha="center", va="center", rotation=(turn + 90) % 180 - 90)
     ax.set(xlim=(-60, 1080), ylim=(-245, 750), aspect="equal", xlabel="x east, m", ylabel="y north, m")
-    ax.set_title("Alvar, playable district. Number: building and roof level above the sea. Squares: stair cores. Green: structures that carry runners.\n"
+    ax.set_title("Alvar, playable district. Number: building and roof level above the sea. Dotted: old water lines. Green: structures that carry runners.\n"
                  "Lines share no roof: solid from the Records Annex (1.1) to the hospital (25.1), dashed from the hospital to the mole.", fontsize=11, loc="left")
     fig.savefig(path, dpi=110, bbox_inches="tight")
     plt.close(fig)
@@ -116,7 +128,8 @@ def draw_axonometric(path: Path, region=None, size=(24, 15), labels=True):
         for b in plan.load():
             if inside(b.poly):
                 c = b.poly.centroid
-                ax.text(*f(c.x, c.y, b.top), b.id[1:], fontsize=6.5, ha="center", color="white" if b.top > 27 else "#1d2326")
+                if b.id in fabric.ANCHORS or plan.in_slice(b):
+                    ax.text(*f(c.x, c.y, b.top), b.id[1:], fontsize=6.5, ha="center", color="white" if b.top > 27 else "#1d2326")
     ax.autoscale()
     ax.set_aspect("equal")
     ax.axis("off")
@@ -161,7 +174,7 @@ def idea_ropes():
 def draw_ideas(path: Path):
     fig, axes = plt.subplots(1, 2, figsize=(22, 8.4))
     for ax, name, data, note in ((axes[0], "A. The engineers' grid", idea_grid(), "every street is 14 m wide and every cornice is level"),
-                                 (axes[1], "B. Ropes and water (chosen)", idea_ropes(), "bands run east, lanes of 2-5 m fall south")):
+                                 (axes[1], "B. Ropes and water (chosen)", idea_ropes(), "lanes follow old streams, plots stand square to their own lane")):
         site(ax)
         for p, z, _ in data:
             for g in getattr(p, "geoms", [p]):
@@ -182,3 +195,9 @@ if __name__ == "__main__":
     draw_plan(OUT / "plan.png")
     draw_axonometric(OUT / "axonometric.png")
     draw_axonometric(OUT / "axonometric-slice.png", plan.SLICE, (16, 13))
+    with open(OUT / "buildings.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["id", "address", "use", "year", "floors", "roof_m", "plot_m2", "structure", "wall", "roof", "upkeep", "stair_x", "stair_y", "touches", "note"])
+        for b in plan.load():
+            touch = " ".join(n for n in b.neighbours if next(q for q in plan.load() if q.id == n).poly.distance(b.poly) < 0.1)
+            w.writerow([b.id, b.address, b.use, b.year, b.floors, round(b.top, 1), round(b.poly.area), b.structure, b.wall, b.roof, b.upkeep, *b.core, touch, b.note])

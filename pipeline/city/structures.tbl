@@ -1,22 +1,23 @@
 # Walkable things that are not buildings. They carry runners across the wide streets.
 # id | name | x0 y0 x1 y1 | lowest and highest walkable level (equal for a deck, a range for stairs, ramps, scaffolds) | why it exists
+# id | name | A > B @ x y, width | roofs | why it exists. A and B are building ids or zones; the span is the shortest near the point, at a height both roofs can use.
 V1a | Linha 2 deck, canal to Rua da Alfândega | -60 335.4 197 344.6 | 16.6 16.6 | Metro of 1999. The raised walkways are the evacuation path.
 V1b | Linha 2 deck, Relógio | 197 335.4 379 344.6 | 16.6 16.6 | Station with two side platforms.
 V1c | Linha 2 deck, Cordoaria | 379 335.4 555 344.6 | 16.6 16.6 | The stretch in the slice.
 V1d | Linha 2 deck, Luz | 555 335.4 751 344.6 | 16.6 16.6 | Passes the museum and the hotel.
 V1e | Linha 2 deck, Hospital | 751 335.4 1060 344.6 | 16.6 16.6 | Station, then out over the motorway.
 V2 | Station Relógio canopy | 236 333 300 353 | 21.5 21.5 | Shelters both platforms; maintenance ladder at each end.
-V3 | Station Relógio south entrance | 262 326.6 270 333 | 8.4 20.5 | Stairs and lift from the south pavement.
+V3 | Station Relógio south entrance | 264 326.6 272 333 | 8.4 20.5 | Stairs and lift from the south pavement.
 V4 | Station Hospital canopy | 812 333 876 353 | 21.5 21.5 | Same standard canopy as Relógio.
 V5 | Station Hospital south entrance | 852 326.6 862 333 | 8.4 20.5 | Stairs and lift from the south pavement.
 E2 | Evacuation stair 2 north | 90 344.6 93 351 | 8.4 20.0 | Rule of the metro code: one exit from the deck every 300 m between stations.
-E3 | Evacuation stair 3 south | 146 329.2 149 335.4 | 8.4 20.0 | Paired with stair 2 for the other track.
+E3 | Evacuation stair 3 south | 150 329.2 153 335.4 | 8.4 20.0 | Paired with stair 2 for the other track.
 E7 | Evacuation stair 7 south | 461 329.2 464 335.4 | 8.4 20.0 | Faces the corner cafe, whose roof is 3 m away.
 E8 | Evacuation stair 8 north | 598 344.6 601 351 | 8.4 20.0 | Faces the tram depot.
 E9 | Evacuation stair 9 south | 696 329.2 699 335.4 | 8.4 20.0 | Faces the hotel pool deck.
-F1 | Escape stair of Q11.5 | 142 326 146 328.5 | 8.4 27.0 | Required when the attic was let in 1988.
-F2 | Escape stair of Q12.3 | 286 326 290 328.5 | 8.4 29.5 | Came with the penthouse of 1994.
-F3 | Escape stair of Q19.2 | 864 326 868 328.5 | 8.4 29.0 | Second exit for the enclosed upper flats.
+F1 | Escape stair, Avenida da Linha 13 | 152 326 156 328.5 | 8.4 27.0 | Required when the attic was let in 1988.
+F2 | Escape stair, Avenida da Linha 27 | 280 326 284 328.5 | 8.4 29.5 | Came with the penthouse of 1994.
+F3 | Escape stair, Avenida da Linha 87 | 862.5 326 866.5 328.5 | 8.4 29.0 | Second exit for the enclosed upper flats.
 F4 | Escape stair of Q14.5 | 458 303 460.5 306 | 8.0 26.5 | Second exit of 1972, lands on the roof of Q14.6.
 F5 | Escape stair of the hospital, south | 838.1 474.5 852 478 | 11.0 44.0 | Zigzag stair outside the wards.
 F6 | Escape stair of the hospital, west | 796.4 520 800 526 | 11.0 44.0 | Second stair, reached from the outpatients' roof.
@@ -25,7 +26,7 @@ F8 | Outside stair of the frame workshop | 404 286 406 290 | 7.5 17.8 | Way to t
 F10 | Fourth floor of Q16.1, open plan | 489 286 528 324 | 23.3 23.3 | Furnished. Terrace door to the west wing, escape balcony to the avenue.
 F11 | Escape stair of Q16.1, west | 470.6 306 473 312 | 8.0 23.3 | Second way out for the wing, over the lane.
 F12 | Hotel escape stair | 690 268 696 272 | 8.0 43.0 | Between the slab and the pool deck.
-F13 | Hotel corridors, levels 1 to 4 | 664 222 742 268 | 11.0 21.5 | Long straight runs through the slab, service core in the middle.
+F13 | Hotel corridors, levels 1 to 4 | 664 218 742 268 | 11.0 21.5 | Long straight runs through the slab, service core in the middle.
 F14 | Escape stair of the hospital, north | 834 558 838 562 | 13.0 44.0 | Third stair, by the teaching wing bridge.
 F15 | Escape stair of the hospital, east | 916 493 919 498 | 11.5 44.0 | Fourth stair, by the pipe bridge.
 E11 | Evacuation stair 11 south | 950 329.2 953 335.4 | 8.4 20.0 | Last exit before the motorway.
@@ -34,50 +35,47 @@ F9 | Stair core of Q16.1 | 500 294 508 304 | 7.7 34.4 | Doors stand open: the ma
 S1 | Site cabins on a gantry | 469.6 234 474.6 250 | 14.2 14.2 | Two storeys of offices for Obra 17, stacked over the lane to keep it open.
 S2 | Hoist platform | 500 263.2 504 266.6 | 23.5 23.5 | Cantilevered landing for facade panels.
 G1 | Grandella sign gantry | 400 326 403 356 | 25.0 31.0 | Lattice frame that carried the store's name right across the avenue; the letters are gone.
-B1 | Covered bridge school to tax office | 190 505 204 508 | 27.5 27.5 | The tax office rented the south wing of the school until 2004.
-B2 | Cannery conveyor gallery | 190 108 204 111 | 17.0 17.0 | Fish came from the hostel side by conveyor.
+B1 | Covered bridge school to tax office | * > * @ 197 506, 3 | roofs | The tax office rented the south wing of the school until 2004.
+B2 | Cannery conveyor gallery | Q41.5 > Q42.1 @ 196 112, 3 | roofs | Fish came from the hostel side by conveyor.
 B3 | Ponte das Cordas | 372 236 386 238.5 | 15.6 15.6 | Iron bridge over which the rope works walked their yarn.
-B4 | Scenery bridge | 372 436 386 440 | 26.5 26.5 | Sets were built in the parish hall and rolled across to the theatre.
-B5 | Conference bridge | 372 500 386 503 | 26.0 28.5 | Leads from the coach stop by the fire station to the podium.
+B4 | Scenery bridge | Q02.3 > Q03.2 @ 379 436, 4 | roofs | Sets were built in the parish hall and rolled across to the theatre.
+B5 | Conference bridge | * > * @ 383 498, 3 | roofs | Leads from the coach stop by the fire station to the podium.
 B6 | Site loading bridge | 549.4 240 562 242.5 | 23.5 23.5 | Lets Obra 17 unload in Rua do Estaleiro without closing it.
-B7 | Ponte da Luz | 548 428 566 432 | 25.0 25.0 | Public bridge of the 2006 museum competition, library to museum.
-B8 | Faculty bridge | 548 505 562 508 | 28.5 28.5 | The faculty prints next door.
-B9 | Cold store conveyor | 548 112 562 115 | 16.0 16.0 | Boxes from the shipbroker's packing floor.
-B10 | Car park bridge | 742 398 760 401 | 28.5 28.5 | Residents of Q04.5 rent the top deck.
-B11 | Hospital visitors' bridge | 742 506 760 509 | 31.0 33.0 | Dry way from the tram stop to outpatients.
-B12 | Storm main pipe bridge | 742 120 760 122 | 15.0 16.5 | Two 800 mm mains to the pumping station.
+B7 | Ponte da Luz | Q03.7 > Q04.1 @ 556 430, 4 | roofs | Public bridge of the 2006 museum competition, library to museum.
+B8 | Faculty bridge | Q23.6 > Q24.1 @ 552 498, 3 | roofs | The faculty prints next door.
+B9 | Cold store conveyor | Q43.5 > Q44.2 @ 553 113, 3 | roofs | Boxes from the shipbroker's packing floor.
+B10 | Car park bridge | Q04.5 > Q05.1 @ 751 400, 3 | roofs | Residents of Q04.5 rent the top deck.
+B11 | Hospital visitors' bridge | Q24.4 > Q25.2 @ 751 508, 3 | roofs | Dry way from the tram stop to outpatients.
+B12 | Storm main pipe bridge | * > * @ 750 121, 2 | roofs | Two 800 mm mains to the pumping station.
 B13 | Ponte da Cooperativa | 410 184 413 198 | 19.0 19.0 | The cooperative owns flats on one side and workshops on the other.
 B14 | Training scaffold bridge | 496 184 499 194.8 | 20.5 20.5 | Built by the pupils of the trade school, used by the site.
-B15 | Cork conveyor | 160 184 163 200 | 18.0 18.0 | Waste cork fired the cannery boiler.
-B16 | Market lights arch | 590 184 592 200 | 20.0 21.0 | Permanent steel truss for the street market.
-B17 | Conference to theatre bridge | 396 446 400 462 | 28.5 28.5 | One foyer serves both houses.
-B18 | Clinic bridge | 834 446 838 474.5 | 31.0 31.0 | Glazed patient transfer to the hospital.
-B19 | Teaching wing bridge | 830 558 834 576 | 34.9 34.9 | Students cross to the wards.
-B20 | Hotel service bridge | 700 218 704 222 | 19.0 19.0 | Linen to the slab.
-B21 | Exchange cable gallery | 470 558 473 576 | 29.0 31.0 | Trunk cables between the telephone exchange and the city.
-B22 | Water main bridge | 160 558 163 576 | 26.0 26.0 | From the reservoir, 1889, still in use.
-B23 | Residence bridge | 548 600 562 603 | 32.5 32.5 | The students' residence took over the studios of Q33.3.
-B24 | Pipe bridge of the energy centre | 916 490 944 493 | 25.0 25.0 | Steam, chilled water and oxygen for the hospital.
-B25 | Schools' bridge | 240 558 244 576 | 26.5 26.5 | Both schools use one gymnasium.
-B26 | Crane runway over Rua da Estação | 930 130 944 134 | 13.5 14.5 | The scrap yard's crane loads barges' containers in the street.
-B27 | Boat hoist gantry | 200 44 204 86 | 10.0 18.0 | Carries masts from the marina to the street.
-B28 | Telegraph lead-in gantry | 150 446 153 462 | 30.0 30.5 | Carried the wires that gave the street its name.
-B29 | Clinic store passage | 190 380 208 383 | 26.5 26.5 | The clinic keeps its supplies over the ironmonger.
-B30 | Steam main to the signal works | 960 558 963 576 | 24.0 27.0 | Heat from the energy centre.
-B31 | Annex conveyor bridge | 60 396 64 400 | 18.0 31.0 | Printed files went straight into the stacks.
-B32 | Car park bridge to outpatients | 775 442 778 462 | 30.5 30.5 | The car park was built for the hospital's visitors.
-B33 | Heat main to the freight offices | 965 440 968 462 | 24.5 24.5 | Continues the pipe bridge of the energy centre.
-B34 | Hotel staff bridge | 715 184 718 200 | 20.0 22.5 | Staff flats of Q44.5 to the hotel laundry.
-B35 | Naval club brow | 716 54 719 86 | 9.0 17.5 | Members walk from the bar to the club restaurant on the quay.
-B36 | Directorate bridge | 50 446 54 462 | 29.5 29.5 | Guards change between barracks and annex without meeting the public.
-B38 | Compressed air bridge | 876 184 879 200 | 16.0 20.5 | Feeds the tyre shop under Q45.3 from the bus workshop.
-F16 | Escape stair of Q19.2, rear | 838 262.4 842 265.6 | 6.5 29.0 | Rear exit over the workshop roof.
+B15 | Cork conveyor | * > * @ 140 206, 3 | roofs | Waste cork fired the cannery boiler.
+B16 | Market lights arch | Q17.2 > Q44.1 @ 590 191, 2 | roofs | Permanent steel truss for the street market.
+B17 | Conference to theatre bridge | Q03.2 > Q23.2 @ 398 454, 4 | roofs | One foyer serves both houses.
+B18 | Clinic bridge | 834 449.4 838 474.5 | 31.0 31.0 | Glazed patient transfer to the hospital.
+B19 | Teaching wing bridge | Q35.1 > Q25.1 @ 831 567, 4 | roofs | Students cross to the wards.
+B21 | Exchange cable gallery | Q23.5 > Q33.2 @ 470 568, 3 | roofs | Trunk cables between the telephone exchange and the city.
+B22 | Water main bridge | * > * @ 166 572, 3 | roofs | From the reservoir, 1889, still in use.
+B23 | Residence bridge | Q33.3 > Q34.1 @ 556 604, 3 | roofs | The students' residence took over the studios of Q33.3.
+B24 | Pipe bridge of the energy centre | 916 490 943 493 | 25.0 25.0 | Steam, chilled water and oxygen for the hospital.
+B25 | Schools' bridge | * > * @ 242 569, 4 | roofs | Both schools use one gymnasium.
+B26 | Crane runway over Rua da Estação | Q45.2 > Q46.1 @ 937 118, 4 | roofs | The scrap yard's crane loads barges' containers in the street.
+B27 | Boat hoist gantry | Q51.5 > Q42.1 @ 216 62, 4 | roofs | Carries masts from the marina to the street.
+B28 | Telegraph lead-in gantry | Q01.6 > Q21.4 @ 162 454, 3 | roofs | Carried the wires that gave the street its name.
+B30 | Steam main to the signal works | Q26.2 > Q36.1 @ 962 565, 3 | roofs | Heat from the energy centre.
+B31 | Annex conveyor bridge | 60 396 64 399.2 | 18.0 31.0 | Printed files went straight into the stacks.
+B32 | Car park bridge to outpatients | Q05.1 > Q25.2 @ 778 455, 3 | roofs | The car park was built for the hospital's visitors.
+B33 | Heat main to the freight offices | * > * @ 966 450, 3 | roofs | Continues the pipe bridge of the energy centre.
+B34 | Hotel staff bridge | Q44.5 > Q18.3 @ 712 186, 3 | roofs | Staff flats of Q44.5 to the hotel laundry.
+B35 | Naval club brow | 716 54 719 82 | 9.0 17.5 | Members walk from the bar to the club restaurant on the quay.
+B36 | Directorate bridge | Q01.1 > Q21.1 @ 52 456, 4 | roofs | Guards change between barracks and annex without meeting the public.
+B38 | Compressed air bridge | Q19.5 > Q45.3 @ 880 171, 3 | roofs | Feeds the tyre shop under Q45.3 from the bus workshop.
 D1 | Car park decks 1 to 6 | 760 356 806 442 | 12.0 27.0 | Open edges on every level.
 E1 | Evacuation stair 1 north | 40 344.6 43 351 | 8.4 20.0 | First exit after the canal.
 E10 | Evacuation stair 10 north | 782 344.6 785 351 | 8.4 20.0 | Faces the car park.
-C1 | Ice chute | 340 48 343 86 | 10.5 17.0 | Crushed ice slid from the factory to the fish quay.
-C2 | Bonded store gantry | 440 50 444 86 | 13.0 17.0 | Travelling crane between warehouse and customs shed A.
-C3 | Cold store conveyor to terminal | 640 54 644 86 | 14.0 16.0 | Chilled goods for the ferries.
+C1 | Ice chute | 340 48 343 86.5 | 10.5 17.0 | Crushed ice slid from the factory to the fish quay.
+C2 | Bonded store gantry | 440 50 444 86.5 | 13.0 17.0 | Travelling crane between warehouse and customs shed A.
+C3 | Cold store conveyor to terminal | 640 54 644 86.5 | 14.0 16.0 | Chilled goods for the ferries.
 Q1 | Shed A to shed B canopy | 496 22 504 48 | 11.5 11.5 | Covers the rail tracks between the sheds.
 Q2 | Shed B to terminal canopy | 600 22 608 48 | 12.5 12.5 | Passengers walk dry to the terminal.
 Q3 | Terminal gangway | 640 -8 646 12 | 5.6 14.0 | Moves with the tide, ends on the mole.
@@ -90,3 +88,33 @@ Q11 | Club moorings | 652 -14 735 15 | 2.6 6.0 | Pontoons and laid-up yachts fro
 Q4 | Harbour mole | 630 -240 650 -8 | 5.6 5.6 | Wave wall and roadway, 260 m.
 Q5 | Pilot station tower | 634 -238 646 -226 | 5.6 24.0 | Second landing site. Outside stair to the lookout roof.
 H1 | Helipad | 846 504 874 532 | 44.0 50.0 | Steel deck above the hospital plant, with a ramp for trolleys.
+F17 | Drill tower of the fire station | 338 466 343 471 | 11.4 27.0 | Open landings for hose and ladder drill.
+# Arches of 1756: houses propped against each other across the street after the earthquake, and never taken down. `* > *` joins whichever two houses face each other.
+F18 | Escape stair of the teaching wing | 846.1 596 849.2 602 | 15.0 38.0 | Second exit for the lecture floors.
+A1 | Arco da Bica | * > * @ 200 300, 2.4 | roofs | Prop of 1756. A room was built on it in 1840.
+A2 | Arco Velho | * > * @ 226 298, 2.4 | roofs | Prop of 1756. Over the old road to the hills.
+A3 | Arco do Pescador | * > * @ 232 195, 2.4 | roofs | Prop of 1756. Between the net makers and the upper town.
+A4 | Arco da Fonte | * > * @ 96 217, 2.4 | roofs | Prop of 1756. Beside the dry fountain.
+A5 | Arco do Mirante | * > * @ 390 599, 2.4 | roofs | Prop of 1756. The steepest place of the old road.
+A6 | Arco dos Loureiros | * > * @ 331 474, 2.4 | roofs | Prop of 1756. Rebuilt lower in 1902.
+A7 | Arco da Barca | * > * @ 869 283, 2.4 | roofs | Prop of 1756. On the way down to the ferry.
+A8 | Arco dos Padeiros | * > * @ 806 196, 2.4 | roofs | Prop of 1756. Blackened by the ovens.
+A9 | Arco da Encosta | * > * @ 520 571, 2.4 | roofs | Prop of 1756. Widened in 1910 for a kitchen.
+A10 | Arco das Amoras | * > * @ 684 450.5, 2.4 | roofs | Prop of 1756. Mulberries grow from its joints.
+A11 | Arco do Telégrafo | * > * @ 296 445, 2.4 | roofs | Prop of 1756. The first wire was tied to it.
+A12 | Arco do Pátio | * > * @ 716 562.5, 2.4 | roofs | Prop of 1756. Closes the yard of a carter.
+A13 | Arco da Prata | * > * @ 286 192.2, 2.4 | roofs | Prop of 1756. At the silversmiths.
+A14 | Arco da Seca | * > * @ 112 567.5, 2.4 | roofs | Prop of 1756. Named for the drying floor above.
+A15 | Arco do Poço | * > * @ 900 317, 2.4 | roofs | Prop of 1756. Over the ferry road.
+A16 | Arco do Canal | * > * @ 40 229, 2.4 | roofs | Prop of 1756. At the salt gate.
+A17 | Arco da Cortiça | * > * @ 172 241, 2.4 | roofs | Prop of 1756. Cork bales were hoisted from it.
+A18 | Arco da Praça | * > * @ 320 434, 2.4 | roofs | Prop of 1756. Carries the parish bell since the tower was struck.
+A19 | Arco do Limoeiro | * > * @ 582 274, 2.4 | roofs | Prop of 1756. Low, over a lane.
+A20 | Arco da Cisterna | * > * @ 838 225, 2.4 | roofs | Prop of 1756. Water ran in its gutter to the cistern.
+A21 | Arco do Carril | * > * @ 937.5 182, 2.4 | roofs | Prop of 1756. The rail company wanted it gone in 1911.
+A22 | Arco da Muralha | * > * @ 616 569, 2.4 | roofs | Prop of 1756. Leans on the wall of the faculty garden.
+A23 | Arco do Norte | * > * @ 262 569, 2.4 | roofs | Prop of 1756. Keeps two crooked fronts apart.
+A24 | Arco dos Cordoeiros | * > * @ 380 118, 2.4 | roofs | Prop of 1756. Ropes were tarred below it.
+B39 | Students' bridge | Q34.2 > Q35.1 @ 751 606, 3 | roofs | From the student quarter to the teaching wing, 2005.
+B41 | Net loft bridge | Q42.5 > Q43.1 @ 379 160, 3 | roofs | Nets were carried from loft to loft without touching the street.
+F19 | Iron stair of the Ponte das Cordas | 372 232.4 374.4 236 | 15.6 26.5 | The yarn men went up to the drying lofts by it.

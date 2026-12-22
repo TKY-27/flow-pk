@@ -9,6 +9,7 @@ from shapely.ops import unary_union
 from geo import shapes as g
 from geo.mesh import MAT, Builder
 
+from . import fabric
 from .plan import Building, ground
 
 KERB = 0.12
@@ -36,6 +37,12 @@ SHARED = {
     "Beco da Roupa": (386, 262, 468, 266),
     "Travessa do Tanoeiro": (468, 198, 473, 326),
 }
+
+
+def roads() -> list[tuple[str, shapely.Polygon]]:
+    """Every carriageway of the district: the slice's own rectangles inside the frozen window, bent ribbons outside it."""
+    out = [(n, box(*r).intersection(fabric.FROZEN) if not n.startswith("Avenida da Linha") else box(*r)) for n, r in ROADS.items()]
+    return [(n, g) for n, g in out if g.area > 0] + [(n, g.difference(fabric.FROZEN)) for n, g in fabric.carriageways()]
 
 
 def build_ground(name: str, region, buildings: list[Building], seed=1755, without=None, cell=6) -> Builder:
@@ -67,4 +74,35 @@ def build_ground(name: str, region, buildings: list[Building], seed=1755, withou
         if not roads.covers(shapely.Point(right)):  # the road lies on the right of travel
             pts = pts[::-1]
         g.sweep(b, kerb, np.column_stack([pts, ground(pts[:, 0], pts[:, 1])]), MAT["granite_kerb"])
+    return b
+
+
+def build_town_ground(name: str, buildings: list[Building], yards, without) -> Builder:
+    """Ground of the district outside the slice: bent carriageways with kerbs, lanes laid from wall to wall, squares, yards."""
+    b = Builder(name, 1755, "ground")
+    b.far = True
+    area = box(0, 0, 1000, 700).difference(box(*without))
+    plots = unary_union([x.poly for x in buildings])
+    courts = unary_union([x.court for x in buildings if x.court] or [shapely.Polygon()])
+    open_ = area.difference(plots).union(courts)
+    asphalt = unary_union([p for _, p in roads()]).intersection(open_)
+    narrow = unary_union([fabric._ribbon(p, w) for p, w in fabric.LANES.values()]).difference(asphalt)
+    squares = unary_union(list(fabric.SQUARES.values())).difference(asphalt)
+    green = unary_union([y for i, y in enumerate(yards) if i % 3 == 0] or [shapely.Polygon()]).intersection(open_).buffer(-0.5)
+    paved = open_.difference(asphalt).difference(green)
+    lift = {MAT["asphalt"]: 0.0, MAT["calcada"]: KERB, MAT["soil"]: KERB + 0.05}
+    for shape, mat in ((asphalt, MAT["asphalt"]), (paved.difference(unary_union([narrow, squares])), MAT["calcada"]), (narrow.intersection(paved), MAT["calcada"]), (squares.intersection(paved), MAT["calcada"]), (green, MAT["soil"])):
+        for part in shapely.get_parts(shape):
+            if part.geom_type == "Polygon" and part.area > 0.3:
+                g.floor(b, part, mat, lambda x, y, d=lift[mat]: ground(x, y) + d, cell=30, band=0)
+    kerb = [(-0.2, -0.2), (0, -0.2), (0, KERB), (-0.2, KERB)]
+    for line in shapely.get_parts(shapely.line_merge(asphalt.boundary.intersection(area.buffer(-0.05)))):
+        pts = np.asarray(shapely.simplify(line, 0.05).coords)
+        if len(pts) < 2 or line.length < 1:
+            continue
+        d = pts[1] - pts[0]
+        right = pts[:2].mean(0) + np.array([d[1], -d[0]]) / np.linalg.norm(d) * 0.1
+        if not asphalt.covers(shapely.Point(right)):
+            pts = pts[::-1]
+        g.sweep(b, kerb, np.column_stack([pts, ground(pts[:, 0], pts[:, 1])]), MAT["granite_kerb"], chart=False)
     return b
