@@ -70,6 +70,8 @@ export class Hang implements ModeRun {
     }
     // Hands give out only when badly hurt or on something nobody can hold.
     if (b.can.grip * surfaceProps(l.surface).grip < 0.3 && this.t > 1.2) return this.letGo(b);
+    // Something keeps the body too far from the edge to hold it.
+    if (Math.max(dist(b.contacts.leftHand.point, b.p), dist(b.contacts.rightHand.point, b.p)) > BODY.reach + 0.12) return this.letGo(b);
 
     const side = b.wishSpeed > 0 ? dot(b.wish, this.along) : 0;
     if (Math.abs(side) > 0.45 && !away) {

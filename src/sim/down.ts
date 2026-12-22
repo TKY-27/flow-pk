@@ -1,6 +1,7 @@
 import type { Body, ModeRun } from './body';
 import { DT, type Mode } from './contract';
 import { footAt } from './perceive';
+import { Slide } from './slide';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { BODY, G } from './tuning';
@@ -24,7 +25,7 @@ export class Down implements ModeRun {
   tick(b: Body): ModeRun | null {
     this.t += DT;
     b.act('hard-landing');
-    b.low = this.t < this.lying + this.rising * 0.6 || b.dead;
+    b.low = this.t < this.lying + this.rising * 0.6 || b.dead || !b.fits(b.p, false, 0.9);
     const ground = footAt(b.world, b.p.x, b.p.z, b.p.y + 0.1, b.p.y - 1.5);
     if (ground) this.groundY = ground.point.y;
     const rise = b.dead ? 0 : smooth((this.t - this.lying) / this.rising);
@@ -67,6 +68,11 @@ export class Down implements ModeRun {
       return new Stride('flight', { launched: true });
     }
     if (b.dead || rise < 1) return null;
+    if (!b.fits(b.p, false, 0.9)) {
+      // No room to stand: crawl.
+      b.liftAll();
+      return new Slide(0);
+    }
     b.low = false;
     b.liftAll();
     return new Stride('stand', { leg: 0.9 });

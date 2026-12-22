@@ -144,6 +144,10 @@ function solve(b: Body, from: Launch, dir: V3, o: Obstacle, s: Style, ideal: num
         refuse(`${(crossing.y - over.y).toFixed(2)} m too low over the top`);
         continue;
       }
+      if (end.v.y > 1.7 || onHands > 0.6) {
+        refuse('too slow to carry over');
+        break;
+      }
       const press = push(s.hands === 'none' ? 'leg' : 'mixed', start, end, onHands);
       if (!withinStrength(press, b.can.power)) {
         refuse(`support would need ${(peakForce(press) / G).toFixed(1)} body weights`);

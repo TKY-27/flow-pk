@@ -83,10 +83,10 @@ export class Swing implements ModeRun {
       if (dist(middle, this.hands) > 0.12 || trail < 0.05) this.grab(b, 'grab');
     }
 
-    const stretched = len(across) > ARM + 0.22;
+    const stretched = len(across) > ARM + 0.18;
     this.slipping = stretched ? this.slipping + DT : 0;
     if (b.input.jump && b.jumpPressed && this.t > 0.08) return this.release(b, true);
-    if ((b.crouchPressed && this.t > 0.1) || this.slipping > 0.08) return this.release(b, false);
+    if ((b.crouchPressed && this.t > 0.1) || this.slipping > 0.08 || len(offset) > ARM + 0.26) return this.release(b, false);
 
     const f = b.facing;
     b.pitch.to(clamp(Math.atan2(-dot(across, f), -across.y), -1.3, 1.3), 20);

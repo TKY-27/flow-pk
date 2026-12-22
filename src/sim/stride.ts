@@ -80,10 +80,17 @@ export class Stride implements ModeRun {
   private stand(b: Body): ModeRun | null {
     const l = b.contacts.leftFoot;
     const r = b.contacts.rightFoot;
+    // Pushed off the spot: a foot that is too far away steps back under the body.
+    for (const c of [l, r]) if (c.active && dist(c.point, b.p) > BODY.leg + 0.08) b.lift(c === l ? 'leftFoot' : 'rightFoot');
     if (!l.active || !r.active) {
       // First tick on the ground: put both feet under the body.
       const feet = this.placeFeet(b);
       if (!feet) return this.leave(b);
+    }
+    if (b.speed > 1.3) {
+      // Still moving: walk or run it out instead of freezing on the spot.
+      this.beginStance(b, dot(sub(l.point, r.point), b.heading) > 0 ? 0 : 1);
+      return this.stance(b);
     }
     const mid = mul(add(l.point, r.point), 0.5);
     const launch = this.tryAction(b, b.jumpWanted && (b.jumpPressed || b.tick % 12 === 0), 1);
@@ -132,7 +139,7 @@ export class Stride implements ModeRun {
       }
       for (const w of [0.12, 0.06, 0]) {
         const s = mad(b.p, yawRight(b.yaw), sideOf(foot) * w);
-        const hold = footAt(b.world, s.x, s.z, b.p.y - 0.35, b.p.y - 1.45);
+        const hold = footAt(b.world, s.x, s.z, b.p.y - 0.35, b.p.y - BODY.leg - 0.06);
         if (!hold || (base && Math.abs(hold.point.y - base.point.y) > 0.45)) continue;
         b.touch(limb, hold.point, hold.normal, hold.surface, 0.5);
         base = hold;
@@ -213,7 +220,9 @@ export class Stride implements ModeRun {
     if (this.flightTime > 0) v1 = (ahead + height - y1) / this.flightTime + (G * this.flightTime) / 2;
     y1 = Math.min(y1, b.p.y + 1.6 * rest + 0.12);
     let ay = this.pushY(b.p.y, b.v.y, y1, v1, rest);
-    ay = clamp(ay, -G, this.limit * b.can.power - G);
+    // Never leave the ground faster than this step set out to, however hard the landing pressed.
+    const top = clamp(v1 + 0.3, 0.8, 2.2);
+    ay = clamp(Math.min(ay, (top - b.v.y) / DT), -G, this.limit * b.can.power - G);
     this.ay = ay;
     const load = ay + G;
     this.integrate(b, this.drive(b, load, foot.normal, foot.surface, foot.point), ay);
@@ -397,7 +406,10 @@ export class Stride implements ModeRun {
     b.apex = Math.max(b.apex, b.p.y);
     // Wedged in a crack with the feet on nothing: brace against the sides and work the way out.
     this.wedged = hit && dist(before, b.p) < 0.002 ? this.wedged + DT : 0;
+    if (this.wedged === 0 && (b.low || b.thin) && b.fits(b.p, false, 0.9)) b.low = b.thin = false;
     if (this.wedged > 0.12) {
+      // Fold up and turn sideways: a crack that holds the shoulders may let the body through.
+      b.low = b.thin = true;
       b.v = b.wishSpeed > 0 ? add(mul(b.wish, 1.1), v3(0, 1.7, 0)) : v3();
       b.apex = b.p.y;
       if (b.tick % 12 === 0) b.emit({ type: 'scrape', tick: b.tick, part: 'body', point: b.p, surface: b.surface, speed: 1 });

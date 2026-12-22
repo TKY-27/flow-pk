@@ -63,6 +63,8 @@ export class Body {
   spin = 0;
   /** Hull is folded to fit low places. */
   low = false;
+  /** Turned sideways to get out of a crack narrower than the shoulders. */
+  thin = false;
 
   input: InputFrame = NO_INPUT;
   private before: InputFrame = NO_INPUT;
@@ -264,7 +266,7 @@ export class Body {
     const planes: V3[] = [];
     for (let i = 0; i < 4 && len(rest) > 1e-7; i++) {
       const [a, b] = this.hull();
-      const hit = this.world.sweep(a, b, BODY.radius, rest);
+      const hit = this.world.sweep(a, b, this.thin ? 0.14 : BODY.radius, rest);
       if (!hit) {
         this.p = add(this.p, rest);
         break;
@@ -297,7 +299,7 @@ export class Body {
   /** Works the hull out of geometry it overlaps, at most 8 mm per tick so nothing ever visibly jumps. */
   separate(): void {
     const [a, b] = this.hull();
-    const worst = this.world.overlaps(a, b, BODY.radius - 0.001)[0];
+    const worst = this.world.overlaps(a, b, (this.thin ? 0.14 : BODY.radius) - 0.001)[0];
     if (!worst) return;
     this.p = mad(this.p, worst.normal, Math.min(worst.depth, 0.008));
     const into = dot(this.v, worst.normal);
