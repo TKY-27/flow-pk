@@ -518,6 +518,19 @@ export class FlowRenderer {
     this.cut = true;
   }
 
+  /** Changes the quality while running. Only `textureScale` waits for the next start. */
+  setQuality(quality: Quality): void {
+    const old = this.quality;
+    this.quality = { ...quality, textureScale: old.textureScale };
+    if (quality.scale !== old.scale || quality.minScale !== old.minScale) this.scale = quality.scale;
+    this.budget = { over: 0, under: 0 };
+    if (quality.shadowSize !== old.shadowSize) {
+      this.shadows.staticMap.destroy();
+      this.shadows = new SunShadows(this.gpu, this.sunDirection, quality.shadowSize);
+      if (this.targets) this.bindTargets(this.targets);
+    }
+  }
+
   /** Draws one frame. The camera's `fov` is the vertical field of view through the centre of the lens. */
   render(camera: THREE.PerspectiveCamera, dt: number): void {
     const { gpu, app } = this;

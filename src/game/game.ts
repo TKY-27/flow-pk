@@ -1,0 +1,706 @@
+/**
+ * The game around a run: loading, title, start, pause, death, extraction, score, restart. It owns every system, feeds
+ * them from the run and answers the interface. The run itself (run.ts) knows nothing of any of this.
+ */
+import * as THREE from 'three/webgpu';
+import { AudioEngine } from '../audio';
+import { Actor } from '../character/actor';
+import { CastLoader } from '../character/assets/cast';
+import type { App } from '../core/app';
+import { FlowRenderer } from '../render/renderer';
+import { DT, type InputFrame, NO_INPUT } from '../sim/contract';
+import { loadNav } from '../sim/nav/file';
+import type { NavMap } from '../sim/nav/graph';
+import type { CollisionWorld } from '../sim/collision';
+import { loadWorld, type WorldIndex } from '../sim/load';
+import { Player } from '../sim/player';
+import { type ActionFrame, NO_ACTION } from '../sim/pursuit/contract';
+import { RULES } from '../sim/pursuit/rules';
+import { dist, distH, dot, lenH, norm, sub, v3, type V3 } from '../sim/vec';
+import { DIFFICULTIES, type Difficulty, type DifficultyFacts, type LoadStage, type Projected, type PursuerView, type RunnerInfo, type UiCommand, type UiFrame, type UiHost } from '../ui/contract';
+import { FlowUi } from '../ui/index';
+import type { Settings } from '../ui/settings';
+import { districtOf, soundSources, streetLevel } from '../world/places';
+import { Controls } from './controls';
+import type { Course } from './course';
+import { Dialogue, type Memory, type Script, type Spoken } from './dialogue';
+import { audioOf, headOf, type Level, opticsOf, pickQuality, qualityOf, shakeOf, verticalFov } from './options';
+import './plain';
+import { Run } from './run';
+import { Senses } from './senses';
+import { HANDOVER, SEQUENCES, type SceneName, type Set as StageSet, Stage } from './stage';
+import { Tutorial } from './tutorial';
+import { People } from './view/people';
+import { Props } from './view/props';
+
+type State = 'loading' | 'title' | 'run' | 'paused' | 'over';
+
+const RUNNERS: readonly RunnerInfo[] = [
+  { id: 'ines', name: 'Inês', body: 'woman' }, { id: 'noor', name: 'Noor', body: 'woman' }, { id: 'tomas', name: 'Tomás', body: 'man' }, { id: 'kenji', name: 'Kenji', body: 'man' },
+];
+/** Read from the rules, so the screen cannot promise something else. */
+const facts = (d: Difficulty): DifficultyFacts => {
+  const r = RULES[d];
+  return { pursuers: r.strength[2], sight: r.laser, hits: Math.ceil(1 / r.round), hold: 90 };
+};
+/** Seconds for which a pursuer stays on the map after the runner last saw or heard them. */
+const REMEMBERED = 4;
+const MEMORY = 'flowpk.memory';
+const DATA = '/assets/world';
+
+/** Plays the run instead of a person. `src/sim/pursuit/bot.ts` fits. */
+export interface Pilot {
+  frame(): { input: InputFrame; action: ActionFrame };
+}
+
+export interface GameOptions {
+  /** Folder with world.json, meshes and light. Collision, navigation and course always come from `DATA`. */
+  world: string;
+  /** Seeds the next runs instead of chance. */
+  seed: number | null;
+  /** Bots and captures: no pointer lock, no pause when the window loses focus. */
+  automatic: boolean;
+  pilot: ((run: Run) => Pilot) | null;
+}
+
+export class Game implements UiHost {
+  readonly runners = RUNNERS;
+  readonly difficulties = Object.fromEntries(DIFFICULTIES.map((d) => [d, facts(d)])) as Record<Difficulty, DifficultyFacts>;
+  readonly ui: FlowUi;
+  flow!: FlowRenderer;
+  audio: AudioEngine | null = null;
+  run: Run | null = null;
+  people!: People;
+  state: State = 'loading';
+  /** Milliseconds from the command to the first frame that takes input, for the last start or restart. */
+  restarted = 0;
+  /** Milliseconds since navigation, by stage. */
+  readonly timing: Record<string, number> = {};
+
+  private world!: CollisionWorld;
+  private map!: NavMap;
+  private index!: WorldIndex;
+  private course!: Course;
+  private script!: Script;
+  private district!: (p: V3) => string | null;
+  private street!: (p: V3) => number;
+  private readonly controls: Controls;
+  private props!: Props;
+  private senses!: Senses;
+  private cast!: CastLoader;
+  private dialogue: Dialogue | null = null;
+  private tutorial!: Tutorial;
+  private readonly memory: Memory & { learned: string[]; intro: boolean };
+  private pilot: Pilot | null = null;
+  private readonly stage: Stage;
+  private driven: (() => InputFrame) | null = null;
+  private released = Infinity;
+  private last: InputFrame = { ...NO_INPUT };
+  private scripted: Partial<InputFrame> & Partial<ActionFrame> | null = null;
+  private failed = false;
+  private readonly known = new Map<number, number>();
+  private readonly frameData: UiFrame = { dt: 0, runTime: null, player: { pos: v3(), yaw: 0, condition: 1 }, objective: null, pursuers: [], rounds: null };
+  private clock = 0;
+  private wall = 0;
+  private dt = 0;
+  private pose: { actor: Actor; player: Player; id: string } | null = null;
+  private wanted: string | null = null;
+  private shake = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
+  private auto: Level = 'high';
+  private readonly off = new AbortController();
+  private began = 0;
+
+  constructor(private readonly app: App, private readonly options: GameOptions) {
+    this.memory = { heard: {}, learned: [], intro: false, ...readMemory() };
+    this.controls = new Controls(app.renderer.domElement);
+    this.ui = new FlowUi(this, document.body);
+    this.stage = new Stage(() => this.dress());
+    const { signal } = this.off;
+    if (!options.automatic) {
+      addEventListener('blur', () => this.interrupted(), { signal });
+      document.addEventListener('visibilitychange', () => document.hidden && this.interrupted(), { signal });
+      document.addEventListener('pointerlockchange', () => !this.controls.devices.locked && this.locked && this.interrupted(), { signal });
+      document.addEventListener('pointerlockchange', () => (this.locked = this.controls.devices.locked), { signal });
+    }
+    // Sound may start with the first touch of anything.
+    for (const type of ['pointerdown', 'keydown'] as const) addEventListener(type, () => void this.audio?.resume(), { signal });
+  }
+  private locked = false;
+
+  // Loading ------------------------------------------------------------------------------------------------------------
+
+  async load(): Promise<void> {
+    const { app, options, ui } = this;
+    const mark = (name: string): void => void (this.timing[name] = Math.round(performance.now()));
+    const progress = (stage: LoadStage) => (done: number, total: number): void => ui.event({ type: 'loading', stage, done: done / total });
+    const device = (app.renderer.backend as unknown as { device: GPUDevice }).device;
+    void device.lost.then((why) => why.reason !== 'destroyed' && ui.event({ type: 'failed', reason: 'device-lost', detail: why.message }));
+    this.auto = pickQuality(device.adapterInfo, app.width * app.height * app.pixelRatio ** 2);
+
+    const get = async (path: string): Promise<ArrayBuffer> => {
+      const r = await fetch(`${DATA}/${path}`);
+      if (!r.ok) throw new Error(`fetch ${path}: ${r.status}`);
+      return r.arrayBuffer();
+    };
+    const json = async <T>(path: string): Promise<T> => JSON.parse(new TextDecoder().decode(await get(path))) as T;
+    const scripts = import.meta.glob<{ default: Script }>(['./story/lines.json', './lines-draft.json']);
+    const body = Promise.all([loadWorld(get), get('nav.bin'), json<Course>('course.json'), (scripts['./story/lines.json'] ?? scripts['./lines-draft.json'])!()]);
+    const sound = AudioEngine.create().catch((error: unknown) => {
+      console.warn('No sound', error);
+      return null;
+    });
+
+    this.flow = await FlowRenderer.create(app, qualityOf(ui.settings, this.auto));
+    mark('renderer');
+    await this.flow.loadWorld(options.world, progress('city'));
+    ui.event({ type: 'loading', stage: 'light', done: 1 });
+    mark('city');
+
+    const [loaded, nav, course, script] = await body;
+    this.world = loaded.world;
+    this.index = loaded.index;
+    this.map = loadNav(nav).map;
+    this.course = course;
+    this.script = script.default;
+    this.district = districtOf(this.index);
+    this.street = streetLevel(this.map);
+    mark('collision');
+
+    this.cast = new CastLoader(app.renderer);
+    this.people = new People(this.cast, this.world);
+    await Promise.all([this.people.load(progress('people')), this.people.wear(this.memoryRunner())]);
+    this.props = new Props();
+    this.people.group.visible = this.props.group.visible = false;
+    this.flow.dynamic.add(this.people.group, this.props.group);
+    mark('people');
+
+    this.audio = await sound;
+    this.audio?.setWorld(this.world, soundSources(this.index));
+    this.senses = new Senses(this.audio, this.flow);
+    this.apply(ui.settings);
+    ui.event({ type: 'loading', stage: 'sound', done: 1 });
+    mark('sound');
+    this.toTitle();
+    ui.event({ type: 'ready' });
+  }
+
+  private memoryRunner(): string {
+    const stored = this.ui.memory.runner;
+    return RUNNERS.some((r) => r.id === stored) ? stored : RUNNERS[0]!.id;
+  }
+
+  // The interface ------------------------------------------------------------------------------------------------------
+
+  send(c: UiCommand): void {
+    switch (c.type) {
+      case 'start':
+        void this.start(c.difficulty, c.runner);
+        break;
+      case 'restart': {
+        const o = this.run?.options;
+        void this.start(o?.difficulty ?? 'normal', o?.runner ?? this.memoryRunner(), true);
+        break;
+      }
+      case 'pause':
+        this.pause();
+        break;
+      case 'resume':
+        this.resume();
+        break;
+      case 'quit-to-title':
+        this.toTitle();
+        break;
+      case 'skip':
+        this.stage.stop(true);
+        break;
+      case 'settings':
+        this.apply(c.settings);
+        break;
+      case 'show-runner':
+        void this.showRunner(c.runner);
+        break;
+      case 'sound':
+        this.audio?.voices.play('ptt', { bus: 'ui', db: c.cue === 'move' ? -22 : -15, floor: 700, cutoff: c.cue === 'back' ? 2600 : 7000, send: 0 });
+        break;
+    }
+  }
+
+  private apply(s: Settings): void {
+    const { flow, audio } = this;
+    this.controls.apply(s);
+    if (!flow) return;
+    flow.setQuality(qualityOf(s, this.auto));
+    flow.optics = opticsOf(s);
+    this.app.camera.fov = verticalFov(s.fov, flow.optics.distortion);
+    audio?.configure(audioOf(s));
+    if (this.run) this.run.player.headProfile = headOf(s);
+    if (this.tutorial) this.tutorial.enabled = s.prompts;
+  }
+
+  project(p: V3, out: Projected): void {
+    const { camera, width, height } = this.app;
+    local.set(p.x, p.y, p.z).applyMatrix4(camera.matrixWorldInverse);
+    out.behind = local.z > -0.05;
+    if (out.behind) return;
+    // The lens of src/render/wgsl/temporal.wgsl, inverted: tan = q c / (1 − k |q|²).
+    const k = this.flow.optics.distortion;
+    const centre = Math.tan((camera.fov * Math.PI) / 360) * (1 - k);
+    const x = local.x / -local.z / centre;
+    const y = local.y / -local.z / centre;
+    const r = Math.hypot(x, y);
+    const s = k > 0 && r > 1e-6 ? (Math.sqrt(1 + 4 * k * r * r) - 1) / (2 * k * r * r) : 1;
+    out.x = width / 2 + (x * s * height) / 2;
+    out.y = height / 2 - (y * s * height) / 2;
+  }
+
+  // States -------------------------------------------------------------------------------------------------------------
+
+  private toTitle(): void {
+    this.end();
+    this.state = 'title';
+    this.controls.active = false;
+    this.release();
+    this.people.group.visible = this.props.group.visible = false;
+    this.app.loop.timeScale = 1;
+    this.flow.resetHistory();
+    this.audio?.setMix('menu');
+    void this.audio?.complete.then(() => {
+      if (this.state === 'title') void this.audio?.score.play('menu');
+    });
+  }
+
+  /** Puts everything back to the first tick of a new run. */
+  private async start(difficulty: Difficulty, runner: string, again = false): Promise<void> {
+    this.began = performance.now();
+    const { ui } = this;
+    this.end();
+    if (this.pose) this.unpose();
+    if (runner !== this.people.me.character.id) await this.people.wear(runner);
+    const seed = this.options.seed ?? Math.floor(Math.random() * 2 ** 31);
+    const { settings } = ui;
+    this.run = new Run({
+      world: this.world, map: this.map, course: this.course, seed, difficulty, runner, assistance: settings.assistance, head: headOf(settings), district: this.district, streetY: this.street,
+    });
+    this.dialogue = new Dialogue(this.script, { speak: (s) => this.speak(s), cue: (name) => this.cue(name) }, this.memory, seed);
+    this.tutorial = new Tutorial(new Set(this.memory.learned as never[]), settings.prompts);
+    this.pilot = this.options.pilot?.(this.run) ?? null;
+    this.controls.face(this.course.yaw);
+    this.last = { ...NO_INPUT, yaw: this.course.yaw };
+    this.people.group.visible = this.props.group.visible = true;
+    this.shake = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
+    this.flow.resetHistory();
+    this.state = 'run';
+    this.app.loop.timeScale = 1;
+    this.audio?.setMix(null);
+    if (!again && !this.options.automatic) void this.capture();
+    this.controls.active = !this.options.automatic;
+    const intro = !again && !this.options.automatic ? SEQUENCES.intro : undefined;
+    if (intro) {
+      ui.event({ type: 'cinematic', playing: true });
+      const skipped = await this.stage.play(intro());
+      ui.event({ type: 'cinematic', playing: false });
+      if (skipped) this.dialogue?.stop();
+      this.memory.intro = true;
+    }
+    if (this.run) ui.event({ type: 'run-started' });
+  }
+
+  /** Takes the last run apart. */
+  private end(): void {
+    this.stage.stop(true);
+    this.dialogue?.stop();
+    this.dialogue = null;
+    if (!this.run) return;
+    this.run.dispose();
+    this.run = null;
+    this.pilot = null;
+    this.driven = null;
+    this.known.clear();
+    this.people.reset();
+    this.props.reset();
+    this.senses.reset();
+    this.remember();
+  }
+
+  private pause(): void {
+    if (this.state !== 'run') return;
+    this.state = 'paused';
+    this.app.loop.timeScale = 0;
+    this.controls.active = false;
+    this.release();
+    this.audio?.setMix('paused');
+    this.ui.event({ type: 'paused' });
+  }
+
+  private resume(): void {
+    if (this.state !== 'paused') return;
+    this.state = 'run';
+    this.controls.active = !this.options.automatic;
+    this.audio?.setMix(null);
+    if (!this.options.automatic) void this.capture();
+  }
+
+  /** The window or the pointer went away. Nobody can play without them. */
+  private interrupted(): void {
+    if (this.state === 'run' && !this.run?.outcome) this.pause();
+  }
+
+  /** Browsers refuse the pointer for a second after Escape has given it back, so ask until it is given. */
+  private async capture(): Promise<void> {
+    for (let i = 0; i < 8 && this.state === 'run' && !this.controls.devices.locked && this.ui && !navigatorHasPad(); i++) {
+      try {
+        await this.controls.devices.capture();
+      } catch {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+  }
+  private release(): void {
+    this.locked = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  private over(): void {
+    const { run, ui } = this;
+    if (!run || this.state !== 'run') return;
+    this.state = 'over';
+    const result = run.result();
+    this.remember();
+    const show = (): void => {
+      if (this.run !== run) return;
+      this.controls.active = false;
+      this.release();
+      ui.event({ type: 'run-ended', result });
+      if (result.outcome === 'extracted') this.audio?.setMix('menu');
+    };
+    const name: SceneName | null = result.outcome === 'extracted' ? 'extraction' : this.failed ? null : 'failure';
+    const scene = name ? SEQUENCES[name] : undefined;
+    if (result.outcome !== 'extracted') this.failed = true;
+    if (!scene || this.options.automatic) return show();
+    ui.event({ type: 'cinematic', playing: true });
+    void this.stage.play(scene()).then(() => {
+      ui.event({ type: 'cinematic', playing: false });
+      show();
+    });
+  }
+
+  private remember(): void {
+    this.memory.learned = this.tutorial ? [...this.tutorial.known] : this.memory.learned;
+    if (this.options.automatic) return;
+    try {
+      localStorage.setItem(MEMORY, JSON.stringify(this.memory));
+    } catch {
+      // Private windows forget. The game does not need it.
+    }
+  }
+
+  // Cinema -------------------------------------------------------------------------------------------------------------
+
+  private dress(): { set: StageSet; clear: () => void } {
+    const extras = new THREE.Group();
+    this.flow.dynamic.add(extras);
+    const { app } = this;
+    const set: StageSet = {
+      run: this.run,
+      camera: app.camera,
+      playFov: verticalFov(this.ui.settings.fov, this.flow.optics.distortion),
+      actor: async (id) => {
+        const actor = await Actor.create(this.cast, id, this.world);
+        extras.add(actor.group);
+        return actor;
+      },
+      add: (o) => void extras.add(o),
+      dialogue: (scene, from) => this.dialogue?.play(scene, from),
+      drive: (input) => {
+        this.driven = input;
+        if (!input) this.released = 0;
+      },
+      end: () => this.stage.stop(false),
+    };
+    return {
+      set,
+      clear: () => {
+        extras.removeFromParent();
+        app.camera.fov = set.playFov;
+      },
+    };
+  }
+
+  /** Plays one spoken line and its subtitles. */
+  private speak({ line, speaker, channel, at, unit }: Spoken): () => void {
+    const { ui, audio } = this;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    // Shown by the voice's own timing. A pause stops both, because it stops the audio context as well.
+    line.cues.forEach(([from, to], i) => {
+      const text = Object.fromEntries(Object.entries(line.text).map(([lang, cues]) => [lang, cues[i]])) as never;
+      timers.push(setTimeout(() => ui.event({ type: 'subtitle', speaker, channel, text, seconds: to - from }), from * 1000));
+    });
+    if (unit !== null) this.people.speak(unit, line);
+    if (line.audio && audio) void audio.say(line.audio, { treatment: at ? 'world' : 'none', ...(at && { at }) });
+    return () => {
+      timers.forEach(clearTimeout);
+      if (unit !== null) this.people.hush(unit);
+      ui.event({ type: 'subtitle-stop' });
+    };
+  }
+
+  private cue(name: string): void {
+    if (name === 'clicks.runner') this.audio?.clicks('runner');
+    else if (name === 'clicks.handler') this.audio?.clicks('handler');
+    else if (name === 'door.stairwell' && this.run) this.audio?.city.door({ ...this.run.player.position, y: this.run.player.position.y - 5 }, true);
+    this.stage.cue(name);
+  }
+
+  private async showRunner(id: string | null): Promise<void> {
+    this.wanted = id;
+    if (!id) return this.unpose();
+    if (this.pose?.id === id) return;
+    const actor = await Actor.create(this.cast, id, this.world, { seed: 5 });
+    if (this.wanted !== id) return; // chosen another one meanwhile
+    this.unpose();
+    this.wanted = id;
+    const { spawn, yaw } = this.course;
+    this.pose = { id, actor, player: new Player(this.world, { at: spawn, yaw: yaw + 2.5 }) };
+    this.flow.dynamic.add(actor.group);
+    this.flow.resetHistory();
+  }
+  private unpose(): void {
+    this.pose?.actor.group.removeFromParent();
+    this.pose = null;
+    this.flow.resetHistory();
+  }
+
+  // Time ---------------------------------------------------------------------------------------------------------------
+
+  /** Input of tests and of agents that play from pictures. Fields that are left out keep their value. */
+  script_(input: Partial<InputFrame> & Partial<ActionFrame>): void {
+    this.scripted = { ...this.scripted, ...input };
+  }
+
+  private read(): { input: InputFrame; action: ActionFrame } {
+    const { run } = this;
+    if (this.pilot && !this.driven) return this.pilot.frame();
+    if (this.scripted) {
+      const { fire = false, aim = false, strike = false, use = false, reload = false, ...input } = this.scripted;
+      return { input: { ...this.last, ...input }, action: { fire, aim, strike, use, reload } };
+    }
+    const gun = run!.hunt.gun;
+    const own = this.controls.frame(DT, gun.held, gun.rounds === 0);
+    if (this.driven) {
+      const given = this.driven();
+      // Whoever moves early has control at once.
+      if (Math.hypot(own.input.moveX, own.input.moveY) < 0.3 && !own.input.jump) {
+        this.controls.face(given.yaw, given.pitch);
+        return { input: given, action: NO_ACTION };
+      }
+      this.stage.stop(false);
+    }
+    if (this.released < HANDOVER) {
+      this.released += DT;
+      const w = Math.min(1, this.released / HANDOVER);
+      own.input.moveX *= w;
+      own.input.moveY *= w;
+    }
+    return own;
+  }
+
+  fixed(): void {
+    const { run, dialogue } = this;
+    if (this.pose && this.state === 'title') this.pose.player.step({ ...NO_INPUT, yaw: this.course.yaw + 2.5 });
+    if (!run || (this.state !== 'run' && this.state !== 'over') || !this.stage.live) return;
+    if (this.began) {
+      this.restarted = performance.now() - this.began;
+      this.began = 0;
+    }
+    const { input, action } = this.read();
+    this.last = input;
+    run.step(input, action);
+    const events = run.drain();
+    for (const e of events) {
+      this.senses.event(e, run);
+      this.people.event(e);
+      this.props.event(e, (id) => this.people.muzzle(id));
+      dialogue?.event(e, run);
+      if (e.type === 'hurt') this.ui.event({ type: 'hurt', from: e.cause === 'fall' ? null : e.from, amount: e.amount });
+      if (e.type === 'hurt' || (e.type === 'landing' && e.impact > 5)) this.jolt(e.type === 'hurt' ? 0.4 + e.amount * 2 : e.impact / 14);
+      if (e.type === 'story' && e.beat === 'turn') void this.audio?.score.play('turn', true);
+    }
+    dialogue?.step(DT, run);
+    if (this.state === 'run' && !this.stage.active) for (const p of this.tutorial.step(run, input, events)) this.ui.event(p);
+    if (run.outcome) this.over();
+  }
+
+  private jolt(strength: number): void {
+    const s = strength * shakeOf(this.ui.settings);
+    this.shake.vp -= 0.55 * s;
+    this.shake.vy += (Math.random() - 0.5) * 0.7 * s;
+  }
+
+  frame(dt: number, alpha: number): void {
+    const now = performance.now();
+    const scale = this.app.loop.timeScale;
+    // Real time: the interface and the sound do not slow down with the world.
+    const real = scale > 0 ? dt / scale : Math.min(0.1, (now - this.wall) / 1000);
+    this.wall = now;
+    this.dt = dt;
+    this.clock += dt;
+    if (!this.flow || this.state === 'loading') return;
+    this.flow.time = this.clock;
+    this.controls.devices.poll();
+    const { camera } = this.app;
+    const { run } = this;
+    if (!run) {
+      this.title(dt);
+      this.finish(real, null);
+      return;
+    }
+    const snapshot = run.snapshot();
+    const staged = this.state === 'paused' ? false : this.stage.frame(real);
+    this.people.update(run, snapshot, alpha, dt, camera.position);
+    if (!staged) this.eyes(run, real);
+    this.props.update(snapshot.hunt, snapshot.helicopter, dt, camera.position);
+    camera.updateMatrixWorld();
+    this.app.loop.timeScale = this.state === 'paused' ? 0 : snapshot.hunt.timeScale * (this.state === 'run' ? this.tutorial.timeScale : 1);
+    this.tutorial.real(real);
+    if (this.state !== 'paused') this.senses.update(run, snapshot, real, Math.max(0.05, this.app.loop.timeScale), staged ? { position: camera.position, yaw: camera.rotation.y, pitch: camera.rotation.x } : undefined);
+    this.finish(real, run);
+  }
+
+  /** The runner's eyes, with the shocks of the body on top. */
+  private eyes(run: Run, dt: number): void {
+    const { camera } = this.app;
+    this.people.me.camera(camera);
+    const s = this.shake;
+    for (const [pos, vel] of [['yaw', 'vy'], ['pitch', 'vp']] as const) {
+      s[vel] += (-s[pos] * 260 - s[vel] * 22) * Math.min(dt, 0.033);
+      s[pos] += s[vel] * Math.min(dt, 0.033);
+    }
+    const { kick } = run.hunt.gun;
+    const much = shakeOf(this.ui.settings);
+    camera.rotation.y += s.yaw + kick.yaw * much;
+    camera.rotation.x += s.pitch + kick.pitch * much;
+    // The neck has an end. The mouse does not run ahead of it.
+    if (!this.options.automatic && !this.stage.active) {
+      const ahead = this.controls.devices.state.yaw - (this.people.me.lookYaw || 0);
+      const back = ahead - 2 * Math.PI * Math.round(ahead / (2 * Math.PI));
+      if (Math.abs(back) > 0.05 && run.after.player.mode !== 'ground' && run.after.player.mode !== 'air' && !this.last.glance) this.controls.devices.state.yaw -= back * 0.2;
+    }
+  }
+
+  /** The city by itself: a long slow look from a roof, or the runner who is being chosen. */
+  private title(dt: number): void {
+    const { camera } = this.app;
+    const { spawn, yaw } = this.course;
+    if (this.pose) {
+      const { actor, player } = this.pose;
+      const s = player.snapshot();
+      actor.bystander(s, dt, camera.position);
+      // Three quarters from the front, standing in the right half of the picture.
+      const a = s.yaw - 0.5;
+      const right = v3(Math.cos(a + Math.PI), 0, -Math.sin(a + Math.PI));
+      const f = v3(-Math.sin(a), 0, -Math.cos(a));
+      camera.position.set(s.com.x + f.x * 2.9 - right.x * 0.95, s.com.y + 0.3, s.com.z + f.z * 2.9 - right.z * 0.95);
+      camera.rotation.set(-0.06, a + Math.PI, 0, 'YXZ');
+    } else {
+      const drift = Math.sin(this.clock * 0.02);
+      camera.position.set(spawn.x - 6 + drift * 1.5, spawn.y + 5.2, spawn.z + 7 + drift);
+      camera.rotation.set(-0.1, yaw + 0.28 + drift * 0.05, 0, 'YXZ');
+    }
+    camera.updateMatrixWorld();
+    this.audio?.update({ dt, player: this.standIn(), timeScale: 1, camera: { position: camera.position, yaw: camera.rotation.y, pitch: camera.rotation.x } });
+  }
+  private standing: ReturnType<Player['snapshot']> | null = null;
+  private standIn(): ReturnType<Player['snapshot']> {
+    return (this.standing ??= new Player(this.world, { at: this.course.spawn }).snapshot());
+  }
+
+  private finish(real: number, run: Run | null): void {
+    const f = this.frameData;
+    f.dt = real;
+    f.runTime = run && !this.stage.active ? run.seconds : null;
+    if (run) {
+      const { hunt } = run;
+      const p = run.after.player;
+      f.player = { pos: p.position, yaw: p.viewYaw, condition: hunt.runnerHealth.value };
+      f.objective = { id: hunt.goal.site as 'hospital', pos: hunt.goal.position };
+      f.rounds = hunt.gun.held ? hunt.gun.rounds : null;
+      f.pursuers = this.noticed(run);
+      if (hunt.gun.held && hunt.gun.raised > 0.5) this.controls.assist(this.nearTarget(run), this.ui.settings.aimAssist);
+      else this.controls.assist(0, 'off');
+    }
+    this.ui.frame(f);
+  }
+
+  /** Only people the runner has seen, heard or felt lately. */
+  private noticed(run: Run): PursuerView[] {
+    const { hunt } = run;
+    const eye = hunt.player.eye;
+    const f = v3(-Math.sin(this.last.yaw), 0, -Math.cos(this.last.yaw));
+    const list = [...hunt.units.filter((u) => u.present && !u.out).map((u) => ({ id: u.id, kind: u.kind as PursuerView['kind'], at: u.com, feet: 0.98, sees: u.sees })), ...hunt.kestrels.filter((k) => k.flying).map((k) => ({ id: k.id, kind: 'kestrel' as const, at: k.position, feet: 0, sees: k.sees }))];
+    // Six looks a second are enough for a map.
+    if (hunt.tick - this.looked > 20) {
+      this.looked = hunt.tick;
+      for (const u of list) {
+        const d = dist(u.at, eye);
+        const inView = d < 120 && dot(norm(sub(u.at, eye)), f) > 0.35 && hunt.world.clear(eye, u.at);
+        if (inView || d < (u.kind === 'kestrel' ? 45 : 11)) this.known.set(u.id, hunt.seconds);
+      }
+    }
+    return list.filter((u) => hunt.seconds - (this.known.get(u.id) ?? -1e9) < REMEMBERED).map((u) => ({ id: u.id, kind: u.kind, pos: { x: u.at.x, y: u.at.y - u.feet, z: u.at.z }, sees: u.sees }));
+  }
+  private looked = 0;
+
+  /** 0..1: how near the middle of the view is to somebody who could be shot. */
+  private nearTarget(run: Run): number {
+    const { hunt } = run;
+    const { yaw, pitch } = this.last;
+    const f = v3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    let near = 0;
+    for (const u of hunt.units) if (u.able && distH(u.com, hunt.player.eye) < 45) near = Math.max(near, 1 - Math.acos(Math.min(1, dot(norm(sub(u.com, hunt.player.eye)), f))) / 0.09);
+    return Math.max(0, near);
+  }
+
+  render(): void {
+    if (this.flow && this.state !== 'loading') this.flow.render(this.app.camera, this.dt);
+  }
+
+  /** What tests, bots and overlays want to know. */
+  report(): Record<string, unknown> {
+    const { run } = this;
+    return {
+      state: this.state, timing: this.timing, restarted: this.restarted, screen: document.querySelector<HTMLElement>('.ui')?.dataset.screen ?? null, auto: this.auto, scale: this.flow?.scale, course: this.course,
+      ...(run && {
+        seconds: run.seconds, tick: run.hunt.tick, outcome: run.outcome, seed: run.options.seed, difficulty: run.options.difficulty, act: run.hunt.act, alarm: run.hunt.net.alarm, health: run.hunt.runnerHealth.value,
+        position: run.player.position, yaw: this.last.yaw, speed: lenH(run.player.velocity), verb: run.after.player.verb, mode: run.after.player.mode, offer: run.after.player.offer, altitude: run.after.player.altitude,
+        goal: run.hunt.goal, toGoal: distH(run.player.position, run.hunt.goal.position), helicopter: { ...run.hunt.helicopter, at: run.helicopter.position }, gun: run.hunt.gun.snapshot(),
+        units: run.hunt.units.filter((u) => u.present).map((u) => ({ id: u.id, kind: u.kind, intent: u.intent, sees: u.sees, distance: Math.round(dist(u.com, run.player.position)) })),
+        dialogue: this.dialogue?.state(), result: run.outcome ? run.result() : null,
+      }),
+      audio: this.audio?.state(),
+    };
+  }
+
+  dispose(): void {
+    this.end();
+    this.off.abort();
+    this.controls.dispose();
+    this.ui.dispose();
+  }
+}
+
+const local = new THREE.Vector3();
+const navigatorHasPad = (): boolean => navigator.getGamepads().some((p) => p?.connected && p.buttons.some((b) => b.pressed));
+
+function readMemory(): Partial<Memory & { learned: string[]; intro: boolean }> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(MEMORY) ?? '{}');
+    const { heard, learned, intro } = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
+    return {
+      heard: typeof heard === 'object' && heard !== null ? (heard as Record<string, number>) : {},
+      learned: Array.isArray(learned) ? learned.filter((x) => typeof x === 'string') : [],
+      intro: intro === true,
+    };
+  } catch {
+    return {};
+  }
+}

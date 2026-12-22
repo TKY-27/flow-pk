@@ -5,7 +5,7 @@
 export type Action =
   | 'forward' | 'back' | 'left' | 'right'
   | 'jump' | 'crouch' | 'sprint' | 'walk'
-  | 'attack' | 'interact' | 'focus' | 'lookBack' | 'restart' | 'pause';
+  | 'attack' | 'strike' | 'interact' | 'focus' | 'lookBack' | 'restart' | 'pause';
 
 export interface ControlFrame {
   moveX: number;
@@ -32,6 +32,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   sprint: ['ShiftLeft', 'ShiftRight', 'Pad10', 'Pad7'],
   walk: ['AltLeft'],
   attack: ['Mouse0', 'Pad2'],
+  strike: ['KeyF'],
   interact: ['KeyE', 'Pad3'],
   focus: ['KeyQ', 'Mouse2', 'Pad4'],
   lookBack: ['KeyV', 'Mouse1', 'Pad11'],
@@ -46,6 +47,8 @@ export interface StickCurve {
   outer: number;
   /** 1 is linear, 2 gives fine control near the centre. */
   power: number;
+  /** Response of the travel between `inner` and `outer`, 0..1, instead of `power`. */
+  shape?: (travel: number) => number;
 }
 
 export interface InputSettings {
@@ -54,7 +57,9 @@ export interface InputSettings {
   /** Radians per second at full stick deflection. */
   padYaw: number;
   padPitch: number;
+  /** Mouse, and the look stick, each on its own. */
   invertY: boolean;
+  invertPad: boolean;
   move: StickCurve;
   look: StickCurve;
   toggleCrouch: boolean;
@@ -66,6 +71,7 @@ export const DEFAULT_SETTINGS: InputSettings = {
   padYaw: 3.6,
   padPitch: 2.3,
   invertY: false,
+  invertPad: false,
   move: { inner: 0.14, outer: 0.92, power: 1.15 },
   look: { inner: 0.1, outer: 0.95, power: 1.9 },
   toggleCrouch: false,
@@ -80,7 +86,7 @@ export function shapeStick(x: number, y: number, curve: StickCurve): { x: number
   const length = Math.hypot(x, y);
   if (!(length > curve.inner)) return { x: 0, y: 0 };
   const t = Math.min(1, (length - curve.inner) / (curve.outer - curve.inner));
-  const scale = t ** curve.power / length;
+  const scale = (curve.shape?.(t) ?? t ** curve.power) / length;
   return { x: x * scale, y: y * scale };
 }
 
@@ -135,10 +141,11 @@ export class ControlState {
       if (Math.abs(dx) > 0.002) this.side = dx > 0 ? -1 : 1;
       this.glance = this.side * BACK;
     }
-    this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch - (this.settings.invertY ? -dy : dy)));
+    this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch - dy));
   }
   mouse(dx: number, dy: number): void {
-    this.turn(dx * this.settings.mouse, dy * this.settings.mouse);
+    const { mouse, invertY } = this.settings;
+    this.turn(dx * mouse, dy * (invertY ? -mouse : mouse));
   }
 
   /** Raw stick axes in the standard layout: x right, y down. */
@@ -155,7 +162,7 @@ export class ControlState {
   /** The control frame for the next `dt` seconds. */
   frame(dt: number): ControlFrame {
     const { settings } = this;
-    this.turn(this.padLook.x * settings.padYaw * dt, this.padLook.y * settings.padPitch * dt);
+    this.turn(this.padLook.x * settings.padYaw * dt, this.padLook.y * settings.padPitch * (settings.invertPad ? -dt : dt));
     const on = (a: Action): number => (this.held(a) ? 1 : 0);
     let x = on('right') - on('left') + this.padMove.x;
     let y = on('forward') - on('back') + this.padMove.y;
@@ -184,13 +191,15 @@ export class ControlState {
 /** Connects a `ControlState` to the browser's devices. */
 export class InputDevices {
   readonly state = new ControlState();
+  /** False while something else has the keys and the pointer, such as a menu. */
+  active = true;
   private readonly abort = new AbortController();
 
   constructor(private readonly target: HTMLElement) {
     const { signal } = this.abort;
     const bound = (code: string): boolean => Object.values(this.state.bindings).some((list) => list.includes(code));
     addEventListener('keydown', (e) => {
-      if (e.repeat || !bound(e.code)) return;
+      if (!this.active || e.repeat || !bound(e.code)) return;
       // Browser shortcuts stay with the browser, except for keys the game uses while it has the pointer.
       if (this.locked) e.preventDefault();
       this.state.press(e.code);
@@ -202,7 +211,7 @@ export class InputDevices {
     addEventListener('contextmenu', (e) => this.locked && e.preventDefault(), { signal });
     addEventListener('blur', () => this.state.releaseAll(), { signal });
     document.addEventListener('pointerlockchange', () => !this.locked && this.state.releaseAll(), { signal });
-    target.addEventListener('click', () => void this.capture(), { signal });
+    target.addEventListener('click', () => this.active && void this.capture(), { signal });
   }
 
   get locked(): boolean {
@@ -220,6 +229,7 @@ export class InputDevices {
 
   /** Call once per displayed frame, before the ticks of that frame. */
   poll(): void {
+    if (!this.active) return;
     const pad = navigator.getGamepads().find((p) => p?.connected && p.mapping === 'standard');
     if (!pad) return;
     this.state.sticks(pad.axes[0] ?? 0, pad.axes[1] ?? 0, pad.axes[2] ?? 0, pad.axes[3] ?? 0);
