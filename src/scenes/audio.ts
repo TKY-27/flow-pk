@@ -323,7 +323,7 @@ const TAKES: Record<string, Step[]> = {
   combat: [
     { seconds: 2, zone: 'street', surface: asphalt, speed: 6, mix: 'combat', enter: quiet },
     { seconds: 3, speed: 6, during: every(0.9, (s) => { s.engine.city.shot({ x: s.x - 35, y: 1.5, z: s.ear.z + 4 }, s.ear, s.engine.around); s.engine.city.bulletPass({ x: s.x + 1, y: s.ear.y + 0.3, z: s.ear.z + 0.7 }, s.ear); s.engine.city.impact({ x: s.x + 14, y: 2, z: s.ear.z + 8.9 }, plaster, 50, true); }) },
-    { seconds: 2, speed: 5, during: every(0.6, (s) => { s.engine.city.shotOwn(); s.engine.city.impact({ x: s.x + 9, y: 1.4, z: s.ear.z - 8.9 }, id('steel'), 9); }) },
+    { seconds: 2, speed: 5, during: every(0.6, (s) => { s.engine.city.shotOwn(s.ear, s.engine.around); s.engine.city.impact({ x: s.x + 9, y: 1.4, z: s.ear.z - 8.9 }, id('steel'), 9); }) },
     { seconds: 3.5, speed: 6, enter: (s) => s.engine.city.glass({ x: s.x + 4, y: 2, z: s.ear.z - 6 }, true) },
     { seconds: 2, enter: (s) => s.engine.city.shot({ x: s.x + 260, y: 20, z: s.ear.z }, s.ear, s.engine.around) },
     { seconds: 2, enter: (s) => s.engine.city.tether({ x: s.x + 2, y: 2.5, z: s.ear.z - 1 }) },

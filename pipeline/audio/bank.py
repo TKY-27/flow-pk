@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import body, foley, props, rirs, world
+from . import body, foley, props, rirs, voice, world
 from .dsp import SR, Array, rms_norm, secs
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -72,10 +72,15 @@ def jobs() -> list[Job]:
         out += shot("foley", f"ring.{r}", 4, by_name(foley.ring, r), (0.4, 0.9))
     for i, e in enumerate((0.1, 0.4, 0.7, 1.0)):
         out += shot("foley", f"breath.in.{i}", 5, body.breath, "in", e) + shot("foley", f"breath.out.{i}", 5, body.breath, "out", e)
-    out += shot("foley", "effort", 6, body.effort, (0.3, 1.0)) + shot("foley", "gasp", 4, body.gasp)
+    out += shot("foley", "gasp", 4, body.gasp)
+    for who in "fm":  # ordered from restrained to hard: the engine picks by exertion and impact
+        for kind, count in (("jump", 8), ("land", 8), ("strain", 5), ("pain", 6), ("recover", 4)):
+            out += shot("foley", f"voice.{who}.{kind}", count, voice.KINDS[kind], who, (0.0, 1.0))
     out += shot("foley", "heart", 4, body.heart, (0.4, 1.0)) + shot("foley", "fall", 4, foley.fall_body, (0.5, 1.0))
     out += shot("foley", "shards", 5, world.shards_step)
-    out += shot("world", "gun.own", 6, world.gun_own) + shot("world", "gun.near", 6, world.gun_near) + shot("world", "gun.far", 4, world.gun_far)
+    out += shot("world", "gun.own", 6, world.gun_own) + shot("world", "gun.rifle", 3, world.gun_rifle) + shot("world", "crack", 4, world.crack) + shot("world", "gun.near", 6, world.gun_near) + shot("world", "gun.far", 4, world.gun_far)
+    for k in ("dry", "out", "in"):
+        out += shot("world", f"pistol.{k}", 3, world.handling, k)
     out += shot("world", "casing", 4, world.casing) + shot("world", "bullet.pass", 6, world.bullet_pass, (0.4, 1.0)) + shot("world", "ricochet", 4, world.ricochet)
     for s in HIT_SURFACES:
         out += shot("world", f"hit.{s}", 3, _bullet, s)

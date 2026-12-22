@@ -1,3 +1,4 @@
+import { fetchAsset } from '../core/fetch';
 import type { Rng } from '../core/rng';
 
 interface FileEntry {
@@ -39,8 +40,7 @@ export class Bank {
   ) {}
 
   static async open(context: BaseAudioContext, base: string): Promise<Bank> {
-    const response = await fetch(`${base}manifest.json`);
-    if (!response.ok) throw new Error(`Audio manifest: HTTP ${response.status}`);
+    const response = await fetchAsset(`${base}manifest.json`);
     return new Bank(context, base, (await response.json()) as Manifest);
   }
 
@@ -56,8 +56,7 @@ export class Bank {
   private async fetch(file: string): Promise<void> {
     const entry = this.manifest.files[file];
     if (!entry) throw new Error(`Unknown audio file "${file}"`);
-    const response = await fetch(this.base + entry.opus);
-    if (!response.ok) throw new Error(`Audio file ${file}: HTTP ${response.status}`);
+    const response = await fetchAsset(this.base + entry.opus);
     // Beds and score hold nothing above 15 kHz worth keeping, and a decoded second costs 4 bytes per sample.
     const decoder = file === 'beds' || file === 'score' ? new OfflineAudioContext(1, 1, 32000) : this.context;
     const buffer = await decoder.decodeAudioData(await response.arrayBuffer());

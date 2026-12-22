@@ -30,16 +30,53 @@ def muzzle(rng: Rng, tpos: float, gas: float, gas_band: tuple[float, float], gas
 
 
 def gun_own(rng: Rng) -> Array:
-    """Suppressed 9 mm in one's own hand. The can swallows the blast, so gas hiss and the action carry it."""
-    out = silence(0.42)
-    blast = lp(muzzle(rng, 0.0016, 0.20, (250, 3800), 0.014, 0.42), 2600)
-    out += 0.9 * blast
-    out += 0.16 * bp(rng.standard_normal(len(out)), 1800, 9000) * env([(0, 0), (0.002, 1), (0.02, 0.4), (0.07, 0.05), (0.12, 0)], len(out))
-    add(out, clack(rng, 0.9), rng.uniform(0.004, 0.006), 0.30)
-    add(out, clack(rng, 1.0, 0.008), rng.uniform(0.040, 0.050), 0.24)
-    # Recoil through the wrist, felt more than heard.
-    add(out, modal(hertz_pulse(0.007), 0.2, [72, 128], [0.03, 0.018], [1, 0.5]), 0.0, 0.16)
-    return fade(sat(out, 1.5), 0.00005, 0.03)
+    """The service pistol in one's own hands, no suppressor: 60 cm from the ears, the blast is all edge. The hearing gives
+    in at once, which is why it is saturated and why the action behind it seems to come from under a blanket."""
+    out = muzzle(rng, rng.uniform(0.00030, 0.00036), 0.60, (420, 11000), 0.007, 0.5)
+    add(out, lp(muzzle(rng, 0.0005, 0.25, (300, 7000), 0.009, 0.3), 8000), 0.0046, 0.55)  # off the ground
+    add(out, modal(hertz_pulse(0.005), 0.3, [64, 118, 190], [0.045, 0.03, 0.018], [1, 0.8, 0.5]), 0, 0.22)
+    out = sat(out, 3.2)
+    add(out, lp(clack(rng, 0.9, 0.007), 5200), rng.uniform(0.010, 0.013), 0.06)
+    add(out, lp(clack(rng, 1.0, 0.009), 5200), rng.uniform(0.050, 0.060), 0.08)
+    return fade(out, 0.00003, 0.05)
+
+
+def gun_rifle(rng: Rng) -> Array:
+    """The marksman's suppressed rifle at its muzzle: a flat cough of gas. The crack of the round is heard elsewhere, along its path."""
+    out = lp(muzzle(rng, 0.0021, 0.24, (180, 3000), 0.019, 0.5), 2200)
+    n = len(out)
+    out += 0.12 * bp(rng.standard_normal(n), 1500, 7000) * env([(0, 0), (0.003, 1), (0.03, 0.4), (0.12, 0)], n)
+    add(out, modal(hertz_pulse(0.008), 0.3, [58, 104], [0.05, 0.03], [1, 0.6]), 0, 0.2)
+    return fade(sat(out, 1.4), 0.0001, 0.05)
+
+
+def crack(rng: Rng) -> Array:
+    """A supersonic round going by: the N of its shock, once direct and once off whatever is near, and hardly any wake."""
+    out = silence(0.25)
+    w = secs(0.00026)
+    add(out, np.linspace(1, -1, w), 0.001)
+    add(out, lp(np.linspace(1, -1, w), 7000), 0.001 + rng.uniform(0.002, 0.006), 0.45)
+    n = len(out)
+    out += 0.10 * bp(rng.standard_normal(n), 1200, 9000) * env([(0, 0), (0.0015, 1), (0.012, 0.3), (0.06, 0.05), (0.2, 0)], n)
+    return fade(sat(out, 1.6), 0.00003, 0.05)
+
+
+def handling(rng: Rng, what: str) -> Array:
+    """Pistol in the hands: 'dry' the hammer on nothing, 'out' the magazine leaving, 'in' a full one seated and the slide let go."""
+    out = silence(0.75)
+    n = len(out)
+    if what == "dry":
+        add(out, clack(rng, 0.7, 0.004), 0.002, 0.8)
+        return fade(out[: secs(0.12)], 0.0003, 0.03)
+    if what == "out":
+        add(out, clack(rng, 0.7, 0.003), 0.0, 0.5)
+        out += 0.10 * bp(rng.standard_normal(n), 900, 5200) * env([(0, 0), (0.05, 0.3), (0.10, 1), (0.20, 0.3), (0.22, 0)], n) * np.abs(slow(rng, n, 60))
+        return fade(add(out, modal(hertz_pulse(0.0016), 0.1, [420, 980, 1900], [0.012, 0.007, 0.004], [1, 0.7, 0.5]), 0.19, 0.3), 0.001, 0.05)
+    out += 0.09 * bp(rng.standard_normal(n), 900, 5200) * env([(0, 0), (0.03, 0.6), (0.10, 1), (0.115, 0)], n)
+    add(out, clack(rng, 0.75, 0.006), 0.115, 0.8)
+    add(out, modal(hertz_pulse(0.003), 0.15, [230, 520, 1100], [0.016, 0.009, 0.005], [1, 0.8, 0.5]), 0.115, 0.7)
+    add(out, clack(rng, 0.95, 0.009), 0.46, 1.0)
+    return fade(out, 0.001, 0.08)
 
 
 def gun_near(rng: Rng) -> Array:

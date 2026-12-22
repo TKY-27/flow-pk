@@ -6,7 +6,7 @@ import json
 
 import numpy as np
 
-from . import body, score
+from . import score, voice
 from .dsp import Array, SR, add, bp, fade, grains, hertz_pulse, hp, lp, modal, peak, secs, shape_noise, silence, slow
 from .foley import Rng, env, ramp
 
@@ -170,7 +170,7 @@ def stomp(rng: Rng) -> Array:
 
 
 def hah(rng: Rng) -> Array:
-    return body.effort(rng, 0.25)
+    return voice.jump(rng, "m", 0.2)
 
 
 PITCHED = {"piano": piano, "bolt": bolt, "rubber": rubber, "reed": reed, "bowed": bowed, "sub": sub}

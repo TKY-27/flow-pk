@@ -45,16 +45,6 @@ def breath(rng: Rng, kind: str, effort: float) -> Array:
     return fade(x * (1 + 0.1 * slow(rng, n, 4)), 0.004, 0.03)
 
 
-def effort(rng: Rng, hard: float) -> Array:
-    """Air knocked out of the chest by a landing or a hard push: a short closed-throat release, no voice."""
-    dur = rng.uniform(0.16, 0.24) + 0.08 * hard
-    n = secs(dur)
-    flow = env([(0, 0), (0.012, 1), (0.05, 0.75), (dur * 0.6, 0.3), (dur, 0)], n)
-    x = turbulence(rng, flow * (0.9 + 0.2 * hard), OUT_TRACT, rng.uniform(0.92, 1.0), -12)
-    chest = modal(hertz_pulse(0.012), dur, [118 * rng.uniform(0.9, 1.1), 240, 470], [0.045, 0.03, 0.018], [1, 0.5, 0.25])
-    return fade(x + 0.8 * hard * chest, 0.002, 0.03)
-
-
 def gasp(rng: Rng) -> Array:
     """Sharp inhale: something passed the head, or the ground was further down than expected."""
     dur = rng.uniform(0.22, 0.32)

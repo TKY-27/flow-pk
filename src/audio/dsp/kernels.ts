@@ -376,15 +376,15 @@ export const MACHINES = {
   helicopter: {
     rotors: [
       { hz: 6.38, blades: 4, level: 0.42, edge: 9, noise: 0.8 },
-      { hz: 36.2, blades: 2, level: 0.16, edge: 3, noise: 0.15 },
+      { hz: 36.92, blades: 2, level: 0.16, edge: 3, noise: 0.15 },
     ],
     air: [[170, 0.6, 0.62], [560, 0.5, 0.5], [2400, 0.5, 0.10]],
     tones: [[4650, 0.014, false], [7120, 0.011, false], [9830, 0.007, false]],
     wander: 0.004,
   },
-  /** Kestrel: four two-bladed rotors that never agree. */
+  /** Kestrel: four two-bladed rotors of 39 cm at 590 rad/s, which never quite agree. */
   drone: {
-    rotors: [94, 98.5, 102, 107.5].map((hz) => ({ hz, blades: 2, level: 0.22, edge: 26, noise: 0.35 })),
+    rotors: [91.4, 93.2, 94.8, 96.6].map((hz) => ({ hz, blades: 2, level: 0.22, edge: 26, noise: 0.35 })),
     air: [[3800, 0.6, 0.16], [900, 0.6, 0.12]],
     tones: [[1316, 0.022, false], [1379, 0.02, false], [2632, 0.016, false], [2856, 0.014, false], [5264, 0.022, false], [5712, 0.018, false], [10528, 0.008, false]],
     wander: 0.035,

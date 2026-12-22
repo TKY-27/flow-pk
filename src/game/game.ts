@@ -296,6 +296,7 @@ export class Game implements UiHost {
     const { ui } = this;
     this.end();
     if (this.pose) this.unpose();
+    if (this.audio) this.audio.runnerBody = RUNNERS.find((r) => r.id === runner)?.body ?? 'woman';
     if (runner !== this.people.me.character.id) await this.people.wear(runner);
     const intro = !again && !this.options.automatic ? SEQUENCES.intro : undefined;
     const { restart } = this.course;

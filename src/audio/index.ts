@@ -1,5 +1,6 @@
 import type { PlayerSnapshot, SimEvent } from '../sim/contract';
 import type { V3 } from '../sim/vec';
+import { fetchAsset } from '../core/fetch';
 import { Rng } from '../core/rng';
 import { airCutoff, SPACES, SPEED_OF_SOUND, Surroundings, trace, type AcousticWorld } from './acoustics';
 import { Bank } from './bank';
@@ -128,6 +129,16 @@ export class AudioEngine {
     if (name) this.mixer.setState(name);
   }
 
+  /** Who runs. Null keeps breath and drops effort sounds. */
+  set runnerBody(body: 'woman' | 'man' | null) {
+    this.runner.body = body;
+  }
+
+  /** The runner lost `amount` of a life. */
+  hurt(amount: number): void {
+    this.runner.hurt(amount);
+  }
+
   event(e: SimEvent): void {
     this.runner.event(e, this.world);
   }
@@ -162,7 +173,7 @@ export class AudioEngine {
    */
   async say(source: AudioBuffer | string, { treatment, at, db = 0, chime = false, signal }: LineOptions): Promise<void> {
     const { context, mixer } = this;
-    const buffer = typeof source === 'string' ? await context.decodeAudioData(await (await fetch(source)).arrayBuffer()) : source;
+    const buffer = typeof source === 'string' ? await context.decodeAudioData(await (await fetchAsset(source)).arrayBuffer()) : source;
     if (signal?.aborted) return;
     const node = new AudioBufferSourceNode(context, { buffer });
     // Line and chime share one entry, so that both come out of the same horn.

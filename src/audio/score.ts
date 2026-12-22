@@ -1,3 +1,4 @@
+import { fetchAsset } from '../core/fetch';
 import { Rng } from '../core/rng';
 import type { Bank } from './bank';
 import { dbToGain, type Mixer } from './mixer';
@@ -90,8 +91,7 @@ export class Score {
 
   /** Call after the `ir` and `score` files are loaded. */
   async load(base: string): Promise<void> {
-    const response = await fetch(`${base}score.json`);
-    if (!response.ok) throw new Error(`Score: HTTP ${response.status}`);
+    const response = await fetchAsset(`${base}score.json`);
     this.data = (await response.json()) as ScoreData;
     const { context } = this.mixer;
     this.room.connect(new ConvolverNode(context, { buffer: this.bank.extract('room'), disableNormalization: true })).connect(this.out);

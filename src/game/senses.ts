@@ -56,8 +56,9 @@ export class Senses {
         const muzzle = e.path[0]!;
         const next = e.path[1] ?? muzzle;
         this.combat = 5;
-        if (e.by === 'runner') city?.shotOwn();
-        else if (audio) city?.shot(muzzle, ear, audio.around);
+        if (e.by === 'runner') audio?.city.shotOwn(ear, audio.around);
+        else audio?.city.shot(muzzle, ear, audio.around, e.weapon);
+        this.weapon = e.weapon;
         const l = Math.max(0.01, dist(muzzle, next));
         flow.effects.spawn({ kind: 'smoke', pos: t(muzzle), normal: [(next.x - muzzle.x) / l, (next.y - muzzle.y) / l, (next.z - muzzle.z) / l], strength: 0.5 });
         flow.effects.spawn({ kind: 'sparks', pos: t(muzzle), normal: [(next.x - muzzle.x) / l, (next.y - muzzle.y) / l, (next.z - muzzle.z) / l], strength: 0.7 });
@@ -72,7 +73,13 @@ export class Senses {
         break;
       }
       case 'whiz':
-        city?.bulletPass(e.at, ear);
+        city?.bulletPass(e.at, ear, this.weapon);
+        break;
+      case 'dry-fire':
+        if (e.by === 'runner') city?.pistol('dry');
+        break;
+      case 'reload':
+        if (e.by === 'runner') city?.pistol(e.phase === 'start' ? 'out' : 'in');
         break;
       case 'glass':
         city?.glass(e.at, e.phase === 'break');
@@ -94,10 +101,12 @@ export class Senses {
         city?.door(e.at, true);
         break;
       case 'hurt':
+        if (e.amount > 0.04) audio?.hurt(e.amount);
         if (e.amount > 0.15) this.stunned = 0.5 + 2 * e.amount;
         break;
       case 'kestrel':
         if (e.what === 'tether') city?.tether(e.at);
+        else if (e.what === 'bump' || e.what === 'down') city?.crash(e.at);
         break;
       case 'loose':
         if (e.speed > 1) city?.footstep(e.at, e.surface, Math.min(1, e.speed / 6));
@@ -111,6 +120,8 @@ export class Senses {
     }
   }
   private muzzle: V3 = { x: 0, y: 0, z: 0 };
+  /** Of the last shot, since `whiz` does not say. */
+  private weapon: 'handgun' | 'rifle' = 'handgun';
 
   /** Once per displayed frame. `dt` is real time. */
   update(run: Run, now: RunSnapshot, dt: number, timeScale: number, camera?: { position: V3; yaw: number; pitch: number }): void {
@@ -138,7 +149,7 @@ export class Senses {
       let craft = this.drones.get(k.id);
       if (!craft) this.drones.set(k.id, (craft = audio.city.addAircraft('drone', k.position)));
       craft.at = k.position;
-      craft.spin = 0.75 + 0.4 * k.throttle;
+      craft.spin = 0.55 + 0.55 * k.throttle; // as src/props/kestrel.ts turns the propellers
       craft.load = k.throttle;
     }
     for (const [id, craft] of this.drones) {

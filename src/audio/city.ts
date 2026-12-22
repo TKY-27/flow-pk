@@ -207,14 +207,19 @@ export class City {
 
   // --- Weapons and events. Positions are world space. ---------------------------------------------------------------
 
-  /** The player's suppressed pistol. */
-  shotOwn(): void {
-    this.voices.play('gun.own', { db: 11, pan: 0.12, priority: 20 });
+  /** The pistol in the player's own hands: the loudest thing in the game, and the street says it again. */
+  shotOwn(ear: V3, around: Surroundings): void {
+    this.voices.play('gun.own', { db: 15, pan: 0.06, priority: 20 });
+    if (this.world) for (const e of echoes(this.world, ear, ear, around)) this.voices.play('gun.near', { at: e.from, db: 7 + 20 * Math.log10(e.strength), reference: 9, delay: e.delay, cutoff: 3600, send: 0.5, direct: true, priority: 6 });
     this.voices.play('casing', { db: -9, pan: 0.45, delay: this.rng.range(0.32, 0.5), send: 0.6 });
   }
 
   /** Somebody else's shot: late by its distance, edgeless when far, answered by the facades. */
-  shot(at: V3, ear: V3, around: Surroundings): void {
+  shot(at: V3, ear: V3, around: Surroundings, weapon: 'handgun' | 'rifle' = 'handgun'): void {
+    if (weapon === 'rifle') {
+      this.voices.play('gun.rifle', { at, db: 6, reference: 8, delay: away(at, ear) / SPEED_OF_SOUND, priority: 18 });
+      return;
+    }
     const d = away(at, ear);
     const travel = d / SPEED_OF_SOUND;
     const far = Math.max(0, Math.min(1, (d - 60) / 160));
@@ -227,7 +232,11 @@ export class City {
   }
 
   /** A round passing. `nearest` is the closest point of its line to the head. */
-  bulletPass(nearest: V3, ear: V3): void {
+  bulletPass(nearest: V3, ear: V3, weapon: 'handgun' | 'rifle' = 'handgun'): void {
+    if (weapon === 'rifle') {
+      this.voices.play('crack', { at: nearest, db: 14, reference: 3, direct: true, priority: 19 });
+      return;
+    }
     this.voices.play('bullet.pass', { at: nearest, db: 6 - 4 * Math.min(4, away(nearest, ear)), reference: 1.5, direct: true, priority: 15 });
   }
 
@@ -279,6 +288,17 @@ export class City {
   /** Every phone in the city, unanswered. Seven seconds that end inside a ring; follow it with `AudioEngine.cut(7)`. */
   phones(): Voice | null {
     return this.voices.play('phones', { bus: 'world', db: 0, send: 0, early: false, priority: 30 });
+  }
+
+  /** The player's own pistol: hammer on nothing, magazine out, magazine in and slide forward. */
+  pistol(what: 'dry' | 'out' | 'in'): void {
+    this.voices.play(`pistol.${what}`, { db: -8, pan: 0.1, send: 0.3, priority: 10 });
+  }
+
+  /** A Kestrel hitting something and staying down. */
+  crash(at: V3): void {
+    this.voices.play('hit.sheet_metal', { at, db: 5, reference: 1.8, priority: 9 });
+    this.voices.play('foam.crumble', { at, db: 3, reference: 1.5, delay: 0.04, rate: 1.3, priority: 8 });
   }
 
   /** Somebody else's feet, `force` 0..1. An interceptor on your roof should be heard before he is seen. */

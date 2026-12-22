@@ -247,9 +247,9 @@ export function trace(world: AcousticWorld | null, source: V3, ear: V3): Path {
 export const airCutoff = (metres: number): number => Math.min(20000, 8000 * Math.pow(30 / Math.max(1, metres), 0.588));
 
 /** Facades that will answer a loud noise: each gives a delay behind the direct sound, a level and a place. */
-export function echoes(world: AcousticWorld, source: V3, ear: V3, around: Surroundings, limit = 4): { delay: number; gain: number; from: V3; distance: number }[] {
+export function echoes(world: AcousticWorld, source: V3, ear: V3, around: Surroundings, limit = 4): { delay: number; gain: number; strength: number; from: V3; distance: number }[] {
   const direct = Math.max(1, Math.hypot(source.x - ear.x, source.y - ear.y, source.z - ear.z));
-  const out: { delay: number; gain: number; from: V3; distance: number }[] = [];
+  const out: ReturnType<typeof echoes> = [];
   for (const m of around.reflectors) {
     // The nearest reflectors are heard through the early-reflection taps; these are the ones across the street.
     const reach = m.distance / Math.max(0.3, Math.hypot(m.direction.x, m.direction.z));
@@ -258,7 +258,7 @@ export function echoes(world: AcousticWorld, source: V3, ear: V3, around: Surrou
     if (a < 1 || world.raycast(wall, { x: (source.x - wall.x) / a, y: (source.y - wall.y) / a, z: (source.z - wall.z) / a }, a - 0.4)) continue;
     const length = a + reach;
     if (length - direct < 4) continue;
-    out.push({ delay: (length - direct) / SPEED_OF_SOUND, gain: (m.strength * direct) / length, from: wall, distance: length });
+    out.push({ delay: (length - direct) / SPEED_OF_SOUND, gain: (m.strength * direct) / length, strength: m.strength, from: wall, distance: length });
     if (out.length === limit) break;
   }
   return out;

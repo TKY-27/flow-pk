@@ -32,6 +32,11 @@ const DRAG: Record<SurfaceClass, { grain: number; width: number; grit: number; r
   brick: { grain: 360, width: 0.4, grit: 1.2, rub: 0.7, centre: 1400, ringHz: 200, ring: 0, squeal: 0 },
 };
 
+type Effort = 'jump' | 'land' | 'strain' | 'pain' | 'recover';
+/** Variations of each, ordered from restrained to hard, and the seconds before the same kind may be heard again. */
+const COUNT: Record<Effort, number> = { jump: 8, land: 8, strain: 5, pain: 6, recover: 4 };
+const REST: Record<Effort, number> = { jump: 1.6, land: 0.9, strain: 4.5, pain: 0.7, recover: 12 };
+
 /** Surfaces thin enough that the whole object answers a blow. */
 const RESONANT = new Set<SurfaceClass>(['sheet_metal', 'steel']);
 
@@ -40,7 +45,12 @@ const RESONANT = new Set<SurfaceClass>(['sheet_metal', 'steel']);
  * Everything follows the simulation's contacts and speeds; nothing here has its own idea of what the body does.
  */
 export class Runner {
+  /** Whose throat it is. Null keeps breath and drops every effort sound. */
+  body: 'woman' | 'man' | null = 'woman';
   private readonly rng = new Rng(7);
+  private readonly uttered = new Map<Effort, number>();
+  private hanging = 0;
+  private recoverAt = Infinity;
   private readonly wind: AudioWorkletNode;
   private readonly cloth: AudioWorkletNode;
   private readonly friction: AudioWorkletNode;
@@ -119,7 +129,8 @@ export class Runner {
           voices.play('fall', { db: -9, delay: 0.09, rate: 1.1 });
           this.startDrag(s, 2.2, 0.35);
         } else if (e.result === 'hard' || e.result === 'fatal') voices.play('fall', { db: 1, delay: 0.02, rate: 0.92, priority: 9 });
-        if (hit > 0.18) this.exhale(lerp(-15, -5, hit));
+        if (hit > 0.18) this.utter(hit > 0.42 ? 'land' : 'jump', hit, lerp(-17, -7, hit));
+        if (e.result === 'hard') this.recoverAt = this.clock + 0.9;
         return;
       }
       case 'scrape':
@@ -137,16 +148,17 @@ export class Runner {
         return;
       case 'stumble':
         voices.play(`push.${surfaceProps(this.surface).class}`, { db: -8, rate: 0.9 });
-        this.exhale(lerp(-18, -9, e.severity));
+        this.utter(e.severity > 0.6 ? 'land' : 'jump', e.severity * 0.7, lerp(-18, -11, e.severity));
         return;
       case 'bump':
         voices.play('fall', { db: lerp(-14, 0, e.speed / 7), rate: 1.05 });
         voices.play(`slap.${surfaceProps(e.surface).class}`, { db: lerp(-18, -6, e.speed / 7) });
-        if (e.speed > 3) this.exhale(-11);
+        if (e.speed > 3) this.utter('land', clamp(e.speed / 9), -11);
         return;
       case 'takeoff':
         voices.play(`push.${surfaceProps(e.surface).class}`, { db: -9, rate: 0.95 });
-        this.exhale(-24);
+        // Most jumps are silent. A big one, or any one late in a hard run, costs some air.
+        if (e.velocity.y > 4.2 || (this.exertion > 0.45 && rng.next() < 0.4)) this.utter('jump', clamp(0.2 + this.exertion * 0.7), -19);
         return;
       case 'verb':
         return;
@@ -239,10 +251,22 @@ export class Runner {
     this.voices.play(clip, { db, pan, rate: lerp(1.12, 0.92, long / 4), cutoff: 9000 });
   }
 
-  private exhale(db: number): void {
-    this.voices.play('effort', { db, send: 0.5, priority: 6 });
+  /** `amount` is the share of a life that was lost. */
+  hurt(amount: number): void {
+    this.utter('pain', clamp(0.15 + amount * 1.6), lerp(-13, -7, amount * 2));
+    this.recoverAt = this.clock + 1.4;
+  }
+
+  /** One effort sound, if the last of its kind is long enough ago. It replaces the breath it is made of. */
+  private utter(kind: Effort, hard: number, db: number): void {
+    if (!this.body || this.clock - (this.uttered.get(kind) ?? -99) < REST[kind]) return;
+    this.uttered.set(kind, this.clock);
+    const count = COUNT[kind];
+    const variation = Math.max(0, Math.min(count - 1, Math.round(clamp(hard) * (count - 1) + this.rng.range(-1.4, 1.4))));
+    this.voices.play(`voice.${this.body === 'woman' ? 'f' : 'm'}.${kind}`, { db, send: 0.45, rate: this.rng.range(0.97, 1.03), variation, priority: 6 });
+    const long = kind === 'recover' ? 1.9 : kind === 'strain' ? 0.9 : 0.32;
     this.breath.out = false;
-    this.breath.next = this.clock + 0.32;
+    this.breath.next = this.breath.until = this.clock + long;
   }
 
   /** Breath follows exertion, locks to the stride when running, stops in flight and in balance, and resumes on landing. */
@@ -255,13 +279,20 @@ export class Runner {
     const holding = b.held > 0 && b.held < 2.2;
     if (this.clock >= b.next && this.clock >= b.until && !holding) {
       const effort = Math.min(3, Math.round(e * 3.2));
-      this.voices.play(`breath.${b.out ? 'out' : 'in'}.${effort}`, { db: lerp(-30, -8, e) - (b.out ? 0 : 2.5), send: 0.35, rate: this.rng.range(0.96, 1.05), priority: 4 });
+      this.voices.play(`breath.${b.out ? 'out' : 'in'}.${effort}`, { db: lerp(-30, -8, e) - (b.out ? 0 : 2.5), send: 0.35, rate: this.rng.range(0.96, 1.05) * (this.body === 'man' ? 0.96 : 1.05), priority: 4 });
       // Lengths of the synthesised breaths at this effort; see body.breath in the pipeline.
       b.until = this.clock + 0.9 * (b.out ? lerp(1.63, 0.57, effort / 3) : lerp(1.26, 0.42, effort / 3));
       // Runners breathe in whole steps: wait for the next footfall, but not for long.
       b.armed = e > 0.35 && speed > 3 && p.mode === 'ground';
       b.next = b.until + (b.out ? lerp(1.1, 0.03, e) : lerp(0.12, 0.02, e)) + (b.armed ? 0.3 : 0);
       b.out = !b.out;
+    }
+    // Arms carry a body for about two seconds before the throat closes on it.
+    this.hanging = p.mode === 'hang' || p.verb === 'climb-up' || p.verb === 'mantle' ? this.hanging + dt : 0;
+    if (this.hanging > 2.2 - 1.6 * e || (p.verb === 'climb-up' && this.hanging > 0.25 && e > 0.35)) this.utter('strain', clamp(e * 0.7 + this.hanging * 0.06), -17);
+    if (this.clock > this.recoverAt && p.mode !== 'air') {
+      this.recoverAt = Infinity;
+      this.utter('recover', e, -15);
     }
     // The heart is heard when effort meets stillness or height.
     this.beat -= (dt * (75 + 105 * e)) / 60;
