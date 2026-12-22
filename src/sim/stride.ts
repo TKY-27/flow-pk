@@ -49,6 +49,8 @@ export class Stride implements ModeRun {
   private wobble = 0;
   /** Seconds since a landing deep enough to put the hands down, or −1. */
   private palms = -1;
+  /** Sideways speed that takes the body past something slim. */
+  private dodge: V3 | null = null;
   /** Outward normal of a wall the player is pushing against. */
   private wall: V3 | null = null;
   /** Steepness of the stairs or ramp just ahead, metres up per metre. */
@@ -252,7 +254,7 @@ export class Stride implements ModeRun {
       }
     }
 
-    if (b.tick % 8 === 0 && (this.care < Infinity || this.wall)) this.watchOut(b);
+    if (b.tick % 8 === 0 && (this.care < Infinity || this.wall || this.dodge)) this.watchOut(b);
     // Coming to a stop, the last steps lose their flight.
     if (this.flightTime > 0 && Math.min(b.wishSpeed, this.care) < 1.6 && b.speed < 2.8) this.flightTime = 0;
     const rest = this.contactTime - this.t;
@@ -375,6 +377,7 @@ export class Stride implements ModeRun {
     let wish = mul(b.wish, Math.min(b.wishSpeed * grade * low, this.care, b.approach));
     if (b.shaken > 0) wish = mul(wish, 0.6);
     if (this.wall && dot(wish, this.wall) < 0) wish = reject(wish, this.wall);
+    if (this.dodge) wish = add(wish, this.dodge);
     if (this.beam) {
       // On something narrow the feet can only push along it. Off-line drift is caught by the ankles.
       const along = dot(wish, this.beam);
@@ -728,6 +731,7 @@ export class Stride implements ModeRun {
     this.care = Infinity;
     this.climb = 0;
     this.wall = null;
+    this.dodge = null;
     if (b.wishSpeed === 0) return;
     const v = b.speed;
     // Brakes only work with a foot down, so count off the ground covered in the air before the next one.
@@ -746,6 +750,8 @@ export class Stride implements ModeRun {
       this.care = Math.min(this.care, Math.sqrt((2.2 / slope) ** 2 + 2 * 6.6 * near));
     }
     if (ahead.obstacle && ahead.obstacle.under < 1.12 && dot(ahead.obstacle.out, b.wish) < -0.55 && b.plantAt === null) {
+      this.dodge = sidestep(b, ahead.obstacle.dist);
+      if (this.dodge) return;
       const left = ahead.obstacle.dist - 0.42 - glide;
       // Face to face with a wall there is nothing to walk to. At an angle the body slips along it.
       // Close to it only the part of the wish that leads along the wall is left: the body turns and slips by.
@@ -850,6 +856,20 @@ const down = this.palms >= 0 && this.palms < 0.31;
     else if (v < 2.3) b.act('walk');
     else b.act(v < 5.6 ? 'run' : 'sprint');
   }
+}
+
+/** Half a step aside, as anybody does for a pole without thinking, when that is all it takes to pass. */
+function sidestep(b: Body, away: number): V3 | null {
+  if (b.assist.aim < 0.1 || b.jumpWanted || b.speed < 2 || away < 0.2) return null;
+  const right = yawRight(yawOf(b.wish));
+  const ahead = mul(b.wish, away + 0.6);
+  const free = (off: number): boolean => {
+    const at = mad(b.p, right, off);
+    return b.world.clear(b.p, at) && !b.world.sweep({ ...at, y: at.y - 0.3 }, { ...at, y: at.y + 0.45 }, 0.25, ahead);
+  };
+  // The nearer side first: the smaller the step, the less anybody notices.
+  for (const off of [0.2, -0.2, 0.42, -0.42]) if (free(off)) return mul(right, clamp((off * b.speed) / Math.max(0.4, away - 0.9), -2.6, 2.6));
+  return null;
 }
 
 /** How upright a body can be here and a stride ahead, as a share of standing height: 1 in the open, about 0.55 at its lowest walk. */

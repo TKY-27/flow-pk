@@ -101,3 +101,22 @@ describe('details a viewer would miss', () => {
     expect(drop(1)).toContain('hard-landing');
   });
 });
+
+describe('the runner has eyes', () => {
+  it('a pole on the line costs neither the speed nor the line; a wall as wide as a door does stop the way', () => {
+    const past = (half: number): { slowest: number; aside: number; z: number } => {
+      const w = env.worldOf((g) => {
+        g.block(-6, 6, -1, 0, 6, -60, MAT.asphalt);
+        g.block(-half, half, 0, 3, -14, -14.1, MAT.galvanised);
+      });
+      const { snapshots } = env.run(w, 4, () => env.GO);
+      const near = snapshots.filter((s) => -s.com.z > 11 && -s.com.z < 15);
+      return { slowest: Math.min(...near.map(pace)), aside: Math.max(...snapshots.map((s) => Math.abs(s.com.x))), z: -(snapshots.at(-1) as PlayerSnapshot).com.z };
+    };
+    const pole = past(0.03);
+    expect(pole.slowest).toBeGreaterThan(6.3);
+    expect(pole.aside).toBeLessThan(0.7);
+    expect(pole.z).toBeGreaterThan(20);
+    expect(past(0.8).z).toBeLessThan(14);
+  });
+});

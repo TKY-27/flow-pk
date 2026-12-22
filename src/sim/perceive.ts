@@ -289,9 +289,12 @@ function inspect(world: CollisionWorld, com: V3, dir: V3, hit: Hit, groundY: num
     if (far) farY = far.point.y;
   }
   const foot = mad(hit.point, inward, 0.05);
+  // Only what is open at the shins has an underside; a ray inside a solid wall would find its top from below.
+  const shin = groundY + 0.3;
+  const open = world.clear({ ...mad(foot, inward, -0.25), y: shin }, { ...mad(foot, inward, 0.1), y: shin });
   const roof = world.raycast({ x: foot.x, y: groundY + 0.06, z: foot.z }, UP, 3);
   const floor = world.raycast({ x: foot.x, y: groundY + 0.5, z: foot.z }, DOWN, 0.7);
-  const under = roof && floor && floor.point.y < groundY + 0.12 ? roof.point.y - groundY : 0;
+  const under = open && roof && floor && floor.point.y < groundY + 0.12 ? roof.point.y - groundY : 0;
   return {
     dist,
     ledge,
