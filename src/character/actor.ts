@@ -41,7 +41,7 @@ const tipped = new Quaternion();
 /** For the player's own head: nothing in the picture, while shadow passes bring their own material and still see it. */
 const UNSEEN = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false });
 /** Beyond these distances a person gets the next coarser mesh, and is posed every second or fourth frame. */
-const NEAR = [9, 26, 60] as const;
+const NEAR = [4.5, 20, 55] as const;
 
 export interface ActorOptions {
   /** The body belongs to the camera: its head only casts a shadow. */
@@ -107,7 +107,7 @@ export class Actor {
 
   show(s: PlayerSnapshot, dt: number): void {
     this.pose(s, dt);
-    this.write();
+    this.write(dt);
   }
 
   /**
@@ -155,7 +155,7 @@ export class Actor {
     if (after.ragdoll && after.ragdoll.weight > 0) this.limp.apply(mixDolls(before.ragdoll, after.ragdoll, alpha));
     if (after.wound) this.pain.value = Math.max(this.pain.value, 0.35);
     if (far < NEAR[1]) this.features(step, gaze, 1 - after.breath, after.alert * (after.sees ? 0.6 : 0.25));
-    this.write();
+    this.write(step);
   }
 
   /**
@@ -174,7 +174,7 @@ export class Actor {
     }
     this.pose(shown, dt);
     if (far < NEAR[1]) this.features(dt, look, s.exertion, 0);
-    this.write();
+    this.write(dt);
   }
 
   // Things that happen --------------------------------------------------------------------------------------------
@@ -226,6 +226,7 @@ export class Actor {
   }
 
   dispose(): void {
+    this.character.dispose();
     this.group.removeFromParent();
   }
 
@@ -257,13 +258,13 @@ export class Actor {
     for (const j of TRUNK.eyes) this.order[j]!.quaternion.copy(eyes);
   }
 
-  private write(): void {
+  private write(dt: number): void {
     const { motion, character, order } = this;
     motion.localise();
     const { local, p } = motion.pose;
     this.group.position.copy(p[0]!);
     for (let j = 1; j < order.length; j++) if (j !== TRUNK.eyes[0] && j !== TRUNK.eyes[1]) order[j]!.quaternion.copy(local[j]!);
-    character.update();
+    character.update(dt);
   }
 }
 

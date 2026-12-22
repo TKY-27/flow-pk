@@ -18,6 +18,7 @@ let flow: FlowRenderer;
 let lastDt = 0;
 const views: View[] = [];
 const cast: Character[] = [];
+const everybody: Character[] = [];
 
 /** Arms as in a run, seen from the character's own eyes. */
 function firstPerson(who: Character): void {
@@ -52,6 +53,7 @@ const scene: AppScene = {
       c.group.rotation.y = facing;
       flow.dynamic.add(c.group);
       cast.push(c);
+      everybody.push(c);
       BODY_POSES[pose]?.(c);
       c.settleShoulders();
       c.update();
@@ -71,6 +73,7 @@ const scene: AppScene = {
       if (m) m.visible = false;
     }
     flow.dynamic.add(own.group);
+    everybody.push(own);
     firstPerson(own);
     own.update();
     own.group.updateMatrixWorld(true);
@@ -79,6 +82,8 @@ const scene: AppScene = {
     for (const [name, pitch] of [['fp-run', -0.38], ['fp-down', -1.15]] as const) {
       views.push({ name, pos: eye.toArray() as [number, number, number], yaw: own.group.rotation.y, pitch, fov: 80 });
     }
+    // The bare roof, to tell what people cost.
+    if (p.has('hide')) for (const c of everybody) c.group.visible = false;
     const first = views[0]!;
     app.camera.position.set(...first.pos);
     app.camera.rotation.set(first.pitch, first.yaw, 0, 'YXZ');
@@ -86,10 +91,18 @@ const scene: AppScene = {
   frame(dt) {
     lastDt = dt;
     flow.time += dt;
+    const eye = app.viewOverride ? new THREE.Vector3(...app.viewOverride.pos) : app.camera.position;
+    for (const c of everybody) {
+      // The game's own levels of detail, unless ?lod= fixes one.
+      const far = c.group.position.distanceTo(eye);
+      c.setLod(Number(app.params.get('lod') ?? (far < 4.5 ? 0 : far < 20 ? 1 : far < 55 ? 2 : 3)));
+      c.update(dt); // clothes keep moving in the wind
+    }
   },
   render() {
     flow.render(app.camera, lastDt);
   },
+  gpuTimer: () => flow.timer,
   views: () => views,
   /** Standing eye heights 1.2 to 9 m from a cast member, looking roughly at them. */
   randomViews: (count, seed) => {

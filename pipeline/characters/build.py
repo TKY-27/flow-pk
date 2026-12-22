@@ -30,6 +30,8 @@ FACE = {
 
 OUT = ROOT / "src/character/assets"
 BUILD = ROOT / "build/characters"
+# Seen through their own eyes, so their clothes come within an arm's length of the camera.
+RUNNERS = ("ines", "noor", "tomas", "kenji")
 CAST = tomllib.loads((Path(__file__).parent / "cast.toml").read_text())
 
 
@@ -136,6 +138,40 @@ def ridges(v, n, reach=0.012):
     k = np.where(ok, k, 0)
     h = (((v[k] - v[:, None]) * n[:, None]).sum(-1) * ok).sum(1) / np.maximum(ok.sum(1), 1)
     return np.clip(0.25 - h / 0.0011, 0, 1)
+
+
+def play(b, i, worn, feet, carried_cm):
+    """What the cloth solver needs per vertex of garment `i`, packed into texture coordinates that cloth has no other use for:
+    the direction away from the body, the room between the cloth and what lies under it (m), and how free it is to move."""
+    piece, v, f, _ = worn[i]
+    v = np.asarray(v)
+    h, n, _ = wardrobe.Skin(b.cm, b.cn).above(v)
+    gap = np.clip(h, 0, 8)
+    under = [(q, g) for _, q, g, _ in worn[:i]] + [(q, g) for q, g, *_ in feet]
+    for q, g in under:
+        skin = wardrobe.Skin(q, vertex_normals(q, g))
+        d = skin.tree.query(v, workers=3)[0]
+        hq, nq, _ = skin.above(v)
+        on = (d < 5) & ((nq * n).sum(1) > 0.2)
+        gap = np.where(on, np.minimum(gap, np.clip(hq, 0, 8)), gap)
+    free = np.zeros(len(v)) if piece["cut"] in ("gloves", "balaclava") else np.ones(len(v))
+    if free.any():
+        import trimesh
+        # Trousers stay put under the loosest jacket; gear only holds what it touches.
+        for q, g, near in [(q, g, 9.0) for _, q, g, _ in worn[i + 1:]] + [(q, g, 3.0) for q, g in carried_cm]:
+            loc, ray, _ = trimesh.Trimesh(q, g, process=False).ray.intersects_location(v - n * 0.3, n, multiple_hits=False)
+            free[ray[np.linalg.norm(loc - v[ray], axis=1) < near]] = 0
+        A = wardrobe.neighbours(len(v), f)
+        pinned = free == 0
+        for _ in range(14):  # held cloth lets go gradually
+            free = np.where(pinned, 0, 0.5 * free + 0.5 * (A @ free))
+            gap = 0.6 * gap + 0.4 * (A @ gap)
+    m = rig.to_runtime(n)
+    m /= np.abs(m).sum(1, keepdims=True)
+    fold = np.where(m[:, 1:2] < 0, (1 - np.abs(m[:, [2, 0]])) * np.where(m[:, [0, 2]] < 0, -1, 1), m[:, [0, 2]])
+    octa = np.round((fold * 0.5 + 0.5) * 255)
+    low = np.round(np.stack([gap * 0.01 * b.grow / 0.08, free], 1).clip(0, 1) * 255)
+    return (octa * 256 + low) / 65535
 
 
 def grow_mask(mask, f, rings):
@@ -283,9 +319,13 @@ def garments(b, spec):
         if piece.get("cinch"):
             v = wardrobe.cinch(v, raw.f, skin, piece["cinch"])
         v, lift = wardrobe.clear(v, skin, piece.get("gap", 0.35 + 0.55 * depth))
-        used, inv = np.unique(wardrobe.trim(v, raw.f, raw.v), return_inverse=True)
+        shell, hidden = wardrobe.outer(v, wardrobe.trim(v, raw.f, raw.v), skin)
+        v, shell, holes = wardrobe.patch(v, shell)
+        if len(v) > len(w):  # patches take their weights from the cloth around them
+            w = np.concatenate([w, w[cKDTree(v[: len(w)]).query(v[len(w):], k=6)[1]].mean(1)])
+        used, inv = np.unique(shell, return_inverse=True)
         v, w, raw.f = v[used], w[used], inv.reshape(-1, 3)
-        print(f"  {piece['cut']}: {len(raw.f)} triangles, settled by {np.round(moved, 1)}, largest lift {lift:.1f} cm")
+        print(f"  {piece['cut']}: {len(raw.f)} triangles, settled by {np.round(moved, 1)}, largest lift {lift:.1f} cm, {hidden:.1%} hidden inside, {holes} holes closed")
         for k, (inner, vi, fi, wi) in enumerate(done):
             vi = wardrobe.press((vi, fi), v, skin)
             done[k] = (inner, vi, wardrobe.tuck((vi, fi), (v, raw.f), 2.5), wi)
@@ -347,15 +387,16 @@ def build(name):
         at = np.cumsum([0] + [len(q) for q, _ in above])
         c = np.stack([ambient(v, n, np.concatenate([q for q, _ in above]), np.concatenate([g + o for (_, g), o in zip(above, at)])),
                       np.full(len(v), i / 15), ridges(v, n), np.ones(len(v))], 1)
-        g = glb.Mesh("cloth", "cloth", v, n, f, np.zeros((len(v), 2)), w, None, c)
-        cloth.append(glb.simplify(g, budget.get(piece["cut"], 26000 if piece["cut"] == "gloves" else 12000)))
+        g = glb.Mesh("cloth", "cloth", v, n, f, play(b, i, worn, feet, [(q, h) for q, h, *_ in kit]), w, None, c)
+        cloth.append(glb.simplify(g, budget.get(piece["cut"], 9000 if piece["cut"] in ("gloves", "balaclava") else 12000 if name in RUNNERS else 7000)))
     if (visible_sock := grow_mask(sock & ~covered, b.m.faces, 4) & (sock | shoe_line) & (b.v[:, 1] > (lift + 4) * 0.01 * b.grow)).any():
         keep = b.m.faces[visible_sock[b.m.faces].all(1)]
         v = b.v + b.n * 0.0025
         c = np.tile([0.8, len(worn) / 15, 0, 1.0], (len(v), 1))
         cloth.append(glb.Mesh("cloth", "cloth", v, b.n, keep, np.zeros((len(v), 2)), b.w, None, c).take(keep))
     for (cm, f, hard, joint, item), (v, _) in zip(kit, carried):
-        n = vertex_normals(v, f)
+        v, f, n, src = wardrobe.crease(v, f)
+        hard = hard[src]
         soft = len(worn) + 1
         c = np.stack([ambient(v, n, solid_v, solid_f, rays=24), (soft + hard) / 15, ridges(v, n), np.ones(len(v))], 1)
         w = np.zeros((len(v), len(rig.NAMES)))
@@ -366,7 +407,8 @@ def build(name):
         cloth.append(glb.simplify(glb.Mesh("cloth", "cloth", v, n, f, np.zeros((len(v), 2)), w, None, c), {"helmet": 11000, "carrier": 9000}.get(item, 3000)))
     if feet and not textured:
         for (cm, f, hard, w), (v, _) in zip(feet, pieces[len(worn):]):
-            n = vertex_normals(v, f)
+            v, f, n, src = wardrobe.crease(v, f)
+            hard, w = hard[src], w[src]
             c = np.stack([ambient(v, n, solid_v, solid_f, rays=24), np.full(len(v), (len(worn) + 3) / 15), ridges(v, n), np.ones(len(v))], 1)
             cloth.append(glb.simplify(glb.Mesh("cloth", "cloth", v, n, f, np.zeros((len(v), 2)), w, None, c), 5000))
     if cloth:
@@ -393,8 +435,11 @@ def build(name):
         lod0.append(glb.Mesh("hair", "hair", v, n, f, uv, w, None, c))
 
     lods = [lod0]
-    for share in (0.20, 0.065, 0.017):
-        lods.append([glb.simplify(q, max(60, int(len(q.f) * share))) for q in lod0])
+    for share, soft, gear in ((0.20, 0.4, 0.24), (0.065, 0.12, 0.08), (0.017, 0.03, 0.02)):
+        # Clothes that move need enough vertices to fold, so they are thinned less, piece by piece. Gear falls apart before that.
+        keep = lambda k: share if name in RUNNERS else soft if k < len(worn) and worn[k][0]["cut"] in wardrobe.KIT else gear  # noqa: E731, B023
+        far = [glb.merge([glb.simplify(q, max(60, int(len(q.f) * keep(k)))) for k, q in enumerate(cloth)])] if cloth else []
+        lods.append([glb.simplify(q, max(60, int(len(q.f) * share))) for q in lod0 if q.name != "cloth"] + far)
     textures = {"skin": f"skin-{spec['skin']}.ktx2"} | ({"shoes": f"{spec['shoes']}-{spec['shoe_colour']}.ktx2"} if feet and textured else {})
     if spec.get("hair"):
         textures["hair"] = f"hair-{spec['hair']}.ktx2"

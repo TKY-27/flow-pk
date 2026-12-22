@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, bumpMap, cameraPosition, float, normalGeometry, normalMap, normalWorldGeometry, positionGeometry, positionWorld, select, texture, uniformArray, uv, vec2, vec3, vec4,
+  Fn, attribute, bumpMap, cameraPosition, float, normalGeometry, normalMap, normalWorldGeometry, positionGeometry, positionLocal, positionPrevious, positionWorld, property, select, texture, uniformArray, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 
 export type TextureSource = (file: string) => Promise<THREE.Texture>;
@@ -19,17 +19,17 @@ export interface Look {
 
 /**
  * Fabric kinds: which channel of cloth.ktx2 holds the weave, how big its 1024 px tile is on the body (m), relief depth,
- * roughness, and how much fuzz lightens the silhouette.
+ * roughness, how much fuzz lightens the silhouette, and how much longer the fabric is than the shape it was modelled in.
  */
-const CLOTH = {
-  jersey: { channel: 0, tile: 0.05, depth: 0.00022, roughness: 0.88, fuzz: 0.35 },
-  knit: { channel: 0, tile: 0.13, depth: 0.0006, roughness: 0.92, fuzz: 0.5 },
-  twill: { channel: 1, tile: 0.055, depth: 0.00022, roughness: 0.82, fuzz: 0.12 },
-  denim: { channel: 1, tile: 0.075, depth: 0.0003, roughness: 0.86, fuzz: 0.15 },
-  nylon: { channel: 2, tile: 0.045, depth: 0.00012, roughness: 0.52, fuzz: 0.05 },
-  leather: { channel: 3, tile: 0.03, depth: 0.00012, roughness: 0.5, fuzz: 0 },
-  plastic: { channel: 3, tile: 0.02, depth: 0.00004, roughness: 0.46, fuzz: 0 },
-  fleece: { channel: 3, tile: 0.06, depth: 0.0007, roughness: 0.96, fuzz: 0.7 },
+export const CLOTH = {
+  jersey: { channel: 0, tile: 0.05, depth: 0.00022, roughness: 0.88, fuzz: 0.35, ease: 1.05 },
+  knit: { channel: 0, tile: 0.13, depth: 0.0006, roughness: 0.92, fuzz: 0.5, ease: 1.03 },
+  twill: { channel: 1, tile: 0.055, depth: 0.00022, roughness: 0.82, fuzz: 0.12, ease: 1.05 },
+  denim: { channel: 1, tile: 0.075, depth: 0.0003, roughness: 0.86, fuzz: 0.15, ease: 1.05 },
+  nylon: { channel: 2, tile: 0.045, depth: 0.00012, roughness: 0.52, fuzz: 0.05, ease: 1.065 },
+  leather: { channel: 3, tile: 0.03, depth: 0.00012, roughness: 0.5, fuzz: 0, ease: 1 },
+  plastic: { channel: 3, tile: 0.02, depth: 0.00004, roughness: 0.46, fuzz: 0, ease: 1 },
+  fleece: { channel: 3, tile: 0.06, depth: 0.0007, roughness: 0.96, fuzz: 0.7, ease: 1.03 },
 } as const;
 
 /** Half extent and centre of the position quantisation box, as in pipeline/characters/glb.py. */
@@ -51,21 +51,29 @@ const unpackNormal = (map: THREE.Texture, strength: number): ReturnType<typeof n
 /** 0 facing the camera, 1 at the silhouette. */
 const rim = float(1).sub(cameraPosition.sub(positionWorld).normalize().dot(normalWorldGeometry).abs());
 
+/** Hands a value to the lighting pass, see the outputs in src/render/dynamic.ts. */
+const tell = (name: 'flowLayered' | 'flowKind' | 'flowThin' | 'flowShut', value: Parameters<ReturnType<typeof property<'float'>>['assign']>[0]): void => void property('float', name).assign(value);
+
 async function skin(look: Look, load: TextureSource): Promise<THREE.Material> {
   const [colour, detail] = await Promise.all([load(look.textures.skin!), load('skin-detail.ktx2')]);
   colour.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
-  // Light leaves thin flesh and shaded folds redder than it entered.
   const open = vertexColour.y;
-  const tint = vec3(1, open.mul(0.35).add(0.65), open.mul(0.45).add(0.55));
+  // The lighting pass colours shade; only the closest folds are redder in themselves.
+  const tint = vec3(1, open.mul(0.12).add(0.88), open.mul(0.15).add(0.85));
   const mouth = vertexColour.z.mul(0.96).add(0.04);
-  m.colorNode = texture(colour, uv()).rgb.mul(tint).mul(open.mul(0.35).add(0.65)).mul(mouth);
+  m.colorNode = Fn(() => {
+    tell('flowLayered', float(1));
+    tell('flowShut', open.oneMinus().mul(0.8));
+    return vec4(texture(colour, uv()).rgb.mul(tint).mul(mouth), 1);
+  })();
   m.normalNode = unpackNormal(detail, 1);
   m.roughnessNode = texture(detail, uv()).z.max(vertexColour.z.oneMinus());
   return m;
 }
 
-async function cloth(look: Look, load: TextureSource): Promise<THREE.Material> {
+/** `loose`: the part that cloth.ts moves. It comes with its rest shape, last frame's place, and fold depth in the normal's w. */
+async function cloth(look: Look, load: TextureSource, loose = false): Promise<THREE.Material> {
   const weave = await load('cloth.ktx2');
   weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
   const kinds = look.cloths.map((c) => CLOTH[c.kind]);
@@ -75,8 +83,8 @@ async function cloth(look: Look, load: TextureSource): Promise<THREE.Material> {
   const id = vertexColour.y.mul(15).round().toInt().toVarying('v_cloth');
   id.setInterpolation?.(THREE.InterpolationSamplingType.FLAT);
   const s = row(shape, id);
-  const rest = positionGeometry.mul(SPAN).add(REST_CENTRE).toVarying('v_rest');
-  const facing = normalGeometry.abs().toVarying('v_restNormal');
+  const rest = (loose ? attribute<'vec3'>('rest', 'vec3') : positionGeometry).mul(SPAN).add(REST_CENTRE).toVarying('v_rest');
+  const facing = (loose ? attribute<'vec3'>('restNormal', 'vec3') : normalGeometry).abs().toVarying('v_restNormal');
 
   /** Weave height in metres, projected along the dominant rest axis so it stays stuck to the moving cloth. */
   const height = Fn(() => {
@@ -89,13 +97,20 @@ async function cloth(look: Look, load: TextureSource): Promise<THREE.Material> {
   })();
 
   const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, side: THREE.DoubleSide });
-  const open = vertexColour.x;
+  const bowl = loose ? attribute<'vec4'>('normal', 'vec4').w : float(0);
+  const open = vertexColour.x.mul(bowl.max(0).mul(0.9).oneMinus());
   const ridge = vertexColour.z;
   const base = row(colours, id).rgb;
   const worn = base.mul(ridge.mul(0.5).add(0.88)).mul(height.sub(0.5).mul(0.5).add(1));
   m.colorNode = vec4(worn.mul(open.mul(0.55).add(0.45)).mul(rim.pow(3).mul(row(fuzz, id).x).add(1)), 1);
   m.roughnessNode = s.w;
   m.normalNode = bumpMap(height, s.z.mul(1000));
+  if (loose) {
+    m.positionNode = Fn(() => {
+      positionPrevious.assign(attribute<'vec3'>('was', 'vec3'));
+      return positionLocal;
+    })();
+  }
   return m;
 }
 
@@ -121,7 +136,7 @@ async function hair(look: Look, load: TextureSource): Promise<THREE.Material> {
   return m;
 }
 
-const MAKERS: Record<string, (look: Look, load: TextureSource) => Promise<THREE.Material>> = { skin, cloth, shoes, hair };
+const MAKERS: Record<string, (look: Look, load: TextureSource) => Promise<THREE.Material>> = { skin, cloth, loose: (look, load) => cloth(look, load, true), shoes, hair };
 
 /** `name` is the material name in the GLB. */
 export async function characterMaterial(name: string, look: Look, load: TextureSource): Promise<THREE.Material> {

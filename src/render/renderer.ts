@@ -18,6 +18,7 @@ import cameraCode from './wgsl/camera.wgsl?raw';
 import forwardCode from './wgsl/forward.wgsl?raw';
 import geometryCode from './wgsl/geometry.wgsl?raw';
 import { ClearPass } from './clear';
+import fleshCode from './wgsl/flesh.wgsl?raw';
 import lightingCode from './wgsl/lighting.wgsl?raw';
 import probeCode from './wgsl/probes.wgsl?raw';
 import pyramidCode from './wgsl/pyramid.wgsl?raw';
@@ -426,7 +427,7 @@ export class FlowRenderer {
     const pyramidModule = gpu.shader('pyramid', pyramidCode);
     const camPipe = (entry: string): GPUComputePipeline => gpu.compute(entry, cameraModule, entry, [g.camera!, g.expose0!, ...(entry === 'blur' ? [g.velocity!] : [])]);
     this.pipes = {
-      light: gpu.compute('light', `${shadowCode}\n${lightingCode}`, 'main', [g.lightCommon, g.light]),
+      light: gpu.compute('light', `${shadowCode}\n${fleshCode}\n${lightingCode}`, 'main', [g.lightCommon, g.light]),
       reflect: gpu.compute('reflect', `${probeCode}\n${reflectCode}`, 'main', [g.reflectCommon, g.reflect0!]),
       aoTrace: gpu.compute('ao trace', aoModule, 'trace', [g.ao]),
       aoUp: gpu.compute('ao upsample', aoModule, 'upsample', [g.aoUp]),

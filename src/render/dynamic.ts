@@ -54,6 +54,8 @@ export class DynamicPass {
     scene.background = null;
     // Compute work that an object starts in `onBeforeRender` can time itself with this.
     scene.userData.gpu = gpu;
+    // Three renders per frame would each walk every bone of everybody; `render` does it once.
+    scene.matrixWorldAutoUpdate = false;
   }
 
   /** Stops three.js from recomputing matrices we set ourselves. */
@@ -93,6 +95,7 @@ export class DynamicPass {
   render(camera: THREE.PerspectiveCamera, raster: THREE.Matrix4, viewProj: THREE.Matrix4, shadowMatrices: THREE.Matrix4[]): void {
     if (!this.hasCasters()) return;
     const { renderer, scene } = this;
+    scene.updateMatrixWorld();
     const before = { target: renderer.getRenderTarget(), auto: renderer.autoClear, mrt: renderer.getMRT() };
     scene.overrideMaterial = this.depthOnly;
     renderer.autoClear = true;

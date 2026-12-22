@@ -21,6 +21,7 @@ Stills (pick one):
 
 Video:
   --video SECONDS       record deterministically at --fps (default 60) to video.mp4
+  --from SECONDS        play this long before recording starts
   --script replay.json  [{t: seconds, input: {...}}] sent to the scene as time passes
   --sheet N             also write a contact sheet of N evenly spaced frames`;
 
@@ -51,6 +52,8 @@ try {
     const script = args.script ? JSON.parse(await readFile(args.script, 'utf8')) : [];
     const file = join(out, 'video.mp4');
     let next = 0;
+    const lead = Math.round(Number(args.from ?? 0) * fps);
+    if (lead) await page.evaluate(([s, n]) => window.__flow.advance(s, n), [lead / fps, lead]);
     const encoder = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
       '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', file], { stdio: ['pipe', 'ignore', 'inherit'] });
     const encoded = new Promise((resolve, reject) => {

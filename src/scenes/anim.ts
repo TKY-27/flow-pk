@@ -132,6 +132,9 @@ class AnimScene implements AppScene {
       if (situation) {
         const cues = new CuePlayer(situation);
         this.drive = (p) => cues.frame(p.position);
+      } else if (params.has('go')) {
+        // ?go=1 runs straight ahead, ?look=-0.8 looks down while doing so.
+        this.drive = () => ({ ...NO_INPUT, yaw, pitch: Number(params.get('look') ?? 0), moveY: Number(params.get('go')) });
       } else if (params.has('bot')) {
         const bot = new Bot(this.world, seed || 1);
         this.drive = (p) => bot.frame(p);
@@ -207,18 +210,21 @@ class AnimScene implements AppScene {
     this.actor.update(this.before, this.after, slow < 1 ? Math.min(1, this.slow + alpha * slow) : alpha, dt * slow);
     const s = this.actor.shown!;
     const { camera, params } = this.app;
+    if (params.has('lod')) this.actor.character.setLod(Number(params.get('lod')));
     if (this.cam === 'fp') this.actor.camera(camera);
     else {
       const at = new THREE.Vector3(s.com.x, s.com.y, s.com.z);
       if (this.follow.lengthSq() === 0) this.follow.copy(at);
       this.follow.lerp(at, 0.6);
+      // ?aim=leftCalf keeps a joint in the middle, for clothes and skin at arm's length.
+      if (params.has('aim')) this.actor.character.joint(params.get('aim')!).getWorldPosition(this.follow);
       const f = new THREE.Vector3(-Math.sin(s.yaw), 0, -Math.cos(s.yaw));
       const d = Number(params.get('dist') ?? 4.6);
       const turn = this.cam === 'side' ? Math.PI / 2 : this.cam === 'chase' ? Math.PI : this.cam === 'front' ? 0 : Number(this.cam);
       if (!this.heading) this.heading = f.clone();
       this.heading.lerp(f, 0.03).normalize();
       const away = this.heading.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), turn);
-      camera.position.copy(this.follow).addScaledVector(away, d).add(new THREE.Vector3(0, 0.25, 0));
+      camera.position.copy(this.follow).addScaledVector(away, d).add(new THREE.Vector3(0, Number(params.get('up') ?? 0.25), 0));
       camera.lookAt(this.follow.x, this.follow.y, this.follow.z);
     }
     camera.updateMatrixWorld();
@@ -260,6 +266,15 @@ class AnimScene implements AppScene {
     return { snapshot: this.after, camera: this.app.camera.position.toArray() };
   }
   input(frame: unknown): void {
+    // { params: { cam, aim, dist, up } } moves the camera while the run goes on, see tools/closeup.mjs.
+    const { params } = frame as { params?: Record<string, string> };
+    if (params) {
+      for (const [k, value] of Object.entries(params)) this.app.params.set(k, value);
+      this.cam = this.app.params.get('cam') ?? this.cam;
+      this.app.camera.fov = Number(this.app.params.get('fov') ?? 32);
+      this.follow.set(0, 0, 0);
+      return;
+    }
     this.scripted = { ...this.scripted, ...(frame as Partial<InputFrame>) };
   }
   gpuTimer(): NonNullable<ReturnType<NonNullable<AppScene['gpuTimer']>>> {

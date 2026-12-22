@@ -25,6 +25,7 @@
 
 // Set where a moving object holds off the sun. The resolve must not trust history there.
 var<private> movingShade = false;
+var<private> worldLit = 1.;  // sun past the static world alone, set by sunLight
 fn sunLight(p: vec3f, n: vec3f, bakedSun: f32, turn: f32, dither: f32) -> f32 {
   let q = lightSpace(&S, p, F.sunDir);
   var lit = bakedSun;
@@ -39,6 +40,7 @@ fn sunLight(p: vec3f, n: vec3f, bakedSun: f32, turn: f32, dither: f32) -> f32 {
     if (i == last) { lit = mix(bakedSun, lit, saturate(edge)); }
     break;
   }
+  worldLit = lit;
   for (var i = STATIC_CASCADES; i < STATIC_CASCADES + 2; i++) {
     if (covers(&S, i, q)) {
       let moving = cascadeLight(&S, movingMap, cmp, i - STATIC_CASCADES, i, p, n, F.sunDir, turn, 12);
@@ -118,12 +120,11 @@ fn background(d: vec3f) -> vec3f {
   let g3 = textureLoad(gExtra, px, 0);
   let n = octDecode(g1.xy * 2. - 1.);
   let rough = max(g1.z, .04);
-  // 0 the static world, 1 glass with a room behind it, 2 moving objects, 3 moving objects with an answer to light of their own: skin,
-  // hair. Class 3 has g3.r (flowKind) free for a parameter. Its place is where `direct` and `ambientDiffuse` are computed below.
+  // 0 the static world, 1 glass with a room behind it, 2 moving objects, 3 skin and hair: see flesh.wgsl.
   let class_ = u32(g1.w * 3. + .5);
   let base = g0.rgb * g0.rgb;
   let metal = g0.a;
-  let f0 = mix(vec3f(.04), base, metal);
+  let f0 = select(mix(vec3f(.04), base, metal), vec3f(.028), class_ == 3u);
   let albedo = base * (1. - metal);
   let ao = textureLoad(aoTex, px, 0).r;
 
@@ -143,7 +144,17 @@ fn background(d: vec3f) -> vec3f {
   let nl = saturate(dot(n, F.sunDir));
   let nv = max(dot(n, V), 1e-3);
   var direct = vec3f(0.);
-  if (nl > 0.) {
+  if (class_ == 3u) {
+    let lit = sunLight(p, select(n, F.sunDir, nl <= 0.), bakedSun, turnNoise * 2. * PI, fract(turnNoise * 7.13));
+    if (g3.r < .5) {
+      let flesh = skinLight(px, p, n, V, albedo, rough, g3.a, select(lit, 0., nl <= 0.), worldLit, dist, turnNoise * 2. * PI);
+      direct = flesh.direct;
+      // Ambient light spreads in the skin like sunlight does, so it sees a smoother surface.
+      let v = sampleProbes(&zones, zoneCells, probes, smp, p + n * .12, flesh.soft);
+      let around = mix(ambient[1].rgb * (.62 + .38 * flesh.soft.y) + ambient[2].rgb * (.5 - .5 * flesh.soft.y), v.light, v.inside);
+      irradiance = mix(irradiance, around, vec3f(.9, .6, .4));
+    } else { direct = hairLight(n, strandOf(n, g3.r), V, albedo, rough, lit); }
+  } else if (nl > 0.) {
     let lit = g3.b * sunLight(p, n, bakedSun, turnNoise * 2. * PI, fract(turnNoise * 7.13));
     if (lit > 0.) {
       let h = normalize(V + F.sunDir);
@@ -165,7 +176,7 @@ fn background(d: vec3f) -> vec3f {
 
   // Cloth and leaves lit from behind. The sheet itself sits in the shadow map, so step out on the sunny side first.
   let behind = -dot(n, F.sunDir);
-  if (g3.a > .05 && behind > 0.) {
+  if (class_ != 3u && g3.a > .05 && behind > 0.) {
     let lit = sunLight(p + F.sunDir * .07, -n, bakedSun, turnNoise * 2. * PI, fract(turnNoise * 7.13));
     direct += albedo * g3.a / PI * behind * F.sunE * lit;
   }

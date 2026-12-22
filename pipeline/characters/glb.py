@@ -11,7 +11,9 @@ from pathlib import Path
 
 import meshoptimizer as mo
 import numpy as np
+import scipy.sparse as sp
 from meshoptimizer.simplifier import lib
+from scipy.sparse.csgraph import connected_components
 
 import rig
 
@@ -70,14 +72,25 @@ def simplify(m: Mesh, triangles: int, uv_weight=0.6, lock_border=False) -> Mesh:
     f = inv.reshape(-1)[m.f]
     v, n, uv, w = m.v[first], m.n[first], m.uv[first], m.w[first]
     major = np.argsort(-m.w.sum(0))[:12]
+    if m.name == "cloth":  # its texture coordinates are packed numbers, not places
+        uv_weight = 0.0
     attr = np.concatenate([n, uv, w[:, major]], 1).astype(np.float32)
     weights = np.array([0.35] * 3 + [uv_weight] * 2 + [0.25] * len(major), np.float32)
-    idx = f.reshape(-1).astype(np.uint32)
-    out = np.zeros(len(idx), np.uint32)
-    k = mo.simplify_with_attributes(out, idx, v.astype(np.float32).copy(), attr, weights, target_index_count=triangles * 3, target_error=1.0,
-                                    options=1 if lock_border else 0)
-    if k > triangles * 3 * 1.25:
-        # Many loose shells (buckles, straps, laces) stop collapsing long before the target: cluster them for the far levels.
+    lab = connected_components(sp.coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), (len(v), len(v))), directed=False)[1][f[:, 0]]
+    area = np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1)
+    size = np.bincount(lab, area)
+    biggest = np.argsort(-size)
+    shells = (size > 0).sum()
+    while True:
+        # Every loose shell (buckle, strap, stitch) keeps a few triangles. When they alone exceed the target, the smallest go.
+        idx = f[np.isin(lab, biggest[:shells])].reshape(-1).astype(np.uint32)
+        out = np.zeros(len(idx), np.uint32)
+        k = mo.simplify_with_attributes(out, idx, v.astype(np.float32).copy(), attr, weights, target_index_count=triangles * 3, target_error=1.0,
+                                        options=1 if lock_border else 0)
+        if k <= triangles * 3 * 1.15 or shells == 1:
+            break
+        shells = max(1, min(int(shells * 0.7), triangles // 8))
+    if k > triangles * 3 * 1.15:  # only far away, where a cluster is smaller than a pixel
         k = mo.simplify_sloppy(out, idx, v.astype(np.float32).copy(), target_index_count=triangles * 3, target_error=1.0)
     g = out[:k].reshape(-1, 3)
     return m.take(first[g])

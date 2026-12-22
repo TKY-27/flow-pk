@@ -53,6 +53,38 @@ def weld_map(v, digits=4):
     return first[inv.reshape(-1)]
 
 
+def crease(v, f, angle=48.0):
+    """Rigid gear as few shared vertices: welded by place, split again only along edges sharper than `angle` degrees.
+    Returns v, f, n and the source index of every vertex. Unshared vertices would stop simplification, which then tears."""
+    place = weld_map(v)
+    g = place[f]
+    ok = (g[:, 0] != g[:, 1]) & (g[:, 1] != g[:, 2]) & (g[:, 2] != g[:, 0])
+    f, g = f[ok], g[ok]
+    fn = np.cross(v[g[:, 1]] - v[g[:, 0]], v[g[:, 2]] - v[g[:, 0]])
+    unit = fn / np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+    n = len(f)
+    edge = np.sort(np.concatenate([g[:, [0, 1]], g[:, [1, 2]], g[:, [2, 0]]]), 1)
+    owner = np.tile(np.arange(n), 3)
+    order = np.lexsort((edge[:, 1], edge[:, 0]))
+    same = (edge[order][1:] == edge[order][:-1]).all(1)
+    a, b = owner[order][:-1][same], owner[order][1:][same]
+    smooth = (unit[a] * unit[b]).sum(1) > np.cos(np.radians(angle))
+    a, b, e = a[smooth], b[smooth], edge[order][1:][same][smooth]
+    # Corners belong together when a chain of smooth edges around their point joins their triangles.
+    key = g.ravel() * n + np.repeat(np.arange(n), 3)
+    sort = np.argsort(key)
+    at = lambda tri, vert: sort[np.searchsorted(key[sort], vert * n + tri)]  # noqa: E731
+    i = np.concatenate([at(a, e[:, 0]), at(a, e[:, 1])])
+    j = np.concatenate([at(b, e[:, 0]), at(b, e[:, 1])])
+    group = connected_components(sp.coo_matrix((np.ones(len(i)), (i, j)), (3 * n, 3 * n)), directed=False)[1]
+    _, first, inv = np.unique(group, return_index=True, return_inverse=True)
+    normal = np.zeros((len(first), 3))
+    np.add.at(normal, inv.reshape(-1), np.repeat(fn, 3, 0))
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+    src = g.ravel()[first]
+    return v[src], inv.reshape(-1, 3), normal, src
+
+
 def components(n, f):
     g = sp.coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), (n, n))
     return connected_components(g, directed=False)[1][f[:, 0]]
@@ -406,6 +438,81 @@ def unline(raw, donor, depth=2.2, rounds=3):
         f = f[np.bincount(lab)[lab] > 200]
     raw.v, raw.f = compact(v, f)
     return raw
+
+
+def outer(v, f, skin, rays=36, reach=9.0, least=0.3):
+    """Drop what hides behind the rest of its own garment: scraps of lining that `unline` could not tell from cloth, because
+    only part of them is covered. Judged by how much of the outside each triangle sees."""
+    import trimesh
+    c = v[f].mean(1)
+    _, n, _ = skin.above(c, k=12)
+    hit = trimesh.ray.ray_pyembree.RayMeshIntersector(trimesh.Trimesh(v, f, process=False))
+    d = np.random.default_rng(0).normal(size=(rays, 3))
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    seen = np.zeros(len(f))
+    for k in d:
+        r = n + k * 0.9
+        r /= np.linalg.norm(r, axis=1, keepdims=True)
+        loc, idx, _ = hit.intersects_location(c + r * 0.03, r, multiple_hits=False)
+        out = np.ones(len(f))
+        out[idx[np.linalg.norm(loc - c[idx], axis=1) < reach]] = 0
+        seen += out / rays
+    vis = np.zeros(len(v))
+    np.maximum.at(vis, f.ravel(), np.repeat(seen, 3))
+    keep = (seen > least) | (vis[f].min(1) > least + 0.25)
+    f = f[keep]
+    lab = components(len(v), f)
+    return f[np.bincount(lab)[lab] > 600], 1 - keep.mean()
+
+
+def patch(v, f, longest=26.0):
+    """Close holes in cloth: open loops shorter than `longest` cm. Hems, cuffs and collars are far longer than that."""
+    for _ in range(6):  # spikes of single triangles around a hole would split its outline
+        d = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+        _, inv, count = np.unique(np.sort(d, 1), axis=0, return_inverse=True, return_counts=True)
+        single = (count[inv.reshape(-1)] == 1).reshape(3, -1).sum(0)
+        if not (single >= 2).any():
+            break
+        f = f[single < 2]
+    d = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    _, inv, count = np.unique(np.sort(d, 1), axis=0, return_inverse=True, return_counts=True)
+    after = {}
+    for a, b in d[count[inv.reshape(-1)] == 1]:
+        after.setdefault(int(a), []).append(int(b))
+    new_v, new_f, closed = [], [], 0
+    while after:
+        start = next(iter(after))
+        loop, at = [start], start
+        while at in after:
+            at_next = after[at].pop()
+            if not after[at]:
+                del after[at]
+            at = at_next
+            if at in loop:  # a pinch: close the small loop that ends here and walk on
+                k = loop.index(at)
+                ring, loop = loop[k:], loop[: k + 1]
+                x = v[ring]
+                if len(ring) > 2 and np.linalg.norm(x - np.roll(x, 1, 0), axis=1).sum() < longest:
+                    m = len(v) + len(new_v)
+                    new_v.append(x.mean(0))
+                    new_f += [(ring[(j + 1) % len(ring)], ring[j], m) for j in range(len(ring))]
+                    closed += 1
+            else:
+                loop.append(at)
+    if closed:
+        first = len(v)
+        v, f = np.concatenate([v, new_v]), np.concatenate([f, np.array(new_f)])
+        # Round the patches: split their triangles twice and relax only what is new.
+        for _ in range(2):
+            t = f[(f >= first).any(1)]
+            keep = f[~(f >= first).any(1)]
+            mid = len(v) + np.arange(len(t))
+            v = np.concatenate([v, v[t].mean(1)])
+            f = np.concatenate([keep] + [np.stack([t[:, i], t[:, (i + 1) % 3], mid], 1) for i in range(3)])
+        A, move = neighbours(len(v), f), np.arange(len(v)) >= first
+        for _ in range(30):
+            v = np.where(move[:, None], A @ v, v)
+    return v, f, closed
 
 
 def trim(v, f, before):

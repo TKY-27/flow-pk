@@ -8,8 +8,9 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import transcoderScript from 'three/examples/jsm/libs/basis/basis_transcoder.js?url';
 import transcoderWasm from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
+import { Cloth, ClothSolver } from './cloth';
 import skeleton from './skeleton.json';
-import { characterMaterial, type Look, type TextureSource } from './materials';
+import { CLOTH, characterMaterial, type Look, type TextureSource } from './materials';
 
 const files = import.meta.glob<string>('./*.{glb,ktx2}', { query: '?url', import: 'default', eager: true });
 
@@ -50,6 +51,9 @@ export class Character {
   readonly height: number;
   private readonly lods: THREE.Object3D[] = [];
   private readonly rolls: Roll[] = [];
+  /** Moving clothes by level of detail. The far levels have none. */
+  private readonly clothes: (Cloth | undefined)[] = [];
+  private level = -1;
 
   constructor(readonly id: string, root: THREE.Group, height: number) {
     this.group = root;
@@ -63,6 +67,16 @@ export class Character {
       const lod = root.getObjectByName(`lod${i}`);
       if (!lod) break;
       this.lods.push(lod);
+      // A copied body brings meshes that show the clothes of the one it was copied from.
+      for (const old of lod.children.filter((c) => c.name === 'cloth loose')) old.removeFromParent();
+      for (const mesh of lod.children as THREE.SkinnedMesh[]) {
+        const wear = mesh.geometry.userData.wear as Wear | undefined;
+        const model = wear?.solver.model(mesh.geometry, wear.ease);
+        if (!model) continue;
+        this.clothes[i] = new Cloth(wear!.solver, model, mesh, wear!.material);
+        mesh.visible = mesh.geometry.index!.count > 0;
+      }
+      if (this.clothes[i]) lod.add(this.clothes[i]!.mesh);
     }
     for (const [name, [driver, share]] of Object.entries(skeleton.rolls) as [string, [string, number]][]) {
       // Hands and feet twist about the bone that ends in them, arms and thighs about their own.
@@ -90,7 +104,11 @@ export class Character {
 
   /** 0 first person, 1 near, 2 middle, 3 far. */
   setLod(level: number): void {
-    this.lods.forEach((lod, i) => (lod.visible = i === Math.min(level, this.lods.length - 1)));
+    const next = Math.min(level, this.lods.length - 1);
+    if (next === this.level) return;
+    this.level = next;
+    this.lods.forEach((lod, i) => (lod.visible = i === next));
+    if (this.clothes[next]) this.clothes[next].fresh = true;
   }
 
   /** Meshes by name on one level, for example to hide `head` in first person. */
@@ -128,8 +146,8 @@ export class Character {
     }
   }
 
-  /** Call after posing the primary joints and before rendering: spreads skin twist over the roll joints. */
-  update(): void {
+  /** Call after posing the primary joints and before rendering: spreads skin twist over the roll joints and lets clothes move for `dt` seconds. */
+  update(dt = 1 / 60): void {
     for (const r of this.rolls) {
       const q = r.driver.quaternion;
       const along = q.x * r.axis.x + q.y * r.axis.y + q.z * r.axis.z;
@@ -139,10 +157,29 @@ export class Character {
       if (r.share < 0) r.joint.quaternion.copy(twist).invert();
       else r.joint.quaternion.slerpQuaternions(identity, twist, r.share);
     }
+    this.clothes[this.level]?.step(dt);
+    // Drawing need not walk through all the bones, unless a hand holds something.
+    this.joint('root').visible = HANDS.some((h) => this.joint(h).children.some((c) => !(c instanceof THREE.Bone)));
+  }
+
+  /** Frees what this body alone holds on the GPU. */
+  dispose(): void {
+    this.clothes.forEach((c) => c?.dispose());
   }
 }
 
+/** What the geometry of clothes carries for every body that wears them. */
+interface Wear {
+  solver: ClothSolver;
+  material: THREE.Material;
+  ease: number[];
+}
+const HANDS = ['leftHand', 'rightHand'] as const;
+/** Levels of detail on which clothes move. */
+const MOVING_LEVELS = /^lod[01]$/;
+
 export class CastLoader {
+  private readonly solver: ClothSolver;
   private readonly gltf: GLTFLoader;
   private readonly ktx2: KTX2Loader;
   private readonly textures = new Map<string, Promise<THREE.Texture>>();
@@ -151,6 +188,7 @@ export class CastLoader {
     const manager = new THREE.LoadingManager();
     manager.setURLModifier((url) => (url.endsWith('basis_transcoder.js') ? transcoderScript : url.endsWith('basis_transcoder.wasm') ? transcoderWasm : url));
     this.ktx2 = new KTX2Loader(manager).detectSupport(renderer);
+    this.solver = new ClothSolver(renderer);
     this.gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   }
 
@@ -179,6 +217,9 @@ export class CastLoader {
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false; // the rest-pose bounds say nothing about a posed body
       jobs.push(material.then((m) => void (o.material = m)));
+      if (name === 'cloth' && MOVING_LEVELS.test(o.parent?.name ?? '')) {
+        jobs.push(characterMaterial('loose', extras, this.texture).then((m) => void (o.geometry.userData.wear = { solver: this.solver, material: m, ease: extras.cloths.map((c) => CLOTH[c.kind].ease) } satisfies Wear)));
+      }
     });
     await Promise.all(jobs);
     return new Character(id, file.scene, extras.height);
