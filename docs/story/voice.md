@@ -21,7 +21,7 @@ GPU_PRIORITY=7 ../../tools/gpu-lock.sh uv run python build.py --align   # word t
 uv run python perform.py report                               # worst takes first
 ```
 
-`session.sh` works in slices of under five minutes at the lowest lock priority and can be stopped and started at will; `finish.sh`
+`session.sh` works in slices of under five minutes at lock priority 7 and can be stopped and started at will; `finish.sh`
 runs every voice and two rounds of retakes. `--ids` takes ids, contexts or speakers. `styles.json` holds each voice's direction and what a good take should measure like; a
 `lines` entry there overrides one line, and `"take"` pins a take by hand.
 

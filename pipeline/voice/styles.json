@@ -247,8 +247,14 @@
    ]
   },
   "extraction.05": {
-   "how": "quiet, plain, unhurried, stating a number",
-   "sps": [2.8, 4.8]
+   "engines": [
+    { "engine": "qwen-clone", "tag": "slow", "takes": 12 },
+    { "engine": "voxcpm", "tag": "p", "takes": 6, "how": null }
+   ],
+   "say": "Four thousand... one hundred... and fourteen.",
+   "sps": [2.4, 3.7],
+   "range": [3, 10],
+   "f0": [85, 130]
   },
   "last_step.a": {
    "how": "shouting over an engine, urgent, reaching out",
@@ -289,6 +295,21 @@
     { "engine": "voxcpm", "tag": "p", "takes": 6, "how": null }
    ],
    "sps": [1.5, 5.5]
+  },
+  "intro.09": {
+   "say": "One. ... Right.",
+   "sps": [1.4, 4.5],
+   "engines": [
+    { "engine": "qwen-clone", "takes": 6 },
+    { "engine": "voxcpm", "tag": "p", "takes": 4, "how": null }
+   ]
+  },
+  "extraction.04": {
+   "sps": [2.6, 4.8],
+   "engines": [
+    { "engine": "qwen-clone", "takes": 7 },
+    { "engine": "voxcpm", "tag": "p", "takes": 3, "how": null }
+   ]
   }
  }
 }

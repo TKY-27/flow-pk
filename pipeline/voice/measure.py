@@ -37,11 +37,11 @@ NUMBERS = {
 
 # A recogniser cannot tell these apart by ear, or spells them the American way, so they must not count against a take.
 HOMOPHONES = {"stare": "stair", "hanger": "hangar", "won": "one", "clothes": "close", "around": "round",
-              "tons": "tonnes", "ton": "tonne", "meters": "metres", "harbor": "harbour", "apologize": "apologise", "set foam": "setfoam"}
+              "tons": "tonnes", "ton": "tonne", "meters": "metres", "harbor": "harbour", "apologize": "apologise", "set foam": "setfoam", "for ever": "forever"}
 
 
 def normalise(text: str) -> str:
-    text = text.lower().replace("’", "'").replace("-", " ")
+    text = text.lower().replace("’", "").replace("'", "").replace("-", " ")
     text = re.sub(r"(\d),(\d)", r"\1\2", text).replace("18:00", "1800")
     text = re.sub(r"\d+", lambda m: NUMBERS.get(m.group(), m.group()), text)
     text = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", text)

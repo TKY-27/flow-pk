@@ -184,8 +184,8 @@ def apply(x: np.ndarray, treat: str, seed: int) -> tuple[np.ndarray, float]:
         return fm_link(room(x, rng), rng, 290, 3500, noise_db=-29, tail_ms=85, wear=1.15)
     if treat == "air":
         x = compress(band(x, 120, 7000, 2), -8, 2.5)
-        x = unit(x) + rotor(len(x), rng) * 10 ** (-17 / 20)
-        return fm_link(x, rng, 330, 2900, noise_db=-27, tail_ms=60, wear=1.5)
+        x = unit(x) + rotor(len(x), rng) * 10 ** (-21 / 20)
+        return fm_link(x, rng, 330, 2900, noise_db=-30, tail_ms=60, wear=1.5)
     if treat == "cabin":
         pre, post = int(0.05 * SR), int(0.12 * SR)
         x = np.concatenate([np.zeros(pre), unit(compress(band(x, 170, 6500, 2), -8, 2.5)), np.zeros(post)])
