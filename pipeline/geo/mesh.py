@@ -1,0 +1,155 @@
+"""Mesh builder: one call emits every LOD, the collision shape and the lightmap chart together.
+
+Pipeline space: Z up, +X east, +Y north, metres. See docs/city/kernel.md.
+"""
+from __future__ import annotations
+
+import tomllib
+from contextlib import contextmanager
+from pathlib import Path
+
+import numpy as np
+
+PIPELINE = Path(__file__).resolve().parent.parent
+_LIB = tomllib.loads((PIPELINE / "materials.toml").read_text())["material"]
+MAT = {m["name"]: m["id"] for m in _LIB}
+SURFACES = sorted({m["surface"] for m in _LIB})
+SURFACE_OF = {m["id"]: SURFACES.index(m["surface"]) for m in _LIB}
+GLASS = {MAT["glass_facade"], MAT["glass_clear"], MAT["solar_glass"]}
+#: Materials with a grain. Their V axis follows the long side of a member.
+GRAINED = {MAT[n] for n in ("timber_oak", "timber_deck", "aluminium_brushed", "plywood_form")}
+
+NO_CHART = -1
+#: Anything thinner than this takes light from the probe volume instead of the lightmap.
+MIN_CHART = 0.10
+
+
+def rotz(deg: float) -> np.ndarray:
+    a = np.radians(deg)
+    c, s = np.cos(a), np.sin(a)
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
+
+
+def unit(v: np.ndarray) -> np.ndarray:
+    v = np.asarray(v, float)
+    n = np.linalg.norm(v, axis=-1, keepdims=True)
+    return v / np.where(n < 1e-12, 1, n)
+
+
+class Layer:
+    """Append-only vertex and index store."""
+
+    def __init__(self) -> None:
+        self.parts: list[tuple] = []
+        self.count = 0
+
+    def add(self, F: np.ndarray, *attrs: np.ndarray) -> None:
+        self.parts.append((F + self.count, *attrs))
+        self.count += len(attrs[0])
+
+    def arrays(self) -> list[np.ndarray]:
+        return [np.concatenate(c) for c in zip(*self.parts)] if self.parts else []
+
+
+class Builder:
+    """Accumulates one chunk. Every primitive goes through `put` and `hit`."""
+
+    def __init__(self, name: str, seed: int = 1755, kind: str = "building") -> None:
+        self.name, self.kind = name, kind
+        self.rng = np.random.default_rng([seed, *name.encode()])
+        self.lods = [Layer(), Layer(), Layer()]
+        self.col = Layer()
+        self.rods: list[tuple] = []
+        self.charts: list[tuple[float, float, float]] = []
+        self.instances: list[dict] = []
+        self.R, self.t = np.eye(3), np.zeros(3)
+        self.el: float | None = None
+        self.density = 1.0
+
+    # --- context -------------------------------------------------------------------------
+    @contextmanager
+    def at(self, x=0.0, y=0.0, z=0.0, yaw=0.0, R=None):
+        saved = self.R, self.t
+        self.t = self.R @ np.array([x, y, z], float) + self.t
+        self.R = self.R @ (rotz(yaw) if R is None else R)
+        try:
+            yield self
+        finally:
+            self.R, self.t = saved
+
+    @contextmanager
+    def element(self, value: float | None = None):
+        """Everything inside shares one per-element random, so it reads as one casting or one paint job."""
+        saved, self.el = self.el, float(self.rng.random()) if value is None else value
+        try:
+            yield self
+        finally:
+            self.el = saved
+
+    @contextmanager
+    def texels(self, scale: float):
+        saved, self.density = self.density, self.density * scale
+        try:
+            yield self
+        finally:
+            self.density = saved
+
+    # --- charts --------------------------------------------------------------------------
+    def chart(self, w: float, h: float) -> int:
+        if min(w, h) < MIN_CHART or self.density <= 0:
+            return NO_CHART
+        self.charts.append((float(w), float(h), self.density))
+        return len(self.charts) - 1
+
+    # --- sinks ---------------------------------------------------------------------------
+    def put(self, P, N, T, F, mat, lods=(0, 1, 2), chart=NO_CHART, cuv=None, wear=0.0, el=None):
+        """Append triangles. Winding follows the normals, so callers never think about it."""
+        P = np.asarray(P, float).reshape(-1, 3)
+        N = np.broadcast_to(np.asarray(N, float), P.shape)
+        F = np.asarray(F, np.int64).reshape(-1, 3)
+        if not len(F):
+            return
+        g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+        flip = np.einsum("ij,ij->i", g, N[F].sum(1)) < 0
+        F = np.where(flip[:, None], F[:, ::-1], F)
+        n = len(P)
+        if el is None:
+            el = self.el if self.el is not None else self.rng.random()
+        T = np.asarray(T, float).reshape(-1, 2)
+        C = np.broadcast_to(np.asarray(chart, np.int32), (n,))
+        L = np.zeros((n, 2)) if cuv is None else np.asarray(cuv, float).reshape(-1, 2)
+        col = np.empty((n, 2), np.float32)
+        col[:, 0], col[:, 1] = wear, el
+        W, NW = P @ self.R.T + self.t, N @ self.R.T
+        M = np.broadcast_to(np.asarray(mat, np.uint8), (n,))
+        for k in lods:
+            self.lods[k].add(F, W.astype(np.float32), NW.astype(np.float32), T.astype(np.float32),
+                             L.astype(np.float32), C, col, M)
+
+    def hit(self, P, F, mat):
+        """Append collision triangles. `mat` picks the surface class."""
+        P = np.asarray(P, float).reshape(-1, 3) @ self.R.T + self.t
+        F = np.asarray(F, np.int64).reshape(-1, 3)
+        S = np.full(len(F), SURFACE_OF[int(mat)], np.uint8)
+        self.col.parts.append((F + self.col.count, P.astype(np.float32), S))
+        self.col.count += len(P)
+
+    def rod(self, a, b, r: float, mat: int):
+        a, b = (np.asarray(p, float) @ self.R.T + self.t for p in (a, b))
+        self.rods.append((a.tolist(), b.tolist(), float(r), int(SURFACE_OF[int(mat)])))
+
+    def prop(self, name: str, x=0.0, y=0.0, z=0.0, yaw=0.0, scale=1.0, tilt=(0.0, 0.0)):
+        """Place an instance of a library prop. Yaw, then pitch and roll in degrees for things that lean."""
+        p = self.R @ np.array([x, y, z], float) + self.t
+        base = np.degrees(np.arctan2(self.R[1, 0], self.R[0, 0]))
+        self.instances.append(dict(prop=name, pos=p.tolist(), yaw=float(base + yaw), scale=float(scale),
+                                   tilt=[float(tilt[0]), float(tilt[1])], rand=float(self.rng.random())))
+
+    def tris(self, lod: int = 0) -> int:
+        return sum(len(p[0]) for p in self.lods[lod].parts)
+
+
+def lods_for(size: float, second: float) -> tuple[int, ...]:
+    """Detail levels in which a part of these two largest dimensions is still worth drawing."""
+    vis = float(np.sqrt(max(size, 1e-6) * max(second, 1e-6)))
+    return (0, 1, 2) if vis >= 0.75 else (0, 1) if vis >= 0.16 else (0,)
