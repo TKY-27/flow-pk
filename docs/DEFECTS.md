@@ -116,4 +116,4 @@ runner for 27 to 48 % of it, and the longest stretch without a pursuer who sees 
 | CV-9 | city | e17ee17 | `city.routes`: 91 of 91 planned moves work as built, 14 spoilt ones are out of the plan (`traverse.SPOILT`) |
 | CV-10 | city | e17ee17 | `city.flow`: longest stretch 28.5 m; four places of 26 to 28.5 m remain (Q21.2d, C3, G1, C2); new ferry deck |
 | G-21 | city | e17ee17 | guard of site timber on both sides of the stair; one open point of 189 is left, the entrance at ground level |
-| CV-12 | city | with `ship.py` | the disc on the wheelhouse roof is the open lid of a round deck hatch with the same collision; the dish hangs on the mast |
+| CV-12 | city | 3b9edc5 | the disc on the wheelhouse roof is the open lid of a round deck hatch with the same collision; the dish hangs on the mast |
