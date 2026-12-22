@@ -35,6 +35,7 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 
 | Track | State | Evidence |
 |-------|-------|----------|
+| Wave 1 delegates (Opus 5.6, launched 2026-12-22) | running: visual reference, motion standard, render, movement, materials, city, characters, narrative and voice, audio. Next wave after these report: animation and first-person body, pursuit and combat, interface, cinema, slice critics. | `python3 -I tools/agents.py` |
 | Scaffold and harness | working; `tools/perf.mjs` does not yet measure GPU cost | smoke test, 2026-12-22 |
 
 ## Known constraints
