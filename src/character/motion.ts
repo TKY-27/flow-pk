@@ -175,6 +175,8 @@ export class Motion {
   private heard = -1;
   /** Half of the present stance in strides, as the simulation times it. */
   private stanceHalf = 0.18;
+  /** Seconds since the body has been running or walking. */
+  private striding = 0;
   /** Height of the ground where the next foot is expected. */
   private landY = 0;
   /** Metres by which a running body is carried lower than the simulation's, so that the legs can reach out in front. */
@@ -221,6 +223,7 @@ export class Motion {
       const mean = Math.min(1, 4 * this.stanceHalf) / this.pushed;
       this.accel.lerp(t1.set(this.push.x * mean, 0, this.push.z * mean), 0.1 + 0.6 * share);
     }
+    this.striding = s.mode === 'ground' && s.cadence > 0 ? this.striding + dt : 0;
     // At a touchdown the phase tells how long this stance is going to be.
     if (s.mode === 'ground' && s.cadence > 0) {
       const foot = this.lastFoot === 'left' ? leftFoot : rightFoot;
@@ -534,12 +537,15 @@ export class Motion {
     const half = this.stanceHalf;
     if (l.early >= 0) l.early = c.active && this.sameSpot(l, c) ? l.early + dt : -1;
     const grounded = c.active && l.early < 0;
-    const touchdown = stride && !c.active ? this.untilStep(s) : -1;
+    // In flight the foot that left last has a whole step more to go than the other one.
+    const turn = this.airTime > 0 && this.lastFoot === side ? 1 / Math.max(1, s.cadence) : 0;
+    const touchdown = stride && !c.active ? this.untilStep(s) + turn : -1;
     // The swing takes as long as the other leg gives it, which changes while it lasts.
     if (grounded) l.swing = 0;
-    else if (!stride) l.swing = clamp01(c.time / 0.3);
+    else if (!stride) l.swing = clamp01((l.early >= 0 ? l.early : c.time) / 0.3);
     else {
-      const gone = Math.max(c.active ? 0 : c.time, l.early >= 0 ? l.early : 0);
+      if (this.striding < dt * 1.5) l.swing = 0;
+      const gone = Math.min(this.striding + 0.09, Math.max(c.active ? 0 : c.time, l.early >= 0 ? l.early : 0));
       const left = c.active ? this.untilStep(s) + 0.1 : touchdown;
       l.swing = clamp(gone / Math.max(0.02, gone + left), l.swing, Math.min(1, l.swing + dt / 0.11));
     }
@@ -623,9 +629,9 @@ export class Motion {
     }
     this.blend(l, w, down && !wasTouching, wasTouching && !down, dt, stride ? 18 : 13, stride ? 2.2 : 4, (r.thighLength + r.calfLength) * 0.9995, 0.3, hip);
 
-    if (down && stride && wasTouching && l.travel >= 1 && t1.copy(l.aim).sub(hip).dot(this.fwd) < -0.05) {
+    if (down && wasTouching && l.travel >= 1 && !c.sliding && (t1.copy(l.aim).sub(hip).dot(this.fwd) < -0.05 || s.mode === 'ladder')) {
       // So does one whose knee would drag on the floor.
-      const kneel = this.pose.p[r.calf]!.y - this.floor < 0.12 && this.floor > -Infinity;
+      const kneel = stride && this.pose.p[r.calf]!.y - this.floor < 0.12 && this.floor > -Infinity;
       if (far || kneel) l.early = 0;
     }
 

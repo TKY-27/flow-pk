@@ -56,7 +56,7 @@ export class Actor {
   readonly motion: Motion;
   readonly acting: Acting;
   readonly face: Face;
-  /** The state shown in the last update. */
+  /** The state shown in the last update. Set it to null when a body is reused for somebody else. */
   shown: PlayerSnapshot | null = null;
   /** Where the camera looks after the limits of the body. Feed it back into the input, so the mouse does not run ahead. */
   lookYaw = 0;
@@ -240,6 +240,8 @@ export class Actor {
   }
 
   private pose(s: PlayerSnapshot, dt: number): void {
+    // A body that was put away starts afresh, without blending from where it was last seen.
+    if (!this.shown) this.motion.reset();
     this.shown = s;
     this.acting.step(dt);
     this.motion.update(s, dt);
