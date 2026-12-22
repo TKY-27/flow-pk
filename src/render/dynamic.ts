@@ -84,7 +84,7 @@ export class DynamicPass {
     return this.scene.children.length > 0;
   }
 
-  render(camera: THREE.PerspectiveCamera, raster: THREE.Matrix4, viewProj: THREE.Matrix4, _previous: THREE.Matrix4, shadowMatrices: THREE.Matrix4[], _eye: THREE.Vector3): void {
+  render(camera: THREE.PerspectiveCamera, raster: THREE.Matrix4, viewProj: THREE.Matrix4, shadowMatrices: THREE.Matrix4[]): void {
     if (!this.hasCasters()) return;
     const { renderer, scene } = this;
     const before = { target: renderer.getRenderTarget(), auto: renderer.autoClear, mrt: renderer.getMRT() };

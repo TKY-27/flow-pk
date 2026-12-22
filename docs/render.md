@@ -88,3 +88,4 @@ How it works:
 - Chunk LODs switch without a crossfade.
 - Decals change colour and roughness, not normals.
 - Clear glass does not cast a shadow and is not sorted.
+- There is no separate contact-shadow pass. The nearest cascades have 5 mm texels for the world and 6 mm for moving objects, which gives the contact line under feet and rails directly.

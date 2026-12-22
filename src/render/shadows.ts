@@ -12,8 +12,8 @@ const DEPTH_CODE = /* wgsl */ `
 
 const HALF = [5, 18, 70, 280, 950];
 const MARGIN = 0.25;
-export const MOVING_HALF = [9, 42];
-export const MOVING_SIZE = 1536;
+export const MOVING_HALF = [6, 42];
+export const MOVING_SIZE = 2048;
 /** Depth kept in front of and behind the cascade centre along the sun. Casters nearer the sun are clamped onto the map. */
 const BEHIND = 60;
 const AHEAD = 190;

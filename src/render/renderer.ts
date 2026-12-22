@@ -609,7 +609,7 @@ export class FlowRenderer {
     device.queue.submit([encoder.finish()]);
     afterStats();
 
-    this.dynamicPass.render(camera, raster, viewProj, prev.viewProj, movingMatrices, position);
+    this.dynamicPass.render(camera, raster, viewProj, movingMatrices);
 
     // --- Light and image ----------------------------------------------------------------------
     encoder = device.createCommandEncoder({ label: 'light' });
