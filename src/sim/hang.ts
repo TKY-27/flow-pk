@@ -1,6 +1,6 @@
 import { act } from './actions';
 import type { Body, ModeRun } from './body';
-import { HANG_OUT, hangPoint, overLedge } from './climb';
+import { HANG_OUT, hangPoint, overLedge, upwards } from './climb';
 import { DT, type Mode } from './contract';
 import { Follow } from './follow';
 import { push } from './path';
@@ -50,7 +50,8 @@ export class Hang implements ModeRun {
     b.move(mul(b.v, DT));
     b.apex = b.p.y;
 
-    const wantsUp = b.input.jump && b.jumpPressed;
+    // A fresh press at once; a held button or stick after the body has settled, so that hanging still reads as a hang.
+    const wantsUp = (b.input.jump && b.jumpPressed) || (this.t > 0.22 && b.tick % 8 === 0 && (upwards(b, inward) || (b.assist.hold && b.input.jump)));
     const away = dot(b.look, l.out) > 0.35 || (b.wishSpeed > 0 && dot(b.wish, l.out) > 0.6);
     if (wantsUp && this.t > 0.05) {
       if (away) {

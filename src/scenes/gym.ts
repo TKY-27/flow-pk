@@ -22,9 +22,18 @@ import { DebugFigure } from './gym-figure';
  */
 const PALETTE = [0xd9d7d0, 0xd6d2c6, 0xcfd1d2, 0xb9bbba, 0xaeb0ad, 0xa8a196, 0xdadcda, 0x6d6f70, 0xc4c2ba, 0x5e6063, 0xc9c0ac, 0xb8b4ab, 0xe0e2e0, 0xd8dadb, 0xa9afb3, 0xe2e3e2, 0x4d5459, 0xb6babd, 0x8b5a3c, 0x7fa393, 0xb08a5e, 0x9b8062];
 
-class GymScene implements AppScene {
+/** Where a run takes place. */
+export interface Place {
+  meshes: TriMesh[];
+  world: CollisionWorld;
+  spawn: V3;
+  yaw: number;
+  situations: Situation[];
+}
+
+export class GymScene implements AppScene {
   private app!: App;
-  private world!: CollisionWorld;
+  protected world!: CollisionWorld;
   private player!: Player;
   private before!: PlayerSnapshot;
   private after!: PlayerSnapshot;
@@ -41,16 +50,26 @@ class GymScene implements AppScene {
   private pitch: number | null = null;
   private side = new THREE.Vector3();
 
+  protected async place(params: URLSearchParams): Promise<Place> {
+    const seed = Number(params.get('seed') ?? 0);
+    const random = seed ? buildRandomGym(seed) : null;
+    const { mesh, rods, situations } = random ? { ...random, situations: [] } : buildGym();
+    const world = new CollisionWorld();
+    world.addChunk('gym', mesh, rods);
+    const situation = situations.find((s) => s.name === params.get('sit'));
+    if (params.has('sit') && !situation) throw new Error(`Unknown situation. Available: ${situations.map((s) => s.name).join(', ')}`);
+    return { meshes: [mesh], world, situations, spawn: random?.spawn ?? situation?.spawn ?? v3(), yaw: random ? Math.PI : (situation?.yaw ?? 0) };
+  }
+
   async init(app: App): Promise<void> {
     this.app = app;
     const { params, scene, renderer, camera } = app;
     const seed = Number(params.get('seed') ?? 0);
-    const gym = seed ? buildRandomGym(seed) : null;
-    const hand = gym ? null : buildGym();
-    this.situations = hand?.situations ?? [];
-    const { mesh, rods } = gym ?? (hand as NonNullable<typeof hand>);
-    this.world = new CollisionWorld();
-    this.world.addChunk('gym', mesh, rods);
+    const place = await this.place(params);
+    this.situations = place.situations;
+    this.world = place.world;
+    this.spawn = place.spawn;
+    this.spawnYaw = place.yaw;
 
     renderer.shadowMap.enabled = true;
     renderer.toneMapping = THREE.AgXToneMapping;
@@ -66,7 +85,7 @@ class GymScene implements AppScene {
     sun.shadow.normalBias = 0.03;
     scene.add(sun, sun.target);
     this.sun = sun;
-    scene.add(greybox(mesh));
+    for (const mesh of place.meshes) scene.add(greybox(mesh));
 
     this.cam = params.get('cam') ?? 'fp';
     if (params.has('pitch')) this.pitch = Number(params.get('pitch'));
@@ -74,9 +93,6 @@ class GymScene implements AppScene {
     scene.add(this.figure.group);
 
     const situation = this.situations.find((s) => s.name === params.get('sit'));
-    if (params.has('sit') && !situation) throw new Error(`Unknown situation. Available: ${this.situations.map((s) => s.name).join(', ')}`);
-    this.spawn = gym?.spawn ?? situation?.spawn ?? v3(0, 0, 0);
-    this.spawnYaw = gym ? Math.PI : (situation?.yaw ?? 0);
     const start = (): void => {
       this.player = new Player(this.world, {
         at: this.spawn,
@@ -97,12 +113,13 @@ class GymScene implements AppScene {
     };
     start();
     this.restart = start;
-    this.waiting = this.driver !== null && params.has('auto');
+    this.waiting = params.has('auto');
     if (!this.driver && !params.has('auto')) {
       this.devices = new InputDevices(renderer.domElement);
       this.devices.state.yaw = this.spawnYaw;
     }
     camera.fov = Number(params.get('fov') ?? (this.cam === 'fp' ? 72 : 32));
+    camera.near = 0.05;
     camera.updateProjectionMatrix();
     if (params.has('hud') || this.devices) {
       this.hud = document.createElement('div');
@@ -114,11 +131,22 @@ class GymScene implements AppScene {
   private restart: () => void = () => {};
   private waiting = false;
 
+  /** The snapshot to show for this tick, when a recorded take is played instead of a simulation. */
+  protected taken(): PlayerSnapshot | null {
+    return null;
+  }
+
   fixed(): void {
     // Under automation the live loop runs until the first recorded frame. Scripts start with that frame instead,
     // so the same command always records the same run.
     if (this.waiting && this.app.loop.running) return;
     this.waiting = false;
+    const take = this.taken();
+    if (take) {
+      this.before = this.after;
+      this.after = take;
+      return;
+    }
     const raw = this.driver ? this.driver(this.player) : this.devices ? this.devices.state.frame(Loop.STEP) : this.scripted;
     const input = this.pitch === null ? raw : { ...raw, pitch: this.pitch };
     this.player.step(input);

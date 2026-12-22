@@ -99,6 +99,36 @@ export function edgeAt(world: CollisionWorld, top: V3, inward: V3, surface: numb
   return { point, out, surface, headroom: up ? up.dist + 0.03 : 1.9 };
 }
 
+/** What a body finds on an edge once it is up there. */
+export interface Top {
+  /** Room to stand from the edge inwards, metres, measured up to 3. */
+  depth: number;
+  /** How far the ground lies below the top on the far side, up to 14. 0 when the top goes on or ends at a wall. */
+  fall: number;
+}
+
+export function topOf(world: CollisionWorld, edge: V3, inward: V3): Top {
+  const at = (d: number, up: number): V3 => ({ x: edge.x + inward.x * d, y: edge.y + up, z: edge.z + inward.z * d });
+  const wall = world.raycast(at(-0.05, 0.6), inward, 3.05);
+  const end = wall && Math.abs(wall.face.y) < 0.5 ? wall.dist - 0.05 : 3;
+  let depth = 0;
+  let y = edge.y;
+  for (let d = 0.04; d < end; d += d < 1 ? 0.06 : 0.2) {
+    const hit = world.raycast({ ...at(d, 0), y: y + 0.45 }, DOWN, 0.75);
+    if (!hit) {
+      let ground = -Infinity;
+      for (const past of [0.2, 0.45, 0.7]) {
+        const far = world.raycast({ ...at(d + past, 0), y: y + 0.3 }, DOWN, 14.3);
+        if (far) ground = Math.max(ground, far.point.y);
+      }
+      return { depth, fall: Math.min(14, edge.y - ground) };
+    }
+    y = hit.point.y;
+    depth = d;
+  }
+  return { depth: end, fall: 0 };
+}
+
 /** The ledge nearest to `wantY` in front of a chest at `p`, looking `inward` up to `reach` metres. */
 export function ledgeInFront(world: CollisionWorld, p: V3, inward: V3, reach: number, yMin: number, yMax: number): Ledge | null {
   // The wall may be missing at chest height (a slab edge, a rail), so look for it at several heights.
@@ -196,6 +226,31 @@ export function lookAhead(world: CollisionWorld, com: V3, groundY: number, dir: 
   return { ground, edge, drop, obstacle };
 }
 
+/** Distance to the next edge with more than a step down, on open ground, to within 2 cm. Null when a wall or nothing comes first. */
+export function edgeAhead(world: CollisionWorld, com: V3, groundY: number, dir: V3, range: number): number | null {
+  const step = 0.4;
+  let y = groundY;
+  const below = (d: number): number => {
+    const hit = world.raycast({ x: com.x + dir.x * d, y: y + STEP + 0.02, z: com.z + dir.z * d }, DOWN, STEP + 0.67);
+    return hit ? hit.point.y : -Infinity;
+  };
+  for (let d = step; d <= range; d += step) {
+    if (world.raycast({ x: com.x + dir.x * (d - step), y: y + STEP + 0.02, z: com.z + dir.z * (d - step) }, dir, step)) return null;
+    const next = below(d);
+    if (next === -Infinity) {
+      let [on, off] = [d - step, d];
+      while (off - on > 0.02) {
+        const mid = (on + off) / 2;
+        if (below(mid) === -Infinity) off = mid;
+        else on = mid;
+      }
+      return on;
+    }
+    y = next;
+  }
+  return null;
+}
+
 const groundUnder = (ground: number[], d: number): number =>
   ground[clamp(Math.floor((d - 0.05) / PROFILE_STEP), 0, ground.length - 1)] as number;
 
@@ -261,15 +316,18 @@ export interface Arc {
 
 /** Leg length available at touchdown after a flight: feet reach down but are not locked straight. */
 export const LAND_LEG = 0.92;
-/** Feet can be tucked this far under the body and still take a landing. Closer than that, the shins hit the edge. */
-export const LAND_TUCK = 0.6;
+/** Feet can be tucked this far under the body and still take a landing. Closer than that, or less at speed, the shins hit the edge. */
+export const landTuck = (v: number): number => 0.6 + clamp((v - 4) * 0.03, 0, 0.12);
 
 /** Flies the body ballistically and reports what it meets first. The live flight uses the same tests. */
-export function fly(world: CollisionWorld, p0: V3, v0: V3, tMax: number, dt = 0.05): Arc {
+export function fly(world: CollisionWorld, p0: V3, v0: V3, tMax: number, step = 0.05): Arc {
   let p = p0;
   let v = v0;
   const h = lenH(v0) > 0.3 ? norm(v3(v0.x, 0, v0.z)) : v3();
+  const tuck = landTuck(lenH(v0));
+  let dt = step;
   for (let t = 0; t < tMax; t += dt) {
+    if (v.y < -9) dt = step / 2;
     const q = { x: p.x + v.x * dt, y: p.y + v.y * dt - 0.5 * G * dt * dt, z: p.z + v.z * dt };
     const move = sub(q, p);
     const wall = world.sweep({ ...p, y: p.y - 0.12 }, { ...p, y: p.y + 0.45 }, BODY.radius, move);
@@ -287,11 +345,13 @@ export function fly(world: CollisionWorld, p0: V3, v0: V3, tMax: number, dt = 0.
       };
     }
     v = { x: v.x, y: v.y - G * dt, z: v.z };
+    // In a fast fall one step is longer than the legs' range, so look from where the soles were before it.
+    const soles = Math.max(q.y - tuck + 0.05, p.y - LAND_LEG + 0.02);
     p = q;
     if (v.y < 0.4) {
       const lead = clamp(lenH(v) * 0.05, 0, 0.35);
       for (const s of [lead, 0]) {
-        const foot = footAt(world, p.x + h.x * s, p.z + h.z * s, p.y - LAND_TUCK + 0.05, p.y - LAND_LEG);
+        const foot = footAt(world, p.x + h.x * s, p.z + h.z * s, soles, p.y - LAND_LEG);
         // Ground seen from inside a slab is no ground: the leg must be able to get there.
         if (foot && foot.normal.y > 0.6 && world.clear(p, { ...foot.point, y: foot.point.y + 0.08 })) {
           return { kind: 'land', time: t + dt, com: p, velocity: v, point: foot.point, normal: foot.normal, surface: foot.surface };

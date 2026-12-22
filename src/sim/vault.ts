@@ -1,11 +1,11 @@
 import type { Body } from './body';
 import type { Verb } from './contract';
 import { Follow, type Plan } from './follow';
-import { aimAt, bestPushOff, type Launch, type Option, plantContact, pushOff, type Toe } from './launch';
+import { aimAt, bestPushOff, harms, type Launch, type Option, plantContact, pushOff, type Toe } from './launch';
 import { ballistic, type Path, type PathContact, peakForce, push, type Segment, segEnd, segState, type State, withinStrength } from './path';
 import { fly, footAt, type Obstacle } from './perceive';
 import { Stride } from './stride';
-import { G, JUMP } from './tuning';
+import { FALL, G, JUMP } from './tuning';
 import { clamp, clamp01, dot, lerp, mad, mul, norm, sub, v3, yawOf, yawRight, type V3 } from './vec';
 
 interface Style {
@@ -81,14 +81,21 @@ export function vault(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nul
   const farthest = 0.9 + v * 0.42;
   if (o.dist > farthest && !wait) return null;
 
+  // What is behind decides whether this is a way at all. Nobody vaults into a drop they do not survive.
+  const beyond = fly(b.world, { ...mad(ledge.point, dir, Math.max(0.3, o.depth)), y: ledge.point.y + s.clear }, v3(dir.x * v * 0.9, 0.6, dir.z * v * 0.9), 2.2);
+  const impact = beyond.kind === 'land' ? -dot(beyond.velocity, beyond.normal) : Infinity;
+  if (impact > FALL.roll) {
+    b.why?.(`${s.verb}: nothing to land on behind it`);
+    return null;
+  }
+  const hurts = harms(b, beyond);
+
   const path = wait ? null : solve(b, from, dir, o, s, ideal);
   if (!wait && !path) return null;
-  // A parapet with nothing survivable behind it is something to stand on, not to fly over.
-  const beyond = fly(b.world, { ...mad(ledge.point, dir, Math.max(0.3, o.depth)), y: ledge.point.y + s.clear }, v3(dir.x * v * 0.9, 0.6, dir.z * v * 0.9), 2.2);
-  const deadly = beyond.kind !== 'land' || beyond.com.y < ledge.point.y - 5.5;
   return {
     name: s.verb,
-    score: (deadly ? 1.2 : 3) - (from.standing ? 0.5 : 0) - 0.3 * clamp01(o.height - 1),
+    hurts,
+    score: (hurts ? 1.6 : 3) - (from.standing ? 0.5 : 0) - 0.3 * clamp01(o.height - 1),
     wait: wait ? o.dist - ideal + 0.45 : undefined,
     make: () => {
       if (!path) return null;

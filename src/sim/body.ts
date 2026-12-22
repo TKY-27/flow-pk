@@ -2,8 +2,8 @@ import type { CollisionWorld } from './collision';
 import { DT, LIMBS, type Assist, type Contact, type InputFrame, type Limb, type Mode, type Offer, type SimEvent, type Technique, type Verb } from './contract';
 import { NO_INPUT } from './contract';
 import type { Rng } from '../core/rng';
-import { ability, BODY, RUN, type Ability } from './tuning';
-import { add, clamp, clamp01, clampLen, dot, finite, len, lenH, lerp, mad, mul, norm, reject, sub, UP, v3, wrapAngle, yawDir, yawRight, type V3 } from './vec';
+import { ability, BODY, FALL, G, RUN, type Ability } from './tuning';
+import { add, clamp, clamp01, clampLen, distH, dot, finite, len, lenH, lerp, mad, mul, norm, reject, sub, UP, v3, wrapAngle, yawDir, yawRight, type V3 } from './vec';
 
 /** One physical situation of the body. `tick` returns the situation that follows, or null to stay. */
 export interface ModeRun {
@@ -94,6 +94,17 @@ export class Body {
   noGrab = 0;
   /** Where a coming take-off wants its foot, metres ahead of the body, while one is being prepared. */
   plantAt: number | null = null;
+  /**
+   * The way the player was pushing when a climb ended on a top with a deep far side. Until they ask again, that
+   * push is a wish from before they could see the drop, and it does not carry them over it. Forgotten further on.
+   */
+  private heeding: { way: V3; at: V3 } | null = null;
+  get heeds(): boolean {
+    return this.heeding !== null;
+  }
+  heed(): void {
+    this.heeding = this.wishSpeed > 0 ? { way: { ...this.wish }, at: { ...this.p } } : null;
+  }
   /** Set by tools to learn why a manoeuvre was refused. */
   why: ((reason: string) => void) | null = null;
   /** Set once the body has been advanced in this tick. */
@@ -137,6 +148,7 @@ export class Body {
     const ok = Number.isFinite(m) && Number.isFinite(input.yaw) && Number.isFinite(input.pitch);
     this.input = ok ? { ...input, moveX: input.moveX * k, moveY: input.moveY * k, pitch: clamp(input.pitch, -1.55, 1.55) } : { ...this.before };
     this.jumpAge = this.input.jump && !this.before.jump ? 0 : this.jumpAge + DT;
+    if (this.jumpAge === 0) this.pledge = 0;
     this.crouchAge = this.input.crouch && !this.before.crouch ? 0 : this.crouchAge + DT;
     this.jumpHeld = this.input.jump ? this.jumpHeld + DT : 0;
     this.crouchHeld = this.input.crouch ? this.crouchHeld + DT : 0;
@@ -154,11 +166,25 @@ export class Body {
     // Half stick is a walk; the outer half goes up to the chosen gait.
     const analog = size < 0.5 ? (size / 0.5) * RUN.walk : lerp(RUN.walk, cap, (size - 0.5) / 0.5);
     this.wishSpeed = size > 0.05 ? Math.min(analog, cap) * this.can.speed : 0;
+    const h = this.heeding;
+    if (h && (this.wishSpeed === 0 || dot(this.wish, h.way) < 0.5 || (this.input.sprint && !this.before.sprint) || this.jumpAge === 0 || distH(this.p, h.at) > 3)) this.heeding = null;
+  }
+
+  /** Fall a body takes without harm from standing height, metres: on the legs, or in a roll when one is asked for. */
+  get safeFall(): number {
+    const impact = this.input.crouch ? FALL.roll * 0.95 : FALL.legs * lerp(0.8, 1, this.condition);
+    return (impact * impact) / (2 * G) - 0.1;
   }
 
   /** True while a jump press is waiting to be used. */
   get jumpPressed(): boolean {
-    return this.jumpAge <= this.assist.buffer;
+    return this.jumpAge <= Math.max(this.assist.buffer, this.pledge);
+  }
+  /** Seconds after the press for which it has been promised to a take-off a step or two ahead. */
+  private pledge = 0;
+  /** Keeps the press alive until the foot lands that a take-off is waiting for, `after` seconds from now. */
+  promise(after: number): void {
+    if (this.assist.hold && this.jumpPressed) this.pledge = Math.min(0.65, this.jumpAge + after);
   }
   /** True when a press or, with assistance, a held button asks for a traversal. */
   get jumpWanted(): boolean {
@@ -169,6 +195,7 @@ export class Body {
     return this.jumpAge;
   }
   takeJump(): void {
+    this.pledge = 0;
     this.jumpAge = Infinity;
   }
   get crouchPressed(): boolean {

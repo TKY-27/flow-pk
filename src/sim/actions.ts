@@ -3,7 +3,7 @@ import { catchNow, catLeap, mantle, wallClimb } from './climb';
 import type { Rod } from './collision';
 import type { Verb } from './contract';
 import { Follow } from './follow';
-import { aimAt, jump, type Launch, leaps, leave, type Option, plantContact, plantTime, pushOff, pushOffTo, scoreArc, type Toe, turnLimit } from './launch';
+import { aimAt, harms, jump, type Launch, leaps, leave, type Option, plantContact, plantTime, pushOff, pushOffTo, scoreArc, type Toe, turnLimit } from './launch';
 import { Ladder } from './ladder';
 import { ballistic, push, segEnd, type State, withinStrength } from './path';
 import { type Ahead, fly, footAt, type LadderHold, ladderNear, type Ledge, ledgeInFront, ledges, lookAhead, onRod, type Obstacle, rodDir } from './perceive';
@@ -11,9 +11,10 @@ import { Slide } from './slide';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { Cable, rodUse, Swing } from './swing';
-import { BODY, G, JUMP } from './tuning';
+import { BODY, FALL, G, JUMP } from './tuning';
 import { clamp, clamp01, dist, distH, dot, lenH, mad, mul, norm, reject, sub, turn, v3, wrapAngle, yawOf, yawRight, type V3 } from './vec';
 import { passable, vault } from './vault';
+import { mount, spring } from './top';
 import { WallRun, wallRun } from './wall';
 
 interface Flight {
@@ -48,15 +49,20 @@ export const act = {
       return null;
     }
     // Too late on this foot: it is already leaving the ground.
-    if (!from.standing && plantTime(b, from, b.speed) < 0.06) return null;
+    if (!from.standing && plantTime(b, from, b.speed) < 0.06) {
+      b.promise(0.25);
+      return null;
+    }
     const options = survey(b, from);
     for (const o of options) {
       if (auto && o.score < 2) break;
       // A held button only asks for a traversal; a plain hop needs a press.
       if (!b.jumpPressed && o.score < 1.5) break;
+      if (!b.jumpPressed && o.hurts) continue;
       if (o.wait !== undefined) {
         if (canWait(b, from)) {
           b.plantAt = o.wait;
+          b.promise(o.wait / Math.max(1, b.speed) + 0.12);
           return null;
         }
         continue;
@@ -190,6 +196,8 @@ export function survey(b: Body, from: Launch): Option[] {
     // With a gap in front of it, the way to reach it is a jump, solved below.
     if (ahead.edge === null || o.dist < ahead.edge + 0.3) {
       push(vault(b, from, dir, o));
+      push(spring(b, from, dir, o));
+      push(mount(b, from, dir, o));
       push(mantle(b, from, o));
       if (tall && dot(o.out, dir) < -0.55) push(wallClimb(b, from, o, climbHold(b, o, foot.y)));
     }
@@ -205,9 +213,18 @@ export function survey(b: Body, from: Launch): Option[] {
   const edge = ahead.edge;
   // The soonest next foothold: finish this stance, a chopped step, and the foot lands ahead of the body.
   const chop = speed * (from.fresh * from.contactTime + 0.055) + Math.min(0.5, speed * 0.065);
-  const early = edge !== null && from.nextGround && !from.standing && edge - chop > 0.08;
-  if (early) options.push({ name: 'jump at the edge', score: 2.2, wait: edge - 0.12, make: () => null });
+  const early = edge !== null && from.nextGround && !from.standing && (from.fitted || edge - chop > 0.08);
+  if (early) {
+    // Only somebody who asks right now is taken over an edge with nothing to land on.
+    const over = fly(b.world, { ...mad(b.p, dir, edge + 0.3), y: foot.y + 1.12 }, { ...mul(dir, speed * 0.95), y: JUMP.running * 0.95 * b.can.power }, 2.2);
+    const lands = over.kind === 'land' ? -dot(over.velocity, over.normal) < FALL.roll : over.kind === 'wall';
+    options.push({ name: 'jump at the edge', score: lands ? 2.2 : 1.2, hurts: over.kind === 'land' && harms(b, over), wait: edge - 0.12, make: () => null });
+  }
   const flights = leaps(b, from, dir, edge);
+  // One more step and the foot is at the edge: that is where a jumper wants to leave from.
+  const last = options.find((x) => x.name === 'jump at the edge');
+  const stride = speed * (from.contactTime + 0.125);
+  if (last && last.score > 2 && edge !== null && (from.fitted || edge - dot(sub(foot, b.p), dir) < stride * 1.45)) last.score = Math.max(last.score, (flights[0]?.score ?? 0) + 0.05);
   for (const l of flights) {
     if (l.arc.kind !== 'wall' || options.length > 8) continue;
     const inward = norm(v3(-l.arc.normal.x, 0, -l.arc.normal.z), dir);
@@ -219,6 +236,8 @@ export function survey(b: Body, from: Launch): Option[] {
   }
   const best = flights[0];
   if (best) options.push(jump(b, from, best, ahead));
+  // What lies behind something in the way cannot be seen: a harmful drop there is not what the player asked for.
+  if (o && o.height > 0.42) for (const x of options) if (x.hurts) x.score -= 1;
   options.sort((x, y) => y.score - x.score);
   b.why?.(`choice: ${options.map((x) => `${x.name} ${x.score.toFixed(1)}${x.wait === undefined ? '' : ' (later)'}`).join(', ')}`);
   const first = options[0];
@@ -347,9 +366,11 @@ function lateJump(b: Body, f: Flight): ModeRun | null {
     state.v.y = vy * b.can.power;
     const segment = push('leg', { p: b.p, v: b.v }, state, time, v3(0, -G, 0));
     if (!withinStrength(segment, b.can.power)) continue;
-    b.touch(limb, c.point, c.normal, c.surface, 1);
     const from: Launch = { foot: f.foot, fresh: 0, standing: false, nextGround: false, contactTime: time };
     const arc = fly(b.world, state.p, state.v, 2.4);
+    // A button that is merely still held does not throw anybody into the depth.
+    if (!b.jumpPressed && (arc.kind !== 'land' || harms(b, arc))) return null;
+    b.touch(limb, c.point, c.normal, c.surface, 1);
     return leave(b, from, { segment, state }, 'jump', 0.3, -0.4, arc.kind === 'land' ? aimAt(b, state, arc, false) : null);
   }
   return null;

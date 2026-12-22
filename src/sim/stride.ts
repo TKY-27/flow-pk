@@ -4,7 +4,7 @@ import { DT, type LandingClass, type Mode } from './contract';
 import { Down } from './down';
 import { rollFrom } from './follow';
 import type { Launch } from './launch';
-import { fly, footAt, type Foothold, LAND_LEG, lookAhead, STEP, supportWidth } from './perceive';
+import { edgeAhead, fly, footAt, type Foothold, LAND_LEG, lookAhead, STEP, supportWidth, topOf } from './perceive';
 import { surfaceProps } from './surfaces';
 import { BODY, FALL, FORCE, G, gait, RUN } from './tuning';
 import { add, clamp, clamp01, clampLen, cross, dist, dot, len, lenH, lerp, mad, mul, norm, sub, UP, v3, yawOf, yawRight, type V3 } from './vec';
@@ -48,6 +48,9 @@ export class Stride implements ModeRun {
   /** Beam direction while balancing. */
   private beam: V3 | null = null;
   private nextGround = true;
+  /** The steps are being fitted to an edge ahead, and the next foot is the one that lands there. */
+  private lined = false;
+  private fitted = false;
   private asked = false;
   /** Time without getting anywhere in the air, and where that began. */
   private wedged = 0;
@@ -120,6 +123,8 @@ export class Stride implements ModeRun {
     const mid = mul(add(l.point, r.point), 0.5);
     const launch = this.tryAction(b, b.jumpWanted && (b.jumpPressed || b.tick % 12 === 0), 1);
     if (launch) return launch;
+    // Look before the first step.
+    if (b.tick % 10 === 0 || (b.wishSpeed > 0 && this.care === Infinity)) this.watchOut(b);
 
     if (b.wishSpeed > 0 && this.care > 0.05) {
       // Push off from the foot that is further back.
@@ -127,7 +132,6 @@ export class Stride implements ModeRun {
       this.beginStance(b, back, 0.2);
       return this.stance(b);
     }
-    if (b.tick % 10 === 0) this.watchOut(b);
     const height = BODY.stand * lerp(0.62, 1, b.input.crouch ? 0 : this.leg);
     this.leg = Math.min(1, this.leg + 1.6 * DT);
     const omega = 7;
@@ -208,14 +212,12 @@ export class Stride implements ModeRun {
     this.groundAhead(b, foot.point);
     // Think once per footfall, and again when the button goes down.
     const ask = b.jumpWanted && (!this.asked || b.jumpPressAge === 0);
-    if (ask) {
-      this.asked = true;
-      b.plantAt = null;
-    }
+    if (ask || !b.jumpWanted) b.plantAt = null;
+    if (ask) this.asked = true;
     const launch = this.tryAction(b, ask, clamp01(1 - this.t / this.contactTime));
     if (launch) return launch;
-    if (ask && b.plantAt !== null) this.prepare(b, foot.point, b.plantAt);
-    if (b.jumpPressAge === 0 && b.plantAt === null && this.nextGround && this.flightTime > 0.05) {
+    if (ask && b.plantAt !== null && !this.lined) this.prepare(b, foot.point, b.plantAt);
+    if (b.jumpPressAge === 0 && b.plantAt === null && this.nextGround && this.flightTime > 0.05 && !this.fitted) {
       // The press came too late for this foot: get the next one down quickly.
       this.contactTime = Math.min(this.contactTime, this.t + 0.045);
       this.flightTime = 0.05;
@@ -284,6 +286,25 @@ export class Stride implements ModeRun {
     const fit = clamp(left / (steps * step), 0.5, 1 + freedom);
     this.flightTime = clamp(fit * (this.contactTime + this.flightTime) - this.contactTime, 0.05, 0.25);
     if (steps === 1) this.leg = Math.min(this.leg, 0.93);
+  }
+
+  /**
+   * A runner sees an edge coming and fits the steps to it long before deciding anything, so that a foot falls just
+   * short of it whenever the press comes. Spread over up to five steps it takes less than a tenth of each.
+   */
+  private regulate(b: Body, foot: V3): void {
+    this.fitted = this.lined = false;
+    const step = b.speed * (this.contactTime + this.flightTime);
+    if (this.flightTime < 0.08 || b.speed < 3.2 || b.wishSpeed < 3 || dot(b.wish, b.heading) < 0.9) return;
+    const edge = edgeAhead(b.world, b.p, foot.y, b.heading, step * 5.5);
+    if (edge === null) return;
+    const left = edge - dot(sub(foot, b.p), b.heading) - 0.1;
+    const steps = Math.max(1, Math.round(left / step));
+    if (left < step * 0.6) return;
+    const fit = clamp(left / (steps * step), 0.88, 1.12);
+    this.lined = true;
+    this.fitted = steps === 1;
+    this.flightTime = clamp(fit * (this.contactTime + this.flightTime) - this.contactTime, 0.06, 0.2);
   }
 
   /** Walking: the body vaults over a straight leg, highest in the middle of the stance, about 4 cm in all. */
@@ -447,7 +468,8 @@ export class Stride implements ModeRun {
       this.wedged = 0;
     } else this.wedged += DT;
     if (this.wedged === 0 && (b.low || b.thin) && b.fits(b.p, false, 0.9)) b.low = b.thin = false;
-    if (this.wedged > 0.2 && len(b.v) < 1.5) {
+    // The top of a hop beside a wall also stands still, but not for this long.
+    if (this.wedged > 0.34 && len(b.v) < 1.5) {
       // Fold up and turn sideways: a crack that holds the shoulders may let the body through.
       b.low = b.thin = true;
       b.v = b.wishSpeed > 0 ? add(mul(b.wish, 1.1), v3(0, 1.7, 0)) : v3();
@@ -474,7 +496,8 @@ export class Stride implements ModeRun {
 
   private legReach(b: Body): number {
     const running = !this.launched && this.airTime < 0.22;
-    if (running && b.jumpPressed) return BODY.stand * 1.05;
+    // Somebody who wants to jump gets the foot down early, unless it is on its way to the right place.
+    if (running && b.jumpPressed && b.plantAt === null && !this.fitted) return BODY.stand * 1.05;
     return running ? BODY.stand * Math.min(1, this.leg + 0.02) : LAND_LEG;
   }
 
@@ -595,6 +618,10 @@ export class Stride implements ModeRun {
       const cycle = this.contactTime + this.flightTime;
       b.step(foot, 'step', this.flightTime > 0 ? (cycle / this.contactTime) * 1.45 : 1.15);
     }
+    if (airborne && b.wishSpeed > 0) {
+      const top = topOf(b.world, hold.point, b.wish);
+      if (top.depth < 2 && top.fall > 1.5) b.heed();
+    }
     if (this.beam) {
       // Every step on a narrow support throws the body a little to one side, more at speed and when hurt.
       const width = clamp01(1 - b.supportWidth / 0.35);
@@ -603,6 +630,7 @@ export class Stride implements ModeRun {
     this.lastY = hold.point.y;
     this.aim = null;
     b.apex = b.p.y;
+    this.regulate(b, hold.point);
     this.watchOut(b);
     return null;
   }
@@ -663,8 +691,14 @@ export class Stride implements ModeRun {
     const ground = b.contacts[footLimb(this.foot)].active ? b.contacts[footLimb(this.foot)].point.y : b.p.y - BODY.stand;
     const ahead = lookAhead(b.world, b.p, ground, b.wish, range);
     const limit = (d: number): number => Math.sqrt(2 * 6.6 * Math.max(0, d));
-    if (ahead.obstacle && dot(ahead.obstacle.out, b.wish) < -0.55 && b.plantAt === null) this.care = Math.max(0.3, limit(ahead.obstacle.dist - 0.42 - glide));
-    if (ahead.edge !== null && ahead.drop > 1 && b.assist.edges && !b.input.sprint && !b.input.jump && !b.input.crouch) {
+    if (ahead.obstacle && dot(ahead.obstacle.out, b.wish) < -0.55 && b.plantAt === null) {
+      const left = ahead.obstacle.dist - 0.42 - glide;
+      // Face to face with a wall there is nothing to walk to. At an angle the body slips along it.
+      this.care = left < 0 && dot(ahead.obstacle.out, b.wish) < -0.9 ? 0 : Math.max(0.3, limit(left));
+    }
+    const careful = b.assist.edges && !b.input.sprint && !b.jumpPressed && !b.input.crouch;
+    // A jog off something chest high is part of the way. What hurts is worth stopping for.
+    if (ahead.edge !== null && ahead.drop > 1.5 && (careful || b.heeds) && b.plantAt === null) {
       this.care = Math.min(this.care, limit(ahead.edge - 0.28 - glide));
       if (this.care < 0.35) this.care = 0;
     }
@@ -673,7 +707,7 @@ export class Stride implements ModeRun {
   // Decisions --------------------------------------------------------------------------------------------------
 
   private tryAction(b: Body, jump: boolean, fresh: number): ModeRun | null {
-    const from: Launch = { foot: this.foot, fresh, standing: this.phase === 'stand' || b.speed < 1, nextGround: this.nextGround, contactTime: this.contactTime };
+    const from: Launch = { foot: this.foot, fresh, standing: this.phase === 'stand' || b.speed < 1, nextGround: this.nextGround, contactTime: this.contactTime, fitted: this.fitted };
     return act.onGround(b, from, jump);
   }
 

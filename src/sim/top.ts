@@ -1,0 +1,200 @@
+import type { Body } from './body';
+import { insetFor, perch, settle, standOn } from './climb';
+import type { Verb } from './contract';
+import { Follow } from './follow';
+import { aimAt, bestPushOff, harms, type Launch, type Option, plantContact, pushOff, scoreArc, type Toe } from './launch';
+import { ballistic, type PathContact, push, riseSpeed, type Segment, segEnd, type State, withinStrength } from './path';
+import { type Arc, fly, footAt, type Obstacle, topOf } from './perceive';
+import { Stride } from './stride';
+import { BODY, G, JUMP } from './tuning';
+import { clamp, clamp01, distH, dot, mad, mul, sub, v3, yawOf, type V3 } from './vec';
+import { palms, passable } from './vault';
+
+/**
+ * Tops up to hip and chest height as places to stand on or to jump from. A vault passes over; these two use the
+ * top itself, which is what a runner does with a parapet that has a street behind it.
+ */
+
+/** Steps up and comes to rest on top, however little room there is. */
+export function mount(b: Body, from: Launch, dir: V3, o: Obstacle): Option | null {
+  const l = o.ledge;
+  if (!l || o.height < 0.42 || o.height > 1.3 || l.headroom < 1.2) return null;
+  const inward = mul(l.out, -1);
+  if (dot(inward, dir) < 0.4) return null;
+  const top = topOf(b.world, l.point, inward);
+  const score = 1.9;
+  const strideLength = b.speed * (from.contactTime + 0.13);
+  const wait = from.nextGround && !from.standing && o.dist - strideLength > 0.7;
+  if (o.dist > 1.1 + b.speed * 0.25 && !wait) return null;
+  if (wait) return { name: 'mount', score, wait: o.dist - 0.8, make: () => null };
+  const inset = insetFor(top);
+  const feet = perch(b, l, inset);
+  if (!feet) return null;
+  const stand = standOn(l, inset, feet);
+  if (!b.fits(stand.p, false, 0.85)) return null;
+  const refuse = (reason: string): void => b.why?.(`mount: ${reason}`);
+  const away = dot(sub(stand.p, b.p), inward);
+  // As much of the speed as the ground takes is left there, the rest goes into the leg and the hands on top.
+  for (const keep of [0.45, 0.6, 0.75, 0.9]) {
+    const pace = clamp(b.speed * keep, 1.6, 6);
+    for (const rise of [1.6, 2.2, 2.8, JUMP.running]) {
+      const toe = bestPushOff(b, from, mul(inward, pace), rise * b.can.power);
+      if (!toe) continue;
+      const left = away - dot(sub(toe.state.p, b.p), inward);
+      const speed = dot(toe.state.v, inward);
+      // The front foot lands on top while the hips are still short of it, and the body stops over it.
+      const brake = clamp(0.16 + speed * 0.11, 0.25, 0.75);
+      const time = (left - brake) / Math.max(0.5, speed);
+      if (time < 0 || time > 0.5) continue;
+      const rising = ballistic(toe.state, Math.max(0.01, time));
+      const on = segEnd(rising);
+      if (on.p.y < l.point.y + BODY.fold || dot(sub(on.p, l.point), l.out) > 0.85) continue;
+      for (const stop of [0.32, 0.42, 0.55, 0.7]) {
+        const press = push('mixed', on, stand, stop, v3(0, -G, 0), v3());
+        if (!withinStrength(press, b.can.power) || !passable(b, [rising, press], 0.14)) continue;
+        const t0 = toe.segment.time;
+        const t1 = t0 + rising.time;
+        const front = from.foot === 0 ? 'rightFoot' : 'leftFoot';
+        const back = from.foot === 0 ? 'leftFoot' : 'rightFoot';
+        const contacts: PathContact[] = [
+          ...plantContact(b, from, t0),
+          { limb: front, from: t1, to: t1 + stop + 1, ...feet[front === 'leftFoot' ? 'left' : 'right'], weight: 0.6 },
+          { limb: back, from: t1 + stop * 0.6, to: t1 + stop + 1, ...feet[back === 'leftFoot' ? 'left' : 'right'], weight: 0.4 },
+        ];
+        const grip = o.height > 0.8 ? palms(b, l.point, inward, 0.06) : null;
+        if (grip) {
+          const base = { from: t1 - 0.05, to: t1 + stop * 0.5, normal: grip.normal, surface: grip.surface, weight: 0.2 };
+          contacts.push({ ...base, limb: 'leftHand', point: grip.left }, { ...base, limb: 'rightHand', point: grip.right });
+        }
+        return {
+          name: 'mount',
+          score,
+          make: () => {
+            b.takeJump();
+            return new Follow(b, {
+              verb: 'mount',
+              segments: [toe.segment, rising, press],
+              contacts,
+              poses: [
+                { t: 0, pitch: b.pitch.value, roll: b.roll.value, stature: 0.88 },
+                { t: t1, pitch: grip ? 0.5 : 0.3, roll: 0, stature: 0.7 },
+                { t: t1 + stop * 0.5, pitch: grip ? 0.45 : 0.2, roll: 0, stature: 0.72 },
+                { t: t1 + stop, pitch: 0.12, roll: 0, stature: 0.92 },
+              ],
+              exit: 'ground',
+              quality: 1,
+              error: 0,
+              yaw: yawOf(inward),
+              then: settle(top),
+            });
+          },
+        };
+      }
+      refuse(`cannot stop ${speed.toFixed(1)} m/s on top`);
+    }
+  }
+  return null;
+}
+
+/** One foot on the top as the body comes over it, and off again into a jump. */
+export function spring(b: Body, from: Launch, dir: V3, o: Obstacle): Option | null {
+  const l = o.ledge;
+  if (!l || o.height < 0.42 || o.height > 1.15 || o.depth > 1 || b.speed < 3 || from.standing || l.headroom < 1.7) return null;
+  const square = -dot(o.out, dir);
+  if (square < 0.6) return null;
+  const strideLength = b.speed * (from.contactTime + 0.13);
+  // Far enough away to rise to it: the higher, the further.
+  const ideal = clamp(0.35 + b.speed * (0.06 + 0.13 * o.height), 0.6, 1.9);
+  const wait = from.nextGround && o.dist - strideLength > ideal * 0.65;
+  if (o.dist > 0.9 + b.speed * 0.42 && !wait) return null;
+  const refuse = (reason: string): void => b.why?.(`spring: ${reason}`);
+  const inset = clamp(o.depth - 0.1, 0.02, 0.45);
+  const spot = mad(l.point, dir, inset);
+  const foot = footAt(b.world, spot.x, spot.z, l.point.y + 0.2, l.point.y - 0.12) ?? footAt(b.world, l.point.x + dir.x * 0.03, l.point.z + dir.z * 0.03, l.point.y + 0.2, l.point.y - 0.12);
+  if (!foot) return null;
+  const reach = dot(sub(foot.point, b.p), dir);
+  const cap = JUMP.running * b.can.power;
+
+  /** From the top onwards: the push and the flight it buys. */
+  const leap = (on: State, v: number): { press: Segment; off: State; arc: Arc; score: number } | null => {
+    let best: { press: Segment; off: State; arc: Arc; score: number } | null = null;
+    for (const vy of [2.8, 2.1, 1.4]) {
+      const off: State = { p: { ...mad(foot.point, dir, 0.42), y: foot.point.y + 1.05 }, v: { ...mul(dir, v * 0.97), y: vy * b.can.power } };
+      const time = dot(sub(off.p, on.p), dir) / (v * 0.985);
+      const press = push('leg', on, off, time);
+      if (!withinStrength(press, b.can.power)) continue;
+      const arc = fly(b.world, off.p, off.v, 2);
+      const score = scoreArc(b, arc, on.p, foot.point.y, 0.2);
+      if (arc.kind === 'land' && (!best || score > best.score) && passable(b, [press], 0.15)) best = { press, off, arc, score };
+    }
+    return best;
+  };
+
+  if (wait) {
+    // Worth preparing for only when there is somewhere to go from the top.
+    const v = b.speed * 0.95;
+    const on: State = { p: { ...mad(foot.point, dir, -0.36), y: foot.point.y + 0.72 }, v: { ...mul(dir, v), y: 0.2 } };
+    const next = leap(on, v);
+    return next && next.score > 1.2 ? { name: 'spring', score: 2.95, hurts: harms(b, next.arc), wait: o.dist - ideal + 0.3, make: () => null } : null;
+  }
+  for (const k of [0.96, 0.86, 0.74]) {
+    const v = b.speed * k;
+    const probe: Toe | null = bestPushOff(b, from, mul(dir, v), 2);
+    if (!probe) continue;
+    const time = (reach - 0.36 - dot(sub(probe.state.p, b.p), dir)) / v;
+    if (time < 0.03) {
+      refuse('too close');
+      continue;
+    }
+    for (const over of [0.78, 0.66]) {
+      const toe = pushOff(b, from, mul(dir, v), riseSpeed(foot.point.y + over - probe.state.p.y, time));
+      if (!toe || toe.state.v.y > cap || toe.state.v.y < 0.2) continue;
+      const rising = ballistic(toe.state, time);
+      const on = segEnd(rising);
+      if (on.p.y < foot.point.y + BODY.fold + 0.04 || on.v.y < -1.2 || !passable(b, [rising], 0.15)) continue;
+      const next = leap(on, v);
+      if (!next) {
+        refuse('nowhere to go from the top');
+        continue;
+      }
+      if (next.score < 1.2) continue;
+      const t0 = toe.segment.time;
+      const t1 = t0 + time;
+      const t2 = t1 + next.press.time;
+      const quality = clamp01(1.1 - Math.abs(ideal - o.dist) / 1.2);
+      const limb = from.foot === 0 ? 'rightFoot' : 'leftFoot';
+      const depth = distH(next.arc.point, foot.point);
+      return {
+        name: 'spring',
+        score: 2.95,
+        hurts: harms(b, next.arc),
+        make: () => {
+          b.takeJump();
+          return new Follow(b, {
+            verb: 'step-vault',
+            segments: [toe.segment, rising, next.press],
+            contacts: [...plantContact(b, from, t0), { limb, from: t1, to: t2, ...foot, weight: 1 }],
+            poses: [
+              { t: 0, pitch: b.pitch.value, roll: b.roll.value, stature: 0.88 },
+              { t: t1, pitch: 0.28, roll: 0, stature: 0.74 },
+              { t: t2, pitch: 0.12, roll: 0, stature: 1.04 },
+            ],
+            exit: 'air',
+            quality,
+            error: ideal - o.dist,
+            yaw: yawOf(dir),
+            then: (body) => {
+              const verb: Verb = depth > 1.2 ? 'jump' : 'drop';
+              body.emit({ type: 'takeoff', tick: body.tick, verb, point: { ...foot.point }, surface: foot.surface, velocity: { ...body.v }, quality });
+              body.liftAll();
+              body.apex = body.p.y;
+              body.act(verb);
+              return new Stride('flight', { aim: aimAt(body, next.off, next.arc, false), foot: from.foot === 0 ? 1 : 0, launched: true });
+            },
+          });
+        },
+      };
+    }
+  }
+  return null;
+}

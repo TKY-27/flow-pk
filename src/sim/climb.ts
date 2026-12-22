@@ -4,7 +4,7 @@ import { Follow, type Plan } from './follow';
 import { Hang } from './hang';
 import { bestPushOff, type Launch, type Option, plantContact, pushOffTo } from './launch';
 import { ballistic, type Path, type PathContact, peakForce, push, type Segment, segEnd, segState, type State, withinStrength } from './path';
-import { footAt, type Ledge, type Obstacle } from './perceive';
+import { footAt, type Foothold, type Ledge, type Obstacle, type Top, topOf } from './perceive';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { BODY, G, JUMP } from './tuning';
@@ -43,18 +43,81 @@ export interface Over {
   exit: Path['exit'];
 }
 
+/** How a climb ends: running on along the top, stopping on it, or passing over it and down the far side. */
+type Finish = 'run' | 'on' | 'over';
+
+/** What the player asks for, given what is up there. The first one the body can do is done. */
+function finishes(b: Body, top: Top, inward: V3): Finish[] {
+  // The far side is one step down, or there is room to see the drop and decide.
+  if (top.fall < 0.5 || top.depth > 1.6) return ['run', 'on'];
+  const onward = b.wishSpeed > 0 && dot(b.wish, inward) > 0.5;
+  const eager = b.input.sprint || b.input.jump || top.fall < 1.5;
+  if (top.fall < b.safeFall && onward && eager) return ['over', 'on'];
+  return top.fall < b.safeFall ? ['on', 'over'] : ['on'];
+}
+
+/** Two footholds side by side on a top, `inset` metres in from its edge. */
+export function perch(b: Body, l: Ledge, inset: number): { left: Foothold; right: Foothold } | null {
+  const side = yawRight(yawOf(mul(l.out, -1)));
+  const find = (s: number): Foothold | null => {
+    for (const w of [0.13, 0.07, 0.2, 0]) {
+      for (const d of [inset, inset * 0.5, 0.02]) {
+        const at = mad(mad(l.point, l.out, -d), side, s * w);
+        const hold = footAt(b.world, at.x, at.z, l.point.y + 0.3, l.point.y - 0.12);
+        if (hold) return hold;
+      }
+    }
+    return null;
+  };
+  const left = find(-1);
+  const right = find(1);
+  return left && right ? { left, right } : null;
+}
+
+/** Hands the body over to standing still on a top, looking at a drop it has not agreed to yet. */
+export const settle = (top: Top): Plan['then'] => (b) => {
+  b.lift('leftHand');
+  b.lift('rightHand');
+  b.apex = b.p.y;
+  if (top.fall > 1.5) b.heed();
+  return new Stride('stand', { leg: 0.9 });
+};
+
+/** Where the body comes to rest on a top. */
+export const standOn = (l: Ledge, inset: number, feet: { left: Foothold; right: Foothold }): State => ({
+  p: { ...mad(l.point, l.out, -inset), y: Math.max(feet.left.point.y, feet.right.point.y) + BODY.stand * 0.9 },
+  v: v3(),
+});
+export const insetFor = (top: Top): number => clamp(top.depth / 2, 0.02, 0.36);
+
 /**
- * Pulls and presses the body over an edge starting from `s`, `t0` seconds into the path.
- * Null when there is no room on top or the arms are not strong enough for any tempo.
+ * Pulls and presses the body over an edge starting from `s`, `t0` seconds into the path, and ends the way the
+ * player and the far side call for. Null when there is no room on top or the arms are not strong enough.
  */
 export function overLedge(b: Body, s: State, t0: number, l: Ledge, a0: V3): Over | null {
   if (l.headroom < 1.05) return null;
   const inward = mul(l.out, -1);
+  const top = topOf(b.world, l.point, inward);
+  for (const finish of finishes(b, top, inward)) {
+    const over = climbOver(b, s, t0, l, a0, top, finish);
+    if (over) return over;
+    b.why?.(`climb: cannot end by '${finish}' (${top.depth.toFixed(2)} m deep, ${top.fall.toFixed(1)} m down behind)`);
+  }
+  return null;
+}
+
+function climbOver(b: Body, s: State, t0: number, l: Ledge, a0: V3, top: Top, finish: Finish): Over | null {
+  const inward = mul(l.out, -1);
   const strength = b.can.grip * surfaceProps(l.surface).grip;
-  const flow = clamp(dot(s.v, inward) * 0.5 + Math.max(0, s.v.y) * 0.35, 0, 1.6);
-  const spot = mad(l.point, inward, 0.36);
+  const flow = finish === 'on' ? 0 : clamp(dot(s.v, inward) * 0.5 + Math.max(0, s.v.y) * 0.35, 0, 1.6);
+  const inset = insetFor(top);
+  const feet = finish === 'on' ? perch(b, l, inset) : null;
+  if (finish === 'on' && !feet) return null;
+  const spot = mad(l.point, inward, finish === 'over' ? inset : 0.36);
   const step = footAt(b.world, spot.x, spot.z, l.point.y + 0.35, l.point.y - 0.45) ?? footAt(b.world, spot.x - inward.x * 0.2, spot.z - inward.z * 0.2, l.point.y + 0.35, l.point.y - 0.2);
-  const mount: State = { p: { ...mad(l.point, inward, 0.02), y: l.point.y + 0.46 }, v: v3(inward.x * (0.9 + flow), 0.45, inward.z * (0.9 + flow)) };
+  if (finish === 'run' && !step) return null;
+  const into = finish === 'on' ? 0.75 : 0.9 + flow;
+  const mount: State = { p: { ...mad(l.point, inward, 0.02), y: l.point.y + 0.46 }, v: v3(inward.x * into, 0.45, inward.z * into) };
   const rise = Math.max(0.2, mount.p.y - s.p.y);
   const grip = hands(b, l, t0, 0);
   if (!grip) return null;
@@ -63,52 +126,119 @@ export function overLedge(b: Body, s: State, t0: number, l: Ledge, a0: V3): Over
   for (const time of [0.3, 0.36, 0.44, 0.54, 0.66, 0.78, 0.9, 1.05]) {
     if (time < fastest) continue;
     const pull = push('mixed', s, mount, time, a0, v3(0, -3, 0));
-    if (!withinStrength(pull, strength)) continue;
+    if (!withinStrength(pull, strength)) {
+      b.why?.(`climb: ${time} s pull needs ${(peakForce(pull) / G).toFixed(1)} body weights`);
+      continue;
+    }
     // Keep in front of the wall until the chest is over the edge.
     let clear = true;
     for (let i = 1; i < 8; i++) {
       const { p } = segState(pull, (time * i) / 8);
       if (p.y < l.point.y + 0.12 && dot(sub(p, l.point), l.out) < 0.2) clear = false;
     }
-    if (!clear || !passable(b, [pull], 0.14)) continue;
+    if (!clear || !passable(b, [pull], 0.14)) {
+      b.why?.(`climb: ${time} s pull ${clear ? 'hits something' : 'goes through the wall'}`);
+      continue;
+    }
     const t1 = t0 + time;
-    for (const g of grip) g.to = t1 + 0.12;
+    const poses: Path['poses'] = [
+      { t: t0, pitch: 0.05, roll: 0, stature: 0.95 },
+      { t: t0 + time * 0.55, pitch: 0.35, roll: 0, stature: 0.85 },
+      { t: t1, pitch: 0.75, roll: 0, stature: 0.52 },
+    ];
+    const end = finish === 'on' ? rest(b, l, top, mount, t1, inset, feet as NonNullable<typeof feet>) : finish === 'over' ? across(b, l, top, mount, t1, flow, step) : onward(b, l, mount, t1, flow, step as Foothold);
+    if (!end) continue;
+    for (const g of grip) g.to = t1 + end.hands;
     const contacts: PathContact[] = [...grip];
     for (const side of [-1, 1]) {
       const at = segState(pull, time * (side < 0 ? 0.1 : 0.4)).p;
       const w = wallFoot(b, at, l.out, side, 0.7);
       if (w && w.point.y < l.point.y - 0.1) contacts.push({ limb: side < 0 ? 'leftFoot' : 'rightFoot', from: t0 + time * (side < 0 ? 0.08 : 0.38), to: t0 + time * (side < 0 ? 0.5 : 0.82), ...w, weight: 0.2 });
     }
-    const poses: Path['poses'] = [
-      { t: t0, pitch: 0.05, roll: 0, stature: 0.95 },
-      { t: t0 + time * 0.55, pitch: 0.35, roll: 0, stature: 0.85 },
-      { t: t1, pitch: 0.75, roll: 0, stature: 0.52 },
-    ];
-    if (!step) {
-      // Nothing to stand on behind the edge: a wall top. Swing over and drop on the far side.
-      return { segments: [pull], contacts, poses, exit: 'air', then: (body) => drop(body) };
+    return { segments: [pull, end.segment], contacts: [...contacts, ...end.contacts], poses: [...poses, ...end.poses], exit: end.exit, then: end.then };
+  }
+  return null;
+}
+
+/** The part of a climb after the chest is over the edge. */
+interface Ending {
+  segment: Segment;
+  contacts: PathContact[];
+  poses: Path['poses'];
+  exit: Path['exit'];
+  then: Plan['then'];
+  /** Seconds the hands stay down after it begins. */
+  hands: number;
+}
+
+/** Steps up with one foot and runs on. */
+function onward(b: Body, l: Ledge, mount: State, t1: number, flow: number, step: Foothold): Ending | null {
+  const inward = mul(l.out, -1);
+  const speed = 1.5 + flow;
+  const stand: State = { p: { ...mad(l.point, inward, 0.66), y: step.point.y + BODY.stand * 0.9 }, v: v3(inward.x * speed, 0.9, inward.z * speed) };
+  const time = clamp(0.64 / ((0.9 + flow + speed) / 2), 0.26, 0.55);
+  const segment = push('leg', mount, stand, time, v3(0, -3, 0));
+  if (!withinStrength(segment, b.can.power) || !b.fits(stand.p, false, 0.85) || !passable(b, [segment], 0.16)) return null;
+  return {
+    segment,
+    contacts: [{ limb: 'rightFoot', from: t1, to: t1 + time, ...step, weight: 1 }],
+    poses: [{ t: t1 + time, pitch: 0.2, roll: 0, stature: 0.93 }],
+    exit: 'ground',
+    hands: 0.12,
+    then: (body) => {
+      body.liftAll();
+      body.apex = body.p.y;
+      body.heed();
+      return new Stride('flight', { foot: 1, leg: 0.94 });
+    },
+  };
+}
+
+/** Brings both feet up and stands still. */
+function rest(b: Body, l: Ledge, top: Top, mount: State, t1: number, inset: number, feet: { left: Foothold; right: Foothold }): Ending | null {
+  const stand = standOn(l, inset, feet);
+  if (!b.fits(stand.p, false, 0.85)) return null;
+  for (const time of [0.5, 0.6, 0.75]) {
+    const segment = push('mixed', mount, stand, time, v3(0, -3, 0), v3());
+    if (!withinStrength(segment, b.can.power) || !passable(b, [segment], 0.14)) {
+      b.why?.(`climb: coming to rest in ${time} s needs ${(peakForce(segment) / G).toFixed(1)} body weights or room`);
+      continue;
     }
-    const exitSpeed = 1.5 + flow;
-    const stand: State = { p: { ...mad(l.point, inward, 0.66), y: step.point.y + BODY.stand * 0.9 }, v: v3(inward.x * exitSpeed, 0.9, inward.z * exitSpeed) };
-    const length = 0.64;
-    const tStep = clamp(length / ((0.9 + flow + exitSpeed) / 2), 0.26, 0.55);
-    const press = push('leg', mount, stand, tStep, v3(0, -3, 0));
-    if (!withinStrength(press, b.can.power) || !b.fits(stand.p, false, 0.85) || !passable(b, [press], 0.16)) continue;
-    contacts.push({ limb: 'rightFoot', from: t1, to: t1 + tStep, ...step, weight: 1 });
-    poses.push({ t: t1 + tStep, pitch: 0.2, roll: 0, stature: 0.93 });
     return {
-      segments: [pull, press],
-      contacts: contacts.map((c) => (c.limb === 'rightFoot' && c.to > t1 && c.from < t1 ? { ...c, to: t1 - 0.01 } : c)),
-      poses,
+      segment,
+      contacts: [
+        { limb: 'rightFoot', from: t1 + 0.02, to: t1 + time + 1, ...feet.right, weight: 0.5 },
+        { limb: 'leftFoot', from: t1 + time * 0.55, to: t1 + time + 1, ...feet.left, weight: 0.5 },
+      ],
+      poses: [
+        { t: t1 + time * 0.55, pitch: 0.6, roll: 0, stature: 0.7 },
+        { t: t1 + time, pitch: 0.16, roll: 0, stature: 0.92 },
+      ],
       exit: 'ground',
-      then: (body) => {
-        body.lift('leftHand');
-        body.lift('rightHand');
-        body.lift('leftFoot');
-        body.lift('rightFoot');
-        body.apex = body.p.y;
-        return new Stride('flight', { foot: 1, leg: 0.94 });
-      },
+      hands: time * 0.5,
+      then: settle(top),
+    };
+  }
+  return null;
+}
+
+/** Carries the hips low over the top on the hands and one foot, and lets go on the far side. */
+function across(b: Body, l: Ledge, top: Top, mount: State, t1: number, flow: number, step: Foothold | null): Ending | null {
+  const inward = mul(l.out, -1);
+  const speed = 1.7 + flow * 0.8;
+  const length = top.depth + 0.34;
+  for (const [up, sink] of [[0.42, -0.5], [0.56, 0]] as const) {
+    const past: State = { p: { ...mad(l.point, inward, length), y: l.point.y + up }, v: v3(inward.x * speed, sink, inward.z * speed) };
+    const time = clamp(length / ((mount.v.x * inward.x + mount.v.z * inward.z + speed) / 2), 0.2, 0.7);
+    const segment = push('mixed', mount, past, time, v3(0, -3, 0));
+    if (!withinStrength(segment, b.can.power) || !passable(b, [segment], 0.14)) continue;
+    return {
+      segment,
+      contacts: step ? [{ limb: 'rightFoot', from: t1 + 0.03, to: t1 + time * 0.75, ...step, weight: 0.6 }] : [],
+      poses: [{ t: t1 + time, pitch: 0.35, roll: 0, stature: 0.62 }],
+      exit: 'air',
+      hands: time,
+      then: drop,
     };
   }
   return null;
@@ -120,6 +250,9 @@ const drop = (b: Body): ModeRun => {
   b.noGrab = 40;
   return new Stride('flight', { launched: true });
 };
+
+/** Pushing on into the wall means going up it, not hanging there. */
+export const upwards = (b: Body, inward: V3): boolean => b.assist.hold && b.wishSpeed > 0 && dot(b.wish, inward) > 0.6;
 
 const holdOn = (l: Ledge): Plan['then'] => (b) => new Hang(b, l);
 
@@ -228,12 +361,16 @@ export function mantle(b: Body, from: Launch, o: Obstacle): Option | null {
   if (o.dist > 1.2 + b.speed * 0.3 && !wait) return null;
   const score = 2.1 - 0.25 * Math.max(0, 1.3 - o.height);
   if (wait) return { name: 'mantle', score, wait: o.dist - 0.9, make: () => null };
+  let lowest = Infinity;
   for (const below of [0.35, 0.55, 0.75, 0.95]) {
-    if (l.point.y - below < b.p.y + 0.05) continue;
+    // The hips are above a low wall almost at once: the hands go down on it as the feet leave.
+    const y = Math.max(l.point.y - below, b.p.y + 0.14);
+    if (y > lowest - 0.05) continue;
+    lowest = y;
     // Arrive slowly enough for the hands to turn the run into a climb.
-    const target = { ...mad(l.point, l.out, 0.5), y: l.point.y - below };
+    const target = { ...mad(l.point, l.out, 0.5), y };
     const near = lenH(sub(target, b.p)) < 0.25;
-    const solved = near ? straightUp(b, from, target) : pushOffTo(b, from, target, 0.4, [2.4, 1.9, 1.4, 3].map((s) => Math.max(s, b.speed * 0.45)));
+    const solved = near ? straightUp(b, from, target) : pushOffTo(b, from, target, 0.4, [...[2.4, 1.9, 1.4, 3].map((s) => Math.max(s, b.speed * 0.45)), b.speed * 0.6, b.speed * 0.75]);
     if (!solved) {
       b.why?.('mantle: no take-off reaches the edge');
       continue;
@@ -244,7 +381,11 @@ export function mantle(b: Body, from: Launch, o: Obstacle): Option | null {
       continue;
     }
     const t0 = solved.toe.segment.time;
-    const over = overLedge(b, segEnd(fly), t0 + solved.time, l, v3(0, -G, 0));
+    const t1 = t0 + solved.time;
+    // A foot against the wall takes the run out of the body when the arms alone cannot turn it upwards.
+    const straight = overLedge(b, segEnd(fly), t1, l, v3(0, -G, 0));
+    const meet = straight ? null : meetWall(b, segEnd(fly), l, t1);
+    const over = straight ?? (meet && overLedge(b, segEnd(meet.segment), t1 + meet.segment.time, l, v3(0, -G, 0)));
     if (!over) {
       b.why?.('mantle: cannot pull over from there');
       continue;
@@ -256,8 +397,8 @@ export function mantle(b: Body, from: Launch, o: Obstacle): Option | null {
         b.takeJump();
         return new Follow(b, {
           verb: 'mantle',
-          segments: [solved.toe.segment, fly, ...over.segments],
-          contacts: [...plantContact(b, from, t0), ...over.contacts],
+          segments: [solved.toe.segment, fly, ...(meet ? [meet.segment] : []), ...over.segments],
+          contacts: [...plantContact(b, from, t0), ...(meet ? meet.contacts : []), ...over.contacts],
           poses: [{ t: 0, pitch: b.pitch.value, roll: b.roll.value, stature: 0.88 }, ...over.poses],
           exit: over.exit,
           quality: 1,
@@ -267,6 +408,27 @@ export function mantle(b: Body, from: Launch, o: Obstacle): Option | null {
         });
       },
     };
+  }
+  return null;
+}
+
+/** Stops the run-up with hands on the edge and a foot on the wall under it, keeping some of the rise. */
+function meetWall(b: Body, s: State, l: Ledge, t: number): { segment: Segment; contacts: PathContact[] } | null {
+  const inward = mul(l.out, -1);
+  const into = dot(s.v, inward);
+  const room = -dot(sub(s.p, l.point), inward) - 0.3;
+  const grip = hands(b, l, t, t + 1);
+  if (into < 1.2 || room < 0.05 || !grip) return null;
+  const strength = b.can.grip * surfaceProps(l.surface).grip;
+  for (const time of [0.16, 0.2, 0.26, 0.32]) {
+    const up = Math.max(0.7, s.v.y * 0.7);
+    const p = mad(s.p, inward, Math.min(room, (into * time) / 2));
+    p.y = s.p.y + ((s.v.y + up) / 2) * time;
+    const segment = push('brace', s, { p, v: v3(0, up, 0) }, time);
+    const foot = wallFoot(b, s.p, l.out, 1, 0.5);
+    if (!foot || !withinStrength(segment, 0.6 + 0.4 * strength) || !passable(b, [segment], 0.14)) continue;
+    // The path to come takes the hands over where they are.
+    return { segment, contacts: [...grip.map((g) => ({ ...g, to: t + time - 0.001 })), { limb: 'leftFoot', from: t, to: t + time - 0.01, ...foot, weight: 0.8 }] };
   }
   return null;
 }
@@ -388,7 +550,7 @@ function withLedge(b: Body, l: Ledge, top: State, segments: Segment[], contacts:
     if (away > BODY.reach - 0.04 || away < 0.15 || !passable(b, [float], 0.14)) continue;
     const t3 = t2 + float.time;
     const common = { quality: 1, error: 0, yaw: yawOf(inward) };
-    if (b.input.jump && away < 1.05) {
+    if ((b.input.jump || upwards(b, inward)) && away < 1.05) {
       const over = overLedge(b, s, t3, l, v3(0, -G, 0));
       if (over) return { ...common, verb: 'wall-climb', segments: [...segments, float, ...over.segments], contacts: [...contacts, ...over.contacts], poses: [...poses, ...over.poses], exit: over.exit, then: over.then };
     }

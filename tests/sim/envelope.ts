@@ -192,6 +192,49 @@ export function jumpLatency(input: Partial<InputFrame>, assist = ASSIST.light): 
   return { first: times[0] as number, median: times[18] as number, worst: times[35] as number };
 }
 
+export interface TakeOffs {
+  /** Metres between the edge and the take-off foot: median, 90th percentile and worst. */
+  median: number;
+  p90: number;
+  worst: number;
+  /** Share within 0.3 m. */
+  close: number;
+  /** Presses after which nobody jumped. */
+  missed: number;
+  /** Largest change of speed between the last steps before the plant, m/s. */
+  surge: number;
+}
+
+/** Where a sprint takes off when the press comes `early` seconds before the body reaches the edge, for every phase of the stride. */
+export function takeOffs(early: number, input: Partial<InputFrame> = GO, assist = ASSIST.light): TakeOffs {
+  const gaps: number[] = [];
+  let missed = 0;
+  let surge = 0;
+  for (let k = 0; k < 21; k++) {
+    const edge = 15 + k * 0.1;
+    const w = worldOf((g) => {
+      g.block(-3, 3, -9, 0, 4, -edge, MAT.concrete);
+      g.block(-3, 3, -9, 0, -edge - 3, -edge - 20, MAT.concrete);
+    });
+    let pressed = -1;
+    const { events, snapshots } = run(w, 5, (s, t) => {
+      if (pressed < 0 && edge + s.com.z < early * speed(s)) pressed = t;
+      return { ...input, jump: pressed >= 0 && t - pressed < 0.12 };
+    }, { assist });
+    const off = events.find((e) => e.type === 'takeoff');
+    if (off?.type !== 'takeoff') {
+      missed++;
+      continue;
+    }
+    gaps.push(edge + off.point.z);
+    const steps = events.filter((e) => e.type === 'footfall' && e.tick < off.tick).slice(-4).map((e) => speed(snapshots[e.tick] as PlayerSnapshot));
+    for (let i = 1; i < steps.length; i++) surge = Math.max(surge, Math.abs(steps[i]! - steps[i - 1]!));
+  }
+  gaps.sort((a, b) => a - b);
+  const at = (q: number): number => gaps[Math.min(gaps.length - 1, Math.floor(q * gaps.length))] ?? NaN;
+  return { median: at(0.5), p90: at(0.9), worst: at(1), close: gaps.filter((x) => x <= 0.3).length / 21, missed, surge };
+}
+
 /** Distance and time to stop from full sprint. */
 export function stopping(): { metres: number; seconds: number } {
   const { snapshots } = run(flat, 9, (_, t) => (t < 5 ? GO : {}));
@@ -234,6 +277,7 @@ export function measureAll(): Record<string, unknown> {
     latencySprintMs: round(jumpLatency(GO)),
     latencyRunMs: round(jumpLatency({ moveY: 1 })),
     latencyStandMs: round(jumpLatency({})),
+    takeOffs: Object.fromEntries([0.5, 0.4, 0.3, 0.2, 0.1, 0.03, -0.05].map((t) => [`${t * 1000} ms before`, round(takeOffs(t))])),
     drops: Object.fromEntries([1, 1.8, 2.2, 2.6, 3.5, 5, 6, 8, 10].map((h) => [h, `${dropFrom(h, false)} / ${dropFrom(h, true)}`])),
   };
 }

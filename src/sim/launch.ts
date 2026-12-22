@@ -2,7 +2,7 @@ import { footLimb, type Body, type ModeRun } from './body';
 import type { Verb } from './contract';
 import { Follow, type Plan } from './follow';
 import { fallTime, push, riseSpeed, type Segment, type State, withinStrength } from './path';
-import { type Ahead, type Arc, fly, footAt, LAND_LEG, room } from './perceive';
+import { type Ahead, type Arc, fly, footAt, LAND_LEG, room, STEP } from './perceive';
 import { type Aim, Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { FALL, G, JUMP, RUN } from './tuning';
@@ -16,6 +16,8 @@ export interface Launch {
   standing: boolean;
   nextGround: boolean;
   contactTime: number;
+  /** The next foot is already on its way to the edge ahead. */
+  fitted?: boolean;
 }
 
 export interface Option {
@@ -23,6 +25,8 @@ export interface Option {
   score: number;
   /** A later step would serve better: distance ahead of the body where that foot should land, metres. */
   wait?: number | undefined;
+  /** Ends in a fall the body does not take well. Only a fresh press asks for that, never a button that is still held. */
+  hurts?: boolean;
   make: () => ModeRun | null;
 }
 
@@ -190,7 +194,36 @@ export function leaps(b: Body, from: Launch, dir: V3, edge: number | null): Leap
       if (arc.kind === 'land' && Math.abs(arc.com.y - spot.y) < 0.35) out.push({ toe: solved.toe, arc, score: scoreArc(b, arc, b.p, feetY, edge) + 0.1 });
     }
   }
-  return out.sort((a, b2) => b2.score - a.score);
+  const best = (): Leap[] => out.sort((x, y) => y.score - x.score);
+  // Landing at speed on something short with nothing behind it is a fall with a delay. Checked until a favourite passes.
+  const seen = new Set<Leap>();
+  for (let l = best()[0]; l && !seen.has(l); l = best()[0]) {
+    seen.add(l);
+    const { arc } = l;
+    if (arc.kind === 'land' && runsOut(b, arc.point, dir, lenH(arc.velocity))) l.score -= 2.2;
+    b.why?.(`jump: lands ${distH(arc.point, b.p).toFixed(1)} m away at ${(arc.point.y - feetY).toFixed(1)} m, ${lenH(arc.velocity).toFixed(1)} m/s: ${l.score.toFixed(1)}`);
+  }
+  return best();
+}
+
+/** Whether a body landing at `p` with speed `v` along `dir` cannot stop in time and has nowhere to go from the edge. */
+export function runsOut(b: Body, p: V3, dir: V3, v: number): boolean {
+  const need = (v * v) / 16 + 0.1;
+  const fall = b.safeFall;
+  let y = p.y;
+  for (let d = 0.15; d < need; d += 0.2) {
+    const at = mad(p, dir, d);
+    if (b.world.raycast({ x: at.x - dir.x * 0.2, y: y + STEP + 0.05, z: at.z - dir.z * 0.2 }, dir, 0.2)) return false;
+    const hit = b.world.raycast({ x: at.x, y: y + STEP + 0.05, z: at.z }, { x: 0, y: -1, z: 0 }, STEP + 0.05 + fall);
+    if (hit) {
+      y = hit.point.y;
+      continue;
+    }
+    if (v < 2.5) return true;
+    const arc = fly(b.world, { x: at.x, y: y + 1.1, z: at.z }, { ...mul(dir, v * 0.95), y: JUMP.running * 0.9 * b.can.power }, 1.9);
+    return arc.kind === 'none' || (arc.kind === 'land' && harms(b, arc));
+  }
+  return false;
 }
 
 /** Where the centre of mass should be to land on each separate top along `dir`: near its front and at its middle. */
@@ -239,6 +272,9 @@ export function aimAt(b: Body, state: State, arc: Arc, stick: boolean): Aim | nu
   return null;
 }
 
+/** Whether a landing is more than the legs, or a roll that is being asked for, can take. */
+export const harms = (b: Body, arc: Arc): boolean => -dot(arc.velocity, arc.normal) > (b.input.crouch ? FALL.roll : FALL.legs * lerp(0.8, 1, b.condition));
+
 /** Turns a leap into a running or standing jump. */
 export function jump(b: Body, from: Launch, leap: Leap, ahead: Ahead): Option {
   const { arc } = leap;
@@ -246,6 +282,7 @@ export function jump(b: Body, from: Launch, leap: Leap, ahead: Ahead): Option {
   return {
     name: `jump (${arc.kind})`,
     score: leap.score,
+    hurts: arc.kind === 'none' || (arc.kind === 'land' && harms(b, arc)),
     make: () => {
       const dir = norm(v3(leap.toe.state.v.x, 0, leap.toe.state.v.z), b.heading);
       let toe = leap.toe;
