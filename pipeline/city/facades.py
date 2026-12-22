@@ -94,10 +94,10 @@ def masonry(h, f, bay=3.0, w=1.05, tall=2.2, first=1, balcony=(), run=(), surrou
         room = r.level(k + 1) - z
         for i, s in enumerate(C):
             rng, shut = household(h, k, i)
-            door = i in balcony or k in run
+            door = k > 0 and i in balcony or k in run
             hh = min(tall + (0.35 if door else -0.45), room - 0.45)
             f.opening(s, z + (0.02 if door else 0.85), w, hh if door else min(tall - 0.6, room - 1.2), "french" if door else kind, depth, blind=shut if blinds else None, sill=not door, frame=frame, surround=surround)
-            if i in balcony and k not in run:
+            if k > 0 and i in balcony and k not in run:
                 f.balcony(s - w / 2 - 0.32, s + w / 2 + 0.32, z, 0.62 if r.year < 1935 else 0.8, "balusters", STONE, 0.13, DARK, 1.0)
                 balcony_life(h, f, s - w / 2 - 0.2, s + w / 2 + 0.2, z, 0.62, rng)
             elif not door and rng.random() < 0.2:

@@ -114,7 +114,7 @@ def rose(b: Builder, p, n, r):
 def close_ends(b: Builder) -> dict[str, int]:
     """Finish every recorded service end. Returns how many ended in what."""
     out = dict(roof=0, wall=0, unit=0, open=0)
-    a = b.lods[0].arrays()
+    a = b.finest().arrays()
     if not b.ends or not a:
         return out
     P, F = a[1].astype(float), a[0]

@@ -512,12 +512,13 @@ def _lines(lo, hi, cuts, extra):
 
 
 def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, lods=(0, 1, 2), col=True, streaks=True, pane=None, step=6.0,
-         u0=0.0, flush=None):
+         u0=0.0, flush=None, grip=None):
     """Vertical wall from p to q with rectangular openings and real reveals. Outside is right of travel.
 
     holes: (s0, z0, s1, z1, depth). Reveals share the wall's lightmap chart by folding into the opening.
     pane: material drawn flush in the openings at LOD2, where frames and reveals are gone.
     flush: below this height LOD1 draws them so too. From the roofs, low storeys are seen late and at a slant.
+    grip: below this height the collision runs flat over windows, which are out of reach of any hand. Loggias stay open.
     """
     p, q = np.asarray(p, float)[:2], np.asarray(q, float)[:2]
     length = float(np.linalg.norm(q - p))
@@ -546,6 +547,8 @@ def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, 
         if lod == 1 and flush is not None:
             holes = [q for q in every if q[3] > flush]
             paint([q for q in every if q[3] <= flush], 1)
+        if lod == "col" and grip is not None:
+            holes = [q for q in every if q[3] > grip or q[4] > 0.5]
         if lod == 2:
             quad = pt(np.array([0, length, length, 0]), np.array([z0, z0, z1, z1]))
             L = np.array([[0, 0], [length, 0], [length, z1 - z0], [0, z1 - z0]])
@@ -576,6 +579,8 @@ def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, 
         used, inv = np.unique(F, return_inverse=True)
         F = inv.reshape(-1, 3)
         s, z = SS.ravel()[used], ZZ.ravel()[used]
+        if b.units:
+            s, z, F = _strips(length, z0, z1, holes)
         Ps, Ns, Ls, Fs, Ws = [pt(s, z)], [np.tile(n, (len(s), 1))], [np.stack([s, z - z0], 1)], [F], [np.zeros(len(s))]
         base = len(s)
         for s0, h0, s1, h1, dep in holes:
@@ -604,6 +609,33 @@ def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, 
             b.hit(P, F, mat)
         else:
             b.put(P, N, _reveal_uv(P, N, o, d, n) + off, F, mat, (lod,), c, L, np.concatenate(Ws), el)
+
+
+def _strips(length, z0, z1, holes, lap=0.003):
+    """The solid part of a wall as few upright rectangles: bands above and below the windows, piers between them.
+
+    A grid would cut the whole wall along every edge of every window. Strips meet in T-junctions, so they overlap by `lap`:
+    the same plane, colour and light, and no crack for the sky to shine through.
+    """
+    cuts = sorted({z0, z1, *(min(max(q, z0), z1) for h in holes for q in (h[1], h[3]))})
+    rows = []
+    for lo, hi in zip(cuts[:-1], cuts[1:]):
+        if hi - lo < 1e-6:
+            continue
+        at, free = 0.0, []
+        for s0, s1 in sorted((h[0], h[2]) for h in holes if h[1] < (lo + hi) / 2 < h[3]):
+            if s0 - at > 1e-6:
+                free.append((at, s0))
+            at = max(at, s1)
+        if length - at > 1e-6:
+            free.append((at, length))
+        if rows and rows[-1][2] == free:
+            rows[-1][1] = hi
+        else:
+            rows.append([lo, hi, free])
+    q = np.array([(a, max(lo - lap, z0), c, min(hi + lap, z1)) for lo, hi, free in rows for a, c in free]).reshape(-1, 4)
+    s, z = q[:, [0, 2, 2, 0]].ravel(), q[:, [1, 1, 3, 3]].ravel()
+    return s, z, (np.array([[0, 1, 2], [0, 2, 3]])[None] + 4 * np.arange(len(q))[:, None, None]).reshape(-1, 3)
 
 
 def _reveal_uv(P, N, o, d, n):

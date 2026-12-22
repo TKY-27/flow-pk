@@ -63,7 +63,7 @@ OPEN = {"Q16.2"}
 
 
 def main():
-    chunks, lib, *_ = build.assemble(dev=True)
+    chunks, lib, *_ = build.assemble(whole=True)
     near = [b for b in chunks if not b.far and b.kind not in ("backdrop", "water")]
     bad = 0
     print(f"{'chunk':18}{'uv ok':>8}{'overlap':>9}{'fill':>7}{'invisible':>11}{'untouchable':>13}")

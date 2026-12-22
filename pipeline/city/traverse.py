@@ -229,8 +229,14 @@ def lines(ns, es):
 @functools.cache
 def line_houses() -> frozenset[str]:
     """Ids of the houses that carry one of those lines."""
+    return frozenset(n.split("/")[0] for n in on_lines() if n.startswith("Q"))
+
+
+@functools.cache
+def on_lines() -> frozenset[str]:
+    """Every place those lines pass: roofs, bridges, decks, stairs."""
     ns = nodes()
-    return frozenset(n.split(":")[0].split("/")[0] for _, r, _ in lines(ns, edges(ns)) for n, *_ in r if n.startswith("Q"))
+    return frozenset(n for _, r, _ in lines(ns, edges(ns)) for n, *_ in r)
 
 
 def report() -> str:

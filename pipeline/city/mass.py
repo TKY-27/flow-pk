@@ -14,50 +14,48 @@ from geo import shapes as g
 from geo.mesh import MAT, NO_CHART, Builder
 from geo.weather import instance_matrix
 
+from . import fabric, scenes
 from . import facades as fc
 from . import kit
 from .house import House, bays
 from .kit import ALU, DARK, ENAMEL, GALV, GLASS, PRECAST, RAW, RENDER, WHITE
 from .plan import Building, load
-from .traverse import Node, line_houses, sweeps_ladder
+from .traverse import Node, line_houses, on_lines, structures, sweeps_ladder
 
 ROOFS = {"gravel": ("gravel", 0.55, "precast"), "terrace": ("terrace", 1.0, "stone"), "deck": ("membrane", 0.6, "alu"), "plant": ("membrane", 0.9, "alu"), "acoteia": ("screed", 0.9, "render"),
          "sawtooth": ("felt", 0.4, "metal"), "vaults": ("membrane", 0.6, "stone"), "site": ("screed", 1.1, "precast")}
 
 
 def massing(chunk: str, houses: list[Building], everyone: dict[str, Building]) -> Builder:
-    """One export chunk with every house of a zone."""
+    """One export chunk: the houses of a zone that stand beside a line (`q24_2`), its other houses (`q24_2_b`, no finest
+    level, but windows, clutter and stains), or a whole zone off the lines, which is mesh alone."""
     b = Builder(chunk)
     b.units = True
-    zone_far = chunk not in near_zones()
+    b.far = houses[0].id not in fine_houses()
+    b.beside = b.far and houses[0].chunk in near_zones()
     for r in houses:
-        b.far = zone_far or r.id not in fine_houses()
-        n = len(b.lods[1].parts)
         one_house(r, everyone, b)
-        if b.far and not zone_far:  # beside the line the coarse house stands in for its finest level
-            base = sum(len(p[1]) for p in b.lods[1].parts[:n])
-            for F, *rest in b.lods[1].parts[n:]:
-                b.lods[0].add(F - base, *rest)
-                base += len(rest[0])
-    b.far = zone_far
-    if zone_far:
+    if b.far and not b.beside:
         fold_units(b)
     return b
 
 
 @functools.cache
 def near_zones() -> frozenset[str]:
-    """Zones that carry one of the three lines of a leg. Only they have a finest level."""
-    on = line_houses()
-    return frozenset(r.chunk for r in load() if r.id in on)
+    """Zones that carry one of the three lines of a leg, border on a bridge or deck of one, or stand in a shot of the
+    introduction. Only they have a finest level."""
+    return frozenset(r.chunk for r in load() if r.id in fine_houses())
 
 
 @functools.cache
 def fine_houses() -> frozenset[str]:
-    """Houses with a finest level of their own: those that carry a line, and whatever stands within a jump of one."""
-    on = [r for r in load() if r.id in line_houses()]
-    near = shapely.union_all([r.poly for r in on]).buffer(6.0)
-    return frozenset(r.id for r in load() if r.poly.intersects(near))
+    """Houses with a finest level of their own: those that carry a line, what stands within a step of one or beside a
+    bridge, stair or platform of one, and the squares and doors of the introduction."""
+    on = line_houses()
+    roofs = shapely.union_all([r.poly for r in load() if r.id in on]).buffer(2.0)
+    walks = shapely.union_all([n.poly for n in structures() if n.id in on_lines()]).buffer(9.0)
+    shots = shapely.union_all([fabric.SQUARES["Largo da Cisterna"], fabric.SQUARES["Adro de São Telmo"]]).buffer(4.0)
+    return frozenset(r.id for r in load() if any(r.poly.intersects(k) for k in (roofs, walks, shots)))
 
 
 def fold_units(b: Builder):
@@ -90,6 +88,7 @@ def one_house(r: Building, everyone: dict[str, Building], b: Builder):
     kind, parapet, cap = ROOFS[r.roof]
     h = House(r, everyone, b)
     h.shell(parapet, 0.22, cap)
+    after = scenes.FRONTS[r.id](h) if r.id in scenes.FRONTS else None
     b.small_props = False
     for f in h.faces:
         if f.len < 2.0 or f.z1 - f.z0 < 2.5:
@@ -97,6 +96,9 @@ def one_house(r: Building, everyone: dict[str, Building], b: Builder):
         front(h, f, rng)
     h.close()
     b.small_props = True
+    if after:
+        after()
+    scenes.roofs(h)
     for i, roof in enumerate(h.roofs):
         if r.floors > 20 and i == 0:
             crown(h, roof)
@@ -130,15 +132,15 @@ def sweeps_ladders(h: House, everyone):
 
 
 def front(h: House, f, rng):
-    r = h.r
+    r, use = h.r, h.r.use.lower()
     hall = r.roof in ("sawtooth", "vaults") and r.floors <= 3
     if r.id == "Q23.1" or "glass" in r.note.lower() and r.year > 2000:
         curtain(h, f)
-    elif "car park" in r.use:
+    elif "car park" in use:
         with h.b.element():
             for k in h.levels(f, 0):
                 f.opening(f.len / 2, r.level(k) + 0.95, f.len - 0.8, r.level(k + 1) - r.level(k) - 1.3, "void", 0.4, sill=False)
-    elif any(w in r.use for w in ("data centre", "substation", "archive", "cold store", "Annex")):
+    elif any(w in use for w in ("data centre", "substation", "archive", "cold store", "annex")):
         for k in h.levels(f, 0):
             for i, s in enumerate(bays(f.len, 7.6, 0.3)):
                 if (i + k) % 3 == 0:
@@ -153,7 +155,7 @@ def front(h: House, f, rng):
         f.band(f.top - 0.3, fc.STRING, kit.STONE)
     elif r.year < 1950:
         fc.masonry(h, f, 3.1 + (r.year % 4) * 0.15, w=1.05, balcony=tuple(range(1, 12, 3)) if f.street else (), surround=0.12 if f.street else 0, cornice=f.street and r.wall != "render_white", quoins=(0, 1) if r.year % 2 and f.street else (), first=0)
-    elif any(w in r.use for w in ("office", "clinic", "school", "hospital", "library", "faculty", "bank only", "insurance", "exchange", "store", "conservatory", "station", "wing", "outpatients", "swimming", "museum", "Museu")):
+    elif any(w in use for w in ("office", "clinic", "school", "hospital", "library", "faculty", "bank only", "insurance", "exchange", "store", "conservatory", "station", "wing", "outpatients", "swimming", "museum", "museu")):
         if "sunscreen" in r.structure and f.street:
             fc.sunscreen(h, f, 1, step=1.4, sills=1)
         else:

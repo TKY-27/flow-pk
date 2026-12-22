@@ -142,9 +142,13 @@ def finish(b: Builder, lod: int, rays: Rays | None, soil: float, place, origin) 
     col[pane, 1] = np.clip(L[pane, 0], 0, 1) * 255
     uv1 = (np.clip(chart_uv(C, L, place, origin), 0, 1) * 65535 + 0.5).astype(np.uint16)
     nq = np.zeros((len(N), 4), np.int16)
-    nq[:, :3] = np.round(runtime(N) * 32767)
+    # The town is stored in coarser steps than the slice: 2 mm beside the lines, 4 mm elsewhere, normals to half a degree.
+    near = b.grid > 1000
+    nq[:, :3] = np.round(runtime(N) * 32767) if near else np.round(runtime(N) * 127) * 258
+    step = b.grid / (4 if near or b.grid < 500 else 2)
+    keep = 0xFC if near else 0xF8 if b.grid > 500 else 0xF0
     rec = np.zeros(len(P), dtype=[("p", "<f4", 3), ("n", "<i2", 4), ("t", "<f4", 2), ("l", "<u2", 2), ("m", "u1", 4), ("c", "u1", 4)])
-    rec["p"], rec["n"], rec["t"], rec["l"], rec["c"] = runtime(P), nq, np.round(T * b.grid / 4) / (b.grid / 4), uv1, col & 0xFC if b.grid > 1000 else col & 0xF0
+    rec["p"], rec["n"], rec["t"], rec["l"], rec["c"] = runtime(P), nq, np.round(T * step) / step, uv1, col & keep
     rec["m"][:, 0] = M
     rec["p"] += 0.0  # turn -0 into 0 so equal vertices compare equal
     raw = rec.view(np.dtype((np.void, rec.dtype.itemsize)))

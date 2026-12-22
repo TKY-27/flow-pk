@@ -314,10 +314,12 @@ def gully(b, x, y):
     g.boxes(b, np.stack([x - 0.245 + k * 0.07, 0 * k + y, 0 * k + z + 0.012], 1), (0.018, 0.14, 0.004), RUST, 0, "b", lods=(0,), col=False, chart=False)
 
 
-def cover(b, x, y):
+def cover(b, x, y, at=None):
+    """Cast-iron cover. `at`: road level where the plan's own rectangles do not know it."""
     z = max(float(ground(x, y)) + (0.06 if any(r[0] <= x <= r[2] and r[1] <= y <= r[3] for r in streets.SHARED.values()) else 0.0), 0) + 0.002
     if not any(r[0] <= x <= r[2] and r[1] <= y <= r[3] for r in (*streets.SHARED.values(), *streets.ROADS.values())):
         z += streets.KERB
+    z = z if at is None else at + 0.002
     g.lathe(b, [(0.36, 0.0), (0.36, 0.008), (0.31, 0.008), (0.305, 0.004), (0.30, 0.008), (0, 0.008)], RUST, sides=24, x=x, y=y, z=z, lods=(0, 1), col=False, flat=0.02)
     k = np.stack(np.meshgrid(np.arange(-3, 4), np.arange(-3, 4)), -1).reshape(-1, 2) * 0.078
     k = k[np.hypot(*k.T) < 0.27]

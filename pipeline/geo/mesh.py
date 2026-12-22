@@ -81,6 +81,8 @@ class Builder:
         self.far, self.small_props = False, True
         #: Joinery as shared props named by their size, see `city.kit.unit`. For the town, where windows repeat by the thousand.
         self.units = False
+        #: A far chunk whose windows, clutter and stains are kept all the same, because a line runs past it.
+        self.beside = False
         #: Position and texture steps per metre in the exported file. Distant chunks do not need half-millimetres.
         self.grid = 2048.0
         self.R, self.t = np.eye(3), np.zeros(3)

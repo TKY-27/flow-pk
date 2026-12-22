@@ -22,6 +22,10 @@ GLASS, CLEAR, FABRIC, BRICK, SOIL = (MAT[n] for n in ("glass_facade", "glass_cle
 LEAF, BARK, CLAY, COLOUR = material("foliage", "copper_patina"), material("bark", "timber_deck"), material("terracotta", "brick_common"), material("paint_colour", "fabric_awning")
 
 
+#: In the town's middle level only windows this close to the roof keep their recess, in metres.
+RECESS = 4.0
+
+
 class Face:
     """A wall that collects its openings first and is meshed once by `close`."""
 
@@ -93,7 +97,7 @@ class Face:
     def close(self, base=None, arris=0.012):
         b = self.b
         with b.element(self.el):
-            g.wall(b, self.p, self.q, self.z0, self.z1, self.mat, self.holes, arris=0 if b.units else arris, pane=GLASS, streaks=not b.units, step=1e3 if b.units else 6.0, flush=self.top - 7.5 if b.units else None)
+            g.wall(b, self.p, self.q, self.z0, self.z1, self.mat, self.holes, arris=0 if b.units else arris, pane=GLASS, streaks=not b.units, step=1e3 if b.units else 6.0, flush=self.top - RECESS if b.units else None, grip=self.top - 4.5 if b.units else None)
         b.walls.append(self)
         if self.fill and b.units:
             self.units()
@@ -107,7 +111,7 @@ class Face:
         glazed = [f for f in self.fill if f["kind"] not in ("void", "door", "garage", "louvre")]
         for gm in {f["col"] for f in glazed}:
             s0, s1, z0, z1, dep = np.array([[f[k] for k in ("s0", "s1", "z0", "z1", "depth")] for f in glazed if f["col"] == gm], float).T
-            high = z1 > self.top - 7.5  # lower ones are painted on the wall at the coarse level, see `wall`
+            high = z1 > self.top - RECESS  # lower ones are painted on the wall at the coarse level, see `wall`
             for some, lods in ((high, (0, 1)), (~high, (0,))):
                 g.panes(b, self.pt(s0 + 0.03, z0 + 0.03, 0.03 - dep)[some], self.d, (s1 - s0 - 0.06)[some], (z1 - z0 - 0.06)[some], gm, lods=lods, floor=self.room(z0)[0][some], storey=self.room(z0)[1][some])
         for f in self.fill:
@@ -268,6 +272,7 @@ class Face:
             return
         if b.units:
             s1, depth = s0 + round((s1 - s0) * 10) / 10, round(depth, 1)
+            rail = "half" if b.far else rail  # a solid breast reads from afar, bars do not
         self.weeps += [(s0 + 0.1, z - th), (s1 - 0.1, z - th)]
         self.ledges.append((s0, s1, z - th))
         with b.element():

@@ -21,8 +21,8 @@ from geo import export as ex
 from geo.mesh import NO_CHART, Builder
 from geo.weather import Rays, triangles
 
-from . import backdrop, fittings, infra, marks, objects, plan, props, q01, q14, q15, q16, span, views
-from .mass import massing
+from . import backdrop, fittings, infra, marks, objects, plan, props, q01, q14, q15, q16, roof_life, span, street_life, views
+from .mass import fine_houses, massing
 from .streets import build_ground, build_town_ground, ground_tiles
 from .viaduct import build_viaduct
 
@@ -30,6 +30,25 @@ HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "public/assets/world"
 CACHE = ROOT / "build/city"
+def mix_cars(chunks):
+    """Give every parked car the make that is farthest away. Copies share a number plate, so two alike never stand together."""
+    cars = sorted((i for b in chunks for i in b.instances if i["prop"] in ("car_small", "car_van", "scooter")), key=lambda i: (i["pos"][0] // 40, i["pos"][1], i["pos"][0]))
+    stood: dict[str, list] = {}
+    for i in cars:
+        p = np.array(i["pos"][:2])
+        options = {objects.pick(i["prop"], r): r for r in np.linspace(0.01, 0.99, 34)}
+        away = lambda name: min((float(np.hypot(*(p - q))) for q in stood.get(name, ())), default=1e9)
+        best = max(options, key=lambda name: min(away(name), 90.0) + 4.0 * i["rand"] * (hash_(name) % 3))
+        i["rand"] = round(float(options[best]), 4)
+        stood.setdefault(best, []).append(p)
+
+
+def hash_(name: str) -> int:
+    return int(hashlib.sha1(name.encode()).hexdigest()[:6], 16)
+
+
+#: Triangles a chunk file may hold at its finest level (docs/city/export-format.md).
+BIGGEST = 78_000
 #: Other agents share this machine.
 WORKERS = 3
 #: Pavement and road surface of the slice reach a little past it, to the far kerbs.
@@ -57,7 +76,11 @@ def recipes(everyone):
         for mod in (q01, q14, q15, q16):
             if houses[0].id in mod.BUILDERS:
                 out[chunk] = (mod, lambda r=houses[0], f=mod.BUILDERS[houses[0].id]: f(r, everyone))
-        out.setdefault(chunk, ("mass", lambda c=chunk, h=houses: massing(c, h, everyone)))
+        if chunk not in out:
+            fine = [r for r in houses if r.id in fine_houses()]
+            for name, some in ((chunk, fine), (f"{chunk}_b", [r for r in houses if r not in fine])) if fine else ((chunk, houses),):
+                if some:
+                    out[name] = ("mass", lambda c=name, h=some: massing(c, h, everyone))
     out["q01_1_in"] = (q01, lambda: q01.annex_inside(everyone["Q01.1"], everyone))
     out["q16_1_in"] = (q16, lambda: q16.q16_1_inside(everyone["Q16.1"], everyone))
     out["structures_slice"] = (infra, lambda: infra.slice_structures("structures_slice"))
@@ -69,7 +92,12 @@ def recipes(everyone):
         return b
 
     out["ground_slice"] = (infra, streets)
-    out |= {n: ("streets", lambda n=n: build_town_ground(n, all_, plan.yards(), GROUND_SLICE)) for n in ground_tiles()}
+    def tile(name):
+        b = build_town_ground(name, all_, plan.yards(), GROUND_SLICE)
+        street_life.dress_tile(b, shapely.box(*ground_tiles()[name]))
+        return b
+
+    out |= {n: (street_life, lambda n=n: tile(n)) for n in ground_tiles()}
     v0, v1 = (plan.LINHA["x0"] + k * plan.LINHA["span"] for k in (16, 24))
     out["linha2_slice"] = ("viaduct", lambda: build_viaduct("linha2_slice", v0, v1))
     out["linha2_west"] = ("viaduct", lambda: far(build_viaduct("linha2_west", plan.LINHA["x0"], v0)))
@@ -80,7 +108,7 @@ def recipes(everyone):
 
 
 # --- caching -----------------------------------------------------------------------------------------------------------------
-_COMMON = ("kit.py", "house.py", "facades.py", "marks.py", "fittings.py", "plan.py", "fabric.py", "grow.py", "buildings.tbl", "district.tbl", "parts.tbl", "structures.tbl", "traverse.py")
+_COMMON = ("kit.py", "house.py", "facades.py", "marks.py", "fittings.py", "roof_life.py", "routes.py", "plan.py", "fabric.py", "grow.py", "buildings.tbl", "district.tbl", "parts.tbl", "structures.tbl", "traverse.py")
 
 
 def _digest(*parts) -> str:
@@ -98,7 +126,7 @@ def _base() -> str:
 
 def source_key(name: str, owner) -> str:
     f = HERE / f"{owner}.py" if isinstance(owner, str) else Path(owner.__file__)
-    extra = [HERE / "q14.py"] if f.name in ("q16.py", "infra.py", "backdrop.py") else [HERE / "q14.py", HERE / "q15.py"] if f.name in ("mass.py", "q01.py") else []
+    extra = [HERE / "q14.py", HERE / "infra.py", HERE / "streets.py"] if f.name in ("q16.py", "infra.py", "backdrop.py", "span.py", "street_life.py") else [HERE / "q14.py", HERE / "q15.py", HERE / "scenes.py"] if f.name in ("mass.py", "q01.py") else []
     return _digest(name, _base(), f, *extra)
 
 
@@ -111,13 +139,17 @@ def _build_one(job):
     if _todo is None:
         _todo = recipes({b.id: b for b in plan.load()})
     b = _todo[name][1]()
-    if b.kind != "backdrop" and not b.far:
+    if b.kind == "building" and not b.far:  # no bare roofs where a runner comes
+        for r in plan.load():
+            if name == r.chunk and (plan.in_slice(r) or r.id in fine_houses()):
+                roof_life.fill(b, r, gap=roof_life.GAP if plan.in_slice(r) else 8.0)
+    if b.kind != "backdrop" and (b.beside or not b.far):
         fittings.close_ends(b)
     if b.kind == "interior":
         fittings.fit_out(b)
         marks.apply(b, 1.0, 1986)
-    elif not b.far and b.kind == "building":
-        r = next(r for r in plan.load() if r.chunk == name)
+    elif (b.beside or not b.far) and b.kind == "building":
+        r = next(r for r in plan.load() if r.chunk == name.removesuffix("_b"))
         marks.apply(b, r.soil, r.year)
     elif name == "ground_slice":
         marks.weather_street(b, np.random.default_rng(1756), infra.gz, plan.ground)
@@ -135,13 +167,14 @@ def around(region, margin=45.0) -> set[str]:
     x0, y0, x1, y1 = region
     block = shapely.box(x0 - margin, y0 - margin, x1 + margin, y1 + margin)
     away = {r.chunk for r in town} - {r.chunk for r in town if r.poly.intersects(block) or r.floors > 20}
-    return set(recipes({r.id: r for r in town})) - away
+    return {n for n in recipes({r.id: r for r in town}) if n.removesuffix("_b") not in away}
 
 
-def assemble(names: set[str] | None = None, dev: bool = False) -> tuple[list[Builder], dict[str, Builder], dict[str, float], dict[str, str]]:
+def assemble(names: set[str] | None = None, dev: bool = False, whole: bool = False) -> tuple[list[Builder], dict[str, Builder], dict[str, float], dict[str, str]]:
     """Chunks, props, dirt multipliers and cache keys. `names` limits the chunks.
 
-    With `dev`, distant chunks may come from an older source version, so work on the slice stays quick.
+    With `dev`, distant chunks may come from an older source version, so work on the slice stays quick. With `whole`, big
+    chunks are not cut into files.
     """
     everyone = {b.id: b for b in plan.load()}
     todo = recipes(everyone)
@@ -170,11 +203,17 @@ def assemble(names: set[str] | None = None, dev: bool = False) -> tuple[list[Bui
         for old in folder.glob(f"{n}.*.pickle"):
             if old != f:
                 old.unlink()
-    chunks = [trim(pickle.loads(f.read_bytes())) for f in files.values()]
+    chunks = []
+    for name, f in files.items():
+        b = trim(pickle.loads(f.read_bytes()))
+        for i, part in enumerate([b] if whole else split(b)):
+            keys[part.name] = f"{keys[name]}.{i}"
+            chunks.append(part)
+    mix_cars(chunks)
     for b in chunks:  # one placed name stands for several makes and ages
         for i in b.instances:
             i["prop"] = objects.pick(i["prop"], i["rand"])
-    return chunks, props.build_props({i["prop"] for b in chunks for i in b.instances}), {r.chunk: r.soil for r in everyone.values()}, keys
+    return chunks, props.build_props({i["prop"] for b in chunks for i in b.instances}), {r.chunk + s: r.soil for r in everyone.values() for s in ("", "_b")}, keys
 
 
 # --- export ------------------------------------------------------------------------------------------------------------------
@@ -221,8 +260,10 @@ def trim(b: Builder) -> Builder:
             b.lods[0].parts, b.lods[0].count = [], 0
     elif b.far:
         b.grid = 256.0
-        if b.kind == "building":  # off the three lines: whole to walk on, without the small things
+        if b.kind == "building" and not b.beside:  # off the three lines: whole to walk on, without the small things
             b.decals, b.instances = [], [i for i in b.instances if i["prop"] in TALL]
+    elif town(b):
+        b.grid = 512.0
     return b
 
 
@@ -259,6 +300,83 @@ def world_facts(chunks):
                                 key=lambda r: float(np.prod(np.subtract(r["max"], r["min"])))),
         reviewArea=review,
     )
+
+
+def cut(F, attrs, axis, at, sign):
+    """The part of a triangle soup on one side of a plane. attrs[0] are positions; real numbers are interpolated along cut edges."""
+    d = (attrs[0][:, axis].astype(float) - at) * sign
+    hold = d <= 0
+    n = hold[F].sum(1)
+    out = [[q[F[(n == 3) & ((d[F] < 0).any(1) | (sign > 0))].ravel()]] for q in attrs]
+
+    def between(i, j):
+        t = d[i] / (d[i] - d[j])
+        return [(q[i] + (q[j].astype(float) - q[i]) * t.reshape(-1, *[1] * (q.ndim - 1))).astype(q.dtype) if q.dtype.kind == "f" else q[i] for q in attrs]
+
+    for count, lone in ((1, True), (2, False)):
+        T = F[n == count]
+        if not len(T):
+            continue
+        first = np.argmax(hold[T] == lone, 1)  # turn each triangle so that its odd corner comes first
+        a, b, c = (T[np.arange(len(T)), (first + k) % 3] for k in range(3))
+        if lone:
+            tris = [[q[a] for q in attrs], between(a, b), between(a, c)]
+        else:
+            ab, ac = between(b, a), between(c, a)
+            tris = [ab, [q[b] for q in attrs], [q[c] for q in attrs], ab, [q[c] for q in attrs], ac]
+        for k in range(len(attrs)):
+            for m in range(0, len(tris), 3):
+                out[k].append(np.stack([tris[m + e][k] for e in range(3)], 1).reshape(-1, *attrs[k].shape[1:]))
+    joined = [np.concatenate(q) for q in out]
+    return np.arange(len(joined[0])).reshape(-1, 3), joined
+
+
+def split(b: Builder) -> list[Builder]:
+    """Cut a chunk in two across its longer side until no part has more than `BIGGEST` triangles at its finest level.
+
+    Every level is cut exactly at the plane, triangles included. So a near part may be fine while a far one is coarse, and
+    neither holds a piece of the other's wall.
+    """
+    a = b.finest().arrays()
+    if not a or len(a[0]) <= BIGGEST or b.kind in ("backdrop", "water"):
+        return [b]
+    c = a[1][a[0]].mean(1)[:, :2]
+    axis = int(np.argmax(np.ptp(c, axis=0)))
+    at = float(np.median(c[:, axis]))
+    out = []
+    for k, sign in enumerate((1.0, -1.0)):
+        p = Builder(b.name, kind=b.kind)
+        for name, value in vars(b).items():
+            if name not in ("name", "lods", "col", "charts", "instances", "decals", "rods", "facts"):
+                setattr(p, name, value)
+        side = lambda q: (q[axis] - at) * sign <= 0 if k == 0 else (q[axis] - at) * sign < 0
+        used: dict[int, int] = {}
+        for lod, layer in enumerate(b.lods):
+            arrays = layer.arrays()
+            if not arrays:
+                continue
+            F, rest = cut(arrays[0], arrays[1:], axis, at, sign)
+            if len(F):
+                chart = rest[4]
+                for i in np.unique(chart[chart != NO_CHART]):
+                    used.setdefault(int(i), len(used))
+                rest[4] = np.array([used.get(int(i), NO_CHART) for i in chart], chart.dtype)
+                p.lods[lod].add(F, *rest)
+        p.charts = [b.charts[i] for i in used]
+        for F, P, S, infill in b.col.parts:  # both halves are always loaded, so a triangle simply goes where its middle is
+            mine = side(P[F].mean(1).T)
+            if mine.any():
+                keep, inv = np.unique(F[mine], return_inverse=True)
+                p.col.parts.append((inv.reshape(-1, 3) + p.col.count, P[keep], S[mine], infill[mine]))
+                p.col.count += len(keep)
+        p.instances = [i for i in b.instances if side(i["pos"])]
+        p.decals = [d for d in b.decals if side(d["pos"])]
+        p.rods = [r for r in b.rods if side(np.add(r[0], r[1]) / 2)]
+        p.facts = [f for f in b.facts if side(next(v for v in f[2].values() if isinstance(v, (tuple, list)) and len(v) == 3))]
+        out += split(p)
+    for k, p in enumerate(out[1:], 2):  # the first part keeps the name
+        p.name = f"{b.name}_{k}"
+    return out
 
 
 def town(b: Builder) -> bool:

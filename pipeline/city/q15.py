@@ -340,7 +340,7 @@ def vault(b, x0, x1, y, w, z, rise, mat=ENAMEL, glazed=True):
         for x in ribs:
             pts = np.column_stack([np.full(n + 1, x), y + py * 1.012, z + curb + pz * 1.02])
             for p, q in zip(pts[2:-3], pts[3:-2]):
-                g.beam(b, p, q, 0.04, 0.03, DARK, 0, lods=(0, 1), chart=False, col=False)
+                g.beam(b, p, q, 0.04, 0.03, DARK, 0, lods=(0,) if b.units else (0, 1), chart=False, col=False)
         for x, s_ in ((x0, -1), (x1, 1)):  # end walls with a louvre
             P = np.vstack([[x, y, z + curb], np.column_stack([np.full(n + 1, x), y + py, z + curb + pz])])
             uv = P[:, 1:] - (y - w / 2, z)
