@@ -25,18 +25,19 @@
 fn sunLight(p: vec3f, n: vec3f, bakedSun: f32, turn: f32, dither: f32) -> f32 {
   let q = lightSpace(&S, p, F.sunDir);
   var lit = bakedSun;
-  for (var i = 0; i < 4; i++) {
+  let last = STATIC_CASCADES - 1;
+  for (var i = 0; i <= last; i++) {
     if (!covers(&S, i, q)) { continue; }
     // Fade into the next cascade over the outer tenth, dithered.
     let c = S.cascades[i];
     let edge = (c.half - max(abs(q.x - c.center.x), abs(q.y - c.center.y))) / (c.half * .1);
-    if (edge < dither && i < 3) { continue; }
-    lit = cascadeLight(&S, staticMap, cmp, i, i, p, n, F.sunDir, turn, select(8, 14, i < 2));
-    if (i == 3) { lit = mix(bakedSun, lit, saturate(edge)); }
+    if (edge < dither && i < last) { continue; }
+    lit = cascadeLight(&S, staticMap, cmp, i, i, p, n, F.sunDir, turn, select(8, 14, i < 3));
+    if (i == last) { lit = mix(bakedSun, lit, saturate(edge)); }
     break;
   }
-  for (var i = 4; i < 6; i++) {
-    if (covers(&S, i, q)) { return min(lit, cascadeLight(&S, movingMap, cmp, i - 4, i, p, n, F.sunDir, turn, 12)); }
+  for (var i = STATIC_CASCADES; i < STATIC_CASCADES + 2; i++) {
+    if (covers(&S, i, q)) { return min(lit, cascadeLight(&S, movingMap, cmp, i - STATIC_CASCADES, i, p, n, F.sunDir, turn, 12)); }
   }
   return lit;
 }

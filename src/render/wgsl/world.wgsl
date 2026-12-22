@@ -344,7 +344,7 @@ fn interior(uv: vec2f, V: vec3f, T: vec3f, B: vec3f, N: vec3f, storey: f32, widt
   let q = fract(v.uv / vec2f(1.5, max(storey, 1.)) + .001) * 2. - 1.;
   let h = hash22(pane + v.color.b * 71.);
   let h2 = hash22(pane * 3.1 + v.color.b * 13.);
-  let ripple = textureSampleLevel(noise, aniso, v.uv * vec2f(.11, .17) + h, 0.).xy - .5;
+  let ripple = textureSampleLevel(noise, aniso, v.uv * vec2f(.05, .08) + h, 4.5).xy - .5;  // a coarse mip: glass bends slowly
   let bend = (h - .5) * .009 + q * (.0035 + .006 * h2.x) * sign(h2.y - .3) + ripple * .012;
   let n = normalize(N + T * bend.x + B * bend.y);
   let rough = filterRoughness(.045, n, dpdx(N), dpdy(N));

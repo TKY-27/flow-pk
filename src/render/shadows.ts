@@ -1,5 +1,5 @@
 /**
- * Sun shadow maps. The sun never moves, so the static world is drawn into four cascades that stay valid until the
+ * Sun shadow maps. The sun never moves, so the static world is drawn into five cascades that stay valid until the
  * camera leaves their inner region; at most one is redrawn per frame. Moving objects get their own two small maps.
  */
 import { Matrix4, Vector3 } from 'three/webgpu';
@@ -10,7 +10,7 @@ const DEPTH_CODE = /* wgsl */ `
 @group(0) @binding(0) var<uniform> M: mat4x4f;
 @vertex fn vs(@location(0) p: vec3f) -> @builtin(position) vec4f { return M * vec4f(p, 1.); }`;
 
-const HALF = [12, 48, 190, 760];
+const HALF = [5, 18, 70, 280, 950];
 const MARGIN = 0.25;
 export const MOVING_HALF = [9, 42];
 export const MOVING_SIZE = 1536;
@@ -41,7 +41,7 @@ export class SunShadows {
     this.right.set(0, 1, 0).cross(sun).normalize();
     this.up.crossVectors(sun, this.right).normalize();
     this.staticMap = gpu.device.createTexture({ label: 'static shadow', size: [size, size, HALF.length], format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-    this.uniform = gpu.buffer('shadows', 32 + 6 * 32, GPUBufferUsage.UNIFORM);
+    this.uniform = gpu.buffer('shadows', 32 + 7 * 32, GPUBufferUsage.UNIFORM);
     const blank = (half: number): Cascade => ({ center: null, matrix: new Matrix4(), zMin: 0, zRange: 1, half });
     this.cascades = HALF.map(blank);
     this.moving = MOVING_HALF.map(blank);
@@ -113,13 +113,13 @@ export class SunShadows {
   }
 
   writeUniform(): void {
-    const d = new Float32Array(8 + 6 * 8);
+    const d = new Float32Array(8 + 7 * 8);
     d.set([this.right.x, this.right.y, this.right.z, 0, this.up.x, this.up.y, this.up.z, 0]);
     [...this.cascades, ...this.moving].forEach((c, i) => {
       if (!c.center) return;
       const e = c.matrix.elements;
-      const live = i < 4 || this.movingLive ? 1 : 0;
-      d.set([-(e[12] as number) * c.half, -(e[13] as number) * c.half, c.half, c.zMin, c.zRange, (2 * c.half) / (i < 4 ? this.size : MOVING_SIZE), live, 0], 8 + i * 8);
+      const live = i < HALF.length || this.movingLive ? 1 : 0;
+      d.set([-(e[12] as number) * c.half, -(e[13] as number) * c.half, c.half, c.zMin, c.zRange, (2 * c.half) / (i < HALF.length ? this.size : MOVING_SIZE), live, 0], 8 + i * 8);
     });
     this.gpu.device.queue.writeBuffer(this.uniform, 0, d);
   }

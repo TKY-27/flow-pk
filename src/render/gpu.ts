@@ -123,6 +123,18 @@ export class Gpu {
     });
   }
 
+  /** Readbacks still in flight, for diagnosis. */
+  get pendingTimings(): number {
+    return this.readback.filter((r) => r.busy).length;
+  }
+
+  private done: Promise<void>[] = [];
+  /** Resolves when all but the newest submitted frame have left the GPU. */
+  async settled(): Promise<void> {
+    this.done.push(this.device.queue.onSubmittedWorkDone());
+    if (this.done.length > 1) await this.done.shift();
+  }
+
   /** Marks the start of a frame's timestamps. */
   beginFrame(): void {
     this.names = [];
@@ -175,7 +187,10 @@ export class Gpu {
           for (const p of passes) this.timings.set(p.name, (this.timings.get(p.name) ?? p.ms) * 0.97 + p.ms * 0.03);
           this.onTimings?.(passes, this.gpuFrameMs);
         },
-        () => {}, // the device was lost or the page is closing
+        (error: unknown) => {
+          slot.busy = false;
+          console.warn(`GPU timings lost for one frame: ${error instanceof Error ? error.message : String(error)}`);
+        },
       );
     };
   }

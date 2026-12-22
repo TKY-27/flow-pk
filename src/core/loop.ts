@@ -13,6 +13,12 @@ export class Loop {
   /** Main-thread time spent inside one frame's ticks and draw, seconds. */
   onWork: ((seconds: number) => void) | null = null;
 
+  /**
+   * Awaited after every frame while set. Without vsync the browser queues hundreds of frames ahead of the GPU, so
+   * measurements use this to keep only a couple in flight.
+   */
+  pace: (() => Promise<void>) | null = null;
+
   private accumulator = 0;
   private last = 0;
   private handle = 0;
@@ -30,11 +36,17 @@ export class Loop {
     if (this.handle) return;
     this.last = performance.now();
     const next = (now: number): void => {
-      this.handle = requestAnimationFrame(next);
+      const { pace } = this;
+      if (!pace) this.handle = requestAnimationFrame(next);
       const elapsed = Math.max(0, (now - this.last) / 1000);
       this.last = now;
       this.onFrameTime?.(elapsed);
       this.advance(Math.min(elapsed, Loop.MAX_FRAME));
+      if (pace) {
+        void pace().then(() => {
+          if (this.handle !== 0) this.handle = requestAnimationFrame(next); // 0: stopped meanwhile
+        });
+      }
     };
     this.handle = requestAnimationFrame(next);
   }

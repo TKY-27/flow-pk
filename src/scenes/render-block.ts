@@ -104,7 +104,7 @@ const scene: AppScene = {
     });
   },
   gpuTimer: () => flow.timer,
-  state: () => ({ timings: Object.fromEntries(flow.gpu.timings), gpuFrameMs: flow.gpu.gpuFrameMs, scale: flow.scale, worldTriangles: flow.world.triangles, drawnTriangles: flow.world.drawn.triangles, clusters: flow.world.clusterCount }),
+  state: () => ({ timings: Object.fromEntries(flow.gpu.timings), gpuFrameMs: flow.gpu.gpuFrameMs, pendingTimings: flow.gpu.pendingTimings, hooked: flow.gpu.onTimings !== null, scale: flow.scale, worldTriangles: flow.world.triangles, drawnTriangles: flow.world.drawn.triangles, clusters: flow.world.clusterCount }),
 };
 let lastDt = 0;
 

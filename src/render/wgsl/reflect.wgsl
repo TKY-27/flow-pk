@@ -50,7 +50,7 @@ fn lensToOutput(uv: vec2f, lens: vec4f) -> vec2f {
     let z0 = viewZ(&F, depth);
     let start = p + n * (.004 + z0 * .0012);
     let reach = min(60., 6. + z0 * 3.);
-    let steps = 26;
+    let steps = 44;
     var before = 0.;
     var found = -1.;
     for (var i = 0; i < steps; i++) {
@@ -61,7 +61,7 @@ fn lensToOutput(uv: vec2f, lens: vec4f) -> vec2f {
       let sceneZ = viewZ(&F, textureLoad(depthTex, vec2i(s.xy * F.size), 0));
       let behind = s.z - sceneZ;
       if (behind > 0.) {
-        if (behind < .12 + (t - before) * 1.3 + sceneZ * .01) { found = t; }
+        if (behind < .1 + (t - before) * 1.2) { found = t; }
         break;
       }
       before = t;
@@ -75,13 +75,16 @@ fn lensToOutput(uv: vec2f, lens: vec4f) -> vec2f {
         if (s.z > viewZ(&F, textureLoad(depthTex, vec2i(s.xy * F.size), 0))) { hi = m; } else { lo = m; }
       }
       let hit = start + d * hi;
+      // The refined point must lie on the surface it claims to have met; otherwise the ray slipped behind an edge.
+      let check = projectUv(F.rasterProj, hit);
+      let miss = abs(check.z - viewZ(&F, textureLoad(depthTex, vec2i(check.xy * F.size), 0)));
       let was = projectUv(F.prevViewProj, hit);
       let at_ = lensToOutput(was.xy, F.prevLens);
       let edge = min(min(at_.x, 1. - at_.x), min(at_.y, 1. - at_.y));
       let now = projectUv(F.rasterProj, hit);
       let hitN = octDecode(textureLoad(gNormal, vec2i(now.xy * F.size), 0).xy * 2. - 1.);
       let facing = saturate(-dot(hitN, d) * 8.);
-      let w = saturate(edge * 14.) * facing * saturate((.42 - rough) * 8.) * step(.05, was.z);
+      let w = saturate(edge * 14.) * saturate(2. - miss / (.03 + check.z * .006)) * facing * saturate((.42 - rough) * 8.) * step(.05, was.z);
       let seen = textureSampleLevel(history, smp, at_, 0.).rgb;
       c = mix(c, min(seen, vec3f(8.)), w);
     }

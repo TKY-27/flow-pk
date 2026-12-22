@@ -42,6 +42,8 @@ export interface GpuTimer {
   /** Called once per resolved frame with every pass in order and the time from first begin to last end. */
   onTimings: ((passes: { name: string; ms: number }[], frameMs: number) => void) | null;
   drawnTriangles(): number;
+  /** Resolves when all but the newest submitted frame have left the GPU. */
+  settled(): Promise<void>;
 }
 
 export class App {

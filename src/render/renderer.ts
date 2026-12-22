@@ -159,6 +159,7 @@ export class FlowRenderer {
       get onTimings() { return gpu.onTimings; },
       set onTimings(f) { gpu.onTimings = f; },
       drawnTriangles: () => world.drawn.triangles,
+      settled: () => gpu.settled(),
     };
     this.effects = new Effects(this.gpu);
     this.textures = new TextureLoader(this.gpu);

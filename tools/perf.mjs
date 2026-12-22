@@ -13,7 +13,7 @@ if (args.help) {
   [--prove] plant a known load and check that the numbers follow it
 
 Columns: gpu = first pass begin to last pass end (timestamps); cpu = main-thread work per frame;
-interval = time between frames with vsync off, which is the slower of the two plus the browser's own work.
+interval = time between frames with vsync off and at most two frames in flight.
 A frame meets 60 Hz when the p95 of gpu AND of cpu stay under 16.6 ms.`);
   process.exit(0);
 }
@@ -65,7 +65,7 @@ try {
     raw.push({ view, ...s });
     rows.push({
       view: view ? (view.name ?? `random ${i}`) : 'live', 'gpu p50': s.gpu ? f(s.gpu.p50) : 'n/a', 'gpu p95': s.gpu ? f(s.gpu.p95) : 'n/a', ...(args.live && s.gpu ? { 'gpu p99': f(s.gpu.p99), 'gpu worst': f(s.gpu.worst) } : {}), 'cpu p50': f(s.cpu.p50), 'cpu p95': f(s.cpu.p95),
-      'interval p95': f(s.interval.p95), 'Mtris drawn': f(s.triangles / 1e6), frames: s.frames,
+      'interval p95': f(s.interval.p95), 'Mtris drawn': f(s.triangles / 1e6), frames: s.frames, 'gpu samples': s.gpuSamples,
     });
   }
   console.log(`${width}x${height}, ${seconds} s per view`);

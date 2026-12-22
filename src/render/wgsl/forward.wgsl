@@ -28,7 +28,7 @@ fn ambientAt(p: vec3f, n: vec3f) -> vec4f {
 }
 fn sunAt(p: vec3f, fallback: f32) -> f32 {
   let q = lightSpace(&S, p, F.sunDir);
-  for (var i = 0; i < 4; i++) {
+  for (var i = 0; i < STATIC_CASCADES; i++) {
     if (!covers(&S, i, q)) { continue; }
     let c = S.cascades[i];
     let uv = (q.xy - c.center) / (2. * c.half) * vec2f(1., -1.) + .5;
@@ -58,7 +58,9 @@ struct GlassOut { @builtin(position) clip: vec4f, @location(0) pos: vec3f, @loca
   let h = normalize(V + F.sunDir);
   c += F.sunE * sun * f * min(distributionGGX(saturate(dot(n, h)), .0045), 4000.) * .25 * saturate(dot(n, F.sunDir));
   // Dust, thicker towards the bottom edge, catches the light and hides a little of what is behind.
-  let grime = textureSample(noise, smp, v.uv * vec2f(.9, .23)).x * textureSample(noise, smp, v.uv * 3.1).y * (.02 + .11 * v.color.g);
+  let specks = smoothstep(.55, 1., textureSample(noise, smp, v.uv * vec2f(5.3, 2.1)).x * .55 + textureSample(noise, smp, v.uv * vec2f(17., 9.)).y * .45);
+  let runs = smoothstep(.6, 1., textureSample(noise, smp, v.uv * vec2f(3.1, .13)).y);
+  let grime = (.012 + .05 * specks + .035 * runs) * (.6 + v.color.g);
   c += grime * .5 * (a.rgb + F.sunE / PI * sun * (.3 + .7 * abs(dot(n, F.sunDir))));
   let edge = vec3f(.80, .90, .87);  // iron tint
   return vec4f(c, saturate(f + grime * .6 + (1. - luma(edge)) * .35 / max(nv, .35)));

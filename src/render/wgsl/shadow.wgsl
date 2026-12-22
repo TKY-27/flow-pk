@@ -3,8 +3,9 @@ struct Cascade { center: vec2f, half: f32, zMin: f32, zRange: f32, texel: f32, l
 struct Shadows {
   right: vec4f,
   up: vec4f,
-  cascades: array<Cascade, 6>,  // 0-3 static world, cached; 4-5 moving objects, every frame
+  cascades: array<Cascade, 7>,  // 0-4 static world, cached; 5-6 moving objects, every frame
 }
+const STATIC_CASCADES = 5;
 const SUN_TAN = .00476;  // tangent of the sun's angular radius
 
 fn lightSpace(s: ptr<uniform, Shadows>, p: vec3f, sun: vec3f) -> vec3f { return vec3f(dot((*s).right.xyz, p), dot((*s).up.xyz, p), dot(sun, p)); }

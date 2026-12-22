@@ -10,6 +10,8 @@ export interface Distribution {
 
 export interface FrameStats {
   frames: number;
+  /** Frames whose GPU timestamps arrived; the distributions of `gpu` and `passes` rest on these. */
+  gpuSamples: number;
   /** Interval between displayed frames, ms. Without vsync this is the slower of CPU and GPU. */
   interval: Distribution;
   /** Main-thread work per frame, ms. */
@@ -75,6 +77,7 @@ export function installAutomation(app: App): void {
       const gpu: number[] = [];
       const passes: Record<string, number[]> = {};
       const timer = scene.gpuTimer?.();
+      if (timer) app.loop.pace = () => timer.settled();
       app.loop.start();
       app.loop.onFrameTime = (s) => interval.push(s * 1000);
       app.loop.onWork = (s) => cpu.push(s * 1000);
@@ -86,11 +89,17 @@ export function installAutomation(app: App): void {
       }
       await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
       app.loop.onFrameTime = app.loop.onWork = null;
+      app.loop.pace = null;
+      // Re-arm the plain loop: the paced one ends with its last awaited frame.
+      app.loop.stop();
+      app.loop.start();
       if (timer) timer.onTimings = null;
       interval.shift();
+      if (timer && gpu.length < interval.length / 2) throw new Error(`Only ${gpu.length} GPU timings for ${interval.length} frames; the measurement would not be representative`);
       if (interval.length === 0) throw new Error('No frames were displayed while measuring');
       return {
         frames: interval.length,
+        gpuSamples: gpu.length,
         interval: distribution(interval),
         cpu: distribution(cpu),
         gpu: gpu.length ? distribution(gpu) : null,
