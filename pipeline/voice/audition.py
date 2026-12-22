@@ -55,6 +55,9 @@ CLONE = {
                    "Please remain at home. There is nothing you need to do."],
     "warden": ["Stairs! Go round by the stairs!"],
 }
+# "voxcpm+" is VoxCPM2 cloning with this short direction added.
+HOW = {"handler": "tired, dry, quiet, flat falling tone, unhurried", "pilot": "relaxed, warm, on the radio, matter of fact",
+       "controller": "gentle, courteous, unhurried, slight smile", "warden": "shouting loudly, out of breath, urgent"}
 
 
 def synth(engine: str, phase: str) -> None:
@@ -73,10 +76,10 @@ def synth(engine: str, phase: str) -> None:
                     instruct = ming3_instruction(style=spec["zh"])
                 ref = tuple(refs[role]) if phase == "clone" else None
                 if ref:
-                    instruct = None
+                    instruct = HOW[role] if engine.endswith("+") else None
                 t = time.time()
                 try:
-                    audio, sr = say(engine, text, instruct, ref, seed)
+                    audio, sr = say(engine.rstrip("+"), text, instruct, ref, seed)
                 except Exception as e:  # an audition must report a broken candidate, not hide it
                     print("FAIL", engine, role, li, seed, repr(e)[:200], flush=True)
                     continue
@@ -88,20 +91,14 @@ def synth(engine: str, phase: str) -> None:
 
 def score(phase: str) -> None:
     import numpy as np
-    from measure import figure, measure
+    from measure import cached, figure, measure
 
     rows, embs = {}, {}
     files = sorted((OUT / phase).glob("*.wav"))
     for f in files:
-        cache = f.with_suffix(".json")
-        if cache.exists() and cache.stat().st_mtime > f.stat().st_mtime:
-            m = json.loads(cache.read_text())
-        else:
-            m = measure(str(f), f.with_suffix(".txt").read_text())
-            m = {k: v.tolist() if hasattr(v, "tolist") else v for k, v in m.items()}
-            cache.write_text(json.dumps(m))
+        m = cached(f, f.with_suffix(".txt").read_text())
         if "emb" in m:
-            embs[f.stem] = np.array(m.pop("emb"))
+            embs[f.stem] = m.pop("emb")
         rows[f.stem] = m
     if phase == "clone":
         refs = json.loads((OUT / "refs.json").read_text())

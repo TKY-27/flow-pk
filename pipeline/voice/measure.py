@@ -14,9 +14,11 @@ measure(path, text) returns a flat dict:
   hf         share of energy above 8 kHz, dB relative to the rest
   emb        speaker embedding (ECAPA, 192 values), not serialised by default
 """
+import json
 import re
 import sys
 from functools import lru_cache
+from pathlib import Path
 
 import librosa
 import numpy as np
@@ -33,12 +35,17 @@ NUMBERS = {
 }
 
 
+# A recogniser cannot tell these apart by ear, so they must not count against a take.
+HOMOPHONES = {"stare": "stair", "hanger": "hangar", "won": "one", "clothes": "close"}
+
+
 def normalise(text: str) -> str:
     text = text.lower().replace("’", "'").replace("-", " ")
     text = re.sub(r"(\d),(\d)", r"\1\2", text).replace("18:00", "1800")
     text = re.sub(r"\d+", lambda m: NUMBERS.get(m.group(), m.group()), text)
     text = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", text)
     text = re.sub(r"[^\w' ]", " ", text)
+    text = re.sub(r"\b(stare|hanger|won|clothes)\b", lambda m: HOMOPHONES[m.group()], text)
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -174,6 +181,19 @@ def measure(path: str, text: str, with_mos: bool = True) -> dict:
         out["mos"] = round(predict_mos(a16), 2)
     out["emb"] = embed(a16)
     return out
+
+
+def cached(path, text: str) -> dict:
+    """measure() with a .json beside the audio. The embedding comes back as an array."""
+    path = Path(path)
+    side = path.with_suffix(".json")
+    if side.exists() and side.stat().st_mtime > path.stat().st_mtime:
+        m = json.loads(side.read_text())
+        if m.get("_text") == text:
+            return m | ({"emb": np.array(m["emb"])} if "emb" in m else {})
+    m = measure(str(path), text)
+    side.write_text(json.dumps({k: v.tolist() if hasattr(v, "tolist") else v for k, v in m.items()} | {"_text": text}))
+    return m
 
 
 def figure(items: list[tuple[str, str]], out_path: str, cols: int = 3) -> None:

@@ -1,0 +1,6 @@
+{
+  "about": "How each voice is performed and what a good take measures like. sps = syllables per second, range = pitch range in semitones, f0 = median pitch in Hz, sim = similarity to the cast clip, mos = DistillMOS floor. 'how' is the direction the speech model gets. Line entries override voice entries. 'take' pins a take by name.",
+  "default": { "engines": [{ "engine": "voxcpm", "takes": 5 }], "mos": 4.0, "sim": 0.55, "sps": [3.2, 5.6], "range": [4, 14], "f0": [60, 400] },
+  "voices": {},
+  "lines": {}
+}

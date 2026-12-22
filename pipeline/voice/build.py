@@ -1,0 +1,148 @@
+"""Build the shipped dialogue from the script and the committed dry masters. No speech model needed.
+
+  uv run python build.py            masters + script -> public/assets/voice/*.opus and src/game/story/lines.json
+  uv run python build.py --align    first refresh word timings for new masters (under tools/gpu-lock.sh)
+"""
+import hashlib
+import json
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import librosa
+import numpy as np
+import soundfile as sf
+
+import treat
+from lines import LANGS, ROOT, SPEED, all_lines, check, load, width
+
+HERE = Path(__file__).resolve().parent
+MASTERS, WORDS = HERE / "masters", HERE / "words.json"
+AUDIO, DATA = ROOT / "public/assets/voice", ROOT / "src/game/story/lines.json"
+DEFAULT_TREAT = {"handler": "link", "pilot": "air", "controller": "intrude", "net": "net", "mk": "net", "kp": "net",
+                 "i1": "near", "i2": "near", "w1": "near", "w2": "near", "w3": "near"}
+KBPS = {"near": 48, "shout": 48, "pa": 48, "tannoy": 48, "cabin": 40}
+LIMIT_MB = 12
+
+
+def treatment(line: dict) -> str:
+    """'near' for the controller means his voice on a warden's shoulder radio; radios on wardens in ambient pairs are net."""
+    t = line["attrs"].get("treat") or DEFAULT_TREAT[line["attrs"]["speaker"]]
+    return "clip" if t == "near" and line["attrs"]["speaker"] == "controller" else t
+
+
+def display(line: dict) -> list[str]:
+    return " ".join(line["text"]["en"]).split()
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+
+def align(lines: list[dict]) -> None:
+    from mlx_audio.stt.utils import load_model
+
+    done = json.loads(WORDS.read_text()) if WORDS.exists() else {}
+    model = None
+    for line in lines:
+        path = MASTERS / f"{line['id']}.flac"
+        key = digest(path)
+        if done.get(line["id"], {}).get("master") == key and len(done[line["id"]]["times"]) == len(display(line)):
+            continue
+        model = model or load_model("mlx-community/Qwen3-ForcedAligner-0.6B-8bit")
+        audio, sr = sf.read(path)
+        a16 = librosa.resample(audio, orig_sr=sr, target_sr=16000).astype(np.float32)
+        words = display(line)
+        items = model.generate(a16, text=" ".join(words), language="English").items
+        times = [[round(i.start_time, 2), round(i.end_time, 2)] for i in items]
+        if len(times) != len(words):  # hyphens and numbers can split differently; spread by length instead of guessing
+            print(f"{line['id']}: aligner gave {len(times)} spans for {len(words)} words, spreading evenly")
+            a, b = (times[0][0], times[-1][1]) if times else (0.0, len(a16) / 16000)
+            edge = a + (b - a) * np.insert(np.cumsum([len(w) + 1 for w in words]), 0, 0) / sum(len(w) + 1 for w in words)
+            times = [[round(float(x), 2), round(float(y), 2)] for x, y in zip(edge, edge[1:])]
+        done[line["id"]] = {"master": key, "times": times}
+    ids = {x["id"] for x in lines}
+    WORDS.write_text("{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(done[k])}" for k in sorted(done) if k in ids) + "\n}\n")
+
+
+def cue_times(line: dict, words: list, total: float) -> list:
+    """One window per subtitle: starts with its first word, stays for the slowest reader, ends before the next."""
+    starts, n = [], 0
+    for cue in line["text"]["en"]:
+        starts.append((words[n][1], words[n + len(cue.split()) - 1][2]))
+        n += len(cue.split())
+    out = []
+    for i, (a, b) in enumerate(starts):
+        read = max(width(line["text"][lang][i].replace("\n", ""), lang) / SPEED[lang] for lang in LANGS)
+        end = max(b + 0.35, a + read, a + 0.9)
+        if i + 1 < len(starts):
+            end = min(end, starts[i + 1][0] - 0.05)
+        out.append([round(a, 2), round(max(end, b), 2)])
+    return out
+
+
+def render(line: dict, times: list) -> dict:
+    path = MASTERS / f"{line['id']}.flac"
+    audio, sr = sf.read(path)
+    x = librosa.resample(audio, orig_sr=sr, target_sr=treat.SR) if sr != treat.SR else audio
+    x = np.concatenate([x, np.zeros(int(0.02 * treat.SR))])
+    x[: 240] *= np.linspace(0, 1, 240)
+    x[-960:] *= np.linspace(1, 0, 960)
+    t = treatment(line)
+    y, shift = treat.apply(x, t, seed=int(hashlib.sha256(line["id"].encode()).hexdigest()[:8], 16))
+    y = treat.loudness(y, treat.LUFS[t])
+    pcm = (y * 32767).astype("<i2").tobytes()
+    name = f"{line['id']}.{hashlib.sha256(pcm).hexdigest()[:8]}.opus"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(treat.SR), "-ac", "1", "-i", "-", "-c:a", "libopus",
+                    "-b:a", f"{KBPS.get(t, 32)}k", "-vbr", "on", "-application", "audio", "-map_metadata", "-1", str(AUDIO / name)],
+                   input=pcm, check=True)
+    words = [[w, round(a + shift, 2), round(b + shift, 2)] for w, (a, b) in zip(display(line), times)]
+    total = round(len(y) / treat.SR, 3)
+    at = line["attrs"]
+    entry = {"id": line["id"], "speaker": at["speaker"], "context": line["id"].split(".")[0], "priority": int(at.get("prio", 40)),
+             "cooldown": float(at.get("cd", 0)), "treatment": t, "audio": f"/assets/voice/{name}", "duration": total,
+             "cues": cue_times(line, words, total), "words": words,
+             "text": {LANGS[k]: v for k, v in line["text"].items()}}
+    if "once" in at:
+        entry["once"] = True
+    if "act" in at:
+        entry["acts"] = [int(a) for a in at["act"].split(",")]
+    if "needs" in at:
+        entry["needs"] = at["needs"].split(",")
+    return entry
+
+
+def main() -> None:
+    pools = load()
+    lines = all_lines(pools)
+    problems = check(lines)
+    missing = [x["id"] for x in lines if not (MASTERS / f"{x['id']}.flac").exists()]
+    if problems or missing:
+        sys.exit("\n".join(problems + [f"no master for {m}" for m in missing]))
+    if "--align" in sys.argv:
+        align(lines)
+    timing = json.loads(WORDS.read_text())
+    AUDIO.mkdir(parents=True, exist_ok=True)
+    for old in AUDIO.glob("*.opus"):
+        old.unlink()
+    with ThreadPoolExecutor(4) as pool:
+        entries = list(pool.map(lambda x: render(x, timing[x["id"]]["times"]), lines))
+    scenes, contexts = {}, {}
+    for p in pools:
+        name = p["context"]
+        contexts[name] = {"trigger": p["trigger"]} | {k: v for k, v in p["attrs"].items() if k in ("seq", "pair", "sets")}
+        if "scene" in p["attrs"]:
+            scenes[name] = [i if "id" not in i else {"line": i["id"]} for i in p["items"]]
+    head = {"about": "Generated by pipeline/voice/build.py from docs/story/lines. Do not edit. Schema: docs/story/voice.md.",
+            "treatments": treat.RUNTIME, "contexts": contexts, "scenes": scenes}
+    body = ",\n".join("    " + json.dumps(e, ensure_ascii=False, separators=(",", ":")) for e in entries)
+    DATA.write_text(json.dumps(head, ensure_ascii=False, indent=1)[:-2] + ',\n "lines": [\n' + body + "\n ]\n}\n")
+    size = sum(f.stat().st_size for f in AUDIO.glob("*.opus")) / 1e6
+    spoken = sum(e["duration"] for e in entries)
+    print(f"{len(entries)} files, {spoken / 60:.1f} min, {size:.2f} MB, lines.json {DATA.stat().st_size / 1e3:.0f} kB")
+    assert size < LIMIT_MB, "over the delivery budget"
+
+
+if __name__ == "__main__":
+    main()
