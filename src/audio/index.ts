@@ -43,6 +43,8 @@ export interface LineOptions {
   /** Opens the line with the Directorate's two-tone chime. */
   chime?: boolean;
   db?: number;
+  /** Cuts the line short. */
+  signal?: AbortSignal;
 }
 
 const clamp = (x: number): number => Math.max(0, Math.min(1, x));
@@ -159,9 +161,10 @@ export class AudioEngine {
    * Plays a spoken line. Music and effects make room for it by themselves. Resolves when it has ended.
    * Lines should arrive dry, mono, at −20 LUFS; the treatment is applied here so that it can follow the situation.
    */
-  async say(source: AudioBuffer | string, { treatment, at, db = 0, chime = false }: LineOptions): Promise<void> {
+  async say(source: AudioBuffer | string, { treatment, at, db = 0, chime = false, signal }: LineOptions): Promise<void> {
     const { context, mixer } = this;
     const buffer = typeof source === 'string' ? await context.decodeAudioData(await (await fetch(source)).arrayBuffer()) : source;
+    if (signal?.aborted) return;
     const node = new AudioBufferSourceNode(context, { buffer });
     // Line and chime share one entry, so that both come out of the same horn.
     const entry = new GainNode(context);
@@ -206,9 +209,20 @@ export class AudioEngine {
     if (!at) head.connect(mixer.inputs.voice);
     this.speaking = Math.max(this.speaking, lead + buffer.duration + late);
     node.start(context.currentTime + lead);
+    signal?.addEventListener('abort', () => {
+      entry.gain.setTargetAtTime(0, context.currentTime, 0.008);
+      node.stop(context.currentTime + 0.05);
+      this.speaking = 0;
+    });
     await new Promise((resolve) => {
       node.onended = resolve;
     });
+  }
+
+  /** Three loudspeakers on corners around the listener, for lines that belong to the city and not to one horn. */
+  horns(): V3[] {
+    const { x, z } = this.ear;
+    return ([[48, -30], [-85, 40], [20, 130]] as const).map(([dx, dz]) => ({ x: x + dx, y: 9, z: z + dz }));
   }
 
   /** The other side of the radio opens (true) or lets go (false). Heard in the earpiece. */

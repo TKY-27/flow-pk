@@ -60,7 +60,14 @@ const onChannel = (l: Line): boolean => ON_CHANNEL.has(l.treatment) && l.context
 const INTERRUPT = 20;
 const PATIENCE = 2;
 const SILENCE = 4;
+/** From here a line is about staying alive: it ignores the silence and the budget. */
 const LOUD = 80;
+/** Seconds of speech the channel may carry in any minute: a fifth, and less for chatter below priority 60. */
+const BUDGET = 12;
+const CHATTER = 8;
+/** Seconds of peace the channel keeps between two scenes. Close to the end there is no time for all of it. */
+const REST = 20;
+const REST_NEAR = 8;
 
 interface Waiting {
   /** Set for lines the hunt asked for, so that `speech-void` can recall them. */
@@ -102,6 +109,9 @@ export class Dialogue {
   };
   /** Seconds of speech on the channel, for the rule that it stays under a fifth of a run. */
   spoken = 0;
+  /** What the channel carried lately, for the budget. */
+  private air: { at: number; seconds: number }[] = [];
+  private sceneOver = -1e9;
 
   constructor(private readonly script: Script, private readonly stage: Stage, private readonly memory: Memory, seed: number) {
     this.rng = new Rng(seed * 613 + 29);
@@ -159,6 +169,7 @@ export class Dialogue {
     if (radio) {
       this.current = { line, ends: this.time + line.duration, stop };
       this.spoken += line.duration;
+      this.air.push({ at: this.time, seconds: line.duration });
     }
     this.used.add(line.id);
     this.last.set(line.context, line.id);
@@ -195,6 +206,9 @@ export class Dialogue {
     }
     const busy = this.current !== null;
     const loud = line.priority >= LOUD;
+    this.air = this.air.filter((a) => this.time - a.at < 60);
+    const lately = this.air.reduce((sum, a) => sum + a.seconds, line.duration);
+    if (!loud && lately > (line.priority < 60 ? CHATTER : BUDGET)) return false;
     if ((!busy && (this.time >= this.quietUntil || loud)) || (busy && line.priority >= this.current!.line.priority + INTERRUPT)) {
       this.start(line, at, unit);
       return true;
@@ -323,6 +337,7 @@ export class Dialogue {
         const sets = this.script.contexts[s.name]?.sets;
         if (sets) this.flags.add(sets);
         this.scene = null;
+        this.sceneOver = this.time;
         this.quietUntil = this.time + SILENCE;
         return;
       }
@@ -368,7 +383,9 @@ export class Dialogue {
       }
       if (dist(at, run.helicopter.position) < 12) this.ask('last_step', run, { at: { ...run.helicopter.position, y: run.helicopter.position.y + 1.6 } });
     }
-    if (hunt.act === 3 && !this.flags.has('handler_off') && toGoal > 120 && toGoal < 350 && this.time - w.shotAt > 6 && !this.current && (toGoal < 250 || !seen)) {
+    // Her last scene waits for a quiet moment after the turn. Near the tower it can wait no longer, or it would be missed.
+    const near = toGoal < 150;
+    if (!this.scene && hunt.act === 3 && !this.flags.has('handler_off') && toGoal < 350 && toGoal > 40 && !this.current && this.time - this.sceneOver > (near ? REST_NEAR : REST) && (near || (!seen && this.time - w.shotAt > 6))) {
       this.play('silence');
       return;
     }

@@ -45,8 +45,6 @@ runs every voice and two rounds of retakes. `--ids` takes ids, contexts or speak
 - `contexts{}`: the trigger in words, plus `seq` (play in order), `pair` (same letter plays as an exchange), `sets` (a flag raised
   afterwards; `handler_off` silences every handler pool).
 - `scenes{}`: ordered steps, `{"line": id}`, `{"wait": s}` or `{"event": name}`. Waits run from the end of the previous audio.
-- `events{}`: audio for the two scene events made here, `clicks.runner` (the key under your own thumb) and `clicks.handler` (the same
-  two presses, received). Every other event name in a scene is a cue for the cinema or audio code.
 - `treatments{}`: runtime parameters for the four dry treatments.
 
 `needs` values: `fall>6`, `residential`, `net_lag>40m` (their last known position is that far from the truth), `unseen`,

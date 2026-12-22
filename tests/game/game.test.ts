@@ -123,6 +123,30 @@ describe('dialogue', () => {
     wait(d, run, 3);
     expect(said.filter((s) => s.line.speaker === 'handler')).toEqual([]);
   });
+  it('keeps the channel to a fifth of any minute, except for lines about staying alive', () => {
+    const run = newRun(freshWorld());
+    const { said, d } = listen();
+    const pools = ['foam', 'lost_them', 'first_sighting', 'drone', 'weapon', 'last_seen', 'heading'];
+    for (let i = 0; i < 60; i++) {
+      const pool = pools[i % pools.length]!;
+      d.event(speech(pool, pool === 'last_seen' ? ['museu'] : pool === 'heading' ? ['east'] : ['any'], i + 1), run);
+      wait(d, run, 1);
+    }
+    expect(said.length).toBeGreaterThan(1);
+    expect(said.reduce((sum, s) => sum + s.line.duration, 0)).toBeLessThanOrEqual(12);
+    const before = said.length;
+    d.event(speech('marksman', ['any'], 99), run);
+    expect(said).toHaveLength(before + 1);
+  });
+  it('lets the turn finish and rest before her last scene, which plays once', () => {
+    const run = newRun(freshWorld());
+    const { said, d } = listen();
+    run.hunt.act = 3; // the runner stands within reach of the second landing site
+    d.play('turn');
+    wait(d, run, 90);
+    const ids = said.map((s) => s.line.id).filter((id) => /^(turn|silence)/.test(id));
+    expect(ids).toEqual([...Array.from({ length: 9 }, (_, i) => `turn.0${i + 1}`), 'silence.01', 'silence.02', 'silence.03']);
+  });
   it('plays a scene in order with its events', () => {
     const run = newRun(freshWorld());
     const { said, cues, d } = listen();

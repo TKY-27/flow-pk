@@ -19,7 +19,7 @@ ja 屋上まで６分 | お互い遅れずに行こう
 cn 六分钟到你的楼顶 | 你到 我就到
 tw 六分鐘到你的頂樓 | 你到，我就到
 
-# story_favour speaker=pilot prio=90 once=1 act=2
+# story_favour speaker=pilot prio=70 once=1 act=2
 @ Quiet beat in Act 2 with no pursuer aware. The only explanation of why he came.
 - a gap=1.1  Told against himself. The last sentence comes after a breath.
 en She shut my hangar once, your inspector. / I swore at her. | Roof came down in March.

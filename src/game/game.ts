@@ -456,8 +456,14 @@ export class Game implements UiHost {
     const caption = { time: 0, next: 0, line, speaker, channel };
     this.captions.push(caption);
     if (unit !== null) this.people.speak(unit, line);
-    if (line.audio && audio) void audio.say(line.audio, { treatment: at ? 'world' : 'none', ...(at && { at }) });
+    const cut = new AbortController();
+    if (line.audio && audio) {
+      // Radio is recorded with its radio. Loudspeakers and people are recorded dry and get their place here.
+      const from = at ?? (channel === 'loudspeaker' ? audio.horns() : null);
+      void audio.say(line.audio, { treatment: channel === 'loudspeaker' ? 'loudspeaker' : from ? 'world' : 'none', signal: cut.signal, ...(from && { at: from }) });
+    }
     return () => {
+      cut.abort();
       this.captions = this.captions.filter((c) => c !== caption);
       if (unit !== null) this.people.hush(unit);
       ui.event({ type: 'subtitle-stop' });
@@ -480,6 +486,7 @@ export class Game implements UiHost {
   private cue(name: string): void {
     if (name === 'clicks.runner') this.audio?.clicks('runner');
     else if (name === 'clicks.handler') this.audio?.clicks('handler');
+    else if (name === 'handler.carrier_drops') this.audio?.carrier(false);
     else if (name === 'door.stairwell' && this.run) this.audio?.city.door({ ...this.run.player.position, y: this.run.player.position.y - 5 }, true);
     this.stage.cue(name);
   }

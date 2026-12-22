@@ -53,7 +53,7 @@ ja そちらの縁は / 手入れをしておりません | どうぞ お降り�
 cn 上面的护栏年久失修 | 还是请您下来吧
 tw 上面的護欄年久失修 | 還是請您下來吧
 
-# on_channel speaker=controller treat=intrude prio=85 once=1 act=1,2
+# on_channel speaker=controller treat=intrude prio=70 once=1 act=1,2
 @ Once, 150-240 s into the run, in a quiet beat. Followed by the handler's "he_found_us".
 - a  Introducing himself. He has read the file and is impressed.
 en Good afternoon. / I hope you do not mind my joining you. | Eleven years in Records, / and not one day of sick leave.
@@ -139,7 +139,7 @@ ja フィルムは / 決して濡らさないように | 本人のほうは 二�
 cn 胶片不能弄湿 | 人倒是其次
 tw 膠片不能弄濕 | 人倒是其次
 
-# last_word speaker=controller treat=intrude prio=80 once=1 act=3
+# last_word speaker=controller treat=intrude prio=75 once=1 act=3
 @ The runner sets foot on the mole.
 - a  An honest description.
 en There is nothing at the end of that wall. | It is only a wall.

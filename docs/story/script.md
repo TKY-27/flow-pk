@@ -97,7 +97,8 @@ scene waits up to 12 s for a gap, then plays anyway.
 
 ## The silence
 
-`silence.01` to `silence.03`, once, in Act 3. After "You can see it from there" her carrier stays open for half a second: a
+`silence.01` to `silence.03`, once, in Act 3, at the first quiet moment within 350 m of the tower and at least 20 s after the turn.
+Within 150 m it no longer waits for quiet, only for 8 s after the turn, because the ending needs it. After "You can see it from there" her carrier stays open for half a second: a
 door, not close. Then it drops. From here every handler pool is off, including navigation. The pilot does not mention it
 except as "Just us now."
 
@@ -135,7 +136,8 @@ The bible says no phones ring. This is the only place they do.
 
 1. One voice on the runner's channel at a time. Higher `prio` interrupts only if it is at least 20 higher; otherwise it waits up
    to 2 s and is then dropped. A late line is worse than none.
-2. After any line, 4 s of silence on the channel unless `prio` is 80 or more. Aim for speech in under a fifth of a run.
+2. After any line, 4 s of silence on the channel. In any minute the channel carries at most 12 s of speech, 8 s for lines under
+   `prio` 60; scenes count. Only `prio` 80 and above, lines about staying alive, ignore both. Story beats are 70: they wait.
 3. Within a pool choose at random among lines whose `needs` hold, never the last one used, and across runs prefer the least heard.
 4. Pursuer lines are spatial and may overlap each other. They must be true. If the state behind a line ends before it starts,
    drop it.
