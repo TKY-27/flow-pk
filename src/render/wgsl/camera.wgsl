@@ -50,7 +50,7 @@ var<workgroup> sums: array<vec2f, 256>;
     let average = exp2(sums[0].x / sums[0].y);
     // A meter pulls only part of the way to middle grey: a white city should look white.
     // Shade is opened further than sun is held back, which is how these cameras behave.
-    let pull = select(.5, .66, average < .30);
+    let pull = select(.5, .8, average < .30);
     let target_ev = clamp(1.12 * pow(average / .30, -pull), C.minExposure, C.maxExposure) * exp2(C.bias);
     let was = meter.exposure;
     let rate = select(C.adaptUp, C.adaptDown, target_ev < was);
@@ -195,7 +195,7 @@ fn localGain(c: vec3f, uv: vec2f) -> f32 {
   let stops = base + log2(metered.exposure) - log2(.42);  // distance of this region from a comfortable mid level
   // Highlights give way first; deep shade is opened, but never to the brightness of the sun.
   // Ordinary sun and shade, about two stops, keep their contrast.
-  return exp2(-C.local * (clamp(stops + 1.9, -5., 0.) + clamp(stops - .75, 0., 4.) * 1.15));
+  return exp2(-C.local * (1.35 * clamp(stops + 1.9, -5., 0.) + clamp(stops - .75, 0., 4.) * 1.15));
 }
 
 @vertex fn screen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i & 1u) * 4. - 1., f32(i >> 1u) * 4. - 1., 0., 1.); }

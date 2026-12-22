@@ -51,7 +51,7 @@ G-buffer: albedo or F0 as a square root plus metalness; octahedral normal, rough
 
 ## Bake
 
-`pipeline/bake/run.sh [draft]` rebuilds the test world and its light. For another world folder:
+`pipeline/bake/world.sh [draft]` bakes the city: about 15 minutes in three turns at the GPU queue. `pipeline/bake/run.sh [draft]` rebuilds the test block and its light. For another world folder:
 
 ```
 uv run --project pipeline python pipeline/bake/atmosphere.py        # only when world.toml changes
