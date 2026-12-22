@@ -1,14 +1,43 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ControlState } from '../../src/core/input';
 import { NO_INPUT, type PlayerSnapshot } from '../../src/sim/contract';
-import { MAT } from '../../src/sim/gym';
+import { CollisionWorld } from '../../src/sim/collision';
+import { buildGym, MAT } from '../../src/sim/gym';
 import { Player } from '../../src/sim/player';
+import { CuePlayer } from '../../src/sim/replay';
 import * as env from './envelope';
 
 vi.setConfig({ testTimeout: 60000 });
 const pace = (s: PlayerSnapshot): number => Math.hypot(s.velocity.x, s.velocity.z);
 
 describe('details a viewer would miss', () => {
+  it('a hand or foot is announced for the hold it takes next, not for a later one', () => {
+    const gym = buildGym();
+    const w = new CollisionWorld();
+    w.addChunk('gym', gym.mesh, gym.rods);
+    for (const lane of ['mantle', 'wall-climb', 'cat-leap', 'ladder', 'pipe']) {
+      const s = gym.situations.find((x) => x.name === lane)!;
+      const player = new Player(w, { at: s.spawn, yaw: s.yaw ?? 0 });
+      const cues = new CuePlayer(s);
+      const frames = Array.from({ length: s.seconds * 120 }, () => {
+        player.step(cues.frame(player.position));
+        return structuredClone(player.snapshot());
+      });
+      for (const limb of ['leftHand', 'rightHand', 'leftFoot', 'rightFoot'] as const) {
+        let checked = 0;
+        const wrong = frames.filter((f, i) => {
+          const plan = f.contacts[limb];
+          const next = frames.slice(i + 1, i + 100).find((n) => n.contacts[limb].active || n.mode !== 'path')?.contacts[limb];
+          if (f.mode !== 'path' || plan.active || plan.eta <= 0 || !next?.active) return false;
+          checked++;
+          return Math.hypot(next.point.x - plan.point.x, next.point.y - plan.point.y, next.point.z - plan.point.z) > 0.05;
+        });
+        if (lane === 'mantle') expect(checked, `${limb} announced in the mantle`).toBeGreaterThan(10);
+        expect(wrong.length, `${lane}, ${limb}: ticks pointing at the wrong hold, of ${checked}`).toBe(0);
+      }
+    }
+  });
+
   it('a palm stays on the wall for about 1.2 m of a speed vault', () => {
     for (let k = 0; k < 6; k++) {
       const at = 6 + k * 0.3;
@@ -158,6 +187,8 @@ describe('never stuck, never left lying', () => {
         g.block(-0.15, 0.15, -depth, 0, 9, -14, MAT.brick);
       });
       const { snapshots } = env.run(w, 3.5, (_, t) => ({ moveY: 1, sprint: t > 1, yaw: t > 1 ? 1.1 : 0 }));
+      // Off a low kerb the runner goes where the player points, also when that is only half across.
+      if (depth < 2) expect((env.run(w, 2.2, (_, t) => ({ moveY: 1, yaw: t > 1 ? 0.8 : 0 })).snapshots.at(-1) as PlayerSnapshot).com.x).toBeLessThan(-1);
       const end = snapshots.at(-1) as PlayerSnapshot;
       if (depth > 2) expect(end.com.y, 'still up there').toBeGreaterThan(0.6);
       else expect(end.com.y, 'stepped down').toBeLessThan(0.5);

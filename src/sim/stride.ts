@@ -165,8 +165,11 @@ export class Stride implements ModeRun {
 
   /** Pushing across something narrow: down from it where that does no harm, otherwise waiting on it for the jump. */
   private aside(b: Body): 'off' | 'wait' | null {
-    if (!this.beam || b.wishSpeed === 0 || Math.abs(dot(b.wish, this.beam)) > 0.6) return null;
-    return b.world.raycast(mad(b.p, b.wish, 0.6), v3(0, -1, 0), BODY.stand + b.safeFall) ? 'off' : 'wait';
+    if (!this.beam || b.wishSpeed === 0) return null;
+    const along = Math.abs(dot(b.wish, this.beam));
+    if (along > 0.95) return null;
+    if (b.world.raycast(mad(b.p, b.wish, 0.6 / Math.sqrt(1 - along * along)), v3(0, -1, 0), BODY.stand + b.safeFall)) return 'off';
+    return along < 0.6 ? 'wait' : null;
   }
 
   // Standing ---------------------------------------------------------------------------------------------------
