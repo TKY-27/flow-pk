@@ -115,17 +115,28 @@ fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
     let past = sharpHistory(uvWas);
     var h = toYcc(squash(past.rgb));
     // Clip towards the mean of the neighbourhood. A static view earns a loose box, a moving one a tight one.
-    let gamma = mix(1.6, .95, saturate(speed / 6.));
-    let a = max(m1 - sigma * gamma, lo - sigma * .35);
-    let b = min(m1 + sigma * gamma, hi + sigma * .35);
+    // Detail finer than a pixel comes and goes with the jitter, so a still view must not judge history by one frame.
+    let moving = saturate(speed / 1.5);
+    // Unless the light changed: jitter moves single pixels, a passing shadow moves the average of the neighbourhood.
+    var pastMean = 0.;
+    for (var i = 0; i < 4; i++) {
+      let o = (vec2f(f32(i & 1), f32(i >> 1u)) - .5) * 2.2 * F.invOutSize;
+      pastMean += toYcc(squash(textureSampleLevel(history, smp, uvWas + o, 0.).rgb)).x * .25;
+    }
+    let changed = smoothstep(2., 3., abs(pastMean - m1.x) / (sigma.x + .004));
+    let strict = max(moving, changed);
+    let gamma = mix(3.6, mix(1.6, .9, saturate(max(speed / 6., changed))), strict);
+    let slack = mix(2.4, .2, strict);
+    let a = max(m1 - sigma * gamma, lo - sigma * slack);
+    let b = min(m1 + sigma * gamma, hi + sigma * slack);
     let center = (a + b) * .5;
     let extent = max((b - a) * .5, vec3f(.0015));
     let v = (h - center) / extent;
     let over = max(max(abs(v.x), abs(v.y)), abs(v.z));
     if (over > 1.) { h = center + (h - center) / over; }
     let keep = select(past.a, min(past.a, 6.), over > 1.8);
-    count = min(keep + confidence, mix(22., 9., saturate(speed / 24.)));
-    let alpha = max(confidence / count, .035);
+    count = min(mix(keep, min(keep, 3.), changed) + confidence, mix(28., 9., saturate(speed / 24.)));
+    let alpha = max(confidence / count, .03);
     result = mix(h, now, saturate(alpha));
   }
   textureStore(output, id.xy, vec4f(max(unsquash(fromYcc(result)), vec3f(0.)), count));
