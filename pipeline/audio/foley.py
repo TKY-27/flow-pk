@@ -67,6 +67,10 @@ class Surface:
     thump_decay: float = 0.018
     cutoff: float = 18000.0
     squeak: float = 0.0
+    sole: float = 1.0  # how long the sole itself rings: foam and carcass, not the ground
+    heel: float = 0.62  # share of the first contact
+    gap: float = 1.0  # time from first contact to the flat of the foot
+    late: float = 1.0  # how gradually the tread closes
 
 
 SURFACES: dict[str, Surface] = {
@@ -150,7 +154,7 @@ def sole_contact(s: Surface, rng: Rng, force: float, dur: float, spread_ms: floa
         add(drive, pulse, at, rng.uniform(0.3, 1.0) / np.sqrt(lugs))
     f = SOLE_HZ * s.slap_hz * rng.uniform(0.9, 1.1, len(SOLE_HZ))
     g = np.array([0.42, 0.85, 1.15, 0.95, 0.62, 0.34]) * rng.uniform(0.7, 1.2, len(SOLE_HZ)) * (0.75 + 0.5 * force) ** np.arange(len(SOLE_HZ)) ** 0.5
-    out += 0.35 * s.slap * flat * modal(drive, dur, f, SOLE_DECAY, g)
+    out += 0.35 * s.slap * flat * modal(drive, dur, f, SOLE_DECAY * s.sole, g)
 
     tread = ramp([(0, 0.2), (spread_ms / 3000, 1), (spread_ms / 1000, 0.45), (spread_ms / 1000 + 0.02, 0)], dur)
     out += 0.16 * s.tread * grains(rng, dur, tread * 5200 * (0.5 + force), s.tread_tc, 2.4)
@@ -180,9 +184,9 @@ def strike(name: str, rng: Rng, force: float) -> Array:
     """Foot strike in running: outer heel or midfoot first, the ball slapping flat 12 to 28 ms later."""
     s = SURFACES[name]
     dur = 0.34 + s.grit_tail + (0.25 if s.ring > 0.7 else 0)
-    out = sole_contact(s, rng, force * 0.75, dur, rng.uniform(5, 9), 0.7) * 0.62
-    ball = sole_contact(s, rng, force, dur, rng.uniform(9, 15))
-    return trim(add(out, ball, rng.uniform(0.008, 0.022) * (1.5 - 0.7 * force)))
+    out = sole_contact(s, rng, force * 0.75, dur, rng.uniform(5, 9) * s.late, 0.7) * s.heel
+    ball = sole_contact(s, rng, force, dur, rng.uniform(9, 15) * s.late)
+    return trim(add(out, ball, rng.uniform(0.008, 0.022) * s.gap * (1.5 - 0.7 * force)))
 
 
 def push(name: str, rng: Rng) -> Array:

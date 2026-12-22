@@ -91,11 +91,14 @@ def sub(chords, pattern: tuple[tuple[int, float], ...]) -> list[Note]:
 
 
 def reeds(chords, vel: float, voices: tuple[int, ...], every: int = 2, octave: int = 0) -> list[Note]:
-    """Held chords, one breath each. Voices do not start together: people do not."""
+    """Sighs, not chords: players take turns, one breath of at most ten eighths each, and between breaths there is air."""
     out: list[Note] = []
-    for b in range(0, len(chords), every):
-        for k, v in enumerate(voices):
-            out.append((b * BAR + 0.35 * k, "reed", chords[b][1][v] + 12 * octave, every * BAR - 1.5 - 0.3 * k, vel * (1 - 0.1 * k)))
+    for i, b in enumerate(range(0, len(chords), every)):
+        lead = voices[i % len(voices)]
+        out.append((b * BAR + 0.2, "reed", chords[b][1][lead] + 12 * octave, 9.5, vel))
+        if len(voices) > 1 and i % 2 == 1:
+            answer = voices[(i + 1) % len(voices)]
+            out.append((b * BAR + 6, "reed", chords[min(b + 1, len(chords) - 1)][1][answer] + 12 * octave, 6.5, vel * 0.8))
     return out
 
 

@@ -384,6 +384,16 @@ def baton(rng: Rng, metal: bool) -> Array:
     return fade(modal(hertz_pulse(0.0006), 0.35, f, 0.03, np.linspace(1, 0.3, 7)) + 0.5 * modal(hertz_pulse(0.006), 0.35, [150, 310], [0.02, 0.012], [1, 0.6]), 0.0003, 0.05)
 
 
+def ptt(rng: Rng) -> Array:
+    """The transmit key of a small handset: press, a breath of open carrier, release. The runner's whole vocabulary."""
+    out = silence(0.16)
+    n = len(out)
+    out += 0.16 * bp(rng.standard_normal(n), 500, 3000) * env([(0, 0), (0.012, 0), (0.014, 1), (0.07, 0.8), (0.072, 0), (0.16, 0)], n)
+    add(out, clack(rng, 0.75, 0.0016), 0.006, 0.9)
+    add(out, clack(rng, 0.6, 0.0012), 0.076 + rng.uniform(0, 0.006), 0.5)
+    return fade(hp(out, 350), 0.0003, 0.03)
+
+
 def radio_click(rng: Rng) -> Array:
     """Squelch opening on a warden's handset."""
     n = secs(0.11)

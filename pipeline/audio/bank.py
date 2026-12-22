@@ -87,7 +87,7 @@ def jobs() -> list[Job]:
         out += shot("world", f"gull.{k}", 3, world.gull, k)
     out += shot("world", "halyard", 4, world.halyard) + shot("world", "tram", 2, world.tram_bell)
     out += shot("world", "door.open", 2, world.door, True) + shot("world", "door.close", 2, world.door, False)
-    out += shot("world", "baton.swing", 3, world.baton, False) + shot("world", "baton.hit", 3, world.baton, True) + shot("world", "radio", 3, world.radio_click)
+    out += shot("world", "baton.swing", 3, world.baton, False) + shot("world", "baton.hit", 3, world.baton, True) + shot("world", "radio", 3, world.radio_click) + shot("world", "ptt", 6, world.ptt)
     out.append(("world", "flag", world.flag, (8.0,), -22.0, True))
     out += [("beds", "sea", world.sea, (26.0,), -24.0, True), ("beds", "traffic", world.traffic, (22.0,), -24.0, True)]
     out += [("beds", f"tone.{k}", world.room_tone, (k, 9.0), -24.0, True) for k in ("office", "stair", "corridor", "carpark")]

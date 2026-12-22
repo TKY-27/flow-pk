@@ -86,7 +86,7 @@ def reed(rng: Rng, midi: int, need: float) -> Array:
     n = secs(dur)
     t = np.arange(n) / SR
     rise = rng.uniform(0.35, 0.6)
-    press = env([(0, 0), (rise * 0.5, 0.35), (rise * 1.6, 1.0), (dur * 0.55, 0.86), (dur - 0.9, 0.62), (dur, 0)], n) * (1 + 0.05 * slow(rng, n, 3))
+    press = env([(0, 0), (rise * 0.5, 0.35), (rise * 1.7, 1.0), (dur * 0.45, 0.74), (dur * 0.75, 0.44), (dur, 0)], n) * (1 + 0.05 * slow(rng, n, 3))
     speak = np.clip((press - 0.22) / 0.5, 0, 1) ** 1.3  # below threshold only air moves
     cents = -22 * (1 - speak) + 5 * slow(rng, n, 1.1) + 3 * np.sin(2 * np.pi * 4.6 * t) * np.clip(t / 2 - 0.5, 0, 1)
     ph = np.cumsum(f0 * 2 ** (cents / 1200)) / SR

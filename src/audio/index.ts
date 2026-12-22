@@ -127,7 +127,7 @@ export class AudioEngine {
 
   update({ dt, player: p, timeScale, camera }: AudioFrame): void {
     const t0 = performance.now();
-    const eye = camera ?? { position: p.head.position, yaw: p.viewYaw, pitch: p.viewPitch };
+    const eye = camera ?? { position: p.eye, yaw: p.viewYaw + p.head.yaw, pitch: p.viewPitch + p.head.pitch };
     const jumped = Math.hypot(eye.position.x - this.ear.x, eye.position.y - this.ear.y, eye.position.z - this.ear.z) > 8;
     this.ear = eye.position;
     this.voices.ear = this.ear;
@@ -182,6 +182,12 @@ export class AudioEngine {
     });
   }
 
+  /** Two clicks of the transmit key: how the runner says yes, and the last sound of the game when the handler sends them. */
+  clicks(who: 'runner' | 'handler' = 'runner'): void {
+    const own = who === 'runner';
+    for (const delay of [0, 0.27]) this.voices.play('ptt', { bus: 'voice', db: own ? -4 : -7, pan: own ? 0.1 : -0.35, floor: own ? 0 : 500, cutoff: own ? 9000 : 3400, delay, send: 0, priority: 20 });
+  }
+
   /** Short state for bots, tests and the debug overlay. */
   state(): Record<string, unknown> {
     return {
@@ -200,7 +206,7 @@ export class AudioEngine {
     const thin = p.mode === 'hang' || p.mode === 'swing' || p.mode === 'cable' ? 1 : p.mode === 'air' ? 0.8 : clamp((0.7 - p.supportWidth) / 0.4);
     const exposed = drop * thin;
     this.exposure += (exposed - this.exposure) * (1 - Math.exp(-dt / (exposed > this.exposure ? 0.45 : 0.7)));
-    return { momentum: this.momentum, exposure: this.exposure, height: clamp(p.head.position.y / 34) };
+    return { momentum: this.momentum, exposure: this.exposure, height: clamp(p.eye.y / 34) };
   }
 
   private listen(at: V3, yaw: number, pitch: number): void {

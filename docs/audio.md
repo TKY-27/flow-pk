@@ -1,0 +1,70 @@
+# Audio
+
+Owner: audio lead. Code in `src/audio/`, synthesis in `pipeline/audio/`, assets in `public/assets/audio/`, test bed at `?scene=audio`.
+
+Every sound is computed by our own code. Recordings in `reference/media/audio/` were used to measure, and never ship.
+
+## Use it
+
+```ts
+import { AudioEngine } from '../audio';
+
+const audio = await AudioEngine.create();      // body and room are ready; audio.complete resolves when all files are in
+button.onclick = () => audio.resume();          // browsers need a gesture
+audio.setWorld(collisionWorld, citySources);    // any object with raycast(origin, direction, max)
+audio.setMix(null);                             // null: the engine chooses between `play` and `exposed`
+
+for (const e of sim.drainEvents()) audio.event(e);
+audio.update({ dt, player: snapshot, timeScale });   // every displayed frame, dt in real seconds
+```
+
+`audio.state()` returns mix state, spaces, voices, score position and main-thread cost for overlays and bots.
+
+| Who | What to call |
+|-----|--------------|
+| Movement | Nothing. `SimEvent` and `PlayerSnapshot` are enough. A new `SurfaceClass` fails the type check here and in `audio.test.ts` until it has sounds: add it to `foley.SURFACES`, `REFLECT`, `DRAG` and `HIT`, then run `audio.bank foley`. |
+| City | `setWorld(world, { machines, thin, poles, water, tram })`. Each entry is an object that exists: a condenser, a scaffold, a flagpole. Only the four nearest machines and two thin things run at once, so list them all. |
+| Pursuit and combat | `audio.city`: `shotOwn()`, `shot(at, ear, around)`, `bulletPass(nearest, ear)`, `impact(at, surface, range, grazing)`, `glass`, `shards`, `tether`, `foam(at, stage)`, `baton`, `door`, `radio`, `footstep(at, surface, force)`, `bodyFall`, `addAircraft('drone' or 'helicopter', at)`. For aircraft keep the handle, write `at`, `spin`, `load` every frame and call `remove()`. Use `audio.voices.ear` and `audio.around` for `ear` and `around`. |
+| Voice | `audio.say(bufferOrUrl, { treatment, at?, db? })` resolves when the line ends. Deliver dry mono at -20 LUFS. `earpiece` (handler, pilot, controller) and `radio` (warden handsets, with `at`) are applied live; use `world` for shouted lines and `none` for treated files. Ducking is automatic. `audio.clicks('runner' or 'handler')` sends the two radio clicks of decision 10. |
+| Cinema | `audio.score.play('intro' or 'turn' or 'extraction', now?)` resolves at the end; `audio.score.length(cue)` gives seconds, `audio.score.position` the bar. Pass `camera` to `update()` when the camera leaves the eyes, and use `setMix('cinematic')`. |
+| Game state | `audio.score.setAct('act1' or 'act2' or 'act3' or null)`. Set the act while a cue plays and the act follows it without a gap. `setMix('menu')` with `score.play('menu')` in menus, `setMix('paused')`, `setMix('down')`. |
+| Interface | `audio.configure({ master, music, effects, ambience, voice, ui, output, night, smallSpeaker })`. Levels are 0..1 with 0.8 as unity. Connect interface sounds to `audio.mixer.inputs.ui`. There are no interface sounds yet. |
+
+## How it works
+
+**Assets** (`pipeline/audio`). `dsp.py` holds contact pulses, modal banks and granular micro-impacts. `foley.py` builds shoes, hands, landings and ringing objects for every surface from tread, slap, ring, grit, rub and thump. `body.py` is breath and heart, `world.py` weapons, glass, tether, setfoam, harbour, gulls, flags, bells and rooms. `rirs.py` traces energy through boxes and turns it into impulse responses at a physical level: 0 dB is the direct sound at 1 m. `instruments.py` models the instruments and `score.py` is the composition. `bank.py` packs everything into sprites with a marker click, so offsets survive any decoder's delay.
+
+**Live kernels** (`src/audio/dsp/kernels.ts`). Wind at the ears, singing cables and scaffolds, dragging, clothing, rotating machines and the master stage run in AudioWorklets, driven only by AudioParams from the simulation. They also run in Node, which is how they are tested and measured.
+
+**Space** (`acoustics.ts`). Each frame casts 12 rays of a sphere of 64 plus one straight up. From these come the share of each of eight spaces, open sky, and up to six nearby walls. Spaces crossfade between traced responses, at most three at a time, and unused convolvers are unplugged. The nearby walls drive delay taps, so a wall beside you answers your own feet. Placed sounds that are blocked look for a way over or around, and lose level by Maekawa's formula.
+
+**Body** (`runner.ts`). Footfalls, toe-offs, hands, landings and drags follow simulation contacts. Struck metal is probed with rays and rings by its size. Breath follows `exertion`, waits for the stride, stops in flight and on beams, and the heart is heard when effort meets stillness or height. A step also sends a pulse that only the runner hears, for weight.
+
+**Mix** (`mixer.ts`). Buses for body, world, bed, music, voice and interface. States: `silent`, `menu`, `play`, `exposed`, `combat`, `down`, `cinematic`, `paused`. Slow motion lowers pitch by the square root of the time scale and closes the top. Target: -20 LUFS integrated in play, ceiling -1.3 dBFS.
+
+## Score
+
+The list holds 4,112 names. The theme climbs four scale steps, then one, falls one, then two, in lengths of 4, 1, 1 and 2 eighths. That is one bar, and it is the number. The percussion and the piano ostinato use the same cell. Instruments: a felted upright, a string with a bolt in it, a string with rubber on it, a free reed that needs breath, a bowed steel bar, a pulse, and a person's chest, thighs and hands.
+
+- **Act 1**: D minor over a pedal that never moves. The theme is begun and dropped.
+- **Act 2**: the bass starts to walk and the theme is completed, in minor.
+- **Turn**: everything stops, then the theme falls instead of climbing.
+- **Act 3**: the same theme with raised thirds. One bar of B flat remembers.
+- **Extraction**: the instruments leave one at a time. The piano ends alone.
+- The **intro** stops after 4, 1, 1. The first downbeat of play is the missing 2.
+
+`src/audio/score.ts` performs it note by note, so density, tempo (3% either way) and form follow momentum, exposure and height, never combat. Layers enter and leave on bars. Above a long drop with little underfoot one bowed note stays for two bars, then nothing. After about two minutes the music rests.
+
+## Rebuild and check
+
+| Command | Does |
+|---------|------|
+| `pipeline/audio/build.sh` | Rebuilds every asset, checks tuning and room theory, runs the tests |
+| `cd pipeline && uv run python -m audio.bank foley` | Rebuilds one group: `foley`, `world`, `beds`, `ir`, `score` |
+| `uv run python -m audio.refs` | Fetches recordings for analysis (slow, only for a new machine) |
+| `uv run python -m audio.check_foley`, `audio.check_world` | Band profile, envelope and modulation against recordings, with spectrogram sheets in `build/audio/` |
+| `pipeline/audio/serve.sh` | Dev server on 5176 with its own cache and no hot reload, so other agents' edits do not restart a render |
+| `node pipeline/audio/render_bed.mjs --port 5176 --takes run,spaces` | Renders takes through the real engine to `build/audio/bed/*.wav` |
+| `uv run python -m audio.check_bed` | Loudness, peaks, event contrast and annotated spectrograms of those takes |
+| `pipeline/audio/listen.sh` | CLAP names each class from the shipped files and compares it with recordings |
+| `../tools/gpu-lock.sh uv run --with torch --with transformers python -m audio.fit_ear concrete` | Searches contact parameters for steps the listener accepts as real |

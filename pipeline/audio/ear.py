@@ -4,7 +4,7 @@
 # ///
 """An independent listener: CLAP (audio-text embedding model, run locally) says what a WAV sounds like.
 
-uv run audio/ear.py DIR LABELS.json
+../tools/gpu-lock.sh uv run audio/ear.py DIR LABELS.json
 Files are named <class>__<anything>.wav. LABELS maps class to its text label. For each class prints how often the
 correct label wins against all others, the mean rank, and the cosine similarity to recordings when DIR/real_<class>__* exist.
 """
@@ -53,6 +53,10 @@ def main() -> None:
             rank = (sims > sims[:, [keys.index(k)]]).sum(1) + 1
             top = keys[int(np.bincount(sims.argmax(1)).argmax())]
             row.append(f"top1 {np.mean(rank == 1):4.0%} rank {np.mean(rank):4.1f} hears '{top}'")
+        if "--top" in sys.argv and k in emb:
+            best = np.argsort(-(np.array(emb[k]) @ text.T).mean(0))[:4]
+            print(f"{k:14s} " + ", ".join(f"{labels[keys[i]]} {(np.array(emb[k]) @ text.T).mean(0)[i]:.2f}" for i in best))
+            continue
         near = ""
         if k in emb and "real_" + k in emb:
             a, b = np.array(emb[k]), np.array(emb["real_" + k])
