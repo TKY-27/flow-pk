@@ -25,6 +25,8 @@ type Phase = HuntSnapshot['helicopter']['state'] | 'lifting';
 const G = 9.81;
 /** Seconds the director allows between "landing" and "waiting". */
 const DESCENT = 8;
+/** Seconds from the start of the turn until the pilot says "Breaking off". Until then he believes in his roof. */
+export const BREAK_OFF = 6.5;
 
 /**
  * Gaivota. The hunt decides what the pilot does; this flies it: a point mass with limits of acceleration, whose
@@ -66,16 +68,14 @@ export class Helicopter {
     this.rotor = (this.rotor + 40.1 * DT) % (2 * Math.PI);
     const runner = hunt.player.position;
     switch (state) {
-      case 'inbound': {
-        // The pilot times the approach by the runner, and waits off the roof until there is somebody to take.
-        const away = clamp((distH(runner, first) - 60) * 2.6, 70, 1000);
-        const from = norm(v3(0.5, 0, 0.87));
-        this.seek(v3(first.x + from.x * away, first.y + lerp(24, 110, clamp01(away / 600)), first.z + from.z * away), 46, 4, first);
+      case 'inbound':
+        this.approach(first, runner);
         break;
-      }
       case 'waved-off':
-        // Left, over the rail yard, belly to the roof with the rifle.
-        this.seek(this.clock < 5 ? v3(first.x + 330, first.y + 60, first.z - 40) : v3(last.x + 220, last.y + 90, last.z - 60), 58, 9, null);
+        // He holds his approach until the laser is on him. Then hard left, away from the rifle, belly to the roof he wanted.
+        if (this.clock < BREAK_OFF) this.approach(first, runner);
+        else if (this.clock < BREAK_OFF + 5) this.seek(v3(first.x + 220, first.y + 55, first.z + 290), 58, 9, null);
+        else this.seek(v3(last.x + 220, last.y + 90, last.z - 60), 58, 9, null);
         break;
       case 'holding': {
         const near = distH(runner, last) < 170;
@@ -102,6 +102,13 @@ export class Helicopter {
         break;
       }
     }
+  }
+
+  /** Over the rail yard from the east. He times it by the runner, and waits off the roof until there is somebody to take. */
+  private approach(pad: V3, runner: V3): void {
+    const away = clamp((distH(runner, pad) - 60) * 2.6, 70, 1000);
+    const from = norm(v3(0.86, 0, 0.5));
+    this.seek(v3(pad.x + from.x * away, pad.y + lerp(24, 110, clamp01(away / 600)), pad.z + from.z * away), 46, 4, pad);
   }
 
   /** Flies towards a point. `face` keeps the nose on something while hovering. */

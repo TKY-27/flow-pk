@@ -76,6 +76,18 @@ export type SceneName = 'intro' | 'turn' | 'extraction' | 'failure';
  */
 export const SEQUENCES: Partial<Record<SceneName, () => Sequence>> = {};
 
+/**
+ * A scene over live play. It shows things in the world and never touches the camera, the clock or the controls, and the
+ * interface stays as it is. Begun with `Stage.over`.
+ */
+export interface Overlay {
+  seconds: number;
+  frame(t: number, dt: number, set: Set): void;
+  cue?(name: string, set: Set): void;
+  finish(): void;
+}
+export const OVERLAYS: Partial<Record<SceneName, () => Overlay>> = {};
+
 /** Seconds over which a hand-over blends from the driven input to the player's. */
 export const HANDOVER = 0.4;
 
@@ -114,6 +126,7 @@ export class Stage {
 
   /** Forgets what was prepared for a run that is over. */
   forget(): void {
+    this.endOverlay();
     for (const { clear } of this.ahead.values()) clear();
     this.ahead.clear();
   }
@@ -140,12 +153,34 @@ export class Stage {
     });
   }
 
+  private overlay: { it: Overlay; time: number; set: Set; clear: () => void } | null = null;
+
+  /** Begins a scene over live play, if there is one of that name. */
+  over(name: SceneName): void {
+    this.endOverlay();
+    const it = OVERLAYS[name]?.();
+    if (it) this.overlay = { it, time: 0, ...this.make() };
+  }
+
+  private endOverlay(): void {
+    this.overlay?.it.finish();
+    this.overlay?.clear();
+    this.overlay = null;
+  }
+
   cue(name: string): void {
+    this.overlay?.it.cue?.(name, this.overlay.set);
     if (this.playing && this.set) this.playing.sequence.cue?.(name, this.set);
   }
 
   /** See `Sequence.frame`. */
   frame(dt: number): Shown {
+    const { overlay: o } = this;
+    if (o) {
+      o.time += dt;
+      if (o.time > o.it.seconds) this.endOverlay();
+      else o.it.frame(o.time, dt, o.set);
+    }
     const p = this.playing;
     if (!p || !this.set || !p.ready) return false;
     p.time += dt;
