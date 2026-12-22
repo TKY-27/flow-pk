@@ -69,7 +69,7 @@ B33 | Heat main to the freight offices | * > * @ 966 450, 3 | roofs | Continues 
 B34 | Hotel staff bridge | Q44.5 > Q18.3 @ 712 186, 3 | roofs | Staff flats of Q44.5 to the hotel laundry.
 B35 | Naval club brow | 716 54 719 82 | 9.0 17.5 | Members walk from the bar to the club restaurant on the quay.
 B36 | Directorate bridge | Q01.1 > Q21.1 @ 52 456, 4 | roofs | Guards change between barracks and annex without meeting the public.
-B38 | Compressed air bridge | Q19.5 > Q45.3 @ 880 171, 3 | roofs | Feeds the tyre shop under Q45.3 from the bus workshop.
+B38 | Compressed air bridge | * > * @ 892 163.5, 3 | roofs | Feeds the tyre shop under Q45.3 from the bus workshop.
 D1 | Car park decks 1 to 6 | 760 356 806 442 | 12.0 27.0 | Open edges on every level.
 E1 | Evacuation stair 1 north | 40 344.6 43 351 | 8.4 20.0 | First exit after the canal.
 E10 | Evacuation stair 10 north | 782 344.6 785 351 | 8.4 20.0 | Faces the car park.
@@ -118,3 +118,5 @@ A24 | Arco dos Cordoeiros | * > * @ 380 118, 2.4 | roofs | Prop of 1756. Ropes w
 B39 | Students' bridge | Q34.2 > Q35.1 @ 751 606, 3 | roofs | From the student quarter to the teaching wing, 2005.
 B41 | Net loft bridge | Q42.5 > Q43.1 @ 379 160, 3 | roofs | Nets were carried from loft to loft without touching the street.
 F19 | Iron stair of the Ponte das Cordas | 372 232.4 374.4 236 | 15.6 26.5 | The yarn men went up to the drying lofts by it.
+A25 | Arco da Barca, baixo | * > * @ 722 104, 2.4 | roofs | Prop of 1756. Low enough that carts had to unload.
+A26 | Arco do Sal | * > * @ 846 163, 2.4 | roofs | Prop of 1756 between the salt sheds.

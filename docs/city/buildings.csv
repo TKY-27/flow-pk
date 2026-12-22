@@ -44,7 +44,7 @@ Q23.2,Rua do Telégrafo 42,"Torre Lusa podium, conference centre",2009,4,30.5,23
 Q23.3,Rua do Mirante 40,data centre Lusa,2011,4,31.9,1964,concrete frame,enamel_white,plant,0.9,431.0,528.0,Q23.2,"Rows of dry coolers, generator flues, no windows."
 Q24.1,Rua do Telégrafo 60,faculty of architecture,1993,4,28.0,4354,"white concrete, 7.2 m",render_white,terrace,0.8,601.0,509.0,Q23.6c Q23.6f Q24.2a,Four studio towers on one terrace.
 Q24.3,Rua do Mirante 62,chapel of São Telmo and priory,1786,2,24.0,1838,"limestone, barrel vault",render_white,vaults,0.6,669.2,537.6,,The back of the vault can be walked; bell gable.
-Q25.1,Rua do Telégrafo 91,"Hospital de São Brandão, main block",1996,8,44.5,9449,concrete frame 7.8 m,enamel_white,plant,0.85,858.0,518.0,Q05.5l Q05.5m Q35.3a,First landing site. Helipad on a steel deck 6 m above the roof plant.
+Q25.1,Rua do Telégrafo 91,"Hospital de São Brandão, main block",1996,8,44.5,9448,concrete frame 7.8 m,enamel_white,plant,0.85,858.0,518.0,,First landing site. Helipad on a steel deck 6 m above the roof plant.
 Q25.2,Rua do Telégrafo 85,hospital outpatients,1996,5,32.3,3503,concrete frame 7.8 m,precast_white,plant,0.8,778.0,510.0,,Link bridges at levels 2 and 4.
 Q26.1,Rua da Estação 45,hospital energy centre,1996,3,26.5,3034,steel frame,enamel_white,plant,0.7,968.0,491.0,Q26.2 Q05.5k,"Boiler flues 32 m high, pipe bridge over Rua da Estação."
 Q26.2,Rua da Estação 53,hospital laundry and stores,1996,2,22.7,1555,steel portal,enamel_white,gravel,0.6,968.0,541.0,Q26.1,Goods yard to the rail side.
@@ -53,7 +53,7 @@ Q32.1,Rua do Mirante 25,primary school,1951,3,26.1,4616,concrete frame,render_wh
 Q33.2,Rua do Mirante 49,telephone exchange,1959,4,33.0,3289,concrete frame,render_white,plant,0.6,469.0,608.0,,"Cable tower, microwave dishes."
 Q34.1,Rua do Mirante 61,students' residence,2001,6,33.6,5483,concrete cross walls 3.8 m,precast_white,deck,0.8,601.0,608.0,Q34.2i,Common roof with a running track.
 Q35.1,Rua do Mirante 77,hospital teaching wing,2003,6,38.2,5519,concrete frame 7.8 m,enamel_white,plant,0.85,803.0,608.0,,Link bridge to the main block over Rua do Mirante.
-Q35.2,Rua do Mirante 83,chapel of rest and pathology,1996,3,27.4,5273,concrete frame,precast_white,gravel,0.75,890.0,608.0,Q35.3b,Quiet court.
+Q35.2,Rua do Mirante 83,chapel of rest and pathology,1996,3,27.4,5273,concrete frame,precast_white,gravel,0.75,890.0,608.0,Q35.3a,Quiet court.
 Q36.1,Rua da Estação 60,signal works,1955,3,28.7,5445,concrete frame,render_warm,sawtooth,0.35,968.0,633.0,,Workshops for the rail yard.
 Q11.1,Avenida da Linha 1,customs archive,1951,5,26.7,3503,concrete frame,render_white,gravel,0.6,49.0,298.0,,Barred windows to the canal.
 Q11.2,Rua do Canal 20,boat repair,1919,2,17.1,1328,"brick, steel trusses",render_warm,sawtooth,0.3,37.0,251.2,,Slip doors to the canal.
@@ -63,9 +63,9 @@ Q13.3,Rua do Sal 15,"rope works, now sports hall",1887,2,17.4,2330,timber trusse
 Q18.1,Avenida do Hospital 12,Hotel Miramar,1964,11,42.4,4287,concrete cross walls 3.9 m,render_white,plant,0.75,703.0,245.0,Q18.3 Q17.4f Q44.5l,Slab hotel. Every room has a loggia to the sea.
 Q18.2,Avenida da Linha 75,"Hotel Miramar, pool deck and ballroom",1964,3,21.1,4753,concrete frame 7.8 m,precast_white,deck,0.75,698.0,300.0,Q19.1b,"Pool, cabins and pergola on the deck."
 Q18.3,Rua do Sal 47,hotel laundry and staff rooms,1964,4,18.9,1415,concrete frame,render_white,gravel,0.45,703.0,209.0,Q18.1 Q17.4f Q44.3p Q44.5l,Covered bridge to the slab.
-Q19.3,Rua do Sal 55,swimming hall,1976,2,16.3,3650,glulam 28 m,precast_white,vaults,0.6,764.0,231.0,Q19.1a Q44.5m Q45.3r,Warm wet air leaves through six roof fans.
-Q19.5,Rua do Sal 61,bus workshop,1953,2,15.9,3335,concrete shells 12 m,render_white,vaults,0.4,903.2,226.6,Q45.3t Q45.3u,Eight thin shells.
-Q20.1,Rua da Estação 12,rail freight shed,1937,2,17.0,5994,steel portal 24 m,enamel_white,sawtooth,0.3,948.0,263.0,Q45.3v Q45.3w,Siding on the east side.
+Q19.3,Rua do Sal 55,swimming hall,1976,2,16.3,3650,glulam 28 m,precast_white,vaults,0.6,764.0,231.0,Q19.1a Q44.5m Q45.3q,Warm wet air leaves through six roof fans.
+Q19.5,Rua do Sal 61,bus workshop,1953,2,15.9,3335,concrete shells 12 m,render_white,vaults,0.4,903.2,226.6,Q45.3s Q45.3t,Eight thin shells.
+Q20.1,Rua da Estação 12,rail freight shed,1937,2,17.0,5994,steel portal 24 m,enamel_white,sawtooth,0.3,948.0,263.0,Q45.3u Q45.3v,Siding on the east side.
 Q41.1,Rua do Cais 3,canal police,1957,3,14.6,2474,concrete frame,render_white,gravel,0.7,42.0,108.0,,Boat house at water level.
 Q41.2,Rua do Sal 2,salt store,1866,2,14.9,1977,"limestone, timber",render_warm,acoteia,0.4,18.0,159.0,Q11.4a,Walls a metre thick.
 Q41.5,Rua do Cais 15,"sardine cannery, now flats",1912,3,17.1,2527,"brick, iron columns",render_white,sawtooth,0.6,161.4,114.5,,Steam chimney of 28 m.
@@ -86,11 +86,11 @@ Q01.4a,Rua do Telégrafo 10,railway pension fund,1954,5,27.2,454,concrete frame 
 Q01.4b,Travessa da Fonte Seca 2,flats,1888,5,26.2,650,"masonry, timber floors",render_warm,terrace,0.43,130.6,413.7,Q01.4a Q01.4c Q01.4d,"Plot 29 m wide, 26 m deep."
 Q01.4c,Rua do Telégrafo 5,flats over upholsterer,1954,8,35.1,525,concrete frame,render_white,terrace,0.63,111.4,435.6,Q01.4a Q01.4b Q01.4d,"Plot 25 m wide, 23 m deep; terrace in front of the set-back top floor."
 Q01.4d,Travessa da Fonte Seca 6,flats,1954,6,28.5,334,concrete cross walls 4.8 m,render_white,gravel,0.49,130.6,437.7,Q01.4b Q01.4c,"Plot 21 m wide, 18 m deep; terrace in front of the set-back top floor."
-Q01.5a,Avenida da Linha 14,flats over furniture shop,1967,6,26.6,556,concrete cross walls 5 m,render_white,gravel,0.59,107.0,363.8,Q01.5b Q01.5c Q01.5d,Balcony grid to the avenue.
-Q01.5b,Avenida da Linha 3,flats over bookbinder,1968,7,30.4,518,concrete cross walls 4.8 m,render_white,gravel,0.24,133.6,361.6,Q01.5a Q01.5d Q01.5e,"Plot 30 m wide, 19 m deep; rear wing, wash terrace behind the kitchen."
-Q01.5c,Beco do Moinho 4,flats over stationer,1949,5,24.4,333,"masonry, concrete balconies",render_white,terrace,0.46,104.2,388.3,Q01.5a Q01.5d,"Plot 22 m wide, 17 m deep; lower half, built first."
-Q01.5d,Beco do Moinho 6,flats,1927,6,28.7,423,"masonry, timber floors",render_warm,terrace,0.95,127.1,391.1,Q01.5a Q01.5b Q01.5c Q01.5e,"Plot 18 m wide, 25 m deep; rear wing."
-Q01.5e,Travessa da Fonte Seca 10,flats,1893,7,32.0,318,"masonry, timber floors",render_warm,terrace,0.46,145.0,381.5,Q01.5b Q01.5d,"Plot 25 m wide, 14 m deep; rear wing, wash terrace behind the kitchen."
+Q01.5a,Avenida da Linha 14,flats over furniture shop,1967,7,30.1,424,concrete cross walls 5 m,render_white,gravel,0.59,106.8,361.3,Q01.5b Q01.5d,Balcony grid to the avenue.
+Q01.5b,Avenida da Linha 9,flats over fishmonger,1954,7,30.5,385,"concrete frame, brick infill",tile_white_glazed,gravel,0.63,127.1,368.8,Q01.5a Q01.5c Q01.5d Q01.5e,"Plot 17 m wide, 24 m deep; terrace in front of the set-back top floor."
+Q01.5c,Travessa da Fonte Seca 10,flats over piano tuner,1967,6,26.8,314,concrete cross walls 4.8 m,render_white,gravel,0.71,143.9,368.0,Q01.5b Q01.5e,"Plot 25 m wide, 14 m deep; rear wing."
+Q01.5d,Beco do Arquivo 6,flats over dentist,1923,7,32.0,465,"masonry, concrete balconies",tile_white_glazed,terrace,0.35,105.9,385.3,Q01.5a Q01.5b Q01.5e,"Plot 26 m wide, 22 m deep; rear wing."
+Q01.5e,Beco do Moinho 4,flats over hatter,2012,6,26.6,560,concrete cross walls 4.8 m,precast_white,deck,0.44,133.8,387.4,Q01.5b Q01.5c Q01.5d,"Plot 31 m wide, 19 m deep; terrace in front of the set-back top floor."
 Q01.6a,Rua do Telégrafo 16,flats,1931,5,25.7,4151,"masonry, concrete slabs",render_warm,terrace,0.2,153.5,417.3,,"Light well shared with its mirror image, two roof sheds."
 Q01.6b,Travessa do Relógio 4,flats,1931,5,26.3,213,"masonry, timber floors",render_warm,terrace,0.73,205.1,429.2,Q02.1,"Plot 37 m wide, 10 m deep; lower half, built first."
 Q01.6c,Travessa do Relógio 6,flats,1931,5,27.5,176,"masonry, timber floors",render_warm,terrace,0.48,193.1,472.4,Q21.4,"Plot 29 m wide, 9 m deep."
@@ -110,7 +110,7 @@ Q03.5b,Beco da Lenha 8,flats over picture framer,1912,6,29.4,402,"masonry, concr
 Q03.5c,Rua do Telégrafo 7,flats over pawnbroker,1963,5,26.2,484,concrete cross walls 4.8 m,render_warm,terrace,0.58,484.8,440.3,Q03.4 Q03.5a Q03.5b Q03.5d,"Plot 22 m wide, 23 m deep; lower half, built first."
 Q03.5d,Beco da Lenha 12,flats,1949,6,28.4,350,"rubble masonry, concrete ring beams",tile_white_glazed,terrace,0.51,503.9,436.3,Q03.5b Q03.5c,"Plot 24 m wide, 19 m deep."
 Q03.6a,Avenida da Linha 58,flats over bakery,1929,5,26.0,626,"masonry, iron balconies",render_warm,terrace,0.52,508.9,362.2,Q03.6b Q03.6c,"Two stairs, bakery flue on the courtyard wall."
-Q03.6b,Avenida da Linha 17,flats over printer,1929,5,25.8,619,"masonry, timber floors",render_warm,terrace,0.47,534.9,364.7,Q03.6a Q03.6c Q03.6d,"Plot 26 m wide, 25 m deep; rear wing."
+Q03.6b,Avenida da Linha 23,flats over printer,1929,5,25.8,619,"masonry, timber floors",render_warm,terrace,0.47,534.9,364.7,Q03.6a Q03.6c Q03.6d,"Plot 26 m wide, 25 m deep; rear wing."
 Q03.6c,Beco da Lenha 16,flats,1929,6,28.8,322,"masonry, timber floors",render_white,terrace,0.52,512.5,389.6,Q03.6a Q03.6b Q03.6d,"Plot 27 m wide, 22 m deep."
 Q03.6d,Beco do Sino 8,flats,1992,5,23.7,402,concrete cross walls 4.8 m,render_white,gravel,0.66,535.3,390.9,Q03.6b Q03.6c,"Plot 26 m wide, 16 m deep; rear wing."
 Q04.3a,Avenida da Linha 84,flats over cinema,1962,7,29.6,461,concrete transfer beams over the hall,render_white,gravel,0.42,648.7,370.6,Q04.2,"Projection flue, neon frame facing the avenue."
@@ -123,8 +123,8 @@ Q04.5c,Beco da Luz 4,flats,1886,7,32.1,520,"masonry, timber floors",render_white
 Q04.5d,Beco da Luz 6,flats over hatter,1962,7,30.9,972,concrete frame,render_white,gravel,0.89,724.0,409.6,Q04.5e,"Plot 38 m wide, 28 m deep; rear wing, wash terrace behind the kitchen."
 Q04.5e,Rua do Telégrafo 11,flats over laundrette,1975,8,34.0,624,concrete frame,render_white,gravel,0.73,724.5,435.2,Q04.5d,"Plot 36 m wide, 18 m deep; terrace in front of the set-back top floor."
 Q05.4a,Avenida da Linha 104,flats over pharmacy,1981,7,29.0,266,concrete frame,render_white,gravel,0.24,856.5,370.4,Q05.2 Q05.5c Q19.2k,Enclosed balconies on every other floor.
-Q05.4b,Avenida da Linha 19,flats over printer,1911,6,29.0,512,"masonry, timber floors",tile_white_glazed,terrace,0.48,887.2,364.4,Q05.4c Q05.4d Q05.4e,"Plot 30 m wide, 19 m deep; lower half, built first."
-Q05.4c,Avenida da Linha 23,flats over basket maker,1981,7,29.5,320,concrete frame,render_white,gravel,0.43,906.3,365.3,Q05.4b Q05.4e Q05.4f Q05.4g,"Plot 24 m wide, 17 m deep; terrace in front of the set-back top floor."
+Q05.4b,Avenida da Linha 25,flats over printer,1911,6,29.0,512,"masonry, timber floors",tile_white_glazed,terrace,0.48,887.2,364.4,Q05.4c Q05.4d Q05.4e,"Plot 30 m wide, 19 m deep; lower half, built first."
+Q05.4c,Avenida da Linha 29,flats over basket maker,1981,7,29.5,320,concrete frame,render_white,gravel,0.43,906.3,365.3,Q05.4b Q05.4e Q05.4f Q05.4g,"Plot 24 m wide, 17 m deep; terrace in front of the set-back top floor."
 Q05.4d,Travessa da Estação 6,flats,1981,6,26.5,315,concrete cross walls 4.8 m,render_white,gravel,0.38,875.5,380.0,Q05.4b Q05.4e,"Plot 15 m wide, 23 m deep; terrace in front of the set-back top floor."
 Q05.4e,Beco dos Enfermeiros 2,flats,1953,6,27.2,356,concrete frame,render_white,gravel,0.81,889.7,390.3,Q05.4b Q05.4c Q05.4d Q05.4f,"Plot 16 m wide, 25 m deep; lower half, built first."
 Q05.4f,Beco dos Enfermeiros 4,flats over tavern,1904,6,28.7,292,"rubble masonry, concrete ring beams",render_warm,terrace,0.47,903.1,390.8,Q05.4c Q05.4e Q05.4g,"Plot 12 m wide, 26 m deep; rear wing."
@@ -140,8 +140,6 @@ Q05.5h,Travessa da Estação 10,flats over clockmaker,1956,5,25.3,309,concrete f
 Q05.5i,Rua do Telégrafo 13,flats over stationer,1956,5,26.3,265,"concrete frame, brick infill",render_white,gravel,0.41,881.0,441.5,Q05.5h Q05.5j,"Plot 21 m wide, 15 m deep; rear wing."
 Q05.5j,Rua do Telégrafo 15,flats over pawnbroker,1969,5,26.1,879,concrete cross walls 4.8 m,render_white,gravel,0.62,907.6,437.5,Q05.5f Q05.5g Q05.5h Q05.5i,"Plot 44 m wide, 23 m deep; rear wing."
 Q05.5k,Rua do Telégrafo 19,flats over notary,1910,5,27.8,533,"masonry, timber floors",render_white,terrace,0.62,968.5,454.4,Q26.1,"Plot 51 m wide, 14 m deep; rear wing, wash terrace behind the kitchen."
-Q05.5l,Rua da Estação 7,flats over tobacconist,1956,6,30.5,429,concrete frame,render_white,terrace,0.79,923.8,495.3,Q25.1 Q05.5m,"Plot 33 m wide, 14 m deep; rear wing."
-Q05.5m,Rua da Estação 11,flats over clockmaker,1956,7,34.1,288,"concrete frame, brick infill",render_white,gravel,0.49,921.3,524.3,Q25.1 Q05.5l Q35.3a,"Plot 21 m wide, 14 m deep; terrace in front of the set-back top floor."
 Q21.2a,Rua do Telégrafo 11,flats,1934,5,27.3,360,masonry,render_warm,terrace,0.48,97.0,465.5,Q21.1 Q21.2b Q21.2c,Deep light well.
 Q21.2b,Beco do Arquivo 12,workshop in the yard,1957,1,14.9,330,"concrete frame, brick infill",render_warm,gravel,0.47,97.0,482.1,Q21.1 Q21.2a Q21.2c Q21.2d,Reached through a passage from the street.
 Q21.2c,Travessa da Fonte Seca 14,flats over printer,2012,6,28.6,679,concrete frame,precast_white,deck,0.66,122.0,471.3,Q21.2a Q21.2b Q21.2d Q21.2e,"Plot 28 m wide, 29 m deep; rear wing, wash terrace behind the kitchen."
@@ -349,33 +347,32 @@ Q34.3p,Travessa das Amoras 38,flats over upholsterer,1919,2,24.1,580,"masonry, c
 Q34.3q,Rua da Prensa 40,flats over picture framer,1970,2,23.9,325,concrete frame,tile_white_glazed,gravel,0.39,687.0,686.5,Q34.3j Q34.3p,"Plot 16 m wide, 27 m deep."
 Q34.3r,Rua da Prensa 42,flats,1961,3,26.8,429,concrete frame,render_warm,gravel,0.58,714.0,685.9,Q34.3g Q34.3k Q34.3s,"Plot 25 m wide, 21 m deep; lower half, built first."
 Q34.3s,Avenida do Hospital 15,flats over tobacconist,1915,4,31.4,335,"masonry, timber floors",tile_white_glazed,terrace,0.42,736.3,679.7,Q34.3k Q34.3r,"Plot 20 m wide, 18 m deep; rear wing, wash terrace behind the kitchen."
-Q35.3a,Rua do Mirante 90,staff housing,1974,4,25.7,388,concrete cross walls,render_white,terrace,0.43,926.7,551.3,Q25.1 Q05.5m,Four stairs against the wall of the escarpment.
-Q35.3b,Travessa do Hospital 8,house,1974,3,23.0,90,"concrete frame, brick infill",render_white,gravel,0.44,846.1,580.9,Q35.2,"Plot 20 m wide, 9 m deep."
-Q35.3c,Avenida do Hospital 19,flats over stationer,1913,4,30.6,649,"masonry, concrete balconies",render_white,terrace,0.24,767.5,658.4,Q35.3d Q35.3n,"Plot 28 m wide, 26 m deep; rear wing."
-Q35.3d,Travessa da Muralha 4,flats over union office,1974,4,28.5,487,concrete cross walls 4.8 m,tile_white_glazed,gravel,0.5,792.2,658.2,Q35.3c Q35.3e Q35.3k,"Plot 19 m wide, 30 m deep."
-Q35.3e,Travessa da Muralha 8,flats,1923,4,29.7,454,"masonry, timber floors",render_white,terrace,0.72,812.0,649.3,Q35.3d Q35.3f Q35.3k,"Plot 23 m wide, 20 m deep; rear wing."
-Q35.3f,Travessa da Muralha 10,flats,1895,4,29.8,458,"masonry, timber floors",render_warm,terrace,0.87,834.3,651.5,Q35.3e Q35.3k Q35.3l,"Plot 25 m wide, 21 m deep; rear wing, wash terrace behind the kitchen."
-Q35.3g,Travessa do Hospital 12,flats over union office,1920,4,29.9,320,"rubble masonry, concrete ring beams",tile_white_glazed,terrace,0.36,855.8,658.1,Q35.3h Q35.3p,"Plot 27 m wide, 15 m deep; rear wing."
-Q35.3h,Travessa da Muralha 14,flats,1974,4,28.5,503,concrete cross walls 4.8 m,render_white,gravel,0.31,872.4,659.7,Q35.3g Q35.3i Q35.3p Q35.3q,"Plot 21 m wide, 27 m deep; terrace in front of the set-back top floor."
-Q35.3i,Travessa da Muralha 18,flats over fishmonger,1923,5,33.1,735,"masonry, concrete balconies",render_white,terrace,0.34,895.9,653.3,Q35.3h Q35.3j Q35.3m,"Plot 29 m wide, 27 m deep; rear wing."
-Q35.3j,Rua da Estação 15,flats over bicycle shop,1974,5,31.9,400,"concrete frame, brick infill",render_white,terrace,0.48,919.8,655.3,Q35.3i Q35.3m,"Plot 20 m wide, 21 m deep; terrace in front of the set-back top floor."
-Q35.3k,Travessa da Muralha 22,garage in the yard,1933,2,24.2,669,"rubble masonry, concrete ring beams",render_warm,gravel,0.57,811.5,678.3,Q35.3d Q35.3e Q35.3f Q35.3l Q35.3o,Reached through a passage from the street.
-Q35.3l,Travessa do Hospital 14,flats,1960,3,26.5,306,concrete frame,render_white,gravel,0.48,840.2,671.6,Q35.3f Q35.3k Q35.3o,"Plot 16 m wide, 25 m deep; rear wing."
-Q35.3m,Rua da Estação 19,flats over coffee roaster,1932,4,31.3,504,"masonry, concrete balconies",render_white,terrace,0.29,923.4,678.3,Q35.3i Q35.3j,"Plot 29 m wide, 19 m deep; rear wing."
-Q35.3n,Avenida do Hospital 21,flats over greengrocer,1943,4,31.4,447,"masonry, timber floors",render_warm,terrace,0.78,766.7,681.9,Q35.3c,"Plot 21 m wide, 23 m deep; rear wing."
-Q35.3o,Travessa do Hospital 16,flats,1974,4,29.5,365,concrete cross walls 4.8 m,render_white,gravel,0.43,834.8,685.2,Q35.3k Q35.3l,"Plot 18 m wide, 26 m deep; terrace in front of the set-back top floor."
-Q35.3p,Travessa do Hospital 18,flats over printer,1974,3,26.6,353,"concrete frame, brick infill",render_white,gravel,0.62,861.4,681.7,Q35.3g Q35.3h Q35.3q,"Plot 23 m wide, 18 m deep."
-Q35.3q,Travessa do Hospital 22,workshop in the yard,2006,1,21.1,259,concrete frame,render_warm,gravel,0.44,876.3,682.0,Q35.3h Q35.3p,Reached through a passage from the street.
+Q35.3a,Rua do Mirante 90,staff housing,1974,4,26.1,90,concrete cross walls,render_white,terrace,0.49,846.1,580.9,Q35.2,Four stairs against the wall of the escarpment.
+Q35.3b,Avenida do Hospital 19,flats over stationer,1913,4,30.6,649,"masonry, concrete balconies",render_white,terrace,0.24,767.5,658.4,Q35.3c Q35.3m,"Plot 28 m wide, 26 m deep; rear wing."
+Q35.3c,Travessa da Muralha 4,flats over union office,1974,4,28.5,487,concrete cross walls 4.8 m,tile_white_glazed,gravel,0.5,792.2,658.2,Q35.3b Q35.3d Q35.3j,"Plot 19 m wide, 30 m deep."
+Q35.3d,Travessa da Muralha 8,flats,1923,4,29.7,454,"masonry, timber floors",render_white,terrace,0.72,812.0,649.3,Q35.3c Q35.3e Q35.3j,"Plot 23 m wide, 20 m deep; rear wing."
+Q35.3e,Travessa da Muralha 10,flats,1895,4,29.8,458,"masonry, timber floors",render_warm,terrace,0.87,834.3,651.5,Q35.3d Q35.3j Q35.3k,"Plot 25 m wide, 21 m deep; rear wing, wash terrace behind the kitchen."
+Q35.3f,Travessa do Hospital 10,flats over union office,1920,4,29.9,320,"rubble masonry, concrete ring beams",tile_white_glazed,terrace,0.36,855.8,658.1,Q35.3g Q35.3o,"Plot 27 m wide, 15 m deep; rear wing."
+Q35.3g,Travessa da Muralha 14,flats,1974,4,28.5,503,concrete cross walls 4.8 m,render_white,gravel,0.31,872.4,659.7,Q35.3f Q35.3h Q35.3o Q35.3p,"Plot 21 m wide, 27 m deep; terrace in front of the set-back top floor."
+Q35.3h,Travessa da Muralha 18,flats over fishmonger,1923,5,33.1,735,"masonry, concrete balconies",render_white,terrace,0.34,895.9,653.3,Q35.3g Q35.3i Q35.3l,"Plot 29 m wide, 27 m deep; rear wing."
+Q35.3i,Rua da Estação 5,flats over bicycle shop,1974,5,31.9,400,"concrete frame, brick infill",render_white,terrace,0.48,919.8,655.3,Q35.3h Q35.3l,"Plot 20 m wide, 21 m deep; terrace in front of the set-back top floor."
+Q35.3j,Travessa da Muralha 22,garage in the yard,1933,2,24.2,669,"rubble masonry, concrete ring beams",render_warm,gravel,0.57,811.5,678.3,Q35.3c Q35.3d Q35.3e Q35.3k Q35.3n,Reached through a passage from the street.
+Q35.3k,Travessa do Hospital 12,flats,1960,3,26.5,306,concrete frame,render_white,gravel,0.48,840.2,671.6,Q35.3e Q35.3j Q35.3n,"Plot 16 m wide, 25 m deep; rear wing."
+Q35.3l,Rua da Estação 9,flats over coffee roaster,1932,4,31.3,504,"masonry, concrete balconies",render_white,terrace,0.29,923.4,678.3,Q35.3h Q35.3i,"Plot 29 m wide, 19 m deep; rear wing."
+Q35.3m,Avenida do Hospital 21,flats over greengrocer,1943,4,31.4,447,"masonry, timber floors",render_warm,terrace,0.78,766.7,681.9,Q35.3b,"Plot 21 m wide, 23 m deep; rear wing."
+Q35.3n,Travessa do Hospital 14,flats,1974,4,29.5,365,concrete cross walls 4.8 m,render_white,gravel,0.43,834.8,685.2,Q35.3j Q35.3k,"Plot 18 m wide, 26 m deep; terrace in front of the set-back top floor."
+Q35.3o,Travessa do Hospital 16,flats over printer,1974,3,26.6,353,"concrete frame, brick infill",render_white,gravel,0.62,861.4,681.7,Q35.3f Q35.3g Q35.3p,"Plot 23 m wide, 18 m deep."
+Q35.3p,Travessa do Hospital 20,workshop in the yard,2006,1,21.1,259,concrete frame,render_warm,gravel,0.44,876.3,682.0,Q35.3g Q35.3o,Reached through a passage from the street.
 Q11.3a,Avenida da Linha 7,flats over garage,1968,6,24.9,302,concrete frame,render_white,gravel,0.52,85.0,275.9,Q11.3b Q11.3d Q11.3e,Balconies wrap the corner.
 Q11.3b,Beco da Cal 8,flats,1948,6,25.5,436,"masonry, concrete balconies",render_warm,terrace,0.8,114.4,285.2,Q11.3a Q11.3c Q11.3e Q11.3g Q11.3h,"Plot 18 m wide, 27 m deep; lower half, built first."
 Q11.3c,Travessa da Fonte Seca 34,flats over laundrette,1938,7,30.3,401,"masonry, concrete balconies",render_warm,terrace,0.51,131.8,282.1,Q11.3b Q11.3h,"Plot 29 m wide, 17 m deep; rear wing, wash terrace behind the kitchen."
 Q11.3d,Beco das Redes 2,flats,1963,5,22.8,269,concrete frame,tile_white_glazed,gravel,0.62,83.9,289.2,Q11.3a Q11.3e Q11.3f Q11.3i,"Plot 23 m wide, 15 m deep; rear wing."
 Q11.3e,Beco das Redes 4,garage in the yard,1968,2,14.0,329,"concrete frame, brick infill",render_warm,gravel,0.39,99.2,288.5,Q11.3a Q11.3b Q11.3d Q11.3f Q11.3g,Reached through a passage from the street.
 Q11.3f,Beco das Redes 6,workshop in the yard,1968,2,14.4,309,concrete frame,render_warm,gravel,0.46,96.1,307.8,Q11.3d Q11.3e Q11.3g Q11.3i Q11.3j,Reached through a passage from the street.
-Q11.3g,Avenida da Linha 24,flats over pawnbroker,1963,7,29.8,445,concrete frame,render_white,terrace,0.36,112.6,308.0,Q11.3b Q11.3e Q11.3f Q11.3h Q11.3j,"Plot 14 m wide, 34 m deep; terrace in front of the set-back top floor."
+Q11.3g,Avenida da Linha 30,flats over pawnbroker,1963,7,29.8,445,concrete frame,render_white,terrace,0.36,112.6,308.0,Q11.3b Q11.3e Q11.3f Q11.3h Q11.3j,"Plot 14 m wide, 34 m deep; terrace in front of the set-back top floor."
 Q11.3h,Travessa da Fonte Seca 36,flats,1996,6,25.4,670,concrete frame,render_white,gravel,0.31,127.6,309.0,Q11.3b Q11.3c Q11.3g,"Plot 39 m wide, 22 m deep; terrace in front of the set-back top floor."
 Q11.3i,Beco das Redes 8,flats,1938,6,27.7,244,"rubble masonry, concrete ring beams",render_white,terrace,0.71,82.1,312.6,Q11.3d Q11.3f Q11.3j,"Plot 29 m wide, 14 m deep."
-Q11.3j,Avenida da Linha 28,flats over upholsterer,1964,6,27.1,193,concrete cross walls 4.8 m,render_white,gravel,0.43,96.7,321.2,Q11.3f Q11.3g Q11.3i,"Plot 19 m wide, 11 m deep."
+Q11.3j,Avenida da Linha 34,flats over upholsterer,1964,6,27.1,193,concrete cross walls 4.8 m,render_white,gravel,0.43,96.7,321.2,Q11.3f Q11.3g Q11.3i,"Plot 19 m wide, 11 m deep."
 Q11.4a,Rua do Sal 5,flats,1930,3,15.4,378,masonry,render_warm,terrace,0.4,59.9,191.3,Q41.2 Q11.4d Q11.4e,Shared terrace with a wash house.
 Q11.4b,Rua do Sal 2,flats over hatter,1889,5,23.2,287,"masonry, timber floors",render_white,terrace,0.77,20.8,215.5,Q11.4c,"Plot 15 m wide, 22 m deep; rear wing, wash terrace behind the kitchen."
 Q11.4c,Rua do Sal 4,flats over printer,1930,5,23.2,364,"rubble masonry, concrete ring beams",tile_white_glazed,terrace,0.58,36.5,215.8,Q11.4b Q11.4d,"Plot 19 m wide, 21 m deep; rear wing."
@@ -396,12 +393,12 @@ Q11.5d,Travessa da Fonte Seca 48,flats,1957,5,22.8,414,concrete cross walls 4.8 
 Q11.5e,Rua da Alfândega 4,flats over clockmaker,1927,7,31.2,413,"rubble masonry, concrete ring beams",render_white,terrace,0.36,186.9,285.1,Q11.5a Q11.5c Q11.5d Q11.5g,"Plot 21 m wide, 26 m deep; rear wing, wash terrace behind the kitchen."
 Q11.5f,Travessa da Fonte Seca 52,flats over haberdasher,1907,5,24.4,572,"masonry, timber floors",render_warm,terrace,0.21,151.4,307.0,Q11.5d Q11.5g Q11.5h,"Plot 33 m wide, 25 m deep; rear wing."
 Q11.5g,Rua da Alfândega 6,flats over coffee roaster,1967,6,26.8,487,concrete frame,render_warm,gravel,0.54,184.9,304.4,Q11.5d Q11.5e Q11.5f Q11.5h,"Plot 19 m wide, 29 m deep; rear wing."
-Q11.5h,Avenida da Linha 30,flats over seamstress,1941,6,28.5,393,"masonry, timber floors",render_white,terrace,0.67,171.4,319.6,Q11.5f Q11.5g,"Plot 31 m wide, 15 m deep; lower half, built first."
+Q11.5h,Avenida da Linha 36,flats over seamstress,1941,6,28.5,393,"masonry, timber floors",render_white,terrace,0.67,171.4,319.6,Q11.5f Q11.5g,"Plot 31 m wide, 15 m deep; lower half, built first."
 Q12.1a,Avenida da Linha 21,flats over shops,1955,6,26.5,308,concrete frame,render_white,gravel,0.57,224.8,277.5,Q12.1b Q12.1d,Twin of Q12.3 with other balconies.
 Q12.1b,Beco do Tanque 2,flats,1955,6,25.5,396,"concrete frame, brick infill",render_white,gravel,0.38,238.8,274.7,Q12.1a Q12.1d,"Plot 27 m wide, 23 m deep; rear wing."
 Q12.1c,Calçada Velha 18,flats over haberdasher,1972,8,31.4,273,"concrete frame, brick infill",tile_white_glazed,gravel,0.76,212.3,295.6,Q12.1e,"Plot 33 m wide, 16 m deep."
 Q12.1d,Rua da Bica 30,flats over basket maker,1955,6,25.9,342,concrete frame,render_white,gravel,0.59,240.5,297.3,Q12.1a Q12.1b,"Plot 31 m wide, 25 m deep; terrace in front of the set-back top floor."
-Q12.1e,Avenida da Linha 34,flats over bookbinder,1907,8,35.0,524,"masonry, timber floors",render_warm,terrace,0.62,219.7,319.7,Q12.1c,"Plot 37 m wide, 20 m deep; rear wing."
+Q12.1e,Avenida da Linha 40,flats over bookbinder,1907,8,35.0,524,"masonry, timber floors",render_warm,terrace,0.62,219.7,319.7,Q12.1c,"Plot 37 m wide, 20 m deep; rear wing."
 Q12.2a,Travessa da Bica 5,flats,1925,5,22.9,376,masonry,render_warm,terrace,0.59,237.7,209.4,Q12.2d Q12.2e,Courtyard with a lemon tree.
 Q12.2b,Calçada Velha 20,flats over printer,1978,7,27.2,283,concrete frame,render_white,gravel,0.56,163.9,220.1,Q12.2c Q12.2f,"Plot 33 m wide, 17 m deep; terrace in front of the set-back top floor."
 Q12.2c,Rua da Alfândega 10,flats over locksmith,1963,5,22.1,550,"concrete frame, brick infill",render_white,gravel,0.35,179.2,213.3,Q12.2b Q12.2f,"Plot 23 m wide, 25 m deep; rear wing."
@@ -414,7 +411,7 @@ Q12.3a,Avenida da Linha 27,flats over shops,1956,6,25.4,464,concrete frame,rende
 Q12.3b,Beco do Tanque 4,flats over tavern,1956,5,22.5,443,concrete frame,render_white,terrace,0.37,282.7,278.3,Q12.3a Q12.3c,"Plot 26 m wide, 19 m deep; terrace in front of the set-back top floor."
 Q12.3c,Travessa dos Telhadores 4,flats over wine merchant,1886,6,27.4,392,"rubble masonry, concrete ring beams",render_white,terrace,0.44,283.7,296.8,Q12.3a Q12.3b Q12.3d Q12.3e,"Plot 27 m wide, 21 m deep; rear wing, wash terrace behind the kitchen."
 Q12.3d,Rua da Bica 42,flats,1967,6,26.0,375,concrete cross walls 4.8 m,render_white,terrace,0.53,256.0,299.7,Q12.3a Q12.3c Q12.3e,"Plot 23 m wide, 26 m deep; rear wing, wash terrace behind the kitchen."
-Q12.3e,Avenida da Linha 38,flats over barber,1968,6,27.0,789,concrete frame,render_white,gravel,0.57,279.6,317.0,Q12.3c Q12.3d,"Plot 45 m wide, 22 m deep; lower half, built first."
+Q12.3e,Avenida da Linha 44,flats over barber,1968,6,27.0,789,concrete frame,render_white,gravel,0.57,279.6,317.0,Q12.3c Q12.3d,"Plot 45 m wide, 22 m deep; lower half, built first."
 Q12.4a,Travessa da Bica 8,flats,1964,4,18.2,581,concrete frame,render_white,gravel,0.34,258.7,212.0,Q12.4b Q12.4c Q12.4d Q12.4e,Stair with glass blocks.
 Q12.4b,Rua do Sal 22,flats over shoe repair,1964,6,24.8,289,concrete cross walls 4.8 m,render_white,gravel,0.48,284.2,204.3,Q12.4a Q12.4c,"Plot 25 m wide, 13 m deep; rear wing."
 Q12.4c,Travessa dos Telhadores 8,flats over union office,1927,5,22.6,300,"masonry, concrete balconies",render_warm,terrace,0.47,286.2,220.3,Q12.4a Q12.4b Q12.4e Q12.4f,"Plot 17 m wide, 20 m deep; rear wing."
@@ -424,9 +421,9 @@ Q12.4f,Travessa dos Telhadores 14,house,1905,5,23.0,157,"masonry, timber floors"
 Q12.4g,Beco do Tanque 8,flats over ironmonger,1964,6,25.1,406,concrete cross walls 4.8 m,render_warm,terrace,0.79,276.9,252.6,Q12.4d Q12.4e Q12.4f,"Plot 29 m wide, 17 m deep; terrace in front of the set-back top floor."
 Q13.2a,Rua dos Cordoeiros 27,flats,1974,7,27.6,523,concrete cross walls,render_white,gravel,0.76,345.5,275.0,Q13.1 Q13.2b Q13.2c,Faces the pharmacy corner over the street.
 Q13.2b,Rua dos Cordoeiros 2,flats over stationer,1974,7,28.3,513,concrete cross walls 4.8 m,render_white,gravel,0.77,362.2,277.4,Q13.2a Q13.2c Q13.2d,"Plot 32 m wide, 17 m deep; terrace in front of the set-back top floor."
-Q13.2c,Avenida da Linha 42,flats over basket maker,1982,8,31.7,865,"concrete frame, brick infill",tile_white_glazed,gravel,0.63,347.8,314.0,Q13.1 Q13.2a Q13.2b Q13.2d,"Plot 27 m wide, 36 m deep; rear wing."
+Q13.2c,Avenida da Linha 48,flats over basket maker,1982,8,31.7,865,"concrete frame, brick infill",tile_white_glazed,gravel,0.63,347.8,314.0,Q13.1 Q13.2a Q13.2b Q13.2d,"Plot 27 m wide, 36 m deep; rear wing."
 Q13.2d,Rua dos Cordoeiros 4,flats over coffee roaster,1974,8,31.7,368,concrete cross walls 4.8 m,render_white,gravel,0.28,367.9,315.4,Q13.2b Q13.2c,"Plot 33 m wide, 13 m deep; rear wing, wash terrace behind the kitchen."
-Q13.2e,Avenida da Linha 45,flats over bicycle shop,1894,7,32.2,599,"masonry, timber floors",tile_white_glazed,terrace,0.75,330.0,361.0,Q02.5,"Plot 60 m wide, 10 m deep."
+Q13.2e,Avenida da Linha 51,flats over bicycle shop,1894,7,32.2,599,"masonry, timber floors",tile_white_glazed,terrace,0.75,330.0,361.0,Q02.5,"Plot 60 m wide, 10 m deep."
 Q13.4a,Rua dos Cordoeiros 9,flats,1933,6,26.3,401,masonry,render_warm,terrace,0.4,366.2,217.1,Q13.4b Q13.4d,"Iron footbridge to Q13.3, once for the ropes."
 Q13.4b,Rua do Sal 26,flats over optician,1938,5,23.3,836,"masonry, timber floors",render_white,terrace,0.46,352.7,222.9,Q13.4a Q13.4c Q13.4d,"Plot 36 m wide, 26 m deep; rear wing, wash terrace behind the kitchen."
 Q13.4c,Beco do Tanque 14,flats,2002,6,24.1,512,concrete frame,precast_white,terrace,0.83,346.1,244.6,Q13.4b Q13.4d,"Plot 22 m wide, 25 m deep; terrace in front of the set-back top floor."
@@ -434,8 +431,8 @@ Q13.4d,Rua dos Cordoeiros 10,flats over ironmonger,1885,5,23.8,367,"masonry, con
 Q17.1a,Avenida da Linha 61,offices of a shipping line,1961,6,27.9,347,"concrete frame, sunscreen",precast_white,plant,0.3,574.6,283.8,Q17.1b Q17.1c,"Flag masts, neon trident."
 Q17.1b,Rua do Estaleiro 4,flats over photographer,1919,7,31.4,366,"masonry, concrete balconies",tile_white_glazed,terrace,0.54,567.9,297.0,Q17.1a Q17.1c Q17.1d Q17.1e,"Plot 18 m wide, 23 m deep; rear wing, wash terrace behind the kitchen."
 Q17.1c,Travessa da Cisterna 2,flats,1961,8,31.7,539,concrete cross walls 4.8 m,tile_white_glazed,gravel,0.49,591.6,290.4,Q17.1a Q17.1b Q17.1e,"Plot 32 m wide, 21 m deep; terrace in front of the set-back top floor."
-Q17.1d,Avenida da Linha 46,flats over piano tuner,1961,8,32.9,366,concrete frame,render_white,terrace,0.73,572.2,319.5,Q17.1b Q17.1e,"Plot 20 m wide, 19 m deep; rear wing, wash terrace behind the kitchen."
-Q17.1e,Avenida da Linha 50,flats over pawnbroker,1961,9,35.8,438,concrete cross walls 4.8 m,render_white,gravel,0.51,593.2,319.4,Q17.1b Q17.1c Q17.1d,"Plot 22 m wide, 22 m deep; rear wing, wash terrace behind the kitchen."
+Q17.1d,Avenida da Linha 52,flats over piano tuner,1961,8,32.9,366,concrete frame,render_white,terrace,0.73,572.2,319.5,Q17.1b Q17.1e,"Plot 20 m wide, 19 m deep; rear wing, wash terrace behind the kitchen."
+Q17.1e,Avenida da Linha 56,flats over pawnbroker,1961,9,35.8,438,concrete cross walls 4.8 m,render_white,gravel,0.51,593.2,319.4,Q17.1b Q17.1c Q17.1d,"Plot 22 m wide, 22 m deep; rear wing, wash terrace behind the kitchen."
 Q17.2a,Rua do Estaleiro 18,flats,1936,5,22.9,327,masonry,render_warm,terrace,0.36,573.3,208.4,Q17.2b Q17.2c,Faces Obra 17 and has been complaining since.
 Q17.2b,Rua do Sal 28,flats over haberdasher,1888,5,23.1,283,"masonry, timber floors",render_warm,terrace,0.73,587.9,206.7,Q17.2a Q17.2c Q17.2d,"Plot 20 m wide, 14 m deep."
 Q17.2c,Rua do Estaleiro 12,flats over photographer,1933,5,23.5,416,"rubble masonry, concrete ring beams",render_warm,terrace,0.6,568.6,231.7,Q17.2a Q17.2b Q17.2d Q17.2e,"Plot 23 m wide, 19 m deep; rear wing, wash terrace behind the kitchen."
@@ -445,7 +442,7 @@ Q17.2f,Beco do Limoeiro 8,flats,1943,4,20.3,351,"masonry, concrete balconies",re
 Q17.3a,Avenida da Linha 67,flats over shops,1979,6,25.2,654,concrete frame,render_white,gravel,0.37,642.7,287.0,Q17.3b Q17.3d Q17.3e,Roof cut by two light wells.
 Q17.3b,Travessa da Cisterna 8,flats,1979,7,27.8,605,concrete cross walls 4.8 m,render_white,gravel,0.33,614.0,290.0,Q17.3a Q17.3c Q17.3d,"Plot 30 m wide, 24 m deep; rear wing."
 Q17.3c,Travessa da Cisterna 12,flats,1928,6,27.7,355,"masonry, concrete balconies",render_white,terrace,0.35,616.6,309.6,Q17.3b Q17.3d,"Plot 26 m wide, 14 m deep; lower half, built first."
-Q17.3d,Avenida da Linha 52,flats over barber,1979,7,29.0,276,concrete cross walls 4.8 m,render_white,gravel,0.46,628.8,311.7,Q17.3a Q17.3b Q17.3c Q17.3e,"Plot 13 m wide, 25 m deep; terrace in front of the set-back top floor."
+Q17.3d,Avenida da Linha 58,flats over barber,1979,7,29.0,276,concrete cross walls 4.8 m,render_white,gravel,0.46,628.8,311.7,Q17.3a Q17.3b Q17.3c Q17.3e,"Plot 13 m wide, 25 m deep; terrace in front of the set-back top floor."
 Q17.3e,Beco dos Baldes 6,flats,1979,6,25.5,431,concrete cross walls 4.8 m,render_white,gravel,0.45,645.3,313.2,Q17.3a Q17.3d,"Plot 28 m wide, 18 m deep; rear wing."
 Q17.4a,Rua do Sal 41,garage and tyre shop,1958,2,13.4,204,concrete frame,render_white,gravel,0.51,618.6,218.9,Q17.4b Q17.4d,"Cars parked on the roof, ramp from the lane."
 Q17.4b,Rua do Sal 30,flats over dentist,1948,2,13.1,619,"masonry, timber floors",render_warm,terrace,0.6,633.0,211.2,Q17.4a Q17.4c Q17.4d Q17.4e,"Plot 22 m wide, 32 m deep."
@@ -463,27 +460,27 @@ Q19.1e,Rua dos Padeiros 4,flats,1983,5,21.9,321,concrete frame,render_white,grav
 Q19.1f,Travessa do Miramar 8,flats over notary,1986,7,27.9,387,concrete cross walls 4.8 m,render_white,gravel,0.49,771.1,296.2,Q19.1c Q19.1g Q19.1h,"Plot 18 m wide, 26 m deep; lower half, built first."
 Q19.1g,Rua dos Padeiros 8,flats over fishmonger,1961,6,25.9,765,concrete frame,render_white,gravel,0.47,787.3,299.2,Q19.1c Q19.1d Q19.1e Q19.1f Q19.1h Q19.1i,"Plot 30 m wide, 35 m deep; lower half, built first."
 Q19.1h,Avenida do Hospital 22,flats over wine merchant,1965,6,27.0,599,"concrete frame, brick infill",render_white,gravel,0.51,765.4,319.6,Q19.1f Q19.1g Q19.1i,"Plot 29 m wide, 22 m deep; rear wing."
-Q19.1i,Avenida da Linha 56,flats over stationer,1942,6,28.5,516,"rubble masonry, concrete ring beams",render_white,terrace,0.64,796.4,321.7,Q19.1g Q19.1h,"Plot 35 m wide, 16 m deep; rear wing, wash terrace behind the kitchen."
-Q19.2a,Avenida da Linha 87,flats,1977,7,27.7,196,concrete frame,render_white,gravel,0.37,854.8,231.1,Q19.2c Q45.3x Q45.3y,Enclosed balconies.
-Q19.2b,Calçada da Barca 12,flats over picture framer,1964,7,28.5,428,concrete cross walls 4.8 m,render_white,gravel,0.67,833.5,253.4,,"Plot 41 m wide, 21 m deep; lower half, built first."
-Q19.2c,Beco do Poço 4,flats over tobacconist,1977,6,24.2,428,concrete cross walls 4.8 m,render_white,gravel,0.37,858.3,244.1,Q19.2a Q45.3y,"Plot 30 m wide, 23 m deep; lower half, built first."
-Q19.2d,Calçada da Barca 16,flats over hatter,1954,7,29.1,89,concrete frame,tile_white_glazed,gravel,0.39,868.0,271.1,,"Plot 19 m wide, 8 m deep."
+Q19.1i,Avenida da Linha 62,flats over stationer,1942,6,28.5,516,"rubble masonry, concrete ring beams",render_white,terrace,0.64,796.4,321.7,Q19.1g Q19.1h,"Plot 35 m wide, 16 m deep; rear wing, wash terrace behind the kitchen."
+Q19.2a,Avenida da Linha 87,flats,1977,6,24.2,370,concrete frame,render_white,gravel,0.76,862.3,233.2,Q19.2c Q45.3w Q45.3x,Enclosed balconies.
+Q19.2b,Calçada da Barca 8,flats over picture framer,1964,7,28.5,428,concrete cross walls 4.8 m,render_white,gravel,0.67,833.5,253.4,,"Plot 41 m wide, 21 m deep; lower half, built first."
+Q19.2c,Beco do Poço 6,flats,1964,5,22.0,270,concrete frame,render_white,gravel,0.87,861.8,254.6,Q19.2a,"Plot 21 m wide, 20 m deep; terrace in front of the set-back top floor."
+Q19.2d,Calçada da Barca 12,flats over hatter,1954,7,29.1,89,concrete frame,tile_white_glazed,gravel,0.39,868.0,271.1,,"Plot 19 m wide, 8 m deep."
 Q19.2e,Rua dos Padeiros 12,flats,1923,6,27.1,932,"rubble masonry, concrete ring beams",render_white,terrace,0.64,827.7,277.5,Q19.2f Q19.2g Q19.2h,"Plot 37 m wide, 32 m deep; rear wing, wash terrace behind the kitchen."
-Q19.2f,Calçada da Barca 20,flats over barber,1918,5,24.5,389,"masonry, timber floors",render_white,terrace,0.35,851.6,275.4,Q19.2e Q19.2h,"Plot 36 m wide, 20 m deep; rear wing."
+Q19.2f,Calçada da Barca 16,flats over barber,1918,5,24.5,389,"masonry, timber floors",render_white,terrace,0.35,851.6,275.4,Q19.2e Q19.2h,"Plot 36 m wide, 20 m deep; rear wing."
 Q19.2g,Rua dos Padeiros 16,flats,1907,5,24.3,359,"masonry, timber floors",render_warm,terrace,0.43,822.1,304.2,Q19.2e Q19.2h Q19.2i,"Plot 15 m wide, 28 m deep; rear wing."
-Q19.2h,Beco do Poço 6,flats,1949,6,26.1,424,"masonry, timber floors",render_white,terrace,0.31,852.5,304.3,Q19.2e Q19.2f Q19.2g Q19.2i Q19.2j,"Plot 20 m wide, 25 m deep; terrace in front of the set-back top floor."
-Q19.2i,Avenida da Linha 60,flats over clockmaker,1932,6,28.5,423,"masonry, concrete balconies",render_white,terrace,0.39,829.5,320.2,Q19.2g Q19.2h Q19.2j,"Plot 27 m wide, 18 m deep; rear wing."
-Q19.2j,Avenida da Linha 62,flats over printer,1968,7,30.0,338,"concrete frame, brick infill",render_white,gravel,0.39,849.5,319.4,Q19.2h Q19.2i,"Plot 27 m wide, 14 m deep; lower half, built first."
-Q19.2k,Travessa do Hospital 26,flats,1977,6,26.2,346,"concrete frame, brick infill",render_white,terrace,0.4,819.1,374.8,Q05.2 Q05.4a Q05.5a Q05.5b Q05.5c,"Plot 14 m wide, 26 m deep; rear wing, wash terrace behind the kitchen."
+Q19.2h,Beco do Poço 8,flats,1949,6,26.1,424,"masonry, timber floors",render_white,terrace,0.31,852.5,304.3,Q19.2e Q19.2f Q19.2g Q19.2i Q19.2j,"Plot 20 m wide, 25 m deep; terrace in front of the set-back top floor."
+Q19.2i,Avenida da Linha 66,flats over clockmaker,1932,6,28.5,423,"masonry, concrete balconies",render_white,terrace,0.39,829.5,320.2,Q19.2g Q19.2h Q19.2j,"Plot 27 m wide, 18 m deep; rear wing."
+Q19.2j,Avenida da Linha 68,flats over printer,1968,7,30.0,338,"concrete frame, brick infill",render_white,gravel,0.39,849.5,319.4,Q19.2h Q19.2i,"Plot 27 m wide, 14 m deep; lower half, built first."
+Q19.2k,Travessa do Hospital 24,flats,1977,6,26.2,346,"concrete frame, brick infill",render_white,terrace,0.4,819.1,374.8,Q05.2 Q05.4a Q05.5a Q05.5b Q05.5c,"Plot 14 m wide, 26 m deep; rear wing, wash terrace behind the kitchen."
 Q19.4a,Avenida da Linha 95,flats over bank,1983,6,24.6,233,concrete frame,render_white,gravel,0.37,895.0,272.6,Q19.4b Q19.4c Q19.4d,Corner to Rua da Estação.
-Q19.4b,Beco do Poço 8,flats,1930,5,23.8,248,"masonry, concrete balconies",render_warm,terrace,0.63,879.9,270.8,Q19.4a Q19.4c Q19.4e,"Plot 12 m wide, 27 m deep; rear wing, wash terrace behind the kitchen."
-Q19.4c,Calçada da Barca 22,studio in the yard,1983,1,11.0,277,concrete cross walls 4.8 m,render_warm,gravel,0.54,894.8,283.3,Q19.4a Q19.4b Q19.4d Q19.4e Q19.4f,Reached through a passage from the street.
+Q19.4b,Beco do Poço 10,flats,1930,5,23.8,248,"masonry, concrete balconies",render_warm,terrace,0.63,879.9,270.8,Q19.4a Q19.4c Q19.4e,"Plot 12 m wide, 27 m deep; rear wing, wash terrace behind the kitchen."
+Q19.4c,Calçada da Barca 18,studio in the yard,1983,1,11.0,277,concrete cross walls 4.8 m,render_warm,gravel,0.54,894.8,283.3,Q19.4a Q19.4b Q19.4d Q19.4e Q19.4f,Reached through a passage from the street.
 Q19.4d,Beco do Mercado 12,flats,1961,6,25.5,576,"concrete frame, brick infill",render_white,terrace,0.52,917.7,278.8,Q19.4a Q19.4c Q19.4f,"Plot 26 m wide, 24 m deep; terrace in front of the set-back top floor."
-Q19.4e,Calçada da Barca 26,flats over fishmonger,1952,7,29.7,302,concrete cross walls 4.8 m,tile_white_glazed,gravel,0.66,898.5,300.0,Q19.4b Q19.4c Q19.4f Q19.4i,"Plot 34 m wide, 18 m deep; terrace in front of the set-back top floor."
-Q19.4f,Rua da Estação 20,flats over piano tuner,1953,6,26.6,477,concrete frame,render_white,gravel,0.45,915.3,297.6,Q19.4c Q19.4d Q19.4e Q19.4i,"Plot 20 m wide, 27 m deep; terrace in front of the set-back top floor."
-Q19.4g,Beco do Poço 12,flats,1983,7,28.2,215,"concrete frame, brick infill",tile_white_glazed,gravel,0.52,876.6,306.5,Q19.4h,"Plot 22 m wide, 17 m deep; rear wing, wash terrace behind the kitchen."
-Q19.4h,Avenida da Linha 64,flats over notary,1983,7,29.1,269,concrete frame,render_white,gravel,0.46,882.3,317.1,Q19.4g,"Plot 30 m wide, 15 m deep; lower half, built first."
-Q19.4i,Calçada da Barca 28,flats over bicycle shop,1961,8,32.9,448,concrete frame,render_white,gravel,0.22,920.6,318.6,Q19.4e Q19.4f,"Plot 20 m wide, 26 m deep; rear wing, wash terrace behind the kitchen."
+Q19.4e,Calçada da Barca 22,flats over fishmonger,1952,7,29.7,302,concrete cross walls 4.8 m,tile_white_glazed,gravel,0.66,898.5,300.0,Q19.4b Q19.4c Q19.4f Q19.4i,"Plot 34 m wide, 18 m deep; terrace in front of the set-back top floor."
+Q19.4f,Rua da Estação 10,flats over piano tuner,1953,6,26.6,477,concrete frame,render_white,gravel,0.45,915.3,297.6,Q19.4c Q19.4d Q19.4e Q19.4i,"Plot 20 m wide, 27 m deep; terrace in front of the set-back top floor."
+Q19.4g,Beco do Poço 14,flats,1983,7,28.2,215,"concrete frame, brick infill",tile_white_glazed,gravel,0.52,876.6,306.5,Q19.4h,"Plot 22 m wide, 17 m deep; rear wing, wash terrace behind the kitchen."
+Q19.4h,Avenida da Linha 70,flats over notary,1983,7,29.1,269,concrete frame,render_white,gravel,0.46,882.3,317.1,Q19.4g,"Plot 30 m wide, 15 m deep; lower half, built first."
+Q19.4i,Calçada da Barca 24,flats over bicycle shop,1961,8,32.9,448,concrete frame,render_white,gravel,0.22,920.6,318.6,Q19.4e Q19.4f,"Plot 20 m wide, 26 m deep; rear wing, wash terrace behind the kitchen."
 Q41.3a,Rua do Cais 9,flats over chandler,1927,5,20.2,257,masonry,render_warm,terrace,0.5,125.7,89.4,Q41.3c Q41.3f,Mast for the harbour radio club.
 Q41.3b,Beco das Redes 20,flats,1907,4,16.5,420,"masonry, concrete balconies",render_white,terrace,0.64,82.1,94.1,Q41.3c Q41.3d Q41.3e,"Plot 22 m wide, 21 m deep; rear wing."
 Q41.3c,Rua do Cais 6,workshop in the yard,1886,1,6.9,346,"masonry, timber floors",render_warm,gravel,0.48,105.6,93.2,Q41.3a Q41.3b Q41.3e Q41.3f,Reached through a passage from the street.
@@ -599,52 +596,51 @@ Q44.3o,Beco dos Baldes 20,flats over travel agent,1974,5,19.7,254,"concrete fram
 Q44.3p,Rua do Sal 86,flats over florist,1924,6,26.0,409,"masonry, concrete balconies",tile_white_glazed,terrace,0.55,687.4,192.1,Q18.3 Q44.5l,"Plot 41 m wide, 14 m deep; rear wing."
 Q44.5a,Rua do Sal 50,flats,1976,6,21.4,494,concrete frame,render_white,gravel,0.51,729.9,92.5,Q44.5c,"Lift room, five dishes."
 Q44.5b,Travessa do Miramar 10,flats,1928,5,19.8,171,"rubble masonry, concrete ring beams",render_white,terrace,0.63,755.9,95.9,Q45.1 Q44.5d,"Plot 21 m wide, 9 m deep."
-Q44.5c,Calçada da Barca 30,flats over shoe repair,1884,6,24.3,325,"masonry, concrete balconies",render_white,terrace,0.41,742.8,123.1,Q44.5a,"Plot 36 m wide, 17 m deep; rear wing."
+Q44.5c,Calçada da Barca 26,flats over shoe repair,1884,6,24.3,325,"masonry, concrete balconies",render_white,terrace,0.41,742.8,123.1,Q44.5a,"Plot 36 m wide, 17 m deep; rear wing."
 Q44.5d,Travessa do Miramar 12,flats over shoe repair,1955,5,19.2,238,"concrete frame, brick infill",render_white,gravel,0.52,757.3,118.9,Q45.1 Q44.5b,"Plot 28 m wide, 10 m deep; terrace in front of the set-back top floor."
 Q44.5e,Travessa dos Marinheiros 16,flats,1885,4,17.7,354,"rubble masonry, concrete ring beams",render_warm,terrace,0.42,712.0,142.8,Q44.5f Q44.5h Q44.5i,"Plot 26 m wide, 16 m deep; lower half, built first."
 Q44.5f,Travessa dos Marinheiros 18,flats,1902,5,21.0,309,"masonry, concrete balconies",render_white,terrace,0.2,728.2,139.4,Q44.5e Q44.5i Q44.5j,"Plot 26 m wide, 17 m deep; rear wing, wash terrace behind the kitchen."
-Q44.5g,Calçada da Barca 34,flats over tavern,1945,6,23.5,486,"masonry, concrete balconies",render_white,terrace,0.52,769.7,153.7,Q45.3a Q45.3f,"Plot 26 m wide, 24 m deep; terrace in front of the set-back top floor."
+Q44.5g,Calçada da Barca 30,flats over tavern,1945,6,23.5,486,"masonry, concrete balconies",render_white,terrace,0.52,769.7,153.7,Q45.3a Q45.3f,"Plot 26 m wide, 24 m deep; terrace in front of the set-back top floor."
 Q44.5h,Beco dos Baldes 24,flats,1965,4,17.1,351,concrete frame,render_white,gravel,0.27,692.8,157.5,Q44.5e Q44.5i,"Plot 40 m wide, 18 m deep."
 Q44.5i,Rua do Sal 90,flats over barber,1906,5,22.1,432,"masonry, timber floors",render_warm,terrace,0.64,710.6,160.1,Q44.5e Q44.5f Q44.5h Q44.5j,"Plot 24 m wide, 19 m deep."
 Q44.5j,Rua do Sal 92,flats over chemist,1976,6,23.0,414,concrete frame,render_warm,gravel,0.51,734.7,154.7,Q44.5f Q44.5i,"Plot 28 m wide, 16 m deep; terrace in front of the set-back top floor."
-Q44.5k,Travessa do Miramar 14,flats,1946,5,20.7,258,"rubble masonry, concrete ring beams",render_warm,terrace,0.53,757.7,185.3,Q44.5m Q45.3r,"Plot 20 m wide, 17 m deep; lower half, built first."
+Q44.5k,Travessa do Miramar 14,flats,1946,5,20.7,258,"rubble masonry, concrete ring beams",render_warm,terrace,0.53,757.7,185.3,Q44.5m Q45.3q,"Plot 20 m wide, 17 m deep; lower half, built first."
 Q44.5l,Rua do Sal 96,flats over pawnbroker,1953,5,21.5,828,"concrete frame, brick infill",render_warm,gravel,0.82,725.4,193.9,Q18.1 Q18.3 Q44.3p,"Plot 49 m wide, 22 m deep; terrace in front of the set-back top floor."
-Q44.5m,Travessa do Miramar 16,flats over hatter,1971,5,20.4,172,concrete frame,render_warm,gravel,0.59,757.2,202.2,Q19.3 Q19.1a Q44.5k Q45.3r,"Plot 17 m wide, 20 m deep; terrace in front of the set-back top floor."
+Q44.5m,Travessa do Miramar 16,flats over hatter,1971,5,20.4,172,concrete frame,render_warm,gravel,0.59,757.2,202.2,Q19.3 Q19.1a Q44.5k Q45.3q,"Plot 17 m wide, 20 m deep; terrace in front of the set-back top floor."
 Q45.2a,Rua do Cais 86,chandlers' row,1950,3,13.5,252,concrete frame,render_white,gravel,0.63,827.8,96.5,Q45.2b Q45.2h,"Awnings, chains, paint."
 Q45.2b,Rua do Cais 40,studio in the yard,1950,2,9.9,353,concrete cross walls 4.8 m,render_warm,gravel,0.83,845.5,97.9,Q45.2a Q45.2c Q45.2g Q45.2h Q45.2i,Reached through a passage from the street.
 Q45.2c,Rua do Cais 44,store in the yard,1953,1,7.0,250,concrete cross walls 4.8 m,render_warm,gravel,0.2,863.0,98.6,Q45.2b Q45.2d Q45.2g,Reached through a passage from the street.
-Q45.2d,Beco do Poço 14,flats,1957,3,12.8,213,concrete frame,tile_white_glazed,gravel,0.49,876.0,100.2,Q45.2c Q45.2g Q45.2k,"Plot 22 m wide, 13 m deep."
-Q45.2e,Beco do Poço 16,flats,1965,2,10.0,534,concrete cross walls 4.8 m,render_white,gravel,0.47,897.0,103.1,Q45.2f Q45.2l Q45.2m,"Plot 30 m wide, 24 m deep."
-Q45.2f,Rua da Estação 24,flats over piano tuner,1968,4,16.6,464,"concrete frame, brick infill",render_white,gravel,0.4,916.8,105.0,Q45.2e Q45.2m,"Plot 24 m wide, 21 m deep; terrace in front of the set-back top floor."
+Q45.2d,Beco do Poço 16,flats,1957,3,12.8,213,concrete frame,tile_white_glazed,gravel,0.49,876.0,100.2,Q45.2c Q45.2g Q45.2k,"Plot 22 m wide, 13 m deep."
+Q45.2e,Beco do Poço 18,flats,1965,2,10.0,534,concrete cross walls 4.8 m,render_white,gravel,0.47,897.0,103.1,Q45.2f Q45.2l Q45.2m,"Plot 30 m wide, 24 m deep."
+Q45.2f,Rua da Estação 14,flats over piano tuner,1968,4,16.6,464,"concrete frame, brick infill",render_white,gravel,0.4,916.8,105.0,Q45.2e Q45.2m,"Plot 24 m wide, 21 m deep; terrace in front of the set-back top floor."
 Q45.2g,Travessa do Chumbo 4,workshop in the yard,1925,2,10.6,238,"masonry, concrete balconies",render_warm,gravel,0.7,862.7,114.9,Q45.2b Q45.2c Q45.2d Q45.2i Q45.2j Q45.2k,Reached through a passage from the street.
 Q45.2h,Rua dos Padeiros 22,flats,1939,3,13.9,548,"masonry, timber floors",render_warm,terrace,0.21,827.4,119.1,Q45.2a Q45.2b Q45.2i,"Plot 28 m wide, 20 m deep."
 Q45.2i,Travessa do Chumbo 6,flats over optician,1948,3,13.3,449,"masonry, concrete balconies",render_white,terrace,0.29,845.2,120.8,Q45.2b Q45.2g Q45.2h Q45.2j,"Plot 17 m wide, 28 m deep."
 Q45.2j,Travessa do Chumbo 10,flats,1905,4,17.3,221,"rubble masonry, concrete ring beams",render_white,terrace,0.72,861.1,127.3,Q45.2g Q45.2i Q45.2k,"Plot 20 m wide, 14 m deep."
-Q45.2k,Beco do Poço 20,flats,2012,3,13.0,270,concrete frame,precast_white,deck,0.57,875.7,126.5,Q45.2d Q45.2g Q45.2j,"Plot 25 m wide, 12 m deep; lower half, built first."
+Q45.2k,Beco do Poço 22,flats,2012,3,13.0,270,concrete frame,precast_white,deck,0.57,875.7,126.5,Q45.2d Q45.2g Q45.2j,"Plot 25 m wide, 12 m deep; lower half, built first."
 Q45.2l,Travessa do Chumbo 14,flats,2010,4,15.9,346,concrete frame,precast_white,deck,0.38,896.6,126.3,Q45.2e Q45.2m,"Plot 24 m wide, 16 m deep; rear wing."
 Q45.2m,Travessa do Chumbo 16,flats,1926,3,14.0,369,"rubble masonry, concrete ring beams",render_white,terrace,0.39,918.8,129.0,Q45.2e Q45.2f Q45.2l,"Plot 23 m wide, 18 m deep; rear wing, wash terrace behind the kitchen."
 Q45.3a,Rua do Sal 60,flats,1980,5,19.2,232,concrete cross walls,render_white,gravel,0.33,788.2,144.8,Q44.5g Q45.3f Q45.3g,Four stairs.
 Q45.3b,Travessa do Chumbo 22,flats,1980,6,22.0,633,concrete cross walls 4.8 m,render_warm,terrace,0.47,834.7,144.7,Q45.3h,"Plot 37 m wide, 21 m deep; rear wing."
-Q45.3c,Beco do Poço 24,flats,1962,6,22.8,208,"concrete frame, brick infill",render_white,gravel,0.36,874.3,150.7,Q45.3h,"Plot 12 m wide, 21 m deep; rear wing."
+Q45.3c,Beco do Poço 26,flats,1962,6,22.8,208,"concrete frame, brick infill",render_white,gravel,0.36,874.3,150.7,Q45.3h,"Plot 12 m wide, 21 m deep; rear wing."
 Q45.3d,Travessa do Chumbo 26,flats over haberdasher,1906,4,17.8,568,"rubble masonry, concrete ring beams",render_warm,terrace,0.6,896.2,141.8,Q45.3e,"Plot 28 m wide, 22 m deep; rear wing."
 Q45.3e,Rua do Sal 98,flats over picture framer,1921,4,18.5,411,"rubble masonry, concrete ring beams",render_warm,terrace,0.29,920.1,142.8,Q45.3d,"Plot 22 m wide, 21 m deep; rear wing, wash terrace behind the kitchen."
 Q45.3f,Rua do Sal 102,flats over bookbinder,1980,5,20.1,228,concrete frame,tile_white_glazed,terrace,0.54,788.2,152.5,Q44.5g Q45.3a Q45.3g,"Plot 22 m wide, 11 m deep; terrace in front of the set-back top floor."
 Q45.3g,Rua dos Padeiros 26,flats,1951,6,22.8,342,"concrete frame, brick infill",render_white,gravel,0.39,805.0,147.2,Q45.3a Q45.3f,"Plot 23 m wide, 17 m deep; terrace in front of the set-back top floor."
 Q45.3h,Travessa do Chumbo 30,flats,1890,4,17.8,328,"masonry, timber floors",render_warm,terrace,0.2,860.3,150.3,Q45.3b Q45.3c,"Plot 18 m wide, 20 m deep; lower half, built first."
-Q45.3i,Rua do Sal 106,flats over shoe repair,1919,5,22.3,296,"masonry, timber floors",render_white,terrace,0.64,977.3,172.4,Q45.3q Q45.3w,"Plot 22 m wide, 15 m deep; lower half, built first."
-Q45.3j,Calçada da Barca 36,flats over greengrocer,1980,7,26.4,603,"concrete frame, brick infill",tile_white_glazed,gravel,0.61,805.7,178.3,,"Plot 40 m wide, 27 m deep; rear wing, wash terrace behind the kitchen."
-Q45.3k,Rua dos Padeiros 30,flats,1887,5,21.8,301,"masonry, concrete balconies",render_warm,terrace,0.24,831.0,180.4,Q45.3l Q45.3s,"Plot 24 m wide, 16 m deep; rear wing."
-Q45.3l,Rua do Sal 108,flats over radio repair,1913,5,22.5,212,"rubble masonry, concrete ring beams",render_warm,terrace,0.36,845.3,175.8,Q45.3k Q45.3m Q45.3s,"Plot 14 m wide, 19 m deep; rear wing."
-Q45.3m,Rua do Sal 110,flats over ironmonger,1886,5,22.7,550,"masonry, timber floors",tile_white_glazed,terrace,0.76,860.6,187.3,Q45.3l Q45.3n Q45.3s Q45.3x Q45.3y,"Plot 21 m wide, 35 m deep."
-Q45.3n,Beco do Poço 28,flats,1963,5,20.8,484,concrete frame,render_white,terrace,0.95,876.6,180.9,Q45.3m Q45.3y,"Plot 36 m wide, 21 m deep; lower half, built first."
-Q45.3o,Rua do Sal 114,flats over hatter,1888,5,22.4,212,"masonry, timber floors",render_white,terrace,0.52,900.8,177.0,Q45.3p Q45.3t,"Plot 18 m wide, 13 m deep; lower half, built first."
-Q45.3p,Rua do Sal 118,flats over photographer,1980,7,26.2,272,concrete cross walls 4.8 m,tile_white_glazed,gravel,0.27,918.4,175.0,Q45.3o Q45.3u,"Plot 26 m wide, 13 m deep; rear wing."
-Q45.3q,Rua do Sal 120,flats over locksmith,1980,5,20.6,455,"concrete frame, brick infill",render_warm,terrace,0.37,958.1,173.2,Q45.3i Q45.3v Q45.3w,"Plot 28 m wide, 18 m deep; rear wing, wash terrace behind the kitchen."
-Q45.3r,Calçada da Barca 38,flats over basket maker,1980,5,20.9,465,"concrete frame, brick infill",render_white,terrace,0.28,775.4,187.8,Q19.3 Q44.5k Q44.5m,"Plot 44 m wide, 20 m deep; terrace in front of the set-back top floor."
-Q45.3s,Rua dos Padeiros 32,flats,1888,5,22.2,300,"masonry, timber floors",render_white,terrace,0.64,845.0,199.8,Q45.3k Q45.3l Q45.3m Q45.3x,"Plot 20 m wide, 16 m deep; rear wing."
-Q45.3t,Beco do Poço 32,flats,1934,5,22.1,329,"masonry, timber floors",tile_white_glazed,terrace,0.68,891.9,191.7,Q19.5 Q45.3o,"Plot 22 m wide, 21 m deep; rear wing."
-Q45.3u,Rua da Estação 28,flats over picture framer,1906,6,26.0,245,"masonry, timber floors",render_white,terrace,0.59,924.1,191.2,Q19.5 Q45.3p,"Plot 19 m wide, 14 m deep."
-Q45.3v,Rua da Estação 30,flats over greengrocer,1942,5,22.8,433,"masonry, timber floors",render_warm,terrace,0.4,958.7,192.2,Q20.1 Q45.3q Q45.3w,"Plot 16 m wide, 28 m deep."
-Q45.3w,Rua do Sal 124,studio in the yard,1937,2,12.4,411,"masonry, concrete balconies",render_warm,gravel,0.6,982.1,189.6,Q20.1 Q45.3i Q45.3q Q45.3v,Reached through a passage from the street.
-Q45.3x,Calçada da Barca 42,flats over picture framer,1906,5,23.2,462,"masonry, concrete balconies",render_white,terrace,0.49,849.0,219.8,Q19.2a Q45.3m Q45.3s Q45.3y,"Plot 27 m wide, 27 m deep; rear wing, wash terrace behind the kitchen."
-Q45.3y,Beco do Poço 34,flats,1980,6,23.6,388,"concrete frame, brick infill",render_white,gravel,0.51,869.4,212.3,Q19.2a Q19.2c Q45.3m Q45.3n Q45.3x,"Plot 36 m wide, 16 m deep; lower half, built first."
+Q45.3i,Rua do Sal 106,flats over shoe repair,1919,5,22.3,296,"masonry, timber floors",render_white,terrace,0.64,977.3,172.4,Q45.3p Q45.3v,"Plot 22 m wide, 15 m deep; lower half, built first."
+Q45.3j,Calçada da Barca 32,flats over greengrocer,1980,7,26.4,603,"concrete frame, brick infill",tile_white_glazed,gravel,0.61,805.7,178.3,,"Plot 40 m wide, 27 m deep; rear wing, wash terrace behind the kitchen."
+Q45.3k,Rua dos Padeiros 30,flats over fishmonger,1980,6,23.0,611,concrete cross walls 4.8 m,render_white,gravel,0.6,838.1,183.1,Q45.3l Q45.3x,"Plot 41 m wide, 23 m deep; terrace in front of the set-back top floor."
+Q45.3l,Rua do Sal 108,flats over shoe repair,1908,5,22.5,290,"masonry, timber floors",render_white,terrace,0.39,855.1,176.7,Q45.3k Q45.3m,"Plot 19 m wide, 18 m deep; rear wing."
+Q45.3m,Rua do Sal 112,flats over travel agent,1938,4,19.2,333,"masonry, timber floors",tile_white_glazed,terrace,0.78,874.6,175.0,Q45.3l Q45.3r,"Plot 23 m wide, 17 m deep; rear wing."
+Q45.3n,Rua do Sal 116,flats over hatter,1888,5,22.4,212,"masonry, timber floors",render_white,terrace,0.52,900.8,177.0,Q45.3o Q45.3s,"Plot 18 m wide, 13 m deep; lower half, built first."
+Q45.3o,Rua do Sal 120,flats over photographer,1980,7,26.2,272,concrete cross walls 4.8 m,tile_white_glazed,gravel,0.27,918.4,175.0,Q45.3n Q45.3t,"Plot 26 m wide, 13 m deep; rear wing."
+Q45.3p,Rua do Sal 122,flats over locksmith,1980,5,20.6,455,"concrete frame, brick infill",render_warm,terrace,0.37,958.1,173.2,Q45.3i Q45.3u Q45.3v,"Plot 28 m wide, 18 m deep; rear wing, wash terrace behind the kitchen."
+Q45.3q,Calçada da Barca 34,flats over basket maker,1980,5,20.9,465,"concrete frame, brick infill",render_white,terrace,0.28,775.4,187.8,Q19.3 Q44.5k Q44.5m,"Plot 44 m wide, 20 m deep; terrace in front of the set-back top floor."
+Q45.3r,Beco do Poço 30,flats over clockmaker,1971,5,20.3,286,concrete frame,render_white,terrace,0.64,874.8,193.2,Q45.3m Q45.3w,"Plot 23 m wide, 18 m deep; rear wing."
+Q45.3s,Beco do Poço 34,flats,1934,5,22.1,329,"masonry, timber floors",tile_white_glazed,terrace,0.68,891.9,191.7,Q19.5 Q45.3n,"Plot 22 m wide, 21 m deep; rear wing."
+Q45.3t,Rua da Estação 18,flats over picture framer,1906,6,26.0,245,"masonry, timber floors",render_white,terrace,0.59,924.1,191.2,Q19.5 Q45.3o,"Plot 19 m wide, 14 m deep."
+Q45.3u,Rua da Estação 20,flats over greengrocer,1942,5,22.8,433,"masonry, timber floors",render_warm,terrace,0.4,958.7,192.2,Q20.1 Q45.3p Q45.3v,"Plot 16 m wide, 28 m deep."
+Q45.3v,Rua do Sal 126,studio in the yard,1937,2,12.4,411,"masonry, concrete balconies",render_warm,gravel,0.6,982.1,189.6,Q20.1 Q45.3i Q45.3p Q45.3u,Reached through a passage from the street.
+Q45.3w,Beco do Poço 38,flats,1903,5,22.5,497,"masonry, concrete balconies",render_white,terrace,0.49,866.4,219.2,Q19.2a Q45.3r Q45.3x,"Plot 31 m wide, 25 m deep; rear wing, wash terrace behind the kitchen."
+Q45.3x,Calçada da Barca 36,flats over wine merchant,1980,7,27.1,336,"concrete frame, brick infill",render_white,gravel,0.37,846.1,220.9,Q19.2a Q45.3k Q45.3w,"Plot 27 m wide, 18 m deep; rear wing."

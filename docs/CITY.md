@@ -23,12 +23,14 @@ uv run python -m city.preview --random 6 --seed 3   # Cycles, unselected viewpoi
 
 | File in `pipeline/city/` | Content |
 |--------------------------|---------|
-| `buildings.tbl` | The 16 buildings of the slice: address, use, year, plot, floors and heights, structure, wall, roof programme, upkeep, stair core, relation to neighbours |
-| `district.tbl` | The other 129 buildings, same columns |
-| `parts.tbl` | Wings, terraces and set-backs of the slice |
-| `structures.tbl` | Bridges, stairs, canopies, gantries, the deck of Linha 2, the mole. Each states why it exists. |
-| `plan.py` | Terrain, levels, courtyards, the building code |
-| `streets.py` | Carriageways, lanes, kerbs |
+| `buildings.tbl`, `parts.tbl` | The 16 buildings of the slice and their wings, drawn by hand |
+| `district.tbl` | 129 rows: institutions with their plots, and zones of houses |
+| `fabric.py` | Streets, old water lines, lanes, squares; how a block is divided into parcels |
+| `grow.py` | Turns zones into parcels with year, height, use, upkeep and wings |
+| `structures.tbl` | Bridges, arches, stairs, canopies, the deck of Linha 2, the mole. Each states why it exists. |
+| `plan.py` | Terrain, levels, courtyards, `load()` for all buildings |
+
+The result, about 650 buildings, is listed in [buildings.csv](city/buildings.csv). It is deterministic.
 
 ## Organising idea
 
@@ -46,9 +48,20 @@ The drawing reports how many neighbouring roof pairs a body can cross unaided: 0
 
 Street level falls from 18 m at the escarpment to 2.6 m on the quay (`plan.ground`). Bands, from the north: Encosta (y 576-690), Telégrafo (462-558), Relógio and Luz (356-446), Cordoaria (200-326), lower town (86-184), quay (12-54). Avenida da Linha, 27 m wide, carries Linha 2 on its axis at y = 340 with the walkway at 16.6 m.
 
-### Building code of 1936
+### How it grew
 
-A house next to a lower neighbour comes down in terraces of one floor each, on a stretch near its stair. `plan.steps` applies this outside the slice. It is why roofs connect, and it breaks the big volumes. Plots deeper than 34 m have a courtyard.
+The order in `fabric.py` is historical, and it is why the plan does not read as a grid.
+
+1. **Streams** ran from the escarpment to the harbour. Lanes followed them. They bend, and they continue across every later street.
+2. **Three old roads** to the hills and the ferry (Calçada Velha, do Mirante, da Barca) cut diagonally through everything and leave wedge-shaped corner plots.
+3. **Wide streets** came later and bent with the ground. South of the avenue some run on as lanes.
+4. **Two straight cuts**: the avenue for the metro, and the Avenida do Hospital.
+5. **Institutions** took whole plots and follow the bent street with their fronts.
+6. **Houses** fill the rest. Party walls stand square to their own lane. Plots without a street became yards.
+
+Heights follow the zone, a floor up or down. Wings depend on period: rear wings and wash terraces before 1945, set-back top floors after 1936. After the earthquake of 1755 houses were propped against each other across streets, and 26 of these arches still stand. Where touching roofs differ by more than a wall climb, up to 8.5 m, the sweeps' iron ladder hangs on the party wall.
+
+`fabric.FROZEN` is the window around the slice. Plots inside it must not move, because the slice, its ground and its baked light were built against them. A test compares them with `tests/frozen_plots.wkt`.
 
 ## Lines
 
@@ -60,11 +73,11 @@ A house next to a lower neighbour comes down in terraces of one floor each, on a
 | Hospital roof to the mole | 3 | 2 |
 | Records Annex to the mole | 3 | 2 |
 
-Every roof can be reached without touching a street, except the clock tower and Torre Lusa, which are climbed from inside.
+1,192 of 1,196 roofs can be reached without touching a street. The clock tower and Torre Lusa are climbed from inside; Q13.2e and Q41.4a are not connected yet.
 
-- **The deck line** (fast, exposed): conveyor bridge, printing works, evacuation stair 1, then the walkway of Linha 2 for up to 800 m. Long sightlines suit marksmen.
-- **The Telégrafo line** (rhythm, height): pension fund, telegraph gantry, tax office, school, fire station, conference bridge, data centre, faculty, outpatients.
-- **The market line** (low, dense): eye clinic, ironmonger's corner, market hall gutters, arcade, scenery bridge, theatre.
+- **The deck line** (fast, exposed): conveyor bridge, printing works, evacuation stair 1, the walkway of Linha 2, then the car park or the freight offices.
+- **The market line** (low, dense): west lanes, market hall, Arco da Praça, theatre, conference bridge, faculty, outpatients.
+- **The upper line** (steep, quiet): barracks, schools' bridge, houses below the escarpment, students' bridge, teaching wing.
 
 **Crossing the avenue** is possible on evacuation stairs 1-12, the two station canopies and the Grandella sign gantry, which is the only crossing that passes above the deck.
 
@@ -87,6 +100,6 @@ The mesh size is too large for the delivery budget once textures, light and soun
 
 ## Known weaknesses of the plan
 
-- Outside the slice every plot is a rectangle on one orientation. Oblique party walls, bent lanes and small infill plots are missing.
-- Plots outside the slice are 3 to 6 times larger than those inside it. They need splitting before production.
-- Terrace steps outside the slice come from a rule and look alike in plan. Each building needs its own drawing in production.
+- Only the slice has authored architecture. The other buildings come from their record through `mass.py`.
+- The structures outside the slice are plan data without geometry until the district is produced.
+- Blocks behind the backdrop, across the canal and the rail yard, still follow a loose grid.
