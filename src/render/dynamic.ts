@@ -6,7 +6,8 @@ import * as THREE from 'three/webgpu';
 import { diffuseColor, emissive, metalness, mrt, normalWorld, roughness, vec2, vec4, velocity } from 'three/tsl';
 import type { Gpu } from './gpu';
 
-const NAMES = ['albedo', 'normal', 'light', 'extra', 'motion'] as const;
+// three.js keeps last frame's bones and morphs only for an output called exactly 'velocity'.
+const NAMES = ['albedo', 'normal', 'light', 'extra', 'velocity'] as const;
 const CLASS_DYNAMIC = 2;
 
 type BackendData = Record<string, unknown>;
@@ -33,7 +34,7 @@ export class DynamicPass {
       normal: vec4(oct.mul(0.5).add(0.5), roughness, CLASS_DYNAMIC / 3),
       light: vec4(emissive, 1),
       extra: vec4(1, 1, 1, 0),
-      motion: vec4((velocity as unknown as ReturnType<typeof vec2>).mul(vec2(0.5, -0.5)), 0, 0),
+      velocity: vec4((velocity as unknown as ReturnType<typeof vec2>).mul(vec2(0.5, -0.5)), 0, 0),
     });
     this.target = new THREE.RenderTarget(1, 1, { count: NAMES.length, depthBuffer: true, generateMipmaps: false });
     this.target.textures.forEach((t, i) => (t.name = NAMES[i]!));
