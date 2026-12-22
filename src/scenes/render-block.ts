@@ -14,6 +14,7 @@ let app: App;
 let flow: FlowRenderer;
 let clock = 0;
 const spinner = new THREE.Group();
+const bones: THREE.Bone[] = [];
 
 /** Runtime position from pipeline metres (x east, y north, z up). */
 const at = (x: number, y: number, z: number): [number, number, number] => [x, z, -y];
@@ -65,6 +66,29 @@ const scene: AppScene = {
       spinner.add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.2), new THREE.MeshStandardNodeMaterial({ color: 0x3a4a5a, roughness: 0.4 })));
       spinner.position.set(...at(410.5, 267, 19.4));
       flow.dynamic.add(spinner);
+      // A skinned column that sways: proves skinning, its motion vectors and its shadow.
+      const column = new THREE.CylinderGeometry(0.12, 0.16, 2, 16, 24).translate(0, 1, 0);
+      const count = column.getAttribute('position').count;
+      const [index, weight] = [new Uint16Array(count * 4), new Float32Array(count * 4)];
+      for (let i = 0; i < count; i++) {
+        const h = (column.getAttribute('position').getY(i) / 2) * 3;
+        const b = Math.min(2, Math.floor(h));
+        index.set([b, b + 1, 0, 0], i * 4);
+        weight.set([1 - (h - b), h - b, 0, 0], i * 4);
+      }
+      column.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4)).setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
+      for (let i = 0; i < 4; i++) {
+        const bone = new THREE.Bone();
+        bone.position.y = i === 0 ? 0 : 2 / 3;
+        bones[i - 1]?.add(bone);
+        bones.push(bone);
+      }
+      const body = new THREE.SkinnedMesh(column, new THREE.MeshStandardNodeMaterial({ color: 0x2f5a48, roughness: 0.6 }));
+      body.add(bones[0]!);
+      body.bind(new THREE.Skeleton(bones));
+      body.position.set(...at(406.6, 267.6, 18.02));
+      body.frustumCulled = false;
+      flow.dynamic.add(body);
     }
     app.camera.position.set(...views[0]!.pos);
     app.camera.rotation.set(views[0]!.pitch, views[0]!.yaw, 0, 'YXZ');
@@ -74,6 +98,7 @@ const scene: AppScene = {
     clock += dt;
     flow.time = clock;
     spinner.rotation.y = clock * 6;
+    bones.forEach((b, i) => (b.rotation.z = i === 0 ? 0 : 0.55 * Math.sin(clock * 5 + i * 0.6)));
     if (app.params.has('fx') && Math.floor(clock * 2) !== Math.floor((clock - dt) * 2)) {
       (['dust', 'chips', 'sparks', 'foam', 'smoke'] as const).forEach((kind, i) => flow.effects.spawn({ kind, pos: at(407 + i * 0.9, 266.2, 18.06), normal: [0, 1, 0], strength: 1.5 }));
     }
