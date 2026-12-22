@@ -39,7 +39,7 @@ Direction changed by the user: fewer agents, brisk work without cut corners, rea
 
 1. Movement is final (1d09062) and closed. Light of the whole city is in (95eaa64).
 2. Navigation map: the planned course is not connected yet. The autopilot (`src/sim/nav/driver.ts`) still acts for the old controller, for example it waits at a rim that the final controller no longer lets a body stroll off. The body engineer teaches it the final controller, then builds the map, plans the course (`tools/play/course.mjs` must say `planned: true`) and runs bots on it.
-3. City lead prepares the last export in the source: railing in Obra 17 (G-21), CV-8, CV-9, CV-10 with the ferry deck. It waits for the places where bots stumble.
+3. City lead exports the final city now (91 of 91 planned roof moves work, railing in Obra 17, new ferry deck) and lights the 19 changed blocks. The map is built once, after that export.
    Then: bots over whole runs on all difficulties, Hard made winnable, frame times, production build.
 4. The usage limit resets every five hours; loose work must be committed often.
 
