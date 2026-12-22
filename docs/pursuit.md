@@ -36,8 +36,8 @@ The hunt owns `player.condition`. Nothing else may set it. `player.drain()` is c
 | Part | File | Does |
 |------|------|------|
 | Walkable cells | `nav/grid.ts` | Every place a body can stand, on a 0.5 m grid with storeys. Cells can be closed at runtime (glass, foam). |
-| Links | `nav/links.ts` | Finds drops, climbs, vaults, jumps and ladders from geometry. Nothing is trusted yet. |
-| Verification | `nav/verify.ts` | Runner, interceptor and warden each try every link three times with the real controller, once coming round a corner. Two of three must work. Time and risk are measured, not assumed. |
+| Links | `nav/links.ts` | Finds drops, climbs, vaults, jumps and ladders from geometry. Nothing is trusted yet. `gap` is the width of the hole from lip to lip, parapets not counted. Left out: falls no roll survives (over 5.1 m from the top of the parapet), gaps without the run-up for them, boxes that a body vaults instead of standing on. |
+| Verification | `nav/verify.ts` | Runner, interceptor and warden each try every link three times with the real controller, once coming round a corner. Two of three must work. Trials stop at the first way that works between two tiles; up to eight are tried, spread along the edge. Time and risk are measured, not assumed. A failed `Trial` says why. |
 | Stairs | `nav/build.ts` | Stair cores inside buildings from `pipeline/city/*.tbl`. Used by the Directorate only, travelled out of sight. |
 | Ways | `nav/graph.ts` | Coarse route over 8 m tiles, then cells for the next 45 m. `flood` gives travel times. |
 | Senses | `pursuit/senses.ts` | The only place where the runner's position becomes knowledge. Sight with occlusion, angle, distance, light, glare and motion. Hearing from the runner's own events. |
@@ -85,7 +85,7 @@ The hunt owns `player.condition`. Nothing else may set it. `player.drain()` is c
 4. A `speech` event states a fact. If you add a line, add the test of its truth.
 5. Two bodies keep `ROOM` (0.92 m) between their middles, a holder `ARM` (0.85 m). Closer than that a face fills the picture.
 6. `UnitSnapshot.gaze` is a point in the world, not a direction. The picture depends on it.
-7. A follower of ways (`nav/driver.ts`) never presses jump out of a standstill in front of a gap, and never steps back with a jump.
+7. A follower of ways (`nav/driver.ts`) never presses jump out of a standstill in front of a gap wider than a standing jump carries (about 2.3 m level, 3.7 m onto a roof 2.7 m lower), and never steps back with a jump.
 8. All randomness comes from the hunt's `Rng`. No `Math.random`, no clock.
 
 ### Difficulty
@@ -112,6 +112,20 @@ node tools/play/hands.mjs --moves moves.json         # by hand: `to`, `face` and
 ```
 
 Rebuild the nav files whenever collision or the movement controller changes: links are proofs about both.
+
+### How the autopilot moves (`nav/driver.ts`, tests in `tests/pursuit/driver.test.ts`)
+
+| Way | What it does |
+|-----|--------------|
+| drop the legs take (2.3 m for the runner, 1.8 m for a warden) | walks off at a pace that ends on the ground there is, down to 0.65 m/s for a ledge half a metre deep |
+| deeper, with 8 m of room | runs off and presses crouch 1.4 m above the ground: a roll |
+| deeper, without room | creeps to the rim, crouches there, hangs, lets go. If a parapet is in the way, first up onto it from a stand |
+| gap with a run-up | full pace, press at 0.4 m + 0.3 s before the last cell. The body picks the foot |
+| gap without one | stands on the rim and leaps with both feet |
+| parapet on which the body stops | leaps from there with a fresh press |
+| after any landing | lets go of the stick for one tick: that ends the body's heeding of the rim |
+
+`driver.why` holds the reason when a way is given up.
 
 Node and Chrome agree until the first rounding difference in `Math.exp` or `sin`, then a hunt drifts apart. Replays are exact within one engine only. `node tests/pursuit/engines.mjs` shows the tick where it starts.
 

@@ -211,7 +211,7 @@ Earlier, on the block without the game: overshooting low parapets, rolls ignored
 - Running along a rim with sprint, the end of the rim is the end: nothing stops a sprinter at an open edge.
 - Underbar, pipes and hand over hand are proven in the gym and rare in fuzzing.
 - The step-aside for poles is off with assistance `off`.
-- The bot is a local planner. Use `src/sim/nav` for routes. `nav.bin` has to be rebuilt with the controller of 23 December.
+- The bot is a local planner. Use `src/sim/nav` for routes. `nav.bin` is a proof about the controller and has to be rebuilt after every change to it.
 - Under an awning that juts out more than an arm's length, a tap before the wall behind it gets nobody up. Half of the taps that still fail are of that kind; the rest end on a pipe, a bar or a cable instead.
-- A 5 m gap right behind a 0.6 m parapet is at the limit: over half of the presses make it, most others stop on the parapet, and one in twenty falls (MV-6).
+- A 5 m gap right behind a 0.6 m parapet is at the limit: over half of the presses make it, most others stop on the parapet, and one in seven falls. With 4 m nearly all get across. Behind a parapet of 1.05 m a press has to come at least 2.6 m before it; later ones stop on top.
 - A runner who climbs a wall and keeps sprinting blindly for three metres can still run off the far side: about 1 in 140.
