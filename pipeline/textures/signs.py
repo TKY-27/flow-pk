@@ -1,6 +1,6 @@
 """Signs, plates, papers and road markings. Wording comes from src/game/story/world.json, so a sign is never invented here.
 
-    uv run python -m textures.signs [--list]
+    uv run python -m textures.signs [signs:road ...]
 
 Writes build/textures/signs/<name>/ in the decal format. Lettering is set from OFL fonts in fonts/; the municipal
 mark and the pictograms are drawn by this file. Red appears only on fire equipment and prohibitions.
@@ -176,7 +176,7 @@ def seed_of(name):
 
 # ---------------------------------------------------------------- layouts
 
-def street_plate(al, note):
+def street_plate(al):
     """Enamel plate on a corner: small word for the kind of street, the name large, the parish below."""
     kinds = ("Avenida", "Rua", "Travessa", "Beco", "Largo", "Escadinhas", "Praça")
     kind = next(k for k in kinds if al.startswith(k))
@@ -536,22 +536,18 @@ def survey():
     hand("spray_arrow", 700, 300, [[(60, 160), (620, 150)], [(500, 60), (628, 150), (505, 245)]], "e8e6de", 26)
 
 
-def build():
+def plates():
     for s in WORLD["streets"]:
-        street_plate(s["al"], s.get("note", ""))
-    street_plate(next(p["al"] for p in WORLD["places"] if p["id"] == "relogio"), "")
+        street_plate(s["al"])
+    street_plate(next(p["al"] for p in WORLD["places"] if p["id"] == "relogio"))
     for n in (2, 5, 8, 11, 14, 17, 23, 38, 40):
         house_number(n)
-    notices()
-    fascias()
-    notice()
-    markings()
-    survey()
-    return len(list(FOLDER.glob("*/meta.json")))
+
+
+GROUPS = {"signs:plates": plates, "signs:notices": notices, "signs:fascias": fascias, "signs:paper": notice, "signs:road": markings, "signs:survey": survey}
 
 
 if __name__ == "__main__":
-    if "--list" in sys.argv:
-        print("\n".join(sorted(p.parent.name for p in FOLDER.glob("*/meta.json"))))
-    else:
-        print(build(), "signs and markings in", FOLDER)
+    for group in sys.argv[1:] or GROUPS:
+        GROUPS[group]()
+    print(len(list(FOLDER.glob("*/meta.json"))), "signs and markings in", FOLDER)

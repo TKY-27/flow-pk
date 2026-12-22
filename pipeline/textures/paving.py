@@ -223,15 +223,15 @@ def brick_common(tile, name):
     brick = smooth(-0.4, 0.6, side) * smooth(-0.3, 0.5, face - mortar)
     h = np.where(side > -0.2, np.maximum(face, mortar), mortar)
     burn = pick(rng.normal(0, 1, n))
-    body = mix(rgb("a06a52"), rgb("774839"), smooth(-1.2, 1.6, burn))
-    body = mix(body, rgb("b98a66"), pick((rng.random(n) < 0.14) * 0.6))
+    body = mix(rgb("a06a52"), rgb("774839"), smooth(-1.6, 1.9, burn) * 0.85)
+    body = mix(body, rgb("b98a66"), pick((rng.random(n) < 0.14) * 0.4))
     body = body * np.exp(0.14 * grit + 0.10 * drag_ + 0.16 * solid_noise(p[0], p[1], p[2], 45.0, 3, 13))[..., None]
     smear = smooth(0.7, 2.0, tile.noise("smear", 6, 120, 1.3) + 1.1 * np.exp(-np.maximum(side, 0) / 5))
     lime = rgb("a8a094") * np.exp(0.08 * tile.noise("mtone", 2, 60, 0.9))[..., None]
     colour = mix(lime, body, brick * (1 - 0.62 * smear))
-    white = smooth(0.8, 2.3, tile.noise("efflo", 20, 600, 1.6))
+    white = smooth(0.8, 2.3, tile.noise("efflo", 12, 220, 1.4))
     colour = mix(colour, rgb("cbc6bb"), 0.35 * white)
-    soot = 0.32 * rank(tile.noise("soot", 80, 1400, 1.8))
+    soot = 0.28 * rank(tile.noise("soot", 40, 400, 1.6))
     colour = mix(colour, rgb("463c34"), soot)
     return write(name, tile, np.clip(colour, 0.02, 0.6), h, np.clip(0.90 - 0.05 * grit * 0.3, 0.7, 0.97), reach=20, res=1024)
 

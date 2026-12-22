@@ -78,7 +78,7 @@ def coated(tile, name, coat, primer, gloss, chips, rust, spread, dirt_colour, pe
     # knocks cluster where people and tools pass; a chip breaks back to a sharp irregular edge
     habit = tile.noise("habit", 90, 900, 1.6)
     field = tile.noise("chip", 2.2, 60, 1.55) + 0.35 * habit
-    n = 60
+    n = 26
     x, y = scatter(tile, rng, n)
     knock = spots(tile, x, y, power_radii(rng, n, 0.7, 7, 2.6), rng, squash=rng.uniform(1, 3.0, n), wobble=0.13)
     knock = knock + 0.16 * tile.noise("break", 1.6, 9, 1.1)
@@ -89,17 +89,17 @@ def coated(tile, name, coat, primer, gloss, chips, rust, spread, dirt_colour, pe
     scab = tile.noise("scab", 2, 14, 1.2)
     h += -0.13 * bare_coat - 0.07 * core + 0.05 * halo * core.max() + core * rust * (0.12 + 0.09 * scab)
     # only some chips have been open long enough to weep
-    bleed_src = core * rust * smooth(0.3, 0.9, tile.noise("old", 60, 500, 1.5))
+    bleed_src = core * rust * smooth(0.9, 1.5, tile.noise("old", 60, 500, 1.5))
     x, y = scatter(tile, tile.rng("bleed"), 900, density=bleed_src + 1e-7)
     bleed = tile.blur(runoff(tile, "bleedrun", h, x, y, tile.rng("bl").uniform(10, 200, 900)), 1.3, 6)
     bleed = np.clip(bleed / (np.percentile(bleed, 99.3) + 1e-6), 0, 1) * rust
     grime = weep(tile, "grime", h, 900, (60, 700), 1.8, 200)
     hands = rank(tile.noise("hands", 40, 800, 1.8))
-    soil = np.clip((0.30 * grime + 0.18 * hands ** 2 + 0.05 * tile.noise("smut", 3, 40, 1.1)) * dirt_gain, 0, 0.8)
+    soil = np.clip((0.20 * grime + 0.14 * hands ** 2 + 0.05 * tile.noise("smut", 3, 40, 1.1)) * dirt_gain, 0, 0.8)
 
     colour = coat * (1 + 0.012 * tile.noise("fade", 60, 900, 1.8))[..., None]
     colour = mix(colour, dirt_colour, soil * 0.6)
-    colour = mix(colour, rgb("a5602c"), np.clip(bleed * 0.62 + 0.35 * halo * core.max() * rust, 0, 0.8))
+    colour = mix(colour, rgb("a5602c"), np.clip(bleed * 0.40 + 0.35 * halo * core.max() * rust, 0, 0.8))
     rusty = mix(rgb("5a3322"), rgb("9b5528"), smooth(-1.2, 1.4, scab + 0.6 * tile.noise("ochre", 4, 30, 1)))
     steel = mix(rgb("77757a") * 0.8, rusty, rust)
     colour = mix(colour, primer * (1 + 0.05 * scab)[..., None], bare_coat)
@@ -113,7 +113,7 @@ def coated(tile, name, coat, primer, gloss, chips, rust, spread, dirt_colour, pe
 
 @surface("steel_painted_white", scale=2)
 def steel_painted_white(tile, name):
-    return coated(tile, name, rgb("e2e1db"), rgb("8a4a3a"), 0.36, 2.75, 0.85, 0.30, rgb("6f675b"))
+    return coated(tile, name, rgb("e2e1db"), rgb("8a4a3a"), 0.36, 2.95, 0.85, 0.30, rgb("6f675b"))
 
 
 @surface("steel_painted_dark", scale=2)

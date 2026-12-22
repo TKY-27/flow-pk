@@ -32,8 +32,9 @@ def rows():
 
 def build(name):
     start = time.time()
-    if name == "signs":
-        meta = {"count": signs.build()}
+    if name in signs.GROUPS:
+        signs.GROUPS[name]()
+        meta = {}
     elif name in decals.DECALS:
         meta = decals.build(name)
     elif name in flora.CARDS:
@@ -71,7 +72,7 @@ if __name__ == "__main__":
     ap.add_argument("names", nargs="*")
     ap.add_argument("--jobs", type=int, default=3)
     args = ap.parse_args()
-    everything = [*SURFACES, *VARIANTS, *DETAILS, "signs", *decals.DECALS, *flora.CARDS]
+    everything = [*signs.GROUPS, *SURFACES, *VARIANTS, *DETAILS, *decals.DECALS, *flora.CARDS]
     names, start, failed = args.names or everything, time.time(), []
     # spawn: numba's thread pool does not survive a fork
     with concurrent.futures.ProcessPoolExecutor(min(args.jobs, len(names)), multiprocessing.get_context("spawn")) as pool:

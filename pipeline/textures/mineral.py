@@ -52,7 +52,7 @@ def render_white(tile, name):
     pits = spots(tile, px, py, power_radii(rng, 900, 0.9, 6, 2.8), rng, wobble=0.2)
     h -= 0.7 * np.sqrt(np.clip(1 - pits, 0, 1)) * smooth(-0.5, 0.6, tile.noise("filled", 100, 700, 1.5))
     weak = tile.noise("weak", 40, 500, 1.6)
-    d, w = cracks(tile, "hairline", 9, (150, 700), weak)
+    d, w = cracks(tile, "hairline", 4, (150, 600), weak)
     open_ = np.exp(-(d / 0.75) ** 2) * w * smooth(-1.1, 0.4, tile.noise("healed", 60, 400, 1.6))
     h -= 0.35 * open_
 
@@ -73,7 +73,7 @@ def render_white(tile, name):
     white = mix(rgb("e3e0d9"), rgb("e0dfd9"), smooth(-1, 1, tile.noise("batch", 400, 3000, 1.5)))
     colour = white * (1 + 0.018 * coat)[..., None]
     colour = mix(colour, rgb("a59d8e"), dirt * 0.62)
-    colour = mix(colour, rgb("6e665b"), np.clip(open_ * 0.75, 0, 0.6))
+    colour = mix(colour, rgb("6e665b"), np.clip(open_ * 0.5, 0, 0.42))
     rough = 0.74 + 0.03 * coat + 0.16 * dirt
     return write(name, tile, np.clip(colour, 0.05, 0.80), h, rough, reach=30)
 
@@ -114,7 +114,7 @@ def render_warm(tile, name):
     peel = tile.noise("peel", 14, 700, 1.75) + 0.35 * tile.noise("peelfine", 4, 30, 1.2)
     lost = smooth(1.92, 1.98, peel)
     h -= lost * (0.38 + 0.05 * tile.noise("under", 3, 12, 1))
-    d, w = cracks(tile, "crack", 8, (200, 900), tile.noise("weak", 60, 500, 1.6))
+    d, w = cracks(tile, "crack", 4, (200, 800), tile.noise("weak", 60, 500, 1.6))
     open_ = np.exp(-(d / 0.9) ** 2) * w
     h -= 0.5 * open_
     px, py = scatter(tile, rng, 500)
