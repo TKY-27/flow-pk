@@ -221,6 +221,20 @@ export class Director {
     const route = map.route(from, to, RUNNER, undefined, (tile) => (map.centre[tile]!.y < h.streetY(map.centre[tile]!) + 2.5 ? 3.5 : 1));
     const { time } = map.flood(from, RUNNER, 30);
     this.wayNow = (route ?? []).map((x) => ({ k: x.cluster, t: time[x.cluster]! })).filter((x) => Number.isFinite(x.t));
+    if (this.wayNow.length > 0) return this.wayNow;
+    // The map knows no way to the goal. A person will try anyway, more or less straight at it.
+    const at = map.grid.at(from);
+    for (const t of [3, 7, 11, 16, 22, 28]) {
+      const on = mad(at, norm(v3(h.goal.position.x - at.x, 0, h.goal.position.z - at.z)), t * 4.5);
+      let best = -1;
+      let near = 18;
+      for (let k = 0; k < map.count; k++) {
+        const c = map.centre[k]!;
+        const d = distH(c, on) + Math.abs(c.y - at.y) * 0.7;
+        if (d < near && map.size[k]! > 12) [near, best] = [d, k];
+      }
+      if (best >= 0) this.wayNow.push({ k: best, t });
+    }
     return this.wayNow;
   }
   private wayAt = -1e9;
