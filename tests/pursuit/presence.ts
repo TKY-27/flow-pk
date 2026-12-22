@@ -24,8 +24,9 @@ interface Seen {
 }
 
 export interface PresenceReport {
-  /** Shares of the run. `view` within 60 m, `near` within 15, `face` within 7, `far` within 150, `sky` against the sky. */
+  /** Shares of the run. `view` within 60 m, `read` within 35 (at least 37 of 1080 lines tall: one can tell what they do), `near` within 15, `face` within 7, `far` within 150, `sky` against the sky. */
   view: number;
+  read: number;
   near: number;
   face: number;
   far: number;
@@ -57,7 +58,7 @@ export interface PresenceReport {
 
 export class Presence {
   private t = 0;
-  private readonly sum = { view: 0, near: 0, face: 0, far: 0, sky: 0, beside: 0, felt: 0, nobody: 0, hidden: 0, behind: 0 };
+  private readonly sum = { view: 0, read: 0, near: 0, face: 0, far: 0, sky: 0, beside: 0, felt: 0, nobody: 0, hidden: 0, behind: 0 };
   private readonly known = new Map<number, Seen>();
   private inside = false;
   private away = 0;
@@ -114,7 +115,7 @@ export class Presence {
     const eye = h.player.eye;
     const f = v3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const v = h.player.velocity;
-    const flag = { view: false, near: false, face: false, far: false, sky: false, beside: false, felt: false };
+    const flag = { view: false, read: false, near: false, face: false, far: false, sky: false, beside: false, felt: false };
     let some = false;
     let open = false;
     let nearest = 99;
@@ -137,6 +138,7 @@ export class Presence {
         s.shown += DT;
         flag.far = true;
         if (d < 60) flag.view = true;
+        if (d < 35) flag.read = true;
         if (d < 15) flag.near = true;
         if (d < 7) flag.face = true;
         if (this.against(h, eye, u)) flag.sky = true;

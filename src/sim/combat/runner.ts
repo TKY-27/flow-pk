@@ -174,6 +174,8 @@ const TEAR = 0.8;
 export class Hold {
   grip = 1;
   secured = 0;
+  /** Seconds since the hands closed. */
+  time = 0;
   private lastYaw = 0;
   private lastSpeed = 0;
   /** Grip that blows have knocked loose and that is still slipping. */
@@ -184,6 +186,8 @@ export class Hold {
     readonly kind: HoldSnapshot['kind'],
     public at: V3,
     private readonly strength: number,
+    /** Where the runner was looking then. */
+    readonly before = 0,
   ) {}
 
   /** An elbow, a shove. The fingers slip over the next moments, not at once. */
@@ -196,6 +200,7 @@ export class Hold {
    * the hold loose. Returns 'break' when it slips off, 'secured' when it is over.
    */
   step(rules: Rules, player: Player, pull: number, jerk: number, viewYaw: number, helpers: number): 'break' | 'secured' | null {
+    this.time += DT;
     // Turning helps, shaking the mouse does not help more.
     const twist = Math.min(0.05, Math.abs(M.atan2(M.sin(viewYaw - this.lastYaw), M.cos(viewYaw - this.lastYaw))));
     const speed = lenH(player.velocity);

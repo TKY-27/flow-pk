@@ -109,9 +109,16 @@ function disarmOrShove(h: Hunt, u: Unit, dir: V3, d: number): boolean {
   if (d > 1.3 || facing < 0.55 || h.tick < h.handsReady) return false;
   h.handsReady = h.tick + 54;
   const hold = h.holderOf(u.id);
-  if (hold) hold.blow(0.24 * (0.5 + 0.5 * h.player.condition));
   const armed = u.weapon === 'handgun' && (u.gesture === 'aim' || u.gesture === 'fire' || u.gesture === 'reload' || h.landedAt > h.tick - 60);
   const impulse = mul(dir, 105 + 72 * Math.max(0, dot(h.player.velocity, dir)) * 0.4);
+  if (hold) {
+    // Fingers that have closed do not open at one blow. It jars them, and the last one sends the holder reeling.
+    hold.blow(0.24 * (0.5 + 0.5 * h.player.condition));
+    u.impulse = mul(impulse, 1 / 100);
+    h.events.push({ type: 'strike', tick: h.tick, kind: 'shove', by: 'runner', on: u.id, at: { ...u.com }, impulse });
+    h.score.struck('shove');
+    return true;
+  }
   if (armed) {
     // The later, the better it looks. Nothing about it is easier.
     const close = u.fireAt - h.tick;

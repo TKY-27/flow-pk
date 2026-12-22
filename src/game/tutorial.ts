@@ -121,6 +121,7 @@ export class Tutorial {
       if (fresh('look') && !fresh('move') && seconds > 3) return 'look';
     }
     if (hunt.units.some((u) => u.laser && u.laser.lock > 0.05 && dist(u.laser.to, p) < 4) && fresh('lightBreak')) return 'lightBreak';
+    if (hunt.holds.some((x) => x.kind === 'grab') && fresh('strike')) return 'strike';
     const near = hunt.units.find((u) => u.able && dist(u.com, p) < 2.6);
     if (near && s.mode === 'ground') {
       if (near.weapon === 'handgun' && fresh('disarm')) return 'disarm';

@@ -243,15 +243,19 @@ export class Director {
     for (let k = 0; k < map.count; k++) {
       const c = map.centre[k]!;
       const d = distH(c, eye);
-      if (d < 32 || d > 85 || map.size[k]! < 16 || !map.grid.sky[map.rep[k]!] || Math.abs(c.y - eye.y) > 12) continue;
+      if (d < 24 || d > 70 || map.size[k]! < 12 || !map.grid.sky[map.rep[k]!] || Math.abs(c.y - eye.y) > 12) continue;
       const ahead = this.aheadOf(c);
-      if (ahead < 0.55) continue;
+      if (ahead < 0.5) continue;
       const head = { ...map.grid.at(map.rep[k]!) };
       head.y += 1.6;
-      const v = 1 + ahead - Math.abs(d - 50) * 0.012 + Math.min(0.5, (c.y - eye.y) * 0.06) + h.rng.next() * 0.5;
-      if (v <= value || !h.world.clear(eye, head) || !h.world.clear(eye, { ...head, y: head.y - 0.7 })) continue;
-      const dir = norm(v3(head.x - eye.x, head.y - eye.y, head.z - eye.z));
-      const sky = h.world.raycast(mad(head, dir, 0.6), dir, 250) === null ? 0.8 : 0;
+      const v = 1 + ahead - Math.abs(d - 36) * 0.02 + h.rng.next() * 0.4;
+      if (v + 2 <= value || !h.world.clear(eye, head) || !h.world.clear(eye, { ...head, y: head.y - 0.7 })) continue;
+      // Dark cloth in front of a dark building is nobody.
+      const chest = { ...head, y: head.y - 0.5 };
+      const sky = [head, chest].filter((q) => {
+        const dir = norm(v3(q.x - eye.x, q.y - eye.y, q.z - eye.z));
+        return h.world.raycast(mad(q, dir, 0.6), dir, 400) === null;
+      }).length;
       if (v + sky <= value) continue;
       value = v + sky;
       best = map.rep[k]!;

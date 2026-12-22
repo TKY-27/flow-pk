@@ -16,12 +16,13 @@ import type { CollisionWorld } from '../sim/collision';
 import { loadWorld, type WorldIndex } from '../sim/load';
 import { Player } from '../sim/player';
 import { type ActionFrame, NO_ACTION } from '../sim/pursuit/contract';
+import { grasped } from '../sim/pursuit/grasp';
 import { RULES } from '../sim/pursuit/rules';
 import { dist, distH, dot, lenH, norm, sub, v3, type V3 } from '../sim/vec';
 import { DIFFICULTIES, type Difficulty, type DifficultyFacts, type LoadStage, type Projected, type PursuerView, type RunnerInfo, type UiCommand, type UiFrame, type UiHost } from '../ui/contract';
 import { explain } from '../ui/boot';
 import { FlowUi } from '../ui/index';
-import type { Settings } from '../ui/settings';
+import { prefersReducedMotion, type Settings } from '../ui/settings';
 import { districtOf, layoutOf, soundSources, streetLevel } from '../world/places';
 import { Streamer } from '../world/stream';
 import { Controls } from './controls';
@@ -536,6 +537,11 @@ export class Game implements UiHost {
         return { input: given, action: NO_ACTION };
       }
       this.stage.stop(false);
+    }
+    const pulled = grasped(run!.hunt, own.input, prefersReducedMotion(this.ui.settings) ? 3 : 7);
+    if (pulled) {
+      this.controls.face(pulled.yaw, pulled.pitch);
+      Object.assign(own.input, pulled);
     }
     if (this.released < HANDOVER) {
       this.released += DT;

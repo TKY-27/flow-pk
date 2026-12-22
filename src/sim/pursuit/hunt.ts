@@ -87,6 +87,8 @@ export class Hunt {
   kestrelReady = 0;
   private struck = false;
   private readonly subject: Subject;
+  /** When the last hands let go, and where the runner was looking before they came. */
+  freed: { tick: number; yaw: number } | null = null;
   private readonly swings: { unit: Unit; due: number }[] = [];
   /** Arms on their way to the runner. */
   private readonly reaches: { unit: Unit; due: number }[] = [];
@@ -439,7 +441,7 @@ export class Hunt {
     const chance = clamp(1.05 - rel * 0.13 - slippery, 0.04, 0.95) * (0.7 + 0.3 * u.breath);
     if (u.rng.next() > chance) return false;
     const at = mad(p.position, v3(0, 1, 0), 0.3);
-    this.holds.push(new Hold(u.id, 'grab', at, (u.kind === 'interceptor' ? 1 : 0.8) * (0.6 + 0.4 * u.breath)));
+    this.holds.push(new Hold(u.id, 'grab', at, (u.kind === 'interceptor' ? 1 : 0.8) * (0.6 + 0.4 * u.breath), this.view.yaw));
     this.events.push({ type: 'hold', tick: this.tick, kind: 'grab', by: u.id, phase: 'start', at });
     // The jerk turns the head a little towards whoever has hold: that is how one knows where they are.
     const turn = M.sin(yawOf(sub(u.com, p.position)) - this.view.yaw);
@@ -465,6 +467,7 @@ export class Hunt {
       const u = this.units.find((x) => x.id === h.by);
       const drop = (phase: 'slip' | 'break'): void => {
         this.holds.splice(i, 1);
+        this.freed = { tick: this.tick, yaw: h.before };
         this.events.push({ type: 'hold', tick: this.tick, kind: h.kind, by: h.by, phase, at: { ...h.at } });
       };
       if (!u || !u.able || u.stagger > 0 || dist(u.com, p.position) > 1.8) {
