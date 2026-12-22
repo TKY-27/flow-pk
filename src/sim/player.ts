@@ -1,7 +1,8 @@
 import { Rng } from '../core/rng';
 import { Body, type ModeRun } from './body';
 import type { CollisionWorld } from './collision';
-import { ASSIST, DT, HEAD, LIMBS, type Assist, type Contact, type HeadProfile, type InputFrame, type Limb, type PlayerSnapshot, type SimEvent } from './contract';
+import { ASSIST, DT, HEAD, LIMBS, type Assist, type Contact, type HeadProfile, type InputFrame, type Limb, type Mode, type PlayerSnapshot, type SimEvent, type Verb } from './contract';
+import { Down } from './down';
 import { Head } from './head';
 import { Stride } from './stride';
 import { BODY, G } from './tuning';
@@ -53,6 +54,35 @@ export class Player {
     return this.b.v;
   }
 
+  get mode(): Mode {
+    return this.run.mode;
+  }
+  get verb(): Verb {
+    return this.b.verb;
+  }
+  get yaw(): number {
+    return this.b.yaw;
+  }
+  get eye(): V3 {
+    return this.b.eye;
+  }
+  get exertion(): number {
+    return this.b.exertion;
+  }
+  /** 1 standing .. 0.35 folded. */
+  get stature(): number {
+    return this.b.stature.value;
+  }
+  get dead(): boolean {
+    return this.b.dead;
+  }
+
+  /** Longest shoulder-to-palm distance of the hands in contact. An arm reaches about 0.66 m, 0.75 with the shoulder. */
+  get armStretch(): number {
+    const { leftHand, rightHand } = this.b.contacts;
+    return Math.max(leftHand.active ? dist(leftHand.point, this.b.shoulder(-1)) : 0, rightHand.active ? dist(rightHand.point, this.b.shoulder(1)) : 0);
+  }
+
   /** Receives the reason whenever a manoeuvre is considered and refused. For tools. */
   set onRefusal(f: ((reason: string) => void) | null) {
     this.b.why = f;
@@ -66,6 +96,19 @@ export class Player {
     this.b.spin = 0;
     this.b.low = false;
     this.run = new Stride('flight');
+  }
+
+  /** Adds momentum without breaking the current movement: a bump, a pull, a held sleeve. Metres per second. */
+  push(dv: V3): void {
+    this.b.v = { x: this.b.v.x + dv.x, y: this.b.v.y + dv.y, z: this.b.v.z + dv.z };
+  }
+
+  /** Knocked off the feet. `severity` 0..1 decides how long it takes to get up. */
+  knock(dv: V3, severity: number): void {
+    this.push(dv);
+    this.b.liftAll();
+    this.b.spin = 0;
+    this.run = new Down(severity, this.b.p.y - BODY.stand);
   }
 
   step(input: InputFrame): void {
