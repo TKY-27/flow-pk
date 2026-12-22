@@ -47,6 +47,7 @@ class PursuitScene implements AppScene {
   private before!: PlayerSnapshot;
   private after!: PlayerSnapshot;
   private shown!: HuntSnapshot;
+  private first: unknown = null;
   private figure!: DebugFigure;
   private readonly people = new Map<number, Person>();
   private readonly things = new THREE.Group();
@@ -139,6 +140,7 @@ class PursuitScene implements AppScene {
     this.before = this.after = this.player.snapshot();
     this.shown = this.hunt.snapshot();
     for (let i = Number(params.get('skip') ?? 0) * 120; i > 0 && !this.hunt.outcome; i--) this.fixed();
+    this.first = { snapshot: this.hunt.snapshot(), sites };
   }
 
   /** Landing sites that this ground can offer: planned ones, or the far ends of what a runner can reach. */
@@ -422,7 +424,8 @@ class PursuitScene implements AppScene {
     });
   }
   state(): unknown {
-    return this.shown;
+    // `first` is the state after `skip`, before the live loop could add ticks: what other engines are compared with.
+    return { ...this.shown, first: this.first };
   }
   dispose(): void {
     this.devices?.dispose();

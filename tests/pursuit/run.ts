@@ -159,6 +159,8 @@ function count(r: Report, h: Hunt, e: HuntEvent, warned: Map<number, number>): v
       if (e.tick - (warned.get(e.by) ?? -1e9) > 5 * 120) r.unwarned++;
       warned.set(e.by, e.tick);
     }
+    // Hit by somebody who had hardly seen the runner: nobody could have reacted to that.
+    if (u && u.watch < 0.5 && h.score.stats.hitsOnRunner > r.hits) r.snap++;
   } else if (e.type === 'strike') r.strikes[e.kind] = (r.strikes[e.kind] ?? 0) + 1;
   else if (e.type === 'moment') r.moments[e.kind] = (r.moments[e.kind] ?? 0) + 1;
   else if (e.type === 'hurt' && e.cause === 'round') {

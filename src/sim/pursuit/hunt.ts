@@ -653,7 +653,8 @@ export class Hunt {
   private fly(): void {
     const p = this.player;
     for (const k of this.kestrels) {
-      const may = !this.outcome && this.director.allows('tether') && this.runnerHealth.value > 0.3;
+      // Never without the call that goes before it.
+      const may = !this.outcome && this.director.allows('tether') && this.runnerHealth.value > 0.3 && this.speech.ready('kestrel_radio', this.tick);
       const roof = p.position.y - 1;
       const word = k.step(this.tick, this.net.track, may, roof, (from, dir) => {
         const to = sub(p.position, from);

@@ -13,7 +13,8 @@ export interface Stage {
   tight?: boolean;
   /** An edge is within a metre and a half: arrive with speed that can still be turned. */
   rim?: boolean;
-  cross: { kind: LinkKind; off: V3; gap: number; rise: number; index: number } | null;
+  /** `out`: metres of ground beyond the landing in the direction of the jump. */
+  cross: { kind: LinkKind; off: V3; gap: number; rise: number; index: number; out?: number } | null;
 }
 
 /** How somebody moves. The body and its physics are the runner's; strength and pace differ. */
@@ -336,7 +337,9 @@ export class Driver {
     const long = link.gap > 2 || link.rise > 1.4;
     const drop = link.kind === 'drop' || (link.gap < 0.8 && link.rise < -0.42);
     const want = drop ? Math.min(pace, 3.2) : link.kind === 'ladder' ? Math.min(pace, 2.2) : long ? pace : Math.min(pace, 4.6 + link.gap);
-    const input = this.go(want, player);
+    // No faster than the landing has room for, and never slower than the gap allows.
+    const roomy = Math.max(neededSpeed(link.gap, link.rise) * 1.2 + 0.6, Math.sqrt(2 * 4 * (link.out ?? 12)) + 1);
+    const input = this.go(Math.min(want, roomy), player);
 
     if (mode === 'hang') return { ...input, moveY: 1, sprint: false, jump: this.tap() };
     if (mode === 'ladder') return { ...input, moveY: 1, pitch: 0.7 };

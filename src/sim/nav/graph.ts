@@ -1,7 +1,7 @@
 import { distH, type V3 } from '../vec';
 import { FITNESS, type Stage } from './driver';
-import { DIRS, type NavGrid } from './grid';
-import { clusters, type Link, type Mover } from './links';
+import type { NavGrid } from './grid';
+import { clusters, type Link, type Mover, runOut, towards } from './links';
 import { wantedRun } from './verify';
 
 /** Binary heap of ids with float keys. Ties resolve by insertion, so results never depend on engine details. */
@@ -174,7 +174,7 @@ export class NavMap {
     const t = l.time[mover];
     if (t === Infinity || this.grid.shut[l.from]! > 0 || this.grid.shut[l.to]! > 0) return Infinity;
     const pace = FITNESS[mover].pace * 0.8;
-    const care = this.grid.narrow(l.to) ? 1.5 : 0;
+    const care = this.grid.narrow(l.to) ? 7 : 0;
     return distH(this.centre[a]!, this.grid.at(l.from)) / pace + t + care + l.risk[mover] * (l.gap > 1.2 ? RISK_OVER : RISK_COST) + dread(i) + distH(this.grid.at(l.to), this.centre[b]!) / pace;
   }
 
@@ -196,8 +196,9 @@ export class NavMap {
     const via = new Int32Array(this.count).fill(-1);
     const before = new Int32Array(this.count).fill(-1);
     const done = new Uint8Array(this.count);
-    // Falling is faster than running, so the straight line at full pace never overestimates by much.
-    const guess = (k: number): number => distH(this.centre[k]!, goal) / FITNESS[mover].pace;
+    // The straight line at the pace that walking is charged with. A jump can be a little quicker, so a way may be
+    // a second longer than the best one, which no runner would know either.
+    const guess = (k: number): number => distH(this.centre[k]!, goal) / (FITNESS[mover].pace * 0.8);
     this.heap.clear();
     best[a] = 0;
     this.heap.push(a, guess(a));
@@ -319,9 +320,7 @@ export class NavMap {
   /** The first cells of a run-up for a link, as far back as it deserves and the ground allows. */
   private runUp(l: Link): number {
     const { grid } = this;
-    const a = grid.at(l.from);
-    const b = grid.at(l.to);
-    const d = DIRS.findIndex(([x, z]) => x === Math.sign(Math.round((b.x - a.x) * 2)) && z === Math.sign(Math.round((b.z - a.z) * 2)));
+    const d = towards(grid, l.from, l.to);
     let c = l.from;
     if (d < 0) return c;
     const want = Math.min(l.run, wantedRun(l.gap, l.rise));
@@ -362,7 +361,7 @@ export class NavMap {
         }
       }
       if (!link) return { stages, done: !long };
-      stages.push({ at: grid.at(link.to), narrow: grid.narrow(link.to), cross: { kind: link.kind, off: grid.at(link.from), gap: link.gap, rise: link.rise, index: route[j]!.link } });
+      stages.push({ at: grid.at(link.to), narrow: grid.narrow(link.to), cross: { kind: link.kind, off: grid.at(link.from), gap: link.gap, rise: link.rise, index: route[j]!.link, out: runOut(grid, link.to, Math.max(0, towards(grid, link.from, link.to))) } });
       at = link.to;
       far += link.gap + 2;
       if (link.kind === 'stair' || far > reach) return { stages, done: j === route.length - 1 && at === to };

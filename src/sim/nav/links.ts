@@ -92,6 +92,13 @@ function runUp(g: NavGrid, c: number, d: number, max = 14): number {
 /** Wall tops as stepping stones. A trial on one must succeed every time. */
 const PERCHES: boolean = true;
 
+/** Straight walkable metres beyond a landing, for running out. */
+export function runOut(g: NavGrid, c: number, d: number, max = 12): number {
+  let n = 0;
+  for (let now = g.next(c, d); now >= 0 && n < max; now = g.next(now, d)) n++;
+  return n * g.size * (d & 1 ? Math.SQRT2 : 1);
+}
+
 export interface Candidate {
   kind: LinkKind;
   from: number;
@@ -122,6 +129,13 @@ export function candidates(world: CollisionWorld, g: NavGrid, of: Int32Array): C
     }
   }
   return thin(g, of, found);
+}
+
+/** Index into `DIRS` of the way from one cell to another. */
+export function towards(g: NavGrid, from: number, to: number): number {
+  const a = g.at(from);
+  const b = g.at(to);
+  return DIRS.findIndex(([x, z]) => x === Math.sign(Math.round((b.x - a.x) * 2)) && z === Math.sign(Math.round((b.z - a.z) * 2)));
 }
 
 /** Highest thing between two places, by dropping rays every 12 cm. */

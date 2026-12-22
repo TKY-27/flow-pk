@@ -5,7 +5,7 @@ import { BODY } from '../tuning';
 import { distH, mad, type V3 } from '../vec';
 import { Driver, FITNESS, type Stage } from './driver';
 import type { NavGrid } from './grid';
-import { type Candidate, heading, INTERCEPTOR, type Link, type Mover, RUNNER, WARDEN } from './links';
+import { type Candidate, heading, INTERCEPTOR, type Link, type Mover, RUNNER, runOut, WARDEN } from './links';
 
 /** Things a person of this kind does not even try. */
 function willing(m: Mover, c: Candidate): boolean {
@@ -16,6 +16,9 @@ function willing(m: Mover, c: Candidate): boolean {
 
 /** Room for the run-up that this crossing deserves, metres. */
 export const wantedRun = (gap: number, rise: number): number => (gap < 0.8 && rise < 0.5 ? 1 : gap < 0.8 && rise > 1.4 ? 3.2 : 1.8 + gap * 1.5);
+
+/** Share of full pace per trial: tired, careful and wounded people use the same ways. */
+const PACES = [1, 1, 0.8, 0.92, 0.7];
 
 export interface Trial {
   ok: boolean;
@@ -36,7 +39,10 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
   const start = mad(line, across, side);
   const under = g.near(start, 0.6);
   if (under >= 0) Object.assign(start, g.room[under] === 0 ? g.at(under) : { y: g.y[under]! });
-  const stages: Stage[] = [{ at, narrow: g.narrow(c.to), cross: { kind: c.kind, off, gap: c.gap, rise: c.rise, index: 0 } }];
+  const stages: Stage[] = [{ at, narrow: g.narrow(c.to), cross: { kind: c.kind, off, gap: c.gap, rise: c.rise, index: 0, out: runOut(g, c.to, c.dir) } }];
+  // Nobody crosses in order to stand there. Go on to the side afterwards, where there is somewhere to go.
+  const on = [1, -1].map((s) => g.near(mad(at, across, s * (seed % 2 ? 2.4 : -2.4)), 0.5, 0.4, 0.4)).find((k) => k >= 0 && k !== c.to && g.straight(c.to, k));
+  if (on !== undefined) stages.push({ at: g.at(on), cross: null, rim: g.room[on]! < 3 });
   let from = start;
   if (seed % 3 === 0 && under >= 0) {
     const corner = [1, -1].map((s) => g.near(mad(line, across, s * 2.2), 0.5)).find((k) => k >= 0 && g.straight(k, under));
@@ -55,7 +61,7 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
   let t = 0;
   let hurt = false;
   while (driver.state === 'going' && t < 14) {
-    player.step(driver.frame(player, FITNESS[m].pace));
+    player.step(driver.frame(player, FITNESS[m].pace * (PACES[seed % PACES.length] as number)));
     for (const e of player.drain()) if (e.type === 'landing' && (e.result === 'hard' || e.result === 'fatal')) hurt = true;
     t += DT;
   }
@@ -68,7 +74,7 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
   // A roll carries far, but it has to end on the ground that the link promises.
   const rest = g.near({ x: p.x, y: p.y - BODY.stand, z: p.z }, 0.8);
   const same = rest >= 0 && (rest === c.to || g.straight(c.to, rest) || distH(p, at) < 3);
-  const ok = driver.state === 'arrived' && player.mode === 'ground' && Math.abs(player.velocity.y) < 1 && !hurt && !player.dead && Math.abs(p.y - BODY.stand - at.y) < 0.7 && same && distH(p, at) < 10;
+  const ok = driver.state === 'arrived' && player.mode === 'ground' && Math.abs(player.velocity.y) < 1 && !hurt && !player.dead && Math.abs(p.y - BODY.stand - at.y) < 0.9 && same && distH(p, at) < 10;
   return { ok, time: t, end: { ...p } };
 }
 
@@ -78,9 +84,10 @@ export function verify(world: CollisionWorld, g: NavGrid, c: Candidate, trials =
   const risk: Link['risk'] = [1, 1, 1];
   let any = false;
   // On a wall top one failure in three is a fall into the street, so it must never fail.
-  const perch = g.narrow(c.to);
+  const perch = g.narrow(c.to) || g.narrow(c.from) || (c.gap > 0 && runOut(g, c.to, c.dir) < 2.5);
+  if (perch) trials += 2;
   for (const m of [RUNNER, INTERCEPTOR, WARDEN] as const) {
-    if (!willing(m, c) || (m === WARDEN && perch)) continue;
+    if (!willing(m, c) || (m === WARDEN && g.narrow(c.to))) continue;
     let made = 0;
     let sum = 0;
     let done = 0;
@@ -90,7 +97,7 @@ export function verify(world: CollisionWorld, g: NavGrid, c: Candidate, trials =
       if (r.ok) {
         made++;
         sum += r.time;
-      } else if (i === 1 && made === 0) break;
+      } else if (perch || (i === 1 && made === 0)) break;
     }
     if (made < (perch ? trials : 2)) continue;
     any = true;

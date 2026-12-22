@@ -52,6 +52,7 @@ console.table(rows);
 const sum = (f) => results.reduce((a, r) => a + f(r), 0);
 console.log(`${results.length} runs, ${sum((r) => r.seconds).toFixed(0)} simulated seconds in ${((performance.now() - began) / 1000).toFixed(0)} s`);
 console.log(`arrivals ${sum((r) => r.arrivals)}, seen by the runner ${sum((r) => r.seenArrivals)}, nearest ${Math.min(...results.map((r) => r.nearestArrival)).toFixed(0)} m`);
+console.log(`shots ${sum((r) => r.shots)}, strings without a call ${sum((r) => r.unwarned)}, hits by somebody who had seen the runner for under half a second ${sum((r) => r.snap)}`);
 console.log(`stuck ${sum((r) => r.stuck).toFixed(0)} of ${sum((r) => r.unitSeconds).toFixed(0)} unit seconds (${((100 * sum((r) => r.stuck)) / sum((r) => r.unitSeconds)).toFixed(2)}%), hard landings ${sum((r) => r.falls)}, refusals ${sum((r) => r.refusals)}, collisions ${sum((r) => r.collisions)}, winded ${sum((r) => r.winded)}`);
 console.log(`cost ${mean(results, (r) => r.msPerTick).toFixed(3)} ms per tick, worst run ${Math.max(...results.map((r) => r.msPerTick)).toFixed(3)}, p99.9 ${mean(results, (r) => r.worstMs).toFixed(2)} ms, most units ${Math.max(...results.map((r) => r.peakUnits))}`);
 const total = (key) => {

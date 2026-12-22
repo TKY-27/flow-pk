@@ -25,11 +25,13 @@ export interface Skill {
   fight: number;
   /** Struggles per second when held. */
   fury: number;
+  /** Health below which this player stops out of sight and lets the body recover. 0 never thinks of it. */
+  heal: number;
 }
 export const SKILLS: Record<'novice' | 'average' | 'expert', Skill> = {
-  novice: { name: 'novice', pace: 0.68, timing: 0.42, aim: 0.05, pause: 0.9, react: 0.7, wary: 2, fight: 0.2, fury: 1.6 },
-  average: { name: 'average', pace: 0.86, timing: 0.2, aim: 0.02, pause: 0.25, react: 0.4, wary: 7, fight: 0.55, fury: 3 },
-  expert: { name: 'expert', pace: 1, timing: 0.06, aim: 0.006, pause: 0, react: 0.22, wary: 14, fight: 0.9, fury: 5 },
+  novice: { name: 'novice', pace: 0.68, timing: 0.42, aim: 0.05, pause: 0.9, react: 0.7, wary: 2, fight: 0.2, fury: 1.6, heal: 0 },
+  average: { name: 'average', pace: 0.86, timing: 0.2, aim: 0.02, pause: 0.25, react: 0.4, wary: 7, fight: 0.55, fury: 3, heal: 0.35 },
+  expert: { name: 'expert', pace: 1, timing: 0.06, aim: 0.006, pause: 0, react: 0.22, wary: 14, fight: 0.9, fury: 5, heal: 0.6 },
 };
 
 /** Plays the hunt from what a player could see and hear. Never reads minds, only bodies. */
@@ -114,6 +116,7 @@ export class RunnerBot {
       if (answer) this.metAt = h.tick;
       if (answer) return { input: answer, action };
     }
+    if (this.breathe()) return { input: d.rest(p, null), action };
     // A door or a window of courage: weaker players stop and look first.
     const cross = d.next?.cross ?? d.stage?.cross;
     const before = d.next?.cross !== undefined && d.next.cross !== null && !d.stage?.cross;
@@ -131,6 +134,18 @@ export class RunnerBot {
     // Pace drops when hurt people nurse themselves out of sight.
     const pace = 7.9 * skill.pace;
     return { input: d.frame(p, pace), action };
+  }
+
+  private healing = 0;
+  /** Hurt, unseen and with nobody close: the best move is none. */
+  private breathe(): boolean {
+    const { h, skill, driver } = this;
+    const { value } = h.runnerHealth;
+    const watched = h.units.some((u) => u.sees || (u.able && dist(u.com, h.player.position) < 16)) || h.kestrels.some((k) => k.sees);
+    if (this.healing <= 0 && value < skill.heal && !watched && !driver.crossing && h.player.mode === 'ground') this.healing = 12;
+    if (watched || value > 0.85) this.healing = 0;
+    this.healing -= 1 / 120;
+    return this.healing > 0;
   }
 
   private laser = 0;

@@ -12,6 +12,8 @@ const MASS = 6.4;
 const THRUST = 7;
 const TOP = 11;
 const CABLE = 6.5;
+/** Newtons. A tug that spoils a stride, not a winch. */
+const PULL = 140;
 
 /**
  * The air over the roofs: a steady sea breeze that is squeezed and torn at edges and in gaps. The same function for
@@ -192,8 +194,8 @@ export class Kestrel {
     }
     c.charge += DT / 1.4;
     if (stretch <= 0) return v3();
-    const force = Math.min(230, stretch * 130);
-    c.strain = clamp01(c.strain + (force / 230) * DT * 0.7 + Math.max(0, -dot(velocity, dir) - 3) * DT * 0.22);
+    const force = Math.min(PULL, stretch * 90);
+    c.strain = clamp01(c.strain + (force / PULL) * DT * 0.7 + Math.max(0, -dot(velocity, dir) - 3) * DT * 0.22);
     this.velocity = mad(this.velocity, dir, (-force / MASS) * DT * 0.55);
     if (c.strain >= 1 || l > CABLE * 1.5) {
       this.release(tick, events, 'snag');
