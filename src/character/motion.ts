@@ -120,6 +120,8 @@ function attitude(out: Quaternion, yaw: number, pitch: number, roll: number): Qu
   return out.setFromAxisAngle(Y, yaw).multiply(q4.setFromAxisAngle(X, -pitch)).multiply(q4.setFromAxisAngle(Z, -roll));
 }
 
+/** Verbs that go on for a moment after the hands have let go. */
+const HOLDS: ReadonlySet<Verb> = new Set<Verb>(['swing', 'zipline', 'underbar', 'hand-over-hand', 'ladder', 'pipe', 'hang', 'lower', 'slide']);
 const CLIMB: ReadonlySet<Verb> = new Set<Verb>(['wall-climb', 'cat-leap', 'mantle', 'climb-up', 'hang', 'shimmy', 'corner', 'ladder', 'catch', 'mount', 'lower', 'pipe']);
 
 export class Motion {
@@ -347,7 +349,7 @@ export class Motion {
       return 'vault';
     }
     const low = 1 - clamp01((s.stature - 0.4) / 0.6);
-    switch (s.verb) {
+    switch (s.mode === 'air' && HOLDS.has(s.verb) ? 'jump' : s.verb) {
       case 'hang': case 'shimmy': case 'corner': case 'lower':
         legPose(out, 16 + sign * 5, 38 + sign * 8, 5, -12);
         return 'hang';
@@ -430,7 +432,7 @@ export class Motion {
     const upright = s.mode === 'ground' || s.mode === 'wall' ? 0.1 : family === 'vault' || family === 'roll' || family === 'slide' ? 0.95 : 0.55;
     const yawOnly = attitude(q2, s.yaw + this.pelvisTurn.x, 0, 0);
     const heading = q1.slerpQuaternions(yawOnly, pose.q[J.hips]!, upright);
-    if (this.floor > -Infinity) this.clear(f, heading, hip, r);
+    if (this.floor > -Infinity) this.clear(f, heading, hip, r, family === 'stride' || family === 'low' ? 0.2 : 0.07);
     const swingQ = q3.copy(heading).multiply(q4.setFromAxisAngle(X, f.thigh * DEG)).multiply(q4.setFromAxisAngle(Z, r.sign * f.out * DEG));
     const thighDir = t1.set(0, -1, 0).applyQuaternion(swingQ);
     const back = t2.set(0, 0, 1).applyQuaternion(swingQ);
@@ -481,11 +483,15 @@ export class Motion {
     } else if (w === 0) l.aimed = false;
     if (w > 0) this.plant(l, s, contact ? contact.normal : this.ground, hip, down, dt);
     // A leg that has run out of length pushes off before the simulation says so. Better than dragging the toe.
-    const far = down && stride && wasTouching && bound.distanceTo(hip) > (r.thighLength + r.calfLength) * 1.01 && l.travel >= 1;
+    const far = bound.distanceTo(hip) > (r.thighLength + r.calfLength) * 1.01;
 
     this.blend(l, w, down && !wasTouching, wasTouching && !down, dt, stride ? 18 : 13, stride ? 2.2 : 4, (r.thighLength + r.calfLength) * 0.9995, 0.3, hip);
 
-    if (far && t1.copy(l.aim).sub(hip).dot(this.fwd) < 0) l.early = 0;
+    if (down && stride && wasTouching && l.travel >= 1 && t1.copy(l.aim).sub(hip).dot(this.fwd) < -0.05) {
+      // So does one whose knee would drag on the floor.
+      const kneel = this.pose.p[r.calf]!.y - this.floor < 0.12 && this.floor > -Infinity;
+      if (far || kneel) l.early = 0;
+    }
 
     // Bones ----------------------------------------------------------------------------------------------------
     this.steady(l, hip, dt);
@@ -514,14 +520,14 @@ export class Motion {
   }
 
   /** Folds a free leg as far as it takes to keep knee and foot off the floor. */
-  private clear(f: LegPose, heading: Quaternion, hip: Vector3, r: LegRig): void {
+  private clear(f: LegPose, heading: Quaternion, hip: Vector3, r: LegRig, margin: number): void {
     const room = hip.y - this.floor;
     if (room > r.thighLength + r.calfLength + 0.2) return;
     // Height of a direction at an angle in the plane of the leg: that plane is spanned by these two.
     const down = t1.set(0, -1, 0).applyQuaternion(heading).y;
     const front = t2.set(0, 0, -1).applyQuaternion(heading).y;
     const y = (angle: number): number => down * Math.cos(angle * DEG) + front * Math.sin(angle * DEG);
-    const knee = (thigh: number): number => room + r.thighLength * y(thigh) - 0.07;
+    const knee = (thigh: number): number => room + r.thighLength * y(thigh) - margin;
     const foot = (thigh: number, bend: number): number => room + r.thighLength * y(thigh) + r.calfLength * y(thigh - bend) - 0.095 - 0.11 * Math.max(0, -Math.sin((thigh - bend + f.ankle) * DEG));
     /** Smallest change that makes `gap` positive, found between two steps so that it varies smoothly. */
     const until = (gap: (d: number) => number, most: number): number => {
@@ -652,29 +658,29 @@ export class Motion {
       mixShape(shape, LOOSE, OPEN, 0.55);
       return 'vault';
     }
-    switch (s.verb) {
+    switch (s.mode === 'air' && HOLDS.has(s.verb) ? 'jump' : s.verb) {
       case 'balance':
         balanceArm(out, s.sway, s.phase, sign, time);
         mixShape(shape, LOOSE, OPEN, 0.6);
         return 'balance';
       case 'hang': case 'shimmy': case 'corner': case 'cat-leap': case 'catch': case 'ladder': case 'pipe': case 'lower':
         // In flight the hands wait in the upper half of the view, where the eyes already are.
-        if (s.verb === 'cat-leap') armPose(out, mix(64, 104, ramp(s.phase, 0.1, 0.5)), 12, 10, 38, 66, -24);
-        else armPose(out, 128, 14, 10, 52, 60, -6);
+        if (s.verb === 'cat-leap') armPose(out, mix(44, 88, ramp(s.phase, 0.1, 0.55)), 12, 12, 34, 90, -30);
+        else armPose(out, s.mode === 'path' && s.verb !== 'corner' ? 84 : 128, 14, 10, 46, 86, -14);
         mixShape(shape, LOOSE, OPEN, 0.55);
         return 'overhead';
       case 'wall-climb': case 'mantle': case 'climb-up': case 'mount': {
         const over = ramp(s.phase, 0.4, 0.9);
-        armPose(out, mix(108, 34, over), mix(14, 22, over), 14, mix(48, 66, over), 62, -18);
+        armPose(out, mix(80, 34, over), mix(12, 22, over), 14, mix(38, 66, over), 90, -28);
         mixShape(shape, LOOSE, OPEN, 0.4);
         return 'climb';
       }
       case 'swing': case 'zipline': case 'hand-over-hand': case 'underbar':
-        armPose(out, 160, 8, 0, 24, 10, 0);
+        armPose(out, 158, 8, 0, 24, 84, 0);
         mixShape(shape, LOOSE, OPEN, 0.5);
         return 'overhead';
       case 'slide':
-        armPose(out, 46, 34, 14, 58, 56, -14);
+        armPose(out, 40, 36, 20, 60, 108, -16);
         mixShape(shape, LOOSE, OPEN, 0.4);
         return 'slide';
       case 'roll': {
@@ -684,13 +690,13 @@ export class Motion {
         return 'roll';
       }
       case 'hard-landing': case 'back-fall':
-        armPose(out, 58, 24, 16, 64, 50, -10);
+        armPose(out, 58, 24, 16, 64, 88, -18);
         mixShape(shape, LOOSE, OPEN, 0.3);
         return 'down';
       case 'wall-run': {
         const wallSide = s.contacts.leftFoot.active ? s.contacts.leftFoot.normal : s.contacts.rightFoot.normal;
         const away = (wallSide.x * this.right.x + wallSide.z * this.right.z) * sign > 0;
-        armPose(out, away ? 24 : 44, away ? 62 : 38, 12, away ? 46 : 62, 46, -14);
+        armPose(out, away ? 24 : 44, away ? 62 : 38, 12, away ? 46 : 62, 84, -20);
         mixShape(shape, LOOSE, OPEN, 0.7);
         return 'wall';
       }
@@ -712,7 +718,7 @@ export class Motion {
         out.lift += 22 * k;
         out.out += 30 * k;
         out.elbow = mix(out.elbow, 52, k);
-        out.palm = mix(out.palm, 50, k);
+        out.palm = mix(out.palm, 82, k);
         mixShape(shape, shape, OPEN, 0.7 * k);
       }
       return s.verb === 'land' || s.verb === 'stumble' || s.verb === 'crouch' ? s.verb : 'stride';

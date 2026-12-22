@@ -33,7 +33,7 @@ export const PISTOL = (() => {
 /** The other hand, wrapped over the fingers of the first. */
 export const SUPPORT = shape([14, 12, 6], [40, 66, 38], [0, 0, 0], [-2, 0, 0, 0, 0]);
 
-const LIMIT = [[-10, 45], [-5, 60], [-10, 70], [-22, 88], [0, 108], [-4, 72]] as const;
+const LIMIT = [[-42, 45], [-5, 60], [-10, 70], [-22, 88], [0, 108], [-4, 72]] as const;
 
 export function mixShape(out: Shape, a: Shape, b: Shape, t: number): Shape {
   for (let i = 0; i < 20; i++) out[i] = a[i]! + (b[i]! - a[i]!) * t;
@@ -225,15 +225,15 @@ export class Grip {
     const digit = arm.digits[f] as FingerRig;
     const thumb = f === 0;
     const wrap = this.kind === 'wrap';
-    const open = wrap ? (thumb ? 0 : -6) : this.kind === 'hook' ? -4 : thumb ? -8 : -18;
-    s[15 + f] = thumb ? (wrap ? -6 : this.kind === 'hook' ? 2 : 14) : (2 - f) * (wrap ? 0.6 : this.kind === 'hook' ? 1.6 : 4.5) + (thumb ? 0 : 1);
+    const open = wrap ? (thumb ? 0 : -6) : this.kind === 'hook' ? -4 : thumb ? -42 : -18;
+    s[15 + f] = thumb ? (wrap ? -6 : this.kind === 'hook' ? 2 : 24) : (2 - f) * (wrap ? 0.6 : this.kind === 'hook' ? 1.6 : 4.5) + (thumb ? 0 : 1);
     const turn = q1.copy(this.q);
     const at = a.copy(digit.root).applyQuaternion(this.q).add(this.wrist);
     let touched = false;
     for (let k = 0; k < 3; k++) {
       const [lo, hi] = LIMIT[(thumb ? 0 : 3) + k]!;
       const first = k === 0 ? Math.max(lo, open) : Math.max(lo, 0);
-      const last = wrap || this.kind === 'hook' ? hi : thumb ? 14 : k === 0 ? 34 : 38;
+      const last = wrap || this.kind === 'hook' ? hi : thumb ? 10 : k === 0 ? 34 : 38;
       const side = k === 0 ? s[15 + f]! * DEG * -arm.sign : 0;
       const tip = (angle: number): Vector3 => {
         q2.setFromAxisAngle(digit.flex[k]!, angle * DEG);
@@ -277,6 +277,8 @@ export class Grip {
     const near = world.closest(p, 0.03);
     let best = near ? near.dist : Infinity;
     if (this.rod) best = Math.min(best, rodDistance(this.rod, p) - this.rod.radius);
+    // On a plane, below is below: the mesh alone cannot tell which side a fingertip is on.
+    if (this.kind === 'press') best = Math.min(best, r1.copy(p).sub(this.point).dot(this.normal));
     return best;
   }
 }
