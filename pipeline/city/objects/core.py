@@ -344,10 +344,11 @@ class Piece:
 class Thing:
     """Collects pieces and writes them into a Builder at every detail level.
 
-    `errors` are metres of allowed departure per level, `distances` metres at which each level takes over.
+    `errors` are metres of allowed departure per level, `distances` metres at which each level takes over, `last` the most
+    triangles the farthest level may have.
     """
 
-    def __init__(self, b: Builder, errors=(0.0004, 0.003, 0.012, 0.04), distances=(0, 9, 28, 80), dirt=None, ground=True, last=0):
+    def __init__(self, b: Builder, errors=(0.0004, 0.003, 0.012, 0.04), distances=(0, 9, 28, 80), dirt=None, ground=True, last=128):
         self.b, self.errors, self.distances = b, errors, distances
         self.pieces: list[Piece] = []
         self.dirt = dirt or (lambda P, N, ao: 0.12 + 0.6 * (1 - ao))
@@ -374,6 +375,20 @@ class Thing:
         rt = lambda v: [round(float(q), 4) + 0.0 for q in (v[0], v[2], -v[1])]
         self.cards.append(dict(name=name, pos=rt(pos), normal=rt(normal), up=rt(up), **({"size": [round(float(q), 4) for q in size]} if size else {})))
 
+    def level(self, p: Piece, lod, loose=1.0) -> Skin:
+        """A piece at one level. From the third on, shape counts and shading does not: nobody sees a reflection turn there."""
+        k = p.skin if lod < 2 else welded(p.skin, p.mat)
+        return reduce(k, self.errors[lod] * (p.rate if loose == 1.0 else max(p.rate, .5) * loose), bend=p.bend if lod < 2 else max(p.bend, 1.5) * loose)
+
+    def squeeze(self, lod) -> float:
+        """How much the last level must be loosened to stay within `last` triangles, one cluster by default."""
+        loose = 1.0
+        for _ in range(9):
+            if sum(self.level(p, lod, loose).tris for p in self.pieces if lod in p.levels) <= self.last:
+                break
+            loose *= 1.45
+        return loose
+
     def finish(self):
         b = self.b
         from geo.mesh import Layer
@@ -390,10 +405,11 @@ class Thing:
             T = np.concatenate([T, c[[[0, 1, 2], [0, 2, 3]]]])
         rays = Rays(T.astype(np.float32))
         for lod in range(n):
+            loose = self.squeeze(lod) if lod == n - 1 else 1.0
             for p in self.pieces:
                 if lod not in p.levels:
                     continue
-                k = reduce(p.skin, self.errors[lod] * p.rate, bend=p.bend)
+                k = self.level(p, lod, loose)
                 g = np.cross(k.V[k.F[:, 1]] - k.V[k.F[:, 0]], k.V[k.F[:, 2]] - k.V[k.F[:, 0]])
                 k = k.take(np.linalg.norm(g, axis=1) > 2e-7)
                 if not len(k.F):
@@ -413,6 +429,7 @@ class Thing:
 
 
 _CLEAR = {MAT["glass_clear"]}
+_PAGES = {MAT[n] for n in ("sheet_vehicle", "sheet_kit", "sheet_cloth", "sheet_leaf")}
 #: Width of the boards drawn side by side in the timber textures.
 BOARD = {MAT["timber_deck"]: 2.0 / 14, MAT["timber_oak"]: 1.6 / 12}
 
@@ -427,11 +444,25 @@ def one_board(F, uv, pitch):
     np.minimum.at(lo, c, uv[:, 0])
     np.maximum.at(hi, c, uv[:, 0])
     k = np.random.default_rng(n).integers(0, 97, n)
-    to = np.where(hi - lo < pitch * .96, (k + .5) * pitch - (lo + hi) / 2, 0)
+    span, mid = hi - lo, (lo + hi) / 2
+    fits = span < pitch * 1.3
+    squeeze = np.where(fits, np.minimum(1, pitch * .88 / np.maximum(span, 1e-6)), 1)  # clear of the gap on both sides
     out = uv.copy()
-    out[:, 0] += to[c]
+    out[:, 0] = (uv[:, 0] - mid[c]) * squeeze[c] + np.where(fits, (k + .5) * pitch, mid)[c]
     out[:, 1] += (k * .37 % 1)[c]
     return out
+
+
+def welded(k: Skin, mat) -> Skin:
+    """Strips of a turned or swept part joined into one surface, which can then be thinned. Pictures keep their seams."""
+    if k.uv is None:
+        return k
+    flat = np.ptp(k.uv, axis=0).max(initial=0) < 1e-9
+    if mat in _PAGES and not flat:
+        return k
+    q = Skin(*_weld(k))
+    q.uv = np.tile(k.uv[0], (len(q.V), 1)) if flat else None
+    return q
 
 
 def _weld(k):

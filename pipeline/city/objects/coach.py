@@ -222,7 +222,7 @@ def part(k: Skin, f, gap=.0021):
 
 def panel(t: Thing, k: Skin, mat, levels=(0, 1, 2, 3), depth=.014, **kw):
     """A sheet of metal with its edges turned in, for the close level."""
-    bend = .25 if mat in ("car_paint", "enamel_white") else .5
+    bend = .32 if mat in ("car_paint", "enamel_white") else .5
     t.add(k, mat, levels, bend=bend, **kw)
     if 0 in levels and depth:
         t.add(walls(reduce(k, t.errors[0], bend=bend), depth, out=.0028), mat if mat != "sheet_vehicle" else "polymer_black", (0,), rate=0, ao=.35, dirt=.8)

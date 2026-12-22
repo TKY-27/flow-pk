@@ -109,7 +109,7 @@ def ahu(b):
 
 def chiller(b):
     """Air-cooled chiller, 4.8 x 2.2 x 2.3 m: coil banks in a V, six fans under guards, compressors, pipes to -X, control panel."""
-    t = Thing(b, errors=(.0006, .003, .010, .03), distances=(0, 8, 28, 90), dirt=grime(1.1, .4))
+    t = Thing(b, errors=(.0012, .004, .012, .03), distances=(0, 8, 28, 90), dirt=grime(1.1, .4))
     for y in (-1.0, 1.0):
         t.add(bar((-2.4, y, .10), (2.4, y, .10), .12, .18, .005), "galvanised", (0, 1, 2, 3), hit=True)
         t.add(bar((-2.4, y, .95), (2.4, y, .95), .06, .10, .004), "enamel_white", (0, 1, 2))

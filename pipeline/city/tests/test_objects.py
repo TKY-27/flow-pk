@@ -65,3 +65,27 @@ def test_cut_splits_without_a_gap():
     area = lambda q: np.linalg.norm(np.cross(q.V[q.F[:, 1]] - q.V[q.F[:, 0]], q.V[q.F[:, 2]] - q.V[q.F[:, 0]]), axis=1).sum() / 2
     a, b = core.cut(k, k.V @ np.array([.3, .5, .8]) - .2)
     assert np.isclose(area(a) + area(b), area(k)) and area(a) > 1 and area(b) > 1
+
+
+@pytest.mark.parametrize("name", ["solar_heater", "solar_heater_b", "ac_small", "ac_twin", "pv_panel", "chiller"])
+def test_no_level_hides_its_own_picture(name):
+    """A box that stands in for the frame must not cover the picture on it: seen from outside, the picture comes first."""
+    from geo.weather import Rays
+    for layer in LIB[name].lods:
+        F, P, N, T, *_, M = layer.arrays()
+        clear = M[F[:, 0]] == MAT["glass_clear"]
+        F = F[~clear]
+        a = np.linalg.norm(np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]), axis=1) / 2
+        big = np.nonzero((M[F[:, 0]] == MAT["sheet_kit"]) & (a > .06))[0]
+        c, n = P[F[big]].mean(1), N[F[big]].mean(1)
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+        seen = Rays(P[F]).first(c + n * .08, -n)
+        assert (M[F[seen, 0]] == MAT["sheet_kit"]).mean() > .8, name
+
+
+@pytest.mark.parametrize("name", LIB)
+def test_last_level_is_cheap(name):
+    """Hundreds of copies stand in view at this level. A cluster holds 128 triangles."""
+    b = LIB[name]
+    if len(b.lods) == 4:
+        assert b.tris(3) <= (470 if name.startswith(("car_", "lorry")) else 180)

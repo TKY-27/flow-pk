@@ -83,7 +83,7 @@ def block_stack(b):
     L, W, H = .30, .195, .195
     core = s.box((0, 0, 0), (300, 195, 195), 2)
     holes = [s.box((0, y, z), (400, 50, 50), 3) for y in (-61, 0, 61) for z in (-61, 0, 61)]
-    full = mesh(s.cut(core, *holes), (-152, -100, -100), (152, 100, 100), 9, 1.6, bend=3.0)
+    full = mesh(s.cut(core, *holes), (-152, -100, -100), (152, 100, 100), 9, 3.0, bend=4.0)
     plain = box((-L / 2, -W / 2, -H / 2), (L / 2, W / 2, H / 2), .003, grain="x")
     for k in range(4):
         for i in range(4):

@@ -320,10 +320,10 @@ def solar_heater(b, plates=2):
     xs = (-.53, .53) if plates == 2 else (0,)
     for x in xs:
         at = np.array([x, 0, .92])
-        t.add(box((-.50, -1.0, -.045), (.50, 1.0, .020), .006).moved(at, R), "aluminium_brushed", (1, 2, 3))
+        t.add(box((-.50, -1.0, -.045), (.50, 1.0, .020), .006).moved(at, R), "aluminium_brushed", (2, 3))
         for lo, hi in (((-.50, -1.0, -.045), (-.468, 1.0, .046)), ((.468, -1.0, -.045), (.50, 1.0, .046)), ((-.468, -1.0, -.045), (.468, -.968, .046)), ((-.468, .968, -.045), (.468, 1.0, .046))):
             t.add(box(lo, hi, .004).moved(at, R), "aluminium_brushed", (0, 1, 2))
-        t.add(box((-.468, -.968, -.045), (.468, .968, -.035)).moved(at, R), "galvanised", (0,))
+        t.add(box((-.468, -.968, -.045), (.468, .968, -.035)).moved(at, R), "galvanised", (0, 1))
         t.add(picture_quad("absorber", .936, 1.936, .004).moved(at, R), K, (0, 1), ao=.8, dirt=.2)
         t.add(Skin(np.array([[-.47, -.97, .038], [.47, -.97, .038], [.47, .97, .038], [-.47, .97, .038]]), np.tile([0, 0, 1.0], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]]), np.array([[0, 0], [.94, 0], [.94, 1.94], [0, 1.94]])).moved(at, R), "glass_clear", (0, 1), ao=1.0, dirt=.6)
         t.add(picture_quad("absorber_far", .936, 1.936, .047).moved(at, R), K, (2, 3), ao=1.0, dirt=.3)

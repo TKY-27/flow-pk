@@ -427,7 +427,7 @@ def crown(t: Thing, rng, names, tips, count, scale=1.0, up=.35, spread=.25, cent
 
 def olive_tree(b, seed=4):
     """Old olive: a twisted, hollowed trunk, three leaders, a grey-green head you can see the sky through."""
-    t = plant(b, distances=(0, 8, 30, 90), errors=(.001, .005, .015, .04))
+    t = plant(b, distances=(0, 8, 30, 90), errors=(.002, .008, .02, .05))
     rng = np.random.default_rng(seed)
     P, R = limb(rng, (0, 0, -.05), (.12, .05, 1), 1.5, .19, .14, .10, .02, 9)
     R = R * (1 + .55 * np.exp(-np.linspace(0, 1, len(R)) * 7))
@@ -444,7 +444,7 @@ def olive_tree(b, seed=4):
 
 def plane_tree(b, seed=11):
     """Street plane in March: flaking pale bark, knuckles where the council cuts, bare shoots, last year's balls."""
-    t = plant(b, distances=(0, 9, 32, 100), errors=(.001, .005, .015, .04))
+    t = plant(b, distances=(0, 9, 32, 100), errors=(.002, .008, .02, .05))
     rng = np.random.default_rng(seed)
     P, R = limb(rng, (0, 0, -.05), (.02, .01, 1), 2.7, .165, .13, .035, .02, 10)
     R = R * (1 + .4 * np.exp(-np.linspace(0, 1, len(R)) * 9))
@@ -460,13 +460,13 @@ def plane_tree(b, seed=11):
             k = mesh(s.sphere((0, 0, 0), 60), (-66, -66, -66), (66, 66, 66), 16, 2)
             k.V *= R_[-1] * 1000 * 2.0 / 60 * (1 + .18 * np.sin(k.V * 90).sum(1, keepdims=True) / 3)
             t.add(k.moved(P_[-1]), "bark@plane", (0, 1, 2), rate=1)
-    crown(t, rng, ["plane_twig_a", "plane_twig_b"], tips, 330, 1.0, up=.55, spread=.10)
+    crown(t, rng, ["plane_twig_a", "plane_twig_b"], tips, 460, 1.0, up=.55, spread=.14)
     return t.finish()
 
 
 def orange_tree(b, seed=15):
     """Street orange: thin straight stem, clipped ball of dark leaves, fruit nobody picks."""
-    t = plant(b, distances=(0, 7, 26, 80), errors=(.001, .004, .012, .035))
+    t = plant(b, distances=(0, 7, 26, 80), errors=(.0018, .007, .018, .045))
     rng = np.random.default_rng(seed)
     P, R = limb(rng, (0, 0, -.05), (.03, 0, 1), 1.7, .062, .048, .04, .02, 8)
     limbs, tips = [(P, R, 3)], []
@@ -488,7 +488,7 @@ def orange_tree(b, seed=15):
 
 def cypress(b, h=6.5, r=.62, seed=17):
     """Column of dark sprays round one stem."""
-    t = plant(b, distances=(0, 8, 30, 100), errors=(.001, .005, .015, .04))
+    t = plant(b, distances=(0, 8, 30, 100), errors=(.002, .008, .02, .05))
     rng = np.random.default_rng(seed)
     P, R = limb(rng, (0, 0, -.05), (0, 0, 1), h * .95, .085, .012, .012, .01, 14)
     wood(t, [(P, R, 1)])

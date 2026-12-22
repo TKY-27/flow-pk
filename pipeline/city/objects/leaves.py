@@ -309,8 +309,8 @@ def _plane(name):
         p = np.array(p)
         parts.append((tube(p, r, 5, taper=r * .5), "#7f715c" if level else "#8b806d"))
         for i in range(2, n, 1 if level == 2 else 2):
-            if level < 2 and rng.random() < .75:
-                shoot(p[i], np.degrees(a) + (-1) ** i * rng.uniform(28, 55), length * rng.uniform(.28, .5), r * .62, level + 1)
+            if level < 2 and rng.random() < .97:
+                shoot(p[i], np.degrees(a) + (-1) ** i * rng.uniform(28, 55), length * rng.uniform(.34, .58), r * .62, level + 1)
             parts.append((tube([p[i], p[i] + (rng.normal(0, .004), .007, .003)], [.0021, .0008], 5), "#6b4a34"))
         parts.append((tube([p[-1], p[-1] + (p[-1] - p[-2]) * .3], [.0022, .0006], 5), "#6b4a34"))
         return p

@@ -108,7 +108,7 @@ def dress(X, T, uv, name, thick=.0010) -> tuple[Skin, Skin]:
 # --- patterns: outline in metres, z = 0 at the pegs and downwards negative -----------------------------------------------------
 def hung(outline, pegs, h=.026, layers=2, seam=None, seed=0, breeze=.5, steps=420, squeeze=.97):
     """A garment of two layers sewn where `seam(p)` says so, hanging from points of its upper edge."""
-    P, T, _ = km.fill(km.polygon(outline, h=h), h)
+    P, T, counts = km.fill(km.polygon(outline, h=h), h)
     n = len(P)
     rim = _rim(T, n)
     X = np.column_stack([P[:, 0], np.full(n, -.004), P[:, 1]])
@@ -133,6 +133,12 @@ def hung(outline, pegs, h=.026, layers=2, seam=None, seed=0, breeze=.5, steps=42
     Z = Y.copy()
     Z[:, 0] *= squeeze  # pegged a little closer than its width, so the edge sags between the pegs
     Z = drop(Z, F, pins, pairs, seed=seed, breeze=breeze, steps=steps, rest=rest)
+    if layers == 2:  # a seam is stiffer than the cloth: iron out the ripple of its points, which come first and in order
+        m = counts[0]
+        ok = sewn[:m] & np.roll(sewn[:m], 1) & np.roll(sewn[:m], -1)
+        for _ in range(10):
+            q = Z[:m]
+            Z[:m] = np.where(ok[:, None], .5 * q + .25 * (np.roll(q, 1, 0) + np.roll(q, -1, 0)), q)
     return Z, F, uv
 
 

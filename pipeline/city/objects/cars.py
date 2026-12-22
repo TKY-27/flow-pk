@@ -120,7 +120,7 @@ class Model:
 def car(b, m: Model, paint="car_paint", age=.8, plate_no=0, cloth="seat_grey", style=0, cover="cap", bumper="polymer_black", chrome=False, blind=False, extra=None):
     """A parked car of one model. `blind` closes the rear side windows, `extra(t, side)` adds what one owner fitted."""
     c = m.body
-    t = Thing(b, errors=(.0008, .003, .011, .034), distances=(0, 9, 26, 75), dirt=road_dirt(c, age))
+    t = Thing(b, errors=(.0012, .004, .012, .034), distances=(0, 8, 24, 70), dirt=road_dirt(c, age), last=420)
     k = raw(c, m.lo, m.hi)
     # The arch liner starts 16 mm inside the edge of the panel, where the paint ends.
     arch = np.min([np.hypot(k.V[:, 0] - x / 1000, k.V[:, 2] - (c.wheel[0] - 8) / 1000) for x in c.axles], 0) - (c.wheel[0] + c.arch + 12) / 1000
