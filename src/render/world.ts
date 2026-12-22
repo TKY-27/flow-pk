@@ -10,6 +10,17 @@ import cullCode from './wgsl/cull.wgsl?raw';
 
 export type Triple = [number, number, number];
 
+/** `pos` is the centre; `size` in metres defaults to the decal's own. */
+export interface PlacedDecal {
+  name: string;
+  pos: Triple;
+  normal: Triple;
+  up: Triple;
+  size?: [number, number];
+  opacity?: number;
+  flip?: boolean;
+}
+
 export interface WorldFile {
   version: number;
   chunks: { id: string; kind?: string; lightmap: string; lods: { file: string; distance: number }[]; min: Triple; max: Triple; offset?: Triple }[];
@@ -19,8 +30,10 @@ export interface WorldFile {
   instances?: { prop: string; pos: Triple; yaw?: number; tilt?: [number, number]; scale?: number; rand?: number }[];
   probeVolumes: { id: string; min: Triple; max: Triple; spacing: number }[];
   reflectionProbes: { id: string; pos: Triple; min: Triple; max: Triple }[];
-  /** Stains and repairs from build/textures/decals, laid 2.5 mm over a flat surface. `pos` is the centre; size defaults to the decal's own. */
-  decals?: { name: string; pos: Triple; normal: Triple; up: Triple; size?: [number, number]; opacity?: number; flip?: boolean }[];
+  /** Stains and repairs from build/textures/decals, laid 2.5 mm over a flat surface. */
+  decals?: PlacedDecal[];
+  /** The same for build/textures/signs. */
+  signs?: PlacedDecal[];
   /** Boxes a player can stand in, floor at min y. Used for random review viewpoints. */
   reviewArea?: { min: Triple; max: Triple }[];
 }

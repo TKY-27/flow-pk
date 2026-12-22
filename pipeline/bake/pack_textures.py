@@ -6,7 +6,7 @@ usage: uv run --project pipeline python pipeline/bake/pack_textures.py [name ...
 <name>.surface.avif  R, G = normal x and y (OpenGL), B = roughness
 <name>.relief.avif   height for rows with relief = "parallax"
 detail.<name>.avif   close-range layers: R, G = normal, B = albedo, A = roughness, all centred on 0.5
-decals.*.avif        one 4096 atlas of every set in build/textures/decals, same channels as a material (color A = coverage)
+decals.*.avif, signs.*.avif   one 4096 page each, same channels as a material (color A = coverage)
 Rows run bottom to top, so texture v grows with UV0.v. Missing sets get a procedural placeholder.
 The runtime builds mip maps and BC7/BC5 blocks on the GPU (src/render/wgsl/compress.wgsl).
 """
@@ -120,40 +120,42 @@ def pack_details(names):
             Image.fromarray(np.asarray(Image.open(src))[::-1]).save(dst, quality=80, subsampling="4:4:4", speed=7)
 
 
-def pack_decals(size=4096, pad=8):
-    """Shelf-packs every decal at half resolution. Returns name -> rect in atlas uv, size in metres and anchor."""
-    folders = sorted(d for d in (ROOT / "build/textures/decals").glob("*") if (d / "meta.json").exists())
-    if not folders:
-        return {}
-    items = []
-    for d in folders:
-        w, h = Image.open(d / "albedo.png").size
-        items.append((d, max(4, w // 2 // 4 * 4), max(4, h // 2 // 4 * 4)))
-    items.sort(key=lambda t: -t[2])
+def pack_atlas(kind, page, size=4096, pad=8):
+    """Shelf-packs build/textures/<kind>/* into one page. Returns name -> page, rect in atlas uv, size in metres and anchor."""
+    folders = sorted(d for d in (ROOT / "build/textures" / kind).glob("*") if (d / "meta.json").exists())
+    shapes = [Image.open(d / "albedo.png").size for d in folders]
+
+    def layout(k):
+        items = sorted(((d, max(4, int(w * k) // 4 * 4), max(4, int(h * k) // 4 * 4)) for d, (w, h) in zip(folders, shapes)), key=lambda t: -t[2])
+        out, x, y, shelf = [], 0, 0, 0
+        for d, w, h in items:
+            if x + w + 2 * pad > size:
+                x, y, shelf = 0, y + shelf, 0
+            if y + h + 2 * pad > size or w + 2 * pad > size:
+                return None
+            out.append((d, x, y, w, h))
+            x, shelf = x + w + 2 * pad, max(shelf, h + 2 * pad)
+        return out
+    scale = next(k for k in (1, .75, .5, .375, .25) if layout(k) is not None)
     color, surface = np.zeros((size, size, 4), "u1"), np.full((size, size, 3), 128, "u1")
     color[..., :3] = 150
-    x = y = shelf = 0
     out = {}
-    for d, w, h in items:
-        if x + w + 2 * pad > size:
-            x, y, shelf = 0, y + shelf, 0
-        if y + h + 2 * pad > size:
-            raise ValueError("decal atlas is full")
+    for d, x, y, w, h in layout(scale):
         fit = lambda im: np.asarray(im.resize((w, h), Image.Resampling.LANCZOS))[::-1]
         a, n, o = fit(Image.open(d / "albedo.png").convert("RGBA")), fit(Image.open(d / "normal.png").convert("RGB")), fit(Image.open(d / "orm.png").convert("RGB"))
         rows, cols = np.clip(np.arange(-pad, h + pad), 0, h - 1), np.clip(np.arange(-pad, w + pad), 0, w - 1)
         rgb = np.sqrt(srgb_to_linear(a[..., :3] / 255)) * 255 + .5
         block = np.concatenate([rgb, a[..., 3:]], -1).astype("u1")[rows][:, cols]
-        block[:pad, :, 3] = block[-pad:, :, 3] = 0
-        block[:, :pad, 3] = block[:, -pad:, 3] = 0
+        if kind == "decals":  # stains fade out; a sign keeps its edge
+            block[:pad, :, 3] = block[-pad:, :, 3] = 0
+            block[:, :pad, 3] = block[:, -pad:, 3] = 0
         color[y:y + h + 2 * pad, x:x + w + 2 * pad] = block
         surface[y:y + h + 2 * pad, x:x + w + 2 * pad] = np.stack([n[..., 0], n[..., 1], o[..., 1]], -1)[rows][:, cols]
         meta = json.loads((d / "meta.json").read_text())
-        out[d.name] = dict(rect=[(x + pad) / size, (y + pad) / size, w / size, h / size], size=meta["size_m"], anchor=meta["anchor"], surface=meta["surface"])
-        x, shelf = x + w + 2 * pad, max(shelf, h + 2 * pad)
-    Image.fromarray(color).save(OUT / "decals.color.avif", quality=75, subsampling="4:4:4", speed=7)
-    Image.fromarray(surface).save(OUT / "decals.surface.avif", quality=78, subsampling="4:4:4", speed=7)
-    print(f"{len(out)} decals, {(y + shelf) / size:.0%} of the atlas, {((OUT / 'decals.color.avif').stat().st_size + (OUT / 'decals.surface.avif').stat().st_size) / 1e6:.1f} MB")
+        out[d.name] = dict(page=page, rect=[(x + pad) / size, (y + pad) / size, w / size, h / size], size=meta["size_m"], anchor=meta.get("anchor", "centre"), surface=meta.get("surface", "wall"))
+    Image.fromarray(color).save(OUT / f"{kind}.color.avif", quality=75 if kind == "decals" else 85, subsampling="4:4:4", speed=7)
+    Image.fromarray(surface).save(OUT / f"{kind}.surface.avif", quality=78, subsampling="4:4:4", speed=7)
+    print(f"{len(out)} {kind} at {scale:.0%} resolution, {((OUT / f'{kind}.color.avif').stat().st_size + (OUT / f'{kind}.surface.avif').stat().st_size) / 1e6:.1f} MB")
     return out
 
 
@@ -174,7 +176,7 @@ if __name__ == "__main__":
         old[r["name"]] |= dict(tile=r["tile_m"], stochastic=not r.get("pattern", False), tint=r.get("tint", False), detail=r.get("detail"), relief=r.get("relief") == "parallax")
     details = sorted({r["detail"] for r in rows if r.get("detail") and (ROOT / f"build/textures/detail/{r['detail']}.png").exists()})
     pack_details(details)
-    decals = pack_decals()
+    decals = pack_atlas("decals", 0) | pack_atlas("signs", 1)
     detail_tiles = {n: json.loads((ROOT / f"build/textures/detail/{n}.json").read_text())["tile_m"] for n in details}
     tint = {k: [linear(c) for c in v] for k, v in tomllib.loads((ROOT / "pipeline/materials.toml").read_text()).get("tint", {}).items()}
     for r in rows:

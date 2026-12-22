@@ -67,25 +67,27 @@ What a chunk needs, beyond the contract in ARCHITECTURE.md:
 - **Triangle order.** Runs of 128 triangles in the index buffer become clusters. Sort by facing inside small cells (`meshkit.coherent`), or culling loses most of its value.
 - **Coated glass** (`glass_facade`): `TEXCOORD_0.v` is 0 at a floor line. `COLOR_0` means storey height / 8 m, room width / 16 m, random id, occlusion. Red 1.0 marks an opaque panel between floors. Panes are assumed 1.5 m wide.
 - **Reflection probes** in `world.json` run from the smallest box to the largest. At most 16.
-- **Decals** in `world.json`: name from `build/textures/decals`, centre, normal, up, optional size, opacity, flip.
+- **Decals and signs** in `world.json`, keys `decals` and `signs`: name from `build/textures/decals` or `build/textures/signs`, centre, normal, up, optional size, opacity, flip. Stains fade out at 22 times their size, signs at 110 times.
+- **Props**: `props` and `instances` as in `docs/city/export-format.md`. Each instance becomes a copy in the vertex pool at load, so an instance costs memory like a chunk. Chunks of kind `water` are skipped, because the lighting pass draws the sea.
 
 How it works:
 
 - Cycles bakes irradiance / pi. A light-path gate lets the sun light a surface only after one bounce, so sky and bounce come from one bake and direct sun stays real-time.
 - Three more bakes with the normal tilted by 40 degrees give the dominant direction. The runtime uses it to make normal maps respond in shade.
 - Sun visibility is a separate bake with the receiver turned to the sun.
+- Dark walls get a local scale map, so 8 bits are enough for a lane that receives 1/50 of the light on a roof.
 - A leak test marks texels that see the back of geometry; they take the value of their nearest good neighbour.
 - The denoiser gets a constant albedo as a guide. Without it, it keeps noise in dark areas as if it were texture.
 
 ## Measure
 
-`tools/gpu-lock.sh node tools/perf.mjs --scene render-block --passes` prints GPU timestamps. `--prove` plants a known load and fails if the numbers do not follow it. Do not edit files under `src/` during a run against a dev server: Vite reloads the page.
+`tools/gpu-lock.sh node tools/perf.mjs --scene render-block --passes` prints GPU timestamps. `--prove` plants a known load and fails if the numbers do not follow it. `--live --param run=1` measures while the scene moves the camera, which includes shadow refreshes. Without vsync the browser queues hundreds of frames, so the harness keeps two in flight and refuses a result with too few GPU samples. Never trust a run without the lock: other jobs use the same GPU.
 
 ## Known limits
 
 - One probe volume per world. Zones need a list and a blend.
 - All lightmaps share one size. All chunks load at start; there is no streaming yet.
 - Chunk LODs switch without a crossfade.
-- Decals change colour and roughness, not normals.
+- Decals and signs change colour and roughness, not normals. Signs are packed at 38 % of their source resolution to fit one 4096 page.
 - Clear glass does not cast a shadow and is not sorted.
 - There is no separate contact-shadow pass. The nearest cascades have 5 mm texels for the world and 6 mm for moving objects, which gives the contact line under feet and rails directly.

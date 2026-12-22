@@ -38,7 +38,7 @@ struct Material {
 @group(0) @binding(21) var<storage, read> decals: array<Decal>;
 @group(0) @binding(22) var<storage, read> tints: array<vec4f>;
 @group(0) @binding(23) var lightPeak: texture_2d_array<f32>;
-struct Decal { pos: vec4f, right: vec4f, up: vec4f, rect: vec4f }  // w: width, height, opacity, brightness
+struct Decal { pos: vec4f, right: vec4f, up: vec4f, rect: vec4f }  // w: width, height, opacity + 2 x atlas page
 
 struct VIn {
   @location(0) pos: vec3f,
@@ -368,7 +368,8 @@ struct DecalOut { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @locat
   let d = decals[k];
   let corner = vec2f(f32(i & 1u), f32((i >> 1u) & 1u));
   let c = corner - .5;
-  let gone = distance(F.cam, d.pos.xyz) / (22. * max(d.pos.w, d.right.w));
+  // Stains fade out early; signs stay until they are a few pixels wide.
+  let gone = distance(F.cam, d.pos.xyz) / (select(22., 110., d.up.w >= 2.) * max(d.pos.w, d.right.w));
   let normal = cross(d.right.xyz, d.up.xyz);
   let p = d.pos.xyz + d.right.xyz * c.x * d.pos.w + d.up.xyz * c.y * d.right.w + normal * .0025;
   var o: DecalOut;
@@ -376,13 +377,14 @@ struct DecalOut { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @locat
   o.clip.z *= 1.0004;  // towards the camera, in proportion to distance
   if (gone > 2.) { o.clip = vec4f(0., 0., -1., 1.); }
   o.uv = d.rect.xy + corner * d.rect.zw;
-  o.look = vec2f(d.up.w * saturate(2. - gone), 1.);
+  let page = floor(d.up.w * .5);
+  o.look = vec2f((d.up.w - 2. * page) * saturate(2. - gone), page);
   return o;
 }
 struct DecalTargets { @location(0) albedo: vec4f, @location(1) normal: vec4f }
 @fragment fn fsDecal(v: DecalOut) -> DecalTargets {
-  let c = textureSample(decalColor, aniso, v.uv, 0u);
-  let s = textureSample(decalSurface, aniso, v.uv, 0u);
+  let c = textureSample(decalColor, aniso, v.uv, u32(v.look.y));
+  let s = textureSample(decalSurface, aniso, v.uv, u32(v.look.y));
   let a = s.y * v.look.x;
   var o: DecalTargets;
   o.albedo = vec4f(c.rgb, a);

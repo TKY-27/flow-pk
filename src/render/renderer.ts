@@ -280,7 +280,7 @@ export class FlowRenderer {
     list[0] = probes.length;
     probes.forEach((p, i) => list.set([...p.pos, 0, ...p.min, 0, ...p.max, 0], 4 + i * 12));
     this.probeList = this.gpu.upload('reflection probes', list, GPUBufferUsage.UNIFORM);
-    const decals = file?.decals ?? [];
+    const decals = [...(file?.decals ?? []), ...(file?.signs ?? [])];
     const placed = new Float32Array(Math.max(1, decals.length) * 16);
     const [right, up, normal] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     decals.forEach((d, i) => {
@@ -292,7 +292,7 @@ export class FlowRenderer {
       up.crossVectors(normal, right);
       const size = d.size ?? kind.size;
       const r = kind.rect;
-      placed.set([...d.pos, size[0], right.x, right.y, right.z, size[1], up.x, up.y, up.z, d.opacity ?? 1, ...(d.flip ? [r[0] + r[2], r[1], -r[2], r[3]] : r)], i * 16);
+      placed.set([...d.pos, size[0], right.x, right.y, right.z, size[1], up.x, up.y, up.z, Math.min(d.opacity ?? 1, 1) + 2 * kind.page, ...(d.flip ? [r[0] + r[2], r[1], -r[2], r[3]] : r)], i * 16);
     });
     this.decals = { buffer: this.gpu.upload('decals', placed, GPUBufferUsage.STORAGE), count: decals.length };
     this.groups = {};

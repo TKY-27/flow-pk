@@ -21,6 +21,8 @@ interface MaterialRow {
 }
 
 export interface DecalKind {
+  /** 0: stains and repairs, 1: signs. */
+  page: number;
   /** x, y, width, height in atlas uv. */
   rect: [number, number, number, number];
   /** Natural size in metres. */
@@ -165,8 +167,8 @@ export class TextureLoader {
     const deep = 2048 * scale;
     const reliefs = this.array('relief', deep, relief.length, 'bc5-rg-unorm', Math.log2(deep) + 1);
     relief.forEach((m, layer) => add([[`${m.name}.relief.avif`, 'mipColor']], deep, [{ array: reliefs, encoding: 'bc5', src: 0, kind: 0 }], layer));
-    const atlas = trio('decals', 4096 * scale, 1);
-    add([['decals.color.avif', 'mipColor'], ['decals.surface.avif', 'mipSurface']], 4096 * scale, jobs(atlas), 0);
+    const atlas = trio('decals', 4096 * scale, 2);
+    ['decals', 'signs'].forEach((page, layer) => add([[`${page}.color.avif`, 'mipColor'], [`${page}.surface.avif`, 'mipSurface']], 4096 * scale, jobs(atlas), layer));
     await Promise.all(work);
     atlas[1].destroy();
     return { arrays, details: detail, reliefs, decals: [atlas[0], atlas[2]], decalKinds: index.decals, table: this.gpu.upload('materials', table, GPUBufferUsage.STORAGE), tints: this.gpu.upload('tints', Float32Array.from(hues.length ? hues : [1, 1, 1, 1]), GPUBufferUsage.STORAGE) };
