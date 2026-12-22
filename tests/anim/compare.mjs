@@ -31,6 +31,8 @@ const TAKES = {
   underbar: [null, 0, 'Hand', HANDS],
   'bar-swing': [null, 0, 'Hand', [-330, -200, -100, 0, 130, 260, 400, 550]],
   ladder: [null, 0, 'Hand', [-300, -100, 0, 200, 500, 800, 1100, 1500]],
+  jump: [null, 0, 'jump', [0, 100, 200, 300, 400, 500, 600, 700], 'gap'],
+  strides: [null, 0, 'stride', [0, 100, 200, 300, 400, 500, 600, 700]],
   'wall-run': [null, 0, 'wall-run', [-100, 0, 100, 200, 300, 400, 500, 650]],
   'shimmy-corner': [null, 0, 'shimmy', [0, 130, 260, 390, 520, 650, 780, 910]],
 };

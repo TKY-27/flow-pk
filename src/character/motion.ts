@@ -848,7 +848,7 @@ export class Motion {
       return s.verb === 'land' || s.verb === 'stumble' || s.verb === 'crouch' ? s.verb : 'stride';
     }
     airArm(out, s.verb, this.air(s, side));
-    mixShape(shape, LOOSE, OPEN, 0.35 + 0.35 * clamp01(this.airTime * 2));
+    mixShape(shape, LOOSE, OPEN, 0.15 + 0.2 * clamp01(this.airTime * 2));
     return `air${s.verb}`;
   }
 

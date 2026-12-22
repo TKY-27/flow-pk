@@ -98,12 +98,12 @@ export function swingArm(out: ArmPose, phase: number, speed: number, style: Styl
   const c = Math.cos(w);
   const run = ramp(speed, 1.8, 3);
   const fast = ramp(speed, 4, 7.6);
-  const size = mix(mix(4, 17, clamp01(speed / 1.6)), mix(31, 41, fast), run) * style.armSwing;
-  const middle = mix(1, mix(-9, -18, fast), run);
+  const size = mix(mix(4, 17, clamp01(speed / 1.6)), mix(37, 47, fast), run) * style.armSwing;
+  const middle = mix(1, mix(-19, -29, fast), run);
   // Quick through the front, longer behind: the hand is in sight for a short part of the swing only.
-  const lift = middle + size * (s + 0.12 * run * (s * s - 0.5));
+  const lift = middle + size * (s + 0.45 * run * (s * s - 0.5));
   // The forearm closes in front and opens as the hand passes the hip.
-  const elbow = mix(14 + 9 * Math.max(0, s), mix(82, 80, fast) + mix(16, 20, fast) * s - mix(7, 14, fast) * c, run) + style.elbow;
+  const elbow = mix(14 + 9 * Math.max(0, s), mix(86, 80, fast) + mix(22, 26, fast) * s - mix(7, 14, fast) * c, run) + style.elbow;
   return arm(out, lift, mix(7, mix(13, 10, fast), run) + style.armOut - 4 * run * s, mix(8, 20 + 13 * s, run), elbow, mix(24, 12, run), mix(6, 2, run) - 5 * c * run, 0);
 }
 
@@ -164,23 +164,23 @@ export function airArm(out: ArmPose, verb: PlayerSnapshot['verb'], air: Air): Ar
     // Swung up at the take-off, wide for balance on the way down, forward and low at the touch.
     const throwUp = curve([[0, 78], [0.12, 122], [0.3, 92], [0.6, 52]], since);
     const wide = ramp(since, 0.1, 0.45);
-    arm(out, throwUp, mix(12, 48, wide), 14, mix(24, 44, wide), 84, -10);
-    return mixArm(out, 48, 34, 22, 48, 84, -14, near * 0.85);
+    arm(out, throwUp, mix(12, 44, wide), 14, mix(24, 36, wide), 58, 8);
+    return mixArm(out, 50, 34, 22, 38, 68, 2, near * 0.85);
   }
   if (verb === 'drop' || verb === 'fall') {
     // The longer the fall, the more the arms work for balance.
     const work = ramp(since, 0.25, 1);
     const turn = 2 * Math.PI * time * 1.35 + (side > 0 ? 2.2 : 0);
-    arm(out, 26 + 34 * work * Math.sin(turn), 38 + 26 * work + 16 * work * Math.cos(turn), 6, 42 + 10 * wander, 80, -12);
-    return mixArm(out, 40, 38, 18, 52, 84, -14, near * 0.8);
+    arm(out, 26 + 34 * work * Math.sin(turn), 38 + 26 * work + 16 * work * Math.cos(turn), 6, 42 + 10 * wander, 58, 8);
+    return mixArm(out, 46, 34, 18, 42, 72, 0, near * 0.8);
   }
   const go = smooth(since / 0.2);
   const settle = ramp(since, 0.2, 0.65);
   // Opposite arm forward, like a stride, then both open out to the sides.
-  if (lead) arm(out, mix(-30, -14, go) + 30 * settle, mix(16, 52, go) - 6 * settle, 8, mix(84, 58, go), 62, -8);
-  else arm(out, mix(40, 66, go) - 24 * settle, mix(14, 30, go) + 16 * settle, 18, mix(94, 62, go) - 8 * settle, mix(40, 76, go), -10);
+  if (lead) arm(out, mix(-30, -14, go) + 30 * settle, mix(16, 52, go) - 6 * settle, 8, mix(84, 50, go), 48, 8);
+  else arm(out, mix(40, 66, go) - 24 * settle, mix(14, 30, go) + 16 * settle, 18, mix(94, 40, go) - 4 * settle, mix(36, 54, go), 10);
   out.lift += 4 * wander;
-  return mixArm(out, 34, 36, 18, 58, 80, -12, near * 0.7);
+  return mixArm(out, 42, 34, 18, 44, 62, 6, near * 0.7);
 }
 
 const mixArm = (a: ArmPose, lift: number, spread: number, turn: number, elbow: number, palm: number, wrist: number, t: number): ArmPose =>
@@ -239,7 +239,7 @@ export function vaultArm(out: ArmPose, verb: PlayerSnapshot['verb'], c: Crossing
   if (verb === 'dash-vault') return arm(out, mix(-34, 22, on), mix(20, 38, on), 6, mix(24, 56, on), 74, -14);
   if (verb === 'step-vault') return arm(out, 50, 28, 16, 62, 70, -10);
   // Up and out for balance, away from the leaning side.
-  return arm(out, mix(52, 34, on), mix(34, 34, on), 14, mix(48, 58, on), 78, -12);
+  return arm(out, mix(52, 34, on), mix(34, 34, on), 14, mix(40, 50, on), 54, 8);
 }
 
 export const isVault = (verb: PlayerSnapshot['verb']): boolean => verb === 'kong' || verb === 'dash-vault' || verb === 'lazy-vault' || verb === 'speed-vault' || verb === 'step-vault';
@@ -249,5 +249,5 @@ export function balanceArm(out: ArmPose, sway: number, phase: number, side: -1 |
   const lean = clamp(sway, -1.2, 1.2) * side;
   const step = Math.sin(2 * Math.PI * phase + (side > 0 ? Math.PI : 0));
   // The arm on the falling side drops, the other goes up: the body turns against its lean.
-  return arm(out, 62 + 14 * step + 3 * drift(time * 0.7, side), 34 - 26 * lean, 2, 36 + 14 * lean + 4 * drift(time, side + 7), 82, -14);
+  return arm(out, 62 + 14 * step + 3 * drift(time * 0.7, side), 34 - 26 * lean, 2, 36 + 14 * lean + 4 * drift(time, side + 7), 64, 0);
 }
