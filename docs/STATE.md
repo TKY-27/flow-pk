@@ -44,8 +44,10 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | Pursuit and combat | done for a first game: five opponent kinds, squads, director, ragdolls, scoring, all in simulation. Open P-1 to P-4. Needs the full-city navigation file, compressed, and a pacing pass at 10-15 min. | `docs/pursuit.md`, `docs/evidence/pursuit/` |
 | Materials | library complete: 40 surfaces, detail layers, decals, signs. Weak: copper, leaf cards, pine bark. 13 surfaces judged only in a previewer. | `docs/materials.md` |
 | Slice in real light | **not seen yet**. Bake queued first in the GPU queue. This is the next gate for G1. | `--scene city` |
+| Characters | eleven on one 67-joint skeleton, licences recorded. Weak: faces within 1.5 m (CH-1), hair, shoulders. Player options that need the user: Digital Reality Lab consent, MetaHuman account, Sketchfab sign-in. | `docs/characters.md`, `docs/evidence/characters/` |
+| Cinema | assigned (port 5179) | `docs/cinema.md` when it appears |
 | Hero props | assigned: helicopter, handgun, drone, radio, film can, coaches | `docs/props.md` when it appears |
-| Integration | first playable in progress (port 5187) | `docs/game.md` when it appears |
+| Integration | first playable committed (acdc788), boots to a title over the live city; widening in progress (port 5187) | `docs/game.md` when it appears |
 | Animation | in progress, first Actor API committed | `src/character/` |
 | Interface | built over a mock, direction "Levels" approved. Not connected to a game. Open: title over the real city, native review of Japanese and Chinese. | `docs/interface.md`, `docs/evidence/interface/` |
 | Scaffold and harness | working; `tools/perf.mjs` reads GPU timestamps; captures use private Vite caches | smoke test, 2026-12-22 |
