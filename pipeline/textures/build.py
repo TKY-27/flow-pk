@@ -45,7 +45,7 @@ def build(name):
         base, _, variant = name.partition("@")
         row = rows()[base]
         fn, scale = SURFACES.get(name) or SURFACES[base]
-        meta = fn(Tile(row["res"] * scale, row["tile_m"] * 1000, SEED + (zlib.crc32(variant.encode()) % 1000 if variant else 0)), name)
+        meta = fn(Tile(row["res"] * scale, row["tile_m"] * 1000, SEED if name in SURFACES else SEED + zlib.crc32(variant.encode()) % 1000), name)
     return name, time.time() - start, meta
 
 

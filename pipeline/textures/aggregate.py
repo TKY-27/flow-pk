@@ -8,12 +8,12 @@ from .stones import Pile
 
 # (body, second colour, vein or speckle scale in mm, contrast, share)
 RIVER = [
-    ("b9b0a2", "8f877c", 5.0, 0.7, 0.24),    # grey-beige quartzite
+    ("b7b1a7", "8f8a82", 5.0, 0.7, 0.24),    # grey-beige quartzite
     ("d4cec2", "b9b0a0", 7.0, 0.6, 0.20),    # cream limestone
     ("9a958d", "77736d", 3.0, 0.8, 0.20),    # mid grey greywacke
-    ("e4dfd6", "cbbfae", 9.0, 0.5, 0.10),    # milky quartz
-    ("a3937d", "857661", 6.0, 0.8, 0.12),    # brown sandstone
-    ("6f6c69", "565452", 2.5, 0.7, 0.09),    # basalt
+    ("e4e1da", "cfc8bb", 9.0, 0.5, 0.16),    # milky quartz
+    ("a3937d", "857661", 6.0, 0.8, 0.08),    # brown sandstone
+    ("73757a", "56585c", 2.5, 0.7, 0.12),    # basalt
     ("a8978a", "877669", 4.0, 0.7, 0.05),    # reddish granite
 ]
 
@@ -94,24 +94,24 @@ def paving(tile, lo, hi, count_factor, key="agg"):
     count = int(count_factor * tile.size ** 2 / (np.pi * mean ** 2))
     r = np.sort(np.clip(np.exp(rng.normal(np.log(mean), 0.5, count)), lo / 2, hi / 2))[::-1]
     sunk = rng.exponential(0.55, count)
-    return Pile(tile, base=-9.0).lay(key, r, soft=0.16, level=-r * 0.62 - sunk, faces=11, flat=(0.55, 0.9), cut=(0.6, 0.95), tilt=10)
+    return Pile(tile, base=-9.0).lay(key, r, soft=0.05, level=-r * 0.55 - sunk, faces=9, flat=(0.55, 0.9), cut=(0.5, 0.9), tilt=10)
 
 
-ROAD = [("8a8780", "6d6a65", 3.0, 0.6, 0.45), ("a19b90", "857f75", 4.0, 0.6, 0.25), ("6a6764", "565351", 2.0, 0.6, 0.22), ("b3aa9c", "9b9284", 4.0, 0.5, 0.08)]
+ROAD = [("918e88", "74716c", 3.0, 0.6, 0.38), ("aca69c", "8d887f", 4.0, 0.6, 0.24), ("6c6a69", "565554", 2.0, 0.6, 0.22), ("c9c3b8", "aaa397", 4.0, 0.5, 0.16)]
 
 
 @surface("asphalt", scale=2)
 def asphalt(tile, name):
-    pile = paving(tile, 3.0, 13.5, 1.5)
+    pile = paving(tile, 3.4, 16.0, 1.9)
     p = [pile.local[..., c] for c in range(3)]
     level = tile.noise("roller", 250, 3000, 2.4) * 1.1 + tile.noise("wave", 40, 260, 2) * 0.16
     top = 0.12 * tile.noise("crown", 3, 20, 0.8)
     stone = np.minimum(pile.h, top) * 0.85 + pile.h * 0.15 + 0.05 * solid_noise(*p, 1.6, 3, 3)
     # mastic: bitumen, filler and sand, with voids where the mat never quite closed
-    mastic = -0.95 + 0.30 * tile.noise("mastic", 1.6, 6, 0.5) + 0.22 * tile.noise("mastic2", 6, 40, 1.4)
+    mastic = -1.15 + 0.28 * tile.noise("mastic", 1.6, 6, 0.5) + 0.22 * tile.noise("mastic2", 6, 40, 1.4)
     void = smooth(1.05, 1.9, tile.noise("void", 3.5, 14, 0.9))
     mastic -= 2.2 * void
-    bare = smooth(-0.35, 0.25, stone - mastic)
+    bare = smooth(-0.12, 0.12, stone - mastic)
     h = np.maximum(stone, mastic)
     d, w = cracks(tile, "crack", 4, (300, 1300), tile.noise("weak", 60, 500, 1.5))
     ragged = d + 1.1 * tile.noise("ravel", 3, 14, 0.8)
@@ -123,7 +123,7 @@ def asphalt(tile, name):
     binder = rgb("4b4946") * np.exp(0.12 * aged + 0.10 * tile.noise("film", 2, 9, 0.6))[..., None]
     # traffic strips the film from the tops first
     worn = bare * smooth(-0.9, 0.1, stone + 0.18 * tile.noise("wear", 5, 120, 1.4))
-    colour = mix(binder, rock, worn * 0.72)
+    colour = mix(binder, rock, worn * 0.88)
     colour = mix(colour, rgb("1f1e1d"), np.clip(0.75 * void + 0.85 * open_, 0, 0.9))
     grit = smooth(0.1, 1.4, tile.cavity(h, 5) + 0.35 * tile.noise("grit", 40, 1200, 1.8))
     colour = mix(colour, rgb("8b8071"), 0.30 * grit * (1 - void))

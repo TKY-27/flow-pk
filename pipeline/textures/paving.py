@@ -129,7 +129,7 @@ def stone_rough(tile, name):
 
 
 @surface("calcada", scale=2)
-def calcada(tile, name):
+def calcada(tile, name, beds=("d5d0c4", "cac7bf", "cbc0ab", "bbb7ae"), soiling=1.0):
     rng = tile.rng("main")
     # setts bedded by eye on a diagonal: a jittered lattice at 45 degrees, period 44 half-steps
     k = 44
@@ -138,13 +138,13 @@ def calcada(tile, name):
     a = tile.size / k
     x0, y0 = i[keep] * a, j[keep] * a
     drift = lambda key: tile.noise(key, 300, 2000, 2)[(y0 / tile.px).astype(int) % tile.n, (x0 / tile.px).astype(int) % tile.n]
-    x0 = (x0 + rng.normal(0, 6.0, x0.size) + drift("dx") * 5) % tile.size
-    y0 = (y0 + rng.normal(0, 6.0, y0.size) + drift("dy") * 5) % tile.size
+    x0 = (x0 + rng.normal(0, 7.2, x0.size) + drift("dx") * 5) % tile.size
+    y0 = (y0 + rng.normal(0, 7.2, y0.size) + drift("dy") * 5) % tile.size
     count = x0.size
     wall, who, u, v = cells(tile, x0, y0)
     pick = lambda a_: np.asarray(a_, np.float32)[who]
     # hammer-dressed sides: not quite the cell, and never quite straight
-    ragged = 1.2 * tile.noise("ragged", 9, 40, 1.8) + 0.22 * tile.noise("nick", 3, 9, 1.2)
+    ragged = 1.0 * tile.noise("ragged", 16, 60, 2.2) + 0.12 * tile.noise("nick", 4, 14, 1.6)
     side = wall - pick(np.clip(rng.gamma(3.0, 0.75, count), 0.8, 6.0)) + ragged
     # an upper face split along the bed, then rounded by a century of shoes
     shift = rng.uniform(0, 4000, (count, 3))
@@ -152,29 +152,29 @@ def calcada(tile, name):
     cleft = solid_noise(p[0], p[1], p[2], 26.0, 4, 41)
     facet = solid_noise(p[0], p[1], p[2], 9.0, 3, 43)
     face = pick(rng.normal(0, 1.1, count)) + u * pick(rng.normal(0, 0.028, count)) + v * pick(rng.normal(0, 0.028, count))
-    face = face + 1.3 * cleft + 0.35 * facet - 2.2 * ((u * u + v * v) / 1100) * pick(rng.uniform(0.2, 0.9, count))
-    rounding = pick(rng.uniform(3.5, 8.5, count))
+    face = face + 1.3 * cleft + 0.35 * facet - 2.2 * ((u * u + v * v) / 1100) * pick(rng.uniform(0.4, 1.3, count))
+    rounding = pick(rng.uniform(5.0, 11.0, count))
     t = np.clip(1 - side / rounding, 0, 1)
     face = face - rounding * 0.75 * (1 - np.sqrt(np.clip(1 - t * t, 0, 1)))
     face = np.where(side > 0, face, -30.0)
-    bed = -4.4 + 1.1 * tile.noise("bedlevel", 30, 400, 1.7) + 0.5 * tile.noise("grains", 2, 7, 0.5) + 0.25 * tile.noise("sand", 1, 2.2, 0)
+    bed = -6.4 + 1.5 * tile.noise("bedlevel", 30, 400, 1.7) + 0.5 * tile.noise("grains", 2, 7, 0.5) + 0.25 * tile.noise("sand", 1, 2.2, 0)
     stone = smooth(-0.3, 1.0, face - bed)
     h = np.maximum(face, bed)
 
     # limestone from two or three beds: ivory, pale grey, a warmer one
-    body = np.stack([rgb(c) for c in ("d5d0c4", "cac7bf", "cbc0ab", "bbb7ae")])[rng.choice(4, count, p=(0.42, 0.33, 0.10, 0.15))]
+    body = np.stack([rgb(c) for c in beds])[rng.choice(4, count, p=(0.42, 0.33, 0.10, 0.15))]
     body = body * np.exp(rng.normal(0, 0.07, (count, 1)))
     colour = pick(body) * np.exp(0.10 * solid_noise(p[0], p[1], p[2], 18.0, 3, 47) + 0.05 * solid_noise(p[0], p[1], p[2], 2.2, 2, 49))[..., None]
     vein = np.exp(-(solid_noise(p[0], p[1], p[2], 40.0, 3, 53) / 0.02) ** 2) * pick(rng.random(count) < 0.3)
     colour = mix(colour, rgb("9a8567"), 0.45 * vein)
     low = smooth(0.4, -3.2, face) + smooth(6.5, 0.5, side) * 0.55
     grime = np.clip(0.55 * low + 0.22 * rank(tile.noise("walk", 100, 2000, 1.9)) + 0.05 * tile.noise("smut", 4, 40, 1.2), 0, 0.85)
-    colour = mix(colour, rgb("756a5a"), grime * 0.62)
+    colour = mix(colour, rgb("756a5a"), grime * 0.62 * soiling)
     rng2 = tile.rng("gum")
     gx, gy = scatter(tile, rng2, 9)
     gum = smooth(1.05, 0.9, spots(tile, gx, gy, rng2.uniform(8, 15, 9), rng2, wobble=0.12))
     colour = mix(colour, rgb("4c4843"), gum * 0.62)
-    dirt = mix(rgb("6b6152"), rgb("8d816d"), smooth(-1, 1.2, tile.noise("dry", 20, 500, 1.6))) * np.exp(0.16 * tile.noise("speck", 1, 5, 0.3))[..., None]
+    dirt = mix(rgb("4f473b"), rgb("857a67"), smooth(-1, 1.2, tile.noise("dry", 20, 500, 1.6))) * np.exp(0.16 * tile.noise("speck", 1, 5, 0.3))[..., None]
     moss = smooth(0.7, 1.7, tile.noise("moss", 10, 500, 1.6))
     dirt = mix(dirt, rgb("56592f"), 0.6 * moss)
     h = h + (1 - stone) * moss * 1.1 * (1 + 0.4 * tile.noise("tuft", 1.5, 5, 0.4))
@@ -182,6 +182,12 @@ def calcada(tile, name):
     shine = smooth(-1.6, 0.8, face) * stone
     rough = mix(0.93, 0.70 - 0.24 * shine + 0.16 * grime, stone)
     return write(name, tile, np.clip(colour, 0.03, 0.75), h, np.clip(rough, 0.34, 0.97), reach=22, res=2048)
+
+
+@surface("calcada@basalt", scale=2)
+def calcada_basalt(tile, name):
+    """The black stone of patterned pavements. Same bed and same setts as calcada, so a pattern can switch between them."""
+    return calcada(tile, name, ("3f4144", "4a4b4d", "36383b", "54534f"), 0.35)
 
 
 # ---------------------------------------------------------------- masonry, tile and cut stone

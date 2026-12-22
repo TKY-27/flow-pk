@@ -235,16 +235,18 @@ def concrete_raw(tile, name):
     butt = np.minimum(np.abs((x - cut[row, 0] + tile.size / 2) % tile.size - tile.size / 2), np.abs((x - cut[row, 1] + tile.size / 2) % tile.size - tile.size / 2))
     edge = np.minimum(side, butt) + 0.45 * tile.noise("edge", 8, 160, 1.4)
     grain = rng.uniform(0.35, 1.0, count)[board]
-    h = rng.normal(0, 0.55, count)[board] + rng.normal(0, 0.45, count)[board] * across / width + rng.normal(0, 0.5, count)[board] * (across / width) ** 2 * 4
+    h = rng.normal(0, 0.95, count)[board] + rng.normal(0, 0.8, count)[board] * across / width + rng.normal(0, 0.6, count)[board] * (across / width) ** 2 * 4
     h += tile.noise("sag", 300, 2400, 2.4) * 0.9
     fibre = tile.noise("fibre", 2.4, 60, 1.0, stretch=14, angle=0)
-    h -= grain * (late * 0.62 + 0.09 * fibre) - 0.25 * knot
+    h -= grain * (late * 0.70 + 0.11 * fibre) - 0.25 * knot
     # band-saw chatter across the board
-    h += 0.05 * grain * np.sin(2 * np.pi * (along / rng.uniform(5, 11, count)[board] + 0.4 * across / width)) * smooth(-0.2, 1.2, tile.noise("saw", 60, 500, 1.5))
+    rough_sawn = smooth(0.35, 0.8, rng.random(count))[board]
+    tooth = tile.noise("tooth", 2.9, 9, 0.7, stretch=5, angle=90)
+    h += rough_sawn * (0.17 * tooth + 0.10 * np.sin(2 * np.pi * (along / rng.uniform(5, 11, count)[board] + 0.4 * across / width))) * smooth(-1.0, 1.2, tile.noise("saw", 60, 500, 1.5))
     # grout runs into the gaps: broken fins here, sand-lined grooves there
     leak = tile.noise("leak", 40, 700, 1.5)
     fin = np.exp(-(edge / 1.5) ** 2)
-    h += fin * (2.4 * smooth(0.2, 1.3, leak) * smooth(-0.5, 0.9, tile.noise("broken", 6, 90, 1.0)) - 1.0 * smooth(0.6, -1.0, leak))
+    h += fin * (2.4 * smooth(0.2, 1.3, leak) * smooth(-0.5, 0.9, tile.noise("broken", 6, 90, 1.0)) - 2.2 * smooth(1.0, -0.6, leak))
     sandy = np.exp(-(edge / 10) ** 2) * smooth(-0.4, -1.7, leak)
     pebbles, pile = sand(tile, "exposed", 3, 11, 0.8, proud=0.1)
     honey = smooth(1.7, 2.3, tile.noise("honey", 30, 420, 1.7) - 0.05 * np.minimum(edge, 25))
@@ -258,7 +260,8 @@ def concrete_raw(tile, name):
     # each board drank a different amount of water
     colour = colour * np.exp(rng.normal(0, 0.085, count)[board])[..., None]
     colour = colour * (1 - 0.13 * grain * late - 0.035 * fibre * grain - 0.12 * knot)[..., None]
-    colour = mix(colour, rgb("77726a"), 0.55 * sandy + 0.5 * fin * smooth(0.3, -1.0, leak))
+    colour = mix(colour, rgb("77726a"), 0.55 * sandy)
+    colour = mix(colour, rgb("46423b"), 0.75 * fin * smooth(0.8, -0.6, leak))
     colour = mix(colour, rgb("b8b3aa"), 0.45 * fin * smooth(0.2, 1.2, leak))
     colour = mix(colour, pile.pick(mix(rgb("9a948a"), rgb("6f6a63"), rng.random(len(pile.radius)))), honey * 0.7)
     colour = mix(colour, rgb("4a463f"), np.clip(void / 3, 0, 0.7))

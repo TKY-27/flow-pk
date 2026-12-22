@@ -22,15 +22,12 @@ def linear(a):
 
 
 def seam(a):
-    """Jump across the wrap edge over the 99th percentile jump between interior neighbours. Above 1 a seam could show."""
+    """Jump across the wrap edge over the largest jump inside. A designed joint may sit on the edge, a tiling fault may not."""
     a = a.astype(np.float32)
     a = a.reshape(*a.shape[:2], -1)
-    worst = 0
-    for axis in (0, 1):
-        inner = np.abs(np.diff(a, axis=axis)).mean(axis=(1 - axis, 2))
-        wrap = np.abs(np.take(a, 0, axis) - np.take(a, -1, axis)).mean()
-        worst = max(worst, wrap / (np.percentile(inner, 99) + 0.5))
-    return worst
+    inner = max(np.abs(np.diff(a, axis=axis)).mean(axis=(1 - axis, 2)).max() for axis in (0, 1))
+    wrap = max(np.abs(np.take(a, 0, axis) - np.take(a, -1, axis)).mean() for axis in (0, 1))
+    return wrap / (inner + 0.5)
 
 
 def check(name, row):

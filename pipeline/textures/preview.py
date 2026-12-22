@@ -16,7 +16,7 @@ from numba import njit, prange, set_num_threads
 
 from .core import OUT
 from .fetch_scans import OUT as SCAN_DIR, SCANS
-from .sheet import FLOORS, ROOT, VIEWS, compose, rows
+from .sheet import FLOORS, PHOTOS, ROOT, VIEWS, compose, rows
 
 WALL = {"near": ((0.12, 1.55, 0.4), (0.02, 1.52, 0), 62), "mid": ((0.3, 1.6, 1.5), (0.0, 1.5, 0), 62),
         "graze": ((-1.2, 1.6, 0.34), (0.9, 1.45, 0), 70), "far": ((1.0, 1.7, 8), (0, 4.6, 0), 74)}
@@ -221,6 +221,7 @@ if __name__ == "__main__":
     ap.add_argument("--size", type=int, default=520)
     ap.add_argument("--cols", type=int, default=4)
     ap.add_argument("--scans", action="store_true", help="add photoscans of the nearest real surface")
+    ap.add_argument("--photos", type=int, default=0, help="add up to this many photographs")
     ap.add_argument("--out", default="_preview")
     args = ap.parse_args()
     set_num_threads(6)
@@ -239,4 +240,6 @@ if __name__ == "__main__":
         add(n, ours(n), wall, args.views)
         for s in SCANS.get(n, []) if args.scans else []:
             add(f"photoscan {s}", scanned(s), wall, [v for v in args.views if v in ("near", "mid")])
+        for p in PHOTOS.get(n, [])[:args.photos]:
+            tiles.append((f"photo {p}", SCAN_DIR.parents[1] / f"visual/materials/{p}.jpg"))
     print(compose(args.out, tiles, (args.size, args.size * 3 // 4), args.cols))
