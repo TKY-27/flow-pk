@@ -268,6 +268,12 @@ def write_chunk(out: Path, folder: str, b: Builder, soil: float, place, origin, 
     return dict(files=files, lods=lods, collision=f if hits else None, hits=hits, **more)
 
 
+def reach(lo, hi) -> float:
+    """Metres to add to a chunk's switching distances. The renderer measures from the middle of the box, a runner stands
+    at its end: without this, a roof 80 m long shows its coarse level underfoot. Leaves 30 m of finest level past a corner."""
+    return max(0.0, float(np.hypot(hi[0] - lo[0], hi[2] - lo[2])) / 2 - 15.0)
+
+
 def write_index(out: Path, chunks, regions, where, pages, props, results, facts, distances=(45, 140)) -> dict:
     """world.json and rods.json from the written files. Removes files of chunks that no longer exist."""
     def levels(r):
@@ -280,6 +286,9 @@ def write_index(out: Path, chunks, regions, where, pages, props, results, facts,
         P = runtime(np.concatenate([p[1] for p in b.finest().parts]))
         e = dict(id=b.name, kind=b.kind, min=P.min(0).round(3).tolist(), max=P.max(0).round(3).tolist(), lods=levels(r), lightmap=f"lm{page}",
                  lightmapRect=[int(x), int(y), int(size[0]), int(size[1])])
+        if b.kind not in ("backdrop", "water"):
+            for level in e["lods"][1:]:
+                level["distance"] = round(level["distance"] + reach(e["min"], e["max"]))
         if r["collision"]:
             e["collision"] = r["collision"]
         entries.append(e)

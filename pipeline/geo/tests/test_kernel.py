@@ -7,7 +7,7 @@ from shapely.geometry import Polygon
 
 from geo import check
 from geo import shapes as g
-from geo.export import PAGE, chart_uv, keep_places, pack_charts, runtime, write_chunk
+from geo.export import PAGE, chart_uv, keep_places, pack_charts, reach, runtime, write_chunk
 from geo.mesh import MAT, Builder
 from geo.weather import Rays
 
@@ -169,3 +169,9 @@ def test_a_chunk_of_unchanged_size_keeps_its_place_on_the_page():
     assert where[2].tolist() == [1, 30, 40]
     assert 1 not in where[:2, 0] and where[0, 0] != where[1, 0]  # changed and new ones never land on somebody's light
     assert pages == where[:, 0].max() + 1
+
+
+def test_the_finest_level_holds_thirty_metres_past_the_corner_of_a_long_roof():
+    lo, hi = (0, 0, 0), (120, 20, 50)
+    assert 45 + reach(lo, hi) == pytest.approx(np.hypot(60, 25) + 30)
+    assert reach((0, 0, 0), (10, 5, 10)) == 0
