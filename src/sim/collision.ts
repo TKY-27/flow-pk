@@ -347,19 +347,23 @@ export class CollisionWorld {
     this.chunks.delete(id);
     const chunk = buildChunk(mesh);
     if (chunk) this.chunks.set(id, chunk);
+    const before = this.rodChunks.get(id)?.length ?? 0;
     this.rodChunks.set(id, rods);
-    this.refresh();
+    this.refresh(before + rods.length > 0);
   }
 
   removeChunk(id: string): void {
     this.chunks.delete(id);
+    const rods = this.rodChunks.get(id)?.length ?? 0;
     this.rodChunks.delete(id);
-    this.refresh();
+    this.refresh(rods > 0);
   }
 
-  private refresh(): void {
+  private refresh(rodsChanged: boolean): void {
     // Sorted by id so that streaming order cannot change which of two equal hits wins.
     this.list = [...this.chunks.keys()].sort().map((k) => this.chunks.get(k) as Chunk);
+    // Foam and glass come and go during play and carry no rods.
+    if (!rodsChanged) return;
     this.rodGrid = new Map();
     for (const id of [...this.rodChunks.keys()].sort()) {
       for (const rod of this.rodChunks.get(id) as readonly Rod[]) {

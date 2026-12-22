@@ -1,11 +1,24 @@
 #!/usr/bin/env node
 // Builds public/assets/world/nav.bin from the exported collision and the stair cores in pipeline/city/*.tbl.
 //   node src/sim/nav/build.mjs [--jobs 5]
-import { readFile, writeFile } from 'node:fs/promises';
+// With --yard N it builds the test quarter N of src/sim/pursuit/yard.ts into build/yard-N.nav.bin instead.
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { flag, readWorld, root, run } from '../../../tests/pursuit/node.mjs';
 
+const yard = flag('yard', 0);
+const target = yard ? `${root}build/yard-${yard}.nav.bin` : `${root}public/assets/world/nav.bin`;
+
 const prepare = async (load) => {
+  if (yard) {
+    const build = await load('/src/sim/nav/build.ts');
+    const { CollisionWorld } = await load('/src/sim/collision.ts');
+    const { buildQuarter } = await load('/src/sim/pursuit/yard.ts');
+    const quarter = buildQuarter(yard);
+    const world = new CollisionWorld();
+    world.addChunk('quarter', quarter.mesh, quarter.rods);
+    return { world, build, bounds: quarter.bounds, cores: quarter.cores, ...build.survey(world, quarter.bounds) };
+  }
   const { loadCollision } = await load('/src/sim/nav/load.ts');
   const build = await load('/src/sim/nav/build.ts');
   const { world, index } = await loadCollision(readWorld);
@@ -44,14 +57,14 @@ if (isMainThread) {
   const jobs = flag('jobs', 5);
   const began = performance.now();
   const parts = Array.from({ length: jobs }, (_, share) => new Promise((resolve, reject) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { share, jobs } });
+    const w = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2), workerData: { share, jobs } });
     w.once('message', resolve);
     w.once('error', reject);
   }));
   await run(async (load) => {
-    const { build, world, grid, found, bounds } = await prepare(load);
+    const { build, world, grid, found, bounds, cores: known } = await prepare(load);
     const { saveNav } = await load('/src/sim/nav/file.ts');
-    const plan = await cores(bounds);
+    const plan = known ? [] : await cores(bounds);
     // The plan has no absolute heights here: the highest cell at the core is the roof, the lowest at the door the street.
     for (const c of plan) {
       const pick = (p, high) => {
@@ -66,15 +79,16 @@ if (isMainThread) {
       c.street.y = pick(c.street, false);
       const top = pick(c.roof, true);
       // A stair house stands on the core: its door opens onto the roof around it, one storey lower.
-      const beside = grid.near({ x: c.roof.x, y: top - 2.75, z: c.roof.z }, 4, 0.4, 0.4);
+      const beside = grid.near({ x: c.roof.x, y: top - 2.75, z: c.roof.z }, 5, 0.4, 0.4, true);
       c.roof.y = beside >= 0 ? grid.y[beside] : top;
       if (beside >= 0) c.roof = grid.at(beside);
     }
-    const usable = plan.filter((c) => Number.isFinite(c.street.y) && Number.isFinite(c.roof.y));
+    const usable = known ?? plan.filter((c) => Number.isFinite(c.street.y) && Number.isFinite(c.roof.y));
     const links = (await Promise.all(parts)).flat().sort((a, b) => a.index - b.index).map((x) => x.link);
     const all = [...links, ...build.stairLinks(grid, usable)];
     const file = saveNav(grid, all, world.triangleCount);
-    await writeFile(`${root}public/assets/world/nav.bin`, file);
+    await mkdir(new URL('.', `file://${target}`), { recursive: true });
+    await writeFile(target, file);
     const kinds = {};
     for (const l of all) kinds[l.kind] = (kinds[l.kind] ?? 0) + 1;
     console.log(`${grid.count} cells, ${found.length} candidates, ${links.length} crossings survived simulation, ${all.length - links.length} stairs`, kinds);

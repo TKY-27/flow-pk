@@ -1,6 +1,5 @@
 import type { CollisionWorld } from '../collision';
 import { distH, type V3 } from '../vec';
-import { FITNESS } from './driver';
 import { type Bounds, NavGrid } from './grid';
 import { type Candidate, candidates, clusters, type Link } from './links';
 import { verify } from './verify';
@@ -33,8 +32,8 @@ export function verifyShare(world: CollisionWorld, grid: NavGrid, found: readonl
 export function stairLinks(grid: NavGrid, cores: readonly StairCore[]): Link[] {
   const out: Link[] = [];
   for (const core of cores) {
-    const roof = grid.near(core.roof, 4, 3, 5);
-    const street = grid.near(core.street, 5, 2, 2);
+    const roof = grid.near(core.roof, 5, 1.2, 1.2, true);
+    const street = grid.near(core.street, 5, 2, 2, true);
     if (roof < 0 || street < 0) continue;
     const rise = grid.y[roof]! - grid.y[street]!;
     if (rise < 2.5) continue;
@@ -53,5 +52,3 @@ export function buildNav(world: CollisionWorld, bounds: Bounds, cores: readonly 
   const { grid, found } = survey(world, bounds);
   return { grid, links: [...verifyShare(world, grid, found, 0, 1).map((x) => x.link), ...stairLinks(grid, cores)] };
 }
-
-export const PACE_NOTE = FITNESS;

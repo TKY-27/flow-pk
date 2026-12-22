@@ -86,6 +86,9 @@ function runUp(g: NavGrid, c: number, d: number, max = 14): number {
   return n * g.size * (d & 1 ? Math.SQRT2 : 1);
 }
 
+/** Wall tops as stepping stones. Off until a body can stop on one (docs/DEFECTS.md, MV-1). */
+const PERCHES: boolean = false;
+
 export interface Candidate {
   kind: LinkKind;
   from: number;
@@ -100,10 +103,11 @@ export interface Candidate {
 export function candidates(world: CollisionWorld, g: NavGrid, of: Int32Array): Candidate[] {
   const found: Candidate[] = [];
   for (let c = 0; c < g.count; c++) {
-    if (g.room[c]! > 0) continue;
+    if (g.room[c]! > 0 || (!PERCHES && g.narrow(c))) continue;
     const a = g.at(c);
     for (let d = 0; d < 8; d++) {
-      if (g.walk[c]! & (1 << d)) continue;
+      // Diagonals only matter where a corner is all there is; both straight neighbours missing.
+      if (g.walk[c]! & (1 << d) || (d & 1 && (g.walk[c]! & (1 << (d - 1)) || g.walk[c]! & (1 << ((d + 1) & 7))))) continue;
       across(world, g, of, c, a, d, found);
       if (d & 1) continue;
       const [dx, dz] = DIRS[d] as readonly [number, number];
@@ -132,7 +136,7 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
     // From high to low, the first surface that can be reached hides those below it.
     let best = -1;
     for (let n = g.start[col]!; n < g.start[col + 1]! && best < 0; n++) if (plausible(gap, g.y[n]! - a.y)) best = n;
-    if (best < 0) continue;
+    if (best < 0 || (!PERCHES && g.narrow(best))) continue;
     const b = g.at(best);
     const rise = b.y - a.y;
     if (of[best] === last) {
@@ -163,7 +167,7 @@ function thin(g: NavGrid, of: Int32Array, found: Candidate[]): Candidate[] {
     const key = of[x.from]! * 1048576 + of[x.to]!;
     const list = kept.get(key) ?? [];
     const p = g.at(x.from);
-    if (list.length >= 3 || list.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 2.6)) continue;
+    if (list.length >= 2 || list.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 4)) continue;
     list.push(p);
     kept.set(key, list);
     out.push(x);

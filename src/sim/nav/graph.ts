@@ -1,7 +1,7 @@
-import { distH, mad, type V3 } from '../vec';
+import { distH, type V3 } from '../vec';
 import { FITNESS, type Stage } from './driver';
 import { DIRS, type NavGrid } from './grid';
-import { clusters, heading, type Link, type Mover, WARDEN } from './links';
+import { clusters, type Link, type Mover } from './links';
 import { wantedRun } from './verify';
 
 /** Binary heap of ids with float keys. Ties resolve by insertion, so results never depend on engine details. */
@@ -381,6 +381,3 @@ export class NavMap {
   }
 }
 
-/** For drawing and tests. */
-export const ahead = (at: V3, dir: number, metres: number): V3 => mad(at, heading(dir), metres);
-export const STAIR_MOVER = WARDEN;

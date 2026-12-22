@@ -75,8 +75,43 @@ export class NavGrid {
     g.start[g.nx * g.nz] = ys.length;
     g.adopt(ys, cols, surfaces, sky);
     g.connect(world);
+    g.prune();
     g.measureRoom();
     return g;
+  }
+
+  /** Forgets what no body can get into: hollow walls, sealed volumes, tops smaller than `least` cells. */
+  private prune(least = 10): void {
+    const keep = new Uint8Array(this.count);
+    const seen = new Uint8Array(this.count);
+    for (let s = 0; s < this.count; s++) {
+      if (seen[s]) continue;
+      const part = [s];
+      seen[s] = 1;
+      let open = false;
+      for (let i = 0; i < part.length; i++) {
+        const c = part[i] as number;
+        open ||= this.sky[c] === 1;
+        for (let d = 0; d < 8; d += 2) {
+          const n = this.next(c, d);
+          if (n < 0 || seen[n]) continue;
+          seen[n] = 1;
+          part.push(n);
+        }
+      }
+      if (open && part.length >= least) for (const c of part) keep[c] = 1;
+    }
+    const old = { y: this.y, column: this.column, surface: this.surface, sky: this.sky, walk: this.walk };
+    const left = Array.from({ length: this.count }, (_, c) => c).filter((c) => keep[c]);
+    const pick = (a: ArrayLike<number>): number[] => left.map((c) => a[c] as number);
+    this.adopt(pick(old.y), pick(old.column), pick(old.surface), pick(old.sky));
+    this.walk.set(pick(old.walk));
+    let c = 0;
+    for (let col = 0; col < this.nx * this.nz; col++) {
+      this.start[col] = c;
+      while (c < this.count && this.column[c] === col) c++;
+    }
+    this.start[this.nx * this.nz] = c;
   }
 
   adopt(y: ArrayLike<number>, column: ArrayLike<number>, surface: ArrayLike<number>, sky: ArrayLike<number>): void {
@@ -193,8 +228,8 @@ export class NavGrid {
     return (w & 0b00010001) === 0 || (w & 0b01000100) === 0;
   }
 
-  /** The walkable cell nearest to a point, searching outwards. `up` and `down` bound the height difference to the feet. */
-  near(p: V3, radius = 1.5, up = 0.7, down = 1.6): number {
+  /** The walkable cell nearest to a point, searching outwards. `up` and `down` bound the height difference to the feet; `open` wants sky and elbow room. */
+  near(p: V3, radius = 1.5, up = 0.7, down = 1.6, open = false): number {
     const reach = Math.ceil(radius / this.size);
     const i = Math.floor((p.x - this.bounds.min.x) / this.size);
     const j = Math.floor((p.z - this.bounds.min.z) / this.size);
@@ -208,7 +243,7 @@ export class NavGrid {
         const col = b * this.nx + a;
         for (let c = this.start[col]!; c < this.start[col + 1]!; c++) {
           const dy = this.y[c]! - p.y;
-          if (dy > up || dy < -down) continue;
+          if (dy > up || dy < -down || (open && (!this.sky[c] || this.room[c]! < 1))) continue;
           const q = this.at(c);
           const s = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 + (dy * 2) ** 2;
           if (s < score) {
