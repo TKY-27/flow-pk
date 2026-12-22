@@ -102,7 +102,12 @@ export class RunnerBot {
     const action: ActionFrame = { ...NO_ACTION };
 
     const holds = h.holds;
-    if (holds.length > 0) return { input: this.tear(holds[0]!.by), action: { ...action, strike: this.tap < 4 } };
+    // Being grabbed is a surprise. The hands of a good player are quicker to answer than those of a new one.
+    if (holds.length > 0) {
+      const awake = holds[0]!.kind !== 'grab' || holds[0]!.time > skill.react;
+      const input = this.tear(holds[0]!.by);
+      return awake ? { input, action: { ...action, strike: this.tap < 4 } } : { input: { ...input, moveY: 0.3, jump: false }, action };
+    }
 
     const every = (d.state === 'going' ? 2.2 : 0.3) * 120;
     if (!d.crossing && (d.state !== 'going' || h.tick - this.planned > every)) {

@@ -103,6 +103,8 @@ export class Driver {
   /** Seconds left of stepping back from whatever the body is caught on. */
   private shuffle = 0;
   private shuffles = 0;
+  /** Seconds of hanging without a plan. */
+  private hung = 0;
   /** Stuck in front of a gap and not of a wall. */
   private rimmed = false;
   private mark: V3 = v3();
@@ -142,7 +144,14 @@ export class Driver {
     if (look) this.turn(yawOf(sub(look, player.position)), turnRate);
     player.assist = SAFE;
     const input = { ...NO_INPUT, yaw: this.yaw };
-    if (player.mode === 'hang') return { ...input, moveY: 1, jump: this.tap() };
+    if (player.mode === 'hang') {
+      // Up, and if that does not go, along, and in the end down.
+      this.hung += DT;
+      if (this.hung < 2) return { ...input, moveY: 1, jump: this.tap() };
+      if (this.hung < 5) return { ...input, moveX: this.shuffles % 2 ? 1 : -1, jump: this.hung > 4.5 && this.tap(), moveY: this.hung > 4 ? 1 : 0 };
+      return { ...input, crouch: this.tap() };
+    }
+    this.hung = 0;
     if (player.mode === 'cable' || player.mode === 'swing') return { ...input, crouch: this.tap() };
     if (player.mode === 'ladder') return { ...input, moveY: 1 };
     if (this.shuffle > 0) {
@@ -340,7 +349,7 @@ export class Driver {
     }
     // Stopped on the rim by a parapet, or past the place with the feet at another height: the way is not this way any more.
     // Jumping from there, out of a standstill, is how people end up in the street.
-    const short = link.gap > 1.2 && this.committed && along > -1.8 && along < link.gap * 0.5 && speed < 0.55 * neededSpeed(link.gap, link.rise);
+    const short = link.gap > 1.2 && this.committed && along > -1.8 && along < link.gap * 0.5 && speed < 0.75 * neededSpeed(link.gap, link.rise);
     const past = this.flown && along > link.gap + 0.7 && link.gap < 0.8;
     if (mode === 'ground' && (short || past)) {
       this.state = 'lost';

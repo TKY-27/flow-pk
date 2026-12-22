@@ -122,7 +122,7 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     found: [2, 5],
     regenDelay: 5,
     regenRate: 0.11,
-    secure: 2.4,
+    secure: 2.1,
     struggle: 1.15,
     director: { rest: [17, 28], peak: 34, cadence: [5, 10], ahead: true, merciless: false, combine: true },
   },

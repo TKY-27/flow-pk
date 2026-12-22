@@ -200,6 +200,8 @@ export class Net {
     let press = 0;
     let cut = 0;
     let beside = 0;
+    // Somebody has hands on the runner and says so. Whoever is near goes to help.
+    const held = units.some((u) => u.intent === 'grapple');
     const taken: V3[] = [];
     // Where the runner is by now, going on as last seen.
     const now = mad(t.at, t.velocity, Math.min(since, 1.5));
@@ -228,6 +230,11 @@ export class Net {
         }
       }
       // Told to let go: out of sight, and ahead if that can be done.
+      if (held && mine < 5) {
+        this.order(u, 'press', here, tick, 3);
+        press++;
+        continue;
+      }
       if (this.hold && !(u.sees && mine < 1.5 && press < 1)) {
         const cell = o?.kind === 'hide' ? o.cell : this.hide(u, f, now, taken);
         if (cell >= 0) {
@@ -337,14 +344,24 @@ export class Net {
   private watch(u: Unit, f: Forecast, now: V3, taken: readonly V3[]): number {
     const mine = this.floods.get(u.id)?.flood;
     if (!mine) return -1;
-    const next = mad({ ...now, y: now.y + 0.5 }, f.heading, 16);
-    return this.pick(mine.order, (k) => {
+    const h = f.heading;
+    const eye = { ...now, y: now.y + 0.5 };
+    // Whoever is ahead already waits further ahead, so that the runner has to look at them for a while.
+    const ahead = clamp(((u.com.x - now.x) * h.x + (u.com.z - now.z) * h.z) * 0.7, 16, 42);
+    const next = mad(eye, h, ahead);
+    const value = (k: number): number => {
       const c = this.map.centre[k]!;
       const d = distH(c, next);
       const time = this.reach(u, k);
-      if (d < 7 || d > 45 || time > 14 || this.map.size[k]! < 12 || taken.some((p) => distH(p, c) < 14)) return 0;
-      return 2 - time * 0.06 - Math.abs(d - 18) * 0.02 + Math.min(0.5, Math.max(-0.5, (c.y - now.y) * 0.1));
-    }, (k) => this.open({ ...this.map.centre[k]!, y: this.map.centre[k]!.y + 1.5 }, next));
+      if (d > 45 || distH(c, now) < 9 || time > 14 || this.map.size[k]! < 12 || taken.some((p) => distH(p, c) < 12)) return 0;
+      return 2 - time * 0.06 - Math.abs(d - 10) * 0.025 + clamp((c.y - now.y) * 0.1, -0.5, 0.5);
+    };
+    const head = (k: number): V3 => ({ ...this.map.centre[k]!, y: this.map.centre[k]!.y + 1.5 });
+    const seen = this.pick(mine.order, value, (k) => this.open(head(k), eye));
+    if (seen >= 0) return seen;
+    const later = this.pick(mine.order, value, (k) => this.open(head(k), next));
+    // No view from anywhere: at least nearer to where it is going to happen.
+    return later >= 0 ? later : this.pick(mine.order, value, () => true);
   }
 
   /** A place on the runner's likely way that this unit reaches first. −1 when there is none. */
