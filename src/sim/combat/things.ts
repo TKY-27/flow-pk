@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import type { Rng } from '../../core/rng';
 import type { CollisionWorld, TriMesh } from '../collision';
 import { DT } from '../contract';
@@ -177,7 +178,7 @@ export class Things {
     const turn = tick % 4;
     for (const m of movers) this.touch(m, tick, turn, events, noises, signs);
     for (const s of this.sheets) {
-      const wind = 0.05 * Math.sin(this.t * 1.1 + s.id) + 0.03 * Math.sin(this.t * 2.7 + s.id * 2);
+      const wind = 0.05 * M.sin(this.t * 1.1 + s.id) + 0.03 * M.sin(this.t * 2.7 + s.id * 2);
       s.v += (-(s.swing - wind) * 22 - s.v * 2.2) * DT;
       s.swing += s.v * DT;
     }
@@ -334,8 +335,8 @@ function blob(at: V3, r: number, seed: number): TriMesh {
     const a = (i / rings) * Math.PI;
     for (let k = 0; k < sides; k++) {
       const b = (k / sides) * 2 * Math.PI;
-      const lump = 1 + 0.09 * Math.sin(seed * 3.1 + i * 2.3 + k * 1.7);
-      positions.push(at.x + r * lump * Math.sin(a) * Math.cos(b), at.y + r * lump * Math.cos(a) * 0.85, at.z + r * lump * Math.sin(a) * Math.sin(b));
+      const lump = 1 + 0.09 * M.sin(seed * 3.1 + i * 2.3 + k * 1.7);
+      positions.push(at.x + r * lump * M.sin(a) * M.cos(b), at.y + r * lump * M.cos(a) * 0.85, at.z + r * lump * M.sin(a) * M.sin(b));
       if (i === rings) continue;
       const p = i * sides + k;
       const q = i * sides + ((k + 1) % sides);

@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import { ASSIST, DT, NO_INPUT, type Assist, type InputFrame } from '../contract';
 import type { Player } from '../player';
 import { ability, BODY, G, RUN } from '../tuning';
@@ -146,7 +147,7 @@ export class Driver {
       this.shuffle -= DT;
       if (this.shuffle <= 0) this.shuffles++;
       const side = [2.6, -2.2, 1.4, -1.4][this.shuffles % 4] as number;
-      return { ...input, moveX: Math.sin(side), moveY: Math.cos(side), jump: this.shuffle < 0.4 && this.shuffle > 0.3 };
+      return { ...input, moveX: M.sin(side), moveY: M.cos(side), jump: this.shuffle < 0.4 && this.shuffle > 0.3 };
     }
     return player.mode === 'ground' && lenH(player.velocity) > 1.2 ? this.brake(player) : input;
   }
@@ -259,7 +260,7 @@ export class Driver {
     const sprint = u > RUN.run && Math.abs(side) < 1;
     const cap = sprint ? RUN.sprint : RUN.run;
     const size = u <= RUN.walk ? (0.5 * u) / RUN.walk : 0.5 + 0.5 * clamp01((u - RUN.walk) / (cap - RUN.walk));
-    return { ...NO_INPUT, yaw: this.yaw, moveX: -Math.sin(side) * size, moveY: Math.cos(side) * size, sprint };
+    return { ...NO_INPUT, yaw: this.yaw, moveX: -M.sin(side) * size, moveY: M.cos(side) * size, sprint };
   }
 
   /** Full stick against the way the body moves. */
@@ -267,7 +268,7 @@ export class Driver {
     const v = player.velocity;
     const side = wrapAngle(yawOf(v3(-v.x, 0, -v.z)) - this.yaw);
     const size = clamp01(lenH(v) / 2);
-    return { ...NO_INPUT, yaw: this.yaw, moveX: -Math.sin(side) * size, moveY: Math.cos(side) * size };
+    return { ...NO_INPUT, yaw: this.yaw, moveX: -M.sin(side) * size, moveY: M.cos(side) * size };
   }
 
   private over(player: Player, stage: Stage, link: NonNullable<Stage['cross']>, pace: number): InputFrame {

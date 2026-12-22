@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import { DT, type SimEvent } from '../contract';
 import type { Player } from '../player';
 import { clamp, clamp01, lenH, type V3 } from '../vec';
@@ -87,9 +88,9 @@ export class ScoreKeeper {
     const minutes = t / 60;
     const time = 1000 * clamp01(PAR / (PAR + t) + (t < PAR ? ((PAR - t) / PAR) * 0.3 : 0));
     const flow = 1000 * clamp01((this.flowSum / t) * 1.15);
-    const style = 1000 * (1 - Math.exp(-this.style / minutes / 16));
+    const style = 1000 * (1 - M.exp(-this.style / minutes / 16));
     const unseen = 1 - this.stats.secondsSeen / t;
-    const evasion = 1000 * clamp01(0.45 * unseen + 0.55 * (1 - Math.exp(-this.evasion / 22)));
+    const evasion = 1000 * clamp01(0.45 * unseen + 0.55 * (1 - M.exp(-this.evasion / 22)));
     const damage = 1000 * clamp(1 - this.stats.damageTaken / 2.5, 0, 1) * (health > 0 ? 1 : 0);
     const round = Math.round;
     return {

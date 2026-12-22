@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import { RUNNER } from '../nav/links';
 import { clamp, clamp01, dist, distH, dot, mad, norm, v3, type V3 } from '../vec';
 import type { HumanKind, UnitKind } from './contract';
@@ -269,7 +270,7 @@ export class Director {
       for (let i = 0; i < 60; i++) {
         const a = h.rng.range(0, 2 * Math.PI);
         const r = h.rng.range(far[0]!, far[1]!);
-        const col = grid.columnAt(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r);
+        const col = grid.columnAt(p.x + M.cos(a) * r, p.z + M.sin(a) * r);
         if (col < 0) continue;
         const cell = grid.start[col + 1]! - 1;
         if (cell >= grid.start[col]! && grid.sky[cell] && grid.room[cell]! >= 4 && grid.y[cell]! < h.streetY(grid.at(cell)) + 1.5) consider(cell);
@@ -329,7 +330,7 @@ export class Director {
     for (let i = 0; i < 24; i++) {
       const a = h.rng.range(0, 2 * Math.PI);
       const r = h.rng.range(115, 165);
-      const at = v3(p.x + Math.cos(a) * r, p.y + 6 - i * 0.7, p.z + Math.sin(a) * r);
+      const at = v3(p.x + M.cos(a) * r, p.y + 6 - i * 0.7, p.z + M.sin(a) * r);
       if (!h.world.clear(h.player.eye, at) && !h.world.blocked(at, at, 0.6)) return at;
     }
     return null;

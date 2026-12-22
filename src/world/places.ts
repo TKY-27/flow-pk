@@ -1,4 +1,5 @@
 import type { CitySources } from '../audio';
+import type { Layout } from '../sim/combat/things';
 import type { WorldIndex } from '../sim/load';
 import type { NavMap } from '../sim/nav/graph';
 import type { V3 } from '../sim/vec';
@@ -67,4 +68,11 @@ export function soundSources(index: WorldIndex): CitySources {
   const water = quay.flatMap((c) => Array.from({ length: 12 }, (_, k): V3 => ({ x: c.min[0] + ((k + 0.5) / 12) * (c.max[0] - c.min[0]), y: 1.5, z: -8 })));
   const tram = index.chunks.filter((c) => c.id.startsWith('linha2')).map((c): V3 => ({ x: (c.min[0] + c.max[0]) / 2, y: 17, z: (c.min[2] + c.max[2]) / 2 }));
   return { machines, thin, water, tram };
+}
+
+/** Washing lines and breakable panes of world.json. The hunt gives them bodies: panes are not in the static collision. */
+export function layoutOf(index: Pick<WorldIndex, 'layout'>): Layout {
+  const v = (p: readonly [number, number, number]): V3 => ({ x: p[0], y: p[1], z: p[2] });
+  const { lines = [], panes = [] } = index.layout ?? {};
+  return { lines: lines.map((l) => ({ a: v(l.a), b: v(l.b) })), panes: panes.map((p) => ({ centre: v(p.centre), normal: v(p.normal), half: p.half })) };
 }

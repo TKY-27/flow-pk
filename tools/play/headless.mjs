@@ -29,10 +29,11 @@ if (jobs > 1) {
   await writeFile(out, JSON.stringify(results));
   const groups = Map.groupBy(results, (r) => `${r.difficulty} ${r.skill}`);
   const median = (l) => l.toSorted((a, b) => a - b)[l.length >> 1] ?? 0;
+  const pc = (l, k) => `${Math.round((100 * l.reduce((a, r) => a + r[k], 0)) / l.length)}%`;
   console.table([...groups].map(([setting, l]) => {
     const won = l.filter((r) => r.outcome === 'extracted');
     const share = (o) => `${Math.round((100 * l.filter((r) => r.outcome === o).length) / l.length)}%`;
-    return { setting, n: l.length, extracted: share('extracted'), caught: share('caught'), shot: share('shot'), fell: share('fell'), late: share('too_late'), time: share('time'), 'median s': Math.round(median(won.map((r) => r.seconds))), metres: Math.round(median(won.map((r) => r.distance))), speech: `${Math.round(100 * median(l.map((r) => r.speech)))}%`, 'ms/tick': median(l.map((r) => r.msPerTick)).toFixed(3) };
+    return { setting, n: l.length, extracted: share('extracted'), caught: share('caught'), shot: share('shot'), fell: share('fell'), late: share('too_late'), time: share('time'), 'median s': Math.round(median(won.map((r) => r.seconds))), metres: Math.round(median(won.map((r) => r.distance))), seen: pc(l, 'seen'), 'in view': pc(l, 'inView'), close: pc(l, 'close'), quiet: pc(l, 'quiet'), peak: pc(l, 'peak'), breather: Math.round(median(l.map((r) => r.breather))), speech: pc(l, 'speech'), 'ms/tick': median(l.map((r) => r.msPerTick)).toFixed(3) };
   }));
 } else {
   await run(async (load) => {

@@ -3,6 +3,7 @@
  *   start=easy|normal|hard   skips the title and the intro and begins a run
  *   seed=N                   seeds every run
  *   bot=novice|average|expert   lets a bot run; without it `__flow.input({...})` holds the controls
+ *   skip=SECONDS             simulates this long before the first frame
  *   runner=ines|noor|tomas|kenji   quality=low|medium|high|ultra
  *   set=fov:104,lang:en,prompts:false   any settings
  */
@@ -20,7 +21,7 @@ const scene: AppScene = {
     app = a;
     const { params } = a;
     const automatic = params.get('auto') === '1'; // auto=0 gives tests the automation API and the game a person
-    const bot = params.get('bot') as keyof typeof SKILLS | null;
+    let bot = params.get('bot') as keyof typeof SKILLS | null;
     const set = [...(params.has('quality') ? [`quality:${params.get('quality')}`, `dynamicResolution:${!automatic}`] : []), ...(params.get('set')?.split(',') ?? [])];
     if (set.length > 0) {
       const values = set.map((kv) => kv.split(':') as [string, string]).map(([k, v]) => [k, v === 'true' ? true : v === 'false' ? false : v === '' || Number.isNaN(Number(v)) ? v : Number(v)]);
@@ -30,9 +31,10 @@ const scene: AppScene = {
       world: params.get('world') ?? '/assets/world',
       seed: params.has('seed') ? Number(params.get('seed')) : null,
       automatic,
-      pilot: bot ? (run) => new RunnerBot(run.hunt, SKILLS[bot], run.options.seed) : null,
+      // tools/play/moments.mjs changes seed and bot between runs of one page
+      pilot: bot ? (run) => new RunnerBot(run.hunt, SKILLS[bot ?? 'average'], run.options.seed) : null,
     });
-    Object.assign(window, { __game: game });
+    Object.assign(window, { __game: game, __bot: (name: keyof typeof SKILLS) => (bot = name) });
     await game.load();
     const start = params.get('start');
     if (start) {
@@ -46,6 +48,7 @@ const scene: AppScene = {
         const wait = (): void => void (game.run ? resolve() : setTimeout(wait, 20));
         wait();
       });
+      for (let i = Number(params.get('skip') ?? 0) * 120; i > 0 && !game.run?.outcome; i--) game.fixed();
     }
   },
   fixed: () => game.fixed(),

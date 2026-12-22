@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import type { CollisionWorld } from '../collision';
 import type { SimEvent } from '../contract';
 import { surfaceProps, type SurfaceClass } from '../surfaces';
@@ -12,7 +13,7 @@ import { clamp, clamp01, dist, dot, len, mul, norm, sub, type V3 } from '../vec'
 export const SUN: Readonly<V3> = (() => {
   const az = (215 * Math.PI) / 180;
   const el = (41 * Math.PI) / 180;
-  return Object.freeze({ x: Math.sin(az) * Math.cos(el), y: Math.sin(el), z: -Math.cos(az) * Math.cos(el) });
+  return Object.freeze({ x: M.sin(az) * M.cos(el), y: M.sin(el), z: -M.cos(az) * M.cos(el) });
 })();
 
 /** What there is to see and hear of the runner right now. Built once per tick by the hunt. */
@@ -70,7 +71,7 @@ export function noticing(eyes: Eyes, from: V3, gaze: V3, s: Subject, share: numb
   const to = sub(s.com, from);
   const d = len(to);
   const dir = mul(to, 1 / Math.max(0.01, d));
-  const angle = Math.acos(clamp(dot(dir, gaze), -1, 1));
+  const angle = M.acos(clamp(dot(dir, gaze), -1, 1));
   if (angle > eyes.field && d > 1.6) return 0;
   const near = clamp((eyes.range / Math.max(2, d)) ** 1.6, 0, 9);
   if (d > eyes.range * 3.2) return 0;

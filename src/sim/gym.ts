@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import { Rng } from '../core/rng';
 import type { Rod, TriMesh } from './collision';
 import type { InputFrame, Verb } from './contract';
@@ -27,7 +28,7 @@ export class GymBuilder {
 
   /** Box from its centre and half extents, turned by yaw and then tilted about its own side axis. */
   box(centre: V3, half: V3, surface: number = MAT.precast, yaw = 0, tilt = 0, bank = 0): void {
-    const cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), cb = Math.cos(bank), sb = Math.sin(bank);
+    const cy = M.cos(yaw), sy = M.sin(yaw), ct = M.cos(tilt), st = M.sin(tilt), cb = M.cos(bank), sb = M.sin(bank);
     const at = (x: number, y: number, z: number): V3 => {
       const x1 = x * cb - y * sb, y1 = x * sb + y * cb;
       const y2 = y1 * ct - z * st, z2 = y1 * st + z * ct;
@@ -55,7 +56,7 @@ export class GymBuilder {
     const w = cross(d, u);
     const ring = (p: V3, i: number): V3 => {
       const t = (i / sides) * 2 * Math.PI;
-      return add(p, add(mul(u, Math.cos(t) * radius), mul(w, Math.sin(t) * radius)));
+      return add(p, add(mul(u, M.cos(t) * radius), mul(w, M.sin(t) * radius)));
     };
     for (let i = 0; i < sides; i++) this.quad(ring(a, i), ring(b, i), ring(b, i + 1), ring(a, i + 1), surface);
     this.rods.push({ a: { ...a }, b: { ...b }, radius, surface });
@@ -306,7 +307,7 @@ export function buildRandomGym(seed: number, size = 60): Gym & { spawn: V3 } {
             break;
           case 3: {
             // A wall broken into uneven stumps, some with holes under or through them.
-            const dir = v3(Math.cos(yaw), 0, -Math.sin(yaw));
+            const dir = v3(M.cos(yaw), 0, -M.sin(yaw));
             for (let s = -3; s <= 3; s++) {
               const h = rng.range(0.4, 3.4);
               const lift = rng.next() < 0.2 ? rng.range(0.5, 1.2) : 0;
@@ -315,7 +316,7 @@ export function buildRandomGym(seed: number, size = 60): Gym & { spawn: V3 } {
             break;
           }
           case 4: {
-            const dir = v3(Math.cos(yaw), 0, -Math.sin(yaw));
+            const dir = v3(M.cos(yaw), 0, -M.sin(yaw));
             const h = rng.range(0.5, 2.9);
             const l = rng.range(1, 3);
             const a = add(p, add(mul(dir, -l), v3(0, h, 0)));
@@ -329,7 +330,7 @@ export function buildRandomGym(seed: number, size = 60): Gym & { spawn: V3 } {
             const steps = rng.int(3, 9);
             const rise = rng.range(0.13, 0.24);
             const run = rng.range(0.24, 0.36);
-            const dir = v3(Math.cos(yaw), 0, -Math.sin(yaw));
+            const dir = v3(M.cos(yaw), 0, -M.sin(yaw));
             for (let s = 0; s < steps; s++) g.box({ ...add(p, mul(dir, s * run)), y: p.y + (rise * (s + 1)) / 2 }, v3(run / 2 + 0.001, (rise * (s + 1)) / 2, 0.8), MAT.concrete, yaw);
             break;
           }

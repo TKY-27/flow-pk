@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import type { HuntSnapshot } from '../sim/pursuit/contract';
 import type { Hunt } from '../sim/pursuit/hunt';
 import { DT } from '../sim/contract';
@@ -75,7 +76,7 @@ export class Helicopter {
         const near = distH(runner, last) < 170;
         const a = this.clock * (near ? 0.22 : 0.14);
         const r = near ? 58 : 130;
-        this.seek(v3(last.x + Math.cos(a) * r, last.y + (near ? 26 : 52), last.z + Math.sin(a) * r), near ? 20 : 28, 5, near ? last : null);
+        this.seek(v3(last.x + M.cos(a) * r, last.y + (near ? 26 : 52), last.z + M.sin(a) * r), near ? 20 : 28, 5, near ? last : null);
         break;
       }
       case 'landing':
@@ -143,11 +144,11 @@ export class Helicopter {
     if (!face || distH(face, this.position) > 7) this.yaw += clamp(wrapAngle(wanted - this.yaw), -0.7, 0.7) * DT * 1.6;
     const fx = a.x + v.x * 0.085;
     const fz = a.z + v.z * 0.085;
-    const s = Math.sin(this.yaw);
-    const c = Math.cos(this.yaw);
-    const ease = 1 - Math.exp(-DT * 3.2);
-    this.pitch += (clamp(-Math.atan2(-s * fx - c * fz, G + a.y), -0.42, 0.42) * level - this.pitch) * ease;
-    this.roll += (clamp(Math.atan2(c * fx - s * fz, G + a.y), -1.05, 1.05) * level - this.roll) * ease;
+    const s = M.sin(this.yaw);
+    const c = M.cos(this.yaw);
+    const ease = 1 - M.exp(-DT * 3.2);
+    this.pitch += (clamp(-M.atan2(-s * fx - c * fz, G + a.y), -0.42, 0.42) * level - this.pitch) * ease;
+    this.roll += (clamp(M.atan2(c * fx - s * fz, G + a.y), -1.05, 1.05) * level - this.roll) * ease;
   }
 
   /** Wind of the rotor at a point, m/s: down underneath, outwards along the roof. */
@@ -156,7 +157,7 @@ export class Helicopter {
     const d = v3(p.x - at.x, 0, p.z - at.z);
     const r = len(d);
     const height = Math.max(0, at.y - p.y);
-    const force = this.load * 17 * Math.exp(-height / 16) * Math.exp(-((r / 17) ** 2));
+    const force = this.load * 17 * M.exp(-height / 16) * M.exp(-((r / 17) ** 2));
     return force < 0.05 ? v3() : mad(v3(0, -force * 0.4 * clamp01(height / 3), 0), norm(d, v3(1, 0, 0)), force * clamp01(r / 4));
   }
 

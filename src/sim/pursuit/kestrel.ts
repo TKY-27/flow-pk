@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import type { Rng } from '../../core/rng';
 import type { CollisionWorld } from '../collision';
 import { DT } from '../contract';
@@ -21,11 +22,11 @@ const PULL = 140;
  */
 export function wind(p: V3, t: number, roof: number): V3 {
   const above = clamp01((p.y - roof + 1) / 9);
-  const gust = 0.5 + 0.5 * Math.sin(t * 0.31 + p.x * 0.021) * Math.sin(t * 0.173 + p.z * 0.017 + 2);
+  const gust = 0.5 + 0.5 * M.sin(t * 0.31 + p.x * 0.021) * M.sin(t * 0.173 + p.z * 0.017 + 2);
   const speed = lerp(2.2, 6.5, above) * (0.6 + 0.9 * gust ** 2);
-  const turn = 0.35 * Math.sin(t * 0.77 + p.x * 0.05) + 0.25 * Math.sin(t * 1.9 + p.z * 0.08);
+  const turn = 0.35 * M.sin(t * 0.77 + p.x * 0.05) + 0.25 * M.sin(t * 1.9 + p.z * 0.08);
   // From the south-west, off the sea.
-  return { x: speed * (0.72 + turn * 0.5), y: 0.8 * Math.sin(t * 1.3 + p.x * 0.07) * above, z: speed * (-0.62 + turn) };
+  return { x: speed * (0.72 + turn * 0.5), y: 0.8 * M.sin(t * 1.3 + p.x * 0.07) * above, z: speed * (-0.62 + turn) };
 }
 
 /** A spotting drone with a tether. Flown by a bored man in a van who sees what its camera sees. */
@@ -115,9 +116,9 @@ export class Kestrel {
     // Where to be: above and behind the shoulder of the mark, or circling where it was.
     let want = this.goal;
     const at = seen ? (this.own as Track).at : fresh ? (track as Track).at : null;
-    if (this.intent === 'track' && at) want = { x: at.x - Math.cos(this.t * 0.23) * 11, y: at.y + 6.5, z: at.z - Math.sin(this.t * 0.23) * 11 };
+    if (this.intent === 'track' && at) want = { x: at.x - M.cos(this.t * 0.23) * 11, y: at.y + 6.5, z: at.z - M.sin(this.t * 0.23) * 11 };
     else if (this.intent === 'close' && at) want = { x: at.x - this.gaze.x * 4.5, y: at.y + 2.6, z: at.z - this.gaze.z * 4.5 };
-    else if (this.intent === 'search' && at) want = { x: at.x + Math.cos(this.t * 0.4) * 16, y: at.y + 11, z: at.z + Math.sin(this.t * 0.4) * 16 };
+    else if (this.intent === 'search' && at) want = { x: at.x + M.cos(this.t * 0.4) * 16, y: at.y + 11, z: at.z + M.sin(this.t * 0.4) * 16 };
     else if (this.intent === 'recover') want = { x: p.x, y: p.y + 4, z: p.z };
 
     // Glass shows a second runner. For a moment the machine follows that one.
@@ -136,8 +137,8 @@ export class Kestrel {
       }
     }
 
-    if (at) this.gaze = norm(mad(this.gaze, sub(norm(sub(at, p)), this.gaze), 1 - Math.exp(-4 * DT)), this.gaze);
-    else this.gaze = norm({ x: Math.sin(this.t * 0.5), y: -0.7, z: Math.cos(this.t * 0.5) });
+    if (at) this.gaze = norm(mad(this.gaze, sub(norm(sub(at, p)), this.gaze), 1 - M.exp(-4 * DT)), this.gaze);
+    else this.gaze = norm({ x: M.sin(this.t * 0.5), y: -0.7, z: M.cos(this.t * 0.5) });
 
     say = this.shootTether(tick, mayTether, at, hook, events) ?? say;
     const blown = this.fly(tick, want, roof, events);
@@ -247,7 +248,7 @@ export class Kestrel {
     }
     const right = yawDir(this.yaw - Math.PI / 2);
     this.yaw = wrapAngle(this.yaw + clamp(wrapAngle(yawOf(this.gaze) - this.yaw) * 4, -4, 4) * DT);
-    const k = 1 - Math.exp(-9 * DT);
+    const k = 1 - M.exp(-9 * DT);
     this.pitch += (clamp(-dot(a, yawDir(this.yaw)) / G, -0.6, 0.6) - this.pitch) * k;
     this.roll += (clamp(dot(a, right) / G, -0.6, 0.6) - this.roll) * k;
     this.throttle = clamp01(0.45 + a.y * 0.04 + push * 0.05);

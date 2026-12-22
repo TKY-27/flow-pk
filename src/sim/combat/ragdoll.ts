@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import type { CollisionWorld } from '../collision';
 import { DT } from '../contract';
 import { type BodyPart, RAGDOLL_POINTS } from '../pursuit/contract';
@@ -65,8 +66,8 @@ export class RagdollBody {
     this.tone = tone;
     const f = yawDir(yaw);
     const r = yawRight(yaw);
-    const cp = Math.cos(pitch);
-    const sp = Math.sin(pitch);
+    const cp = M.cos(pitch);
+    const sp = M.sin(pitch);
     for (let i = 0; i < N; i++) {
       const [x, y0, z0] = POSE[i]!;
       const y1 = y0 * (y0 < 0 ? stature : 1);

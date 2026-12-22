@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import { act } from './actions';
 import type { Body, ModeRun } from './body';
 import { DT, type Limb, type Mode } from './contract';
@@ -99,7 +100,7 @@ export class Follow implements ModeRun {
     if (this.plan.turns) {
       const { from, to } = this.plan.turns;
       const k = clamp01((t - from) / (to - from));
-      b.spin = 2 * Math.PI * (k - Math.sin(2 * Math.PI * k) / (2 * Math.PI) * 0.35);
+      b.spin = 2 * Math.PI * (k - M.sin(2 * Math.PI * k) / (2 * Math.PI) * 0.35);
     }
 
     const kick = this.plan.kick;

@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import { CollisionWorld, type Rod, type TriMesh } from './collision';
 import type { V3 } from './vec';
 
@@ -10,6 +11,8 @@ export interface WorldIndex {
   chunks: { id: string; kind: string; min: P3; max: P3; collision?: string | null }[];
   props: Record<string, { collision?: string | null }>;
   instances: { prop: string; chunk: string; pos: P3; yaw: number; tilt?: [number, number]; scale: number }[];
+  /** Things that react: washing lines, and panes that break. Panes have no static collision. */
+  layout?: { lines?: { a: P3; b: P3 }[]; panes?: { centre: P3; normal: P3; half: [number, number] }[] };
 }
 interface RodRow {
   a: P3;
@@ -70,7 +73,7 @@ export async function loadWorld(read: (path: string) => Promise<ArrayBuffer>, re
   for (const i of placed) {
     const mesh = shapes.get(i.prop) as Arrays;
     const [pitch, roll] = i.tilt ?? [0, 0];
-    const [cy, sy, cr, sr, cp, sp] = [Math.cos(i.yaw), Math.sin(i.yaw), Math.cos(-roll), Math.sin(-roll), Math.cos(pitch), Math.sin(pitch)];
+    const [cy, sy, cr, sr, cp, sp] = [M.cos(i.yaw), M.sin(i.yaw), M.cos(-roll), M.sin(-roll), M.cos(pitch), M.sin(pitch)];
     const base = positions.length / 3;
     for (let k = 0; k < mesh.positions.length; k += 3) {
       // T(pos) * Ry(yaw) * Rz(-roll) * Rx(pitch) * scale

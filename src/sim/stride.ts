@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import { act } from './actions';
 import { Body, footLimb, other, sideOf, type ModeRun } from './body';
 import { DT, type LandingClass, type Mode } from './contract';
@@ -117,10 +118,15 @@ export class Stride implements ModeRun {
     let eta = this.contactTime - this.t + this.flightTime;
     let y = b.p.y;
     if (this.phase === 'flight') {
-      const high = b.p.y - (this.goal?.point.y ?? this.lastY) - this.legReach(b);
+      const ground = this.goal?.point.y ?? this.lastY;
+      const rising = Math.max(0, b.v.y - 0.05) / G;
+      // The foot comes down once the body no longer rises, or when a step meets it on the way up.
+      const high = b.p.y + (G / 2) * rising ** 2 - ground - this.legReach(b, 0);
+      if (b.p.y - ground > BODY.stand * 0.86 || rising === 0) eta = rising + (high > 0 ? Math.sqrt((2 * high) / G) : 0);
+      else eta = 0;
       // Feet touch on a tick, so the body gets as far as the tick after.
-      eta = high <= 0 ? 0 : Math.ceil((b.v.y + Math.sqrt(b.v.y ** 2 + 2 * G * high)) / G / DT) * DT;
-      y -= high;
+      eta = Math.ceil(eta / DT) * DT;
+      y = ground + Math.min(b.p.y - ground, this.legReach(b, 0));
     }
     if (!(eta < 0.5)) return;
     if (!this.goal || (eta > 0.05 && b.tick % 3 === 0)) this.goal = this.findFoot(b, foot, BODY.stand * 1.05, { x: b.p.x + x * eta, y, z: b.p.z + z * eta });
@@ -131,7 +137,8 @@ export class Stride implements ModeRun {
   private footfall(b: Body, foot: 0 | 1, reach: number): Foothold | null {
     const now = this.findFoot(b, foot, reach);
     const { goal } = this;
-    return now && goal && dist(goal.point, now.point) < 0.1 && b.p.y - goal.point.y <= reach + 0.01 ? goal : now;
+    // A press changes where the foot has to go, and it comes down early for it.
+    return now && goal && !b.jumpPressed && dist(goal.point, now.point) < 0.1 && b.p.y - goal.point.y <= reach + 0.01 ? goal : now;
   }
 
   /**
@@ -140,7 +147,7 @@ export class Stride implements ModeRun {
    */
   private balance(b: Body): boolean {
     if (!this.beam || this.phase === 'flight') {
-      b.sway *= Math.exp(-5 * DT);
+      b.sway *= M.exp(-5 * DT);
       return false;
     }
     const reflex = 1.15 + 1.5 * b.can.steady + 2 * b.assist.balance;
@@ -387,10 +394,10 @@ export class Stride implements ModeRun {
     const T = Math.max(0.2, this.contactTime);
     const w = (2 * Math.PI) / T;
     const size = 0.02 * clamp01(b.speed / 1.3);
-    const y = height + rise * (this.t / T - 0.5) - size * Math.cos(w * this.t);
-    const v = rise / T + size * w * Math.sin(w * this.t);
+    const y = height + rise * (this.t / T - 0.5) - size * M.cos(w * this.t);
+    const v = rise / T + size * w * M.sin(w * this.t);
     const omega = 13;
-    return size * w * w * Math.cos(w * this.t) + (y - b.p.y) * omega * omega + 2 * omega * (v - b.v.y);
+    return size * w * w * M.cos(w * this.t) + (y - b.p.y) * omega * omega + 2 * omega * (v - b.v.y);
   }
 
   /** Acceleration that starts a minimum-jerk course to (y1, v1) in `rest` seconds and ends in free fall. */
@@ -566,8 +573,7 @@ export class Stride implements ModeRun {
     if (next) return next;
 
     const foot = other(this.foot);
-    // While rising, only ground that comes up to meet the foot ends a stride.
-    const reach = b.v.y > 0.05 ? BODY.stand * 0.86 : this.legReach(b);
+    const reach = this.legReach(b);
     const hold = this.aim ? this.aimed(b) : this.footfall(b, foot, reach);
     if (hold) return this.land(b, foot, hold, Math.max(0, -dot(b.v, hold.normal)));
     // Too low for the feet to get under the body: with speed left it slides, without it is lying there and gets up.
@@ -580,7 +586,9 @@ export class Stride implements ModeRun {
     return null;
   }
 
-  private legReach(b: Body): number {
+  private legReach(b: Body, rise = b.v.y): number {
+    // While rising, only ground that comes up to meet the foot ends a stride.
+    if (rise > 0.05) return BODY.stand * 0.86;
     const running = !this.launched && this.airTime < 0.22;
     // Somebody who wants to jump gets the foot down early, unless it is on its way to the right place.
     if (running && b.jumpPressed && b.plantAt === null && !this.fitted) return BODY.stand * 1.05;
@@ -775,7 +783,7 @@ export class Stride implements ModeRun {
     const f = cross(UP, side);
     for (let i = -6; i <= 6; i++) {
       const angle = i * 0.13;
-      const d = add(mul(f, Math.cos(angle)), mul(side, Math.sin(angle)));
+      const d = add(mul(f, M.cos(angle)), mul(side, M.sin(angle)));
       let n = 0;
       for (const s of [-0.6, -0.35, 0.35, 0.6, 0.9, 1.2]) {
         const o = mad(hold.point, d, s);

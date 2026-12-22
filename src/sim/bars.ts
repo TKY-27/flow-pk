@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import type { Body, ModeRun } from './body';
 import type { Rod } from './collision';
 import { DT, type Mode } from './contract';
@@ -189,7 +190,7 @@ export class HandOverHand implements ModeRun {
     }
     const sway = this.lead === 'rightHand' ? 1 : -1;
     b.pitch.to(clamp(-dot(sub(b.p, target), b.facing) * 0.8, -0.4, 0.4));
-    b.roll.to(going !== 0 ? sway * 0.13 * Math.sin((Math.PI * Math.min(this.t, beat)) / beat) : 0);
+    b.roll.to(going !== 0 ? sway * 0.13 * M.sin((Math.PI * Math.min(this.t, beat)) / beat) : 0);
     b.sideways.to(0);
     b.stature.to(0.95);
     b.phase = clamp(this.t / beat, 0, 0.999);

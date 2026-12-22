@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import { Rng } from '../core/rng';
 import type { GameEvent } from '../sim/pursuit/contract';
 import { dist, distH, lenH, type V3 } from '../sim/vec';
@@ -414,7 +415,7 @@ export class Dialogue {
   /** Loudspeakers hang in the streets. This one is some way off and low, never beside the runner. */
   private horn(p: V3): V3 {
     const a = this.rng.range(0, 2 * Math.PI);
-    return { x: p.x + 70 * Math.cos(a), y: Math.max(8, p.y - 10), z: p.z + 70 * Math.sin(a) };
+    return { x: p.x + 70 * M.cos(a), y: Math.max(8, p.y - 10), z: p.z + 70 * M.sin(a) };
   }
 
   /** What is on the channel, for tests and overlays. */

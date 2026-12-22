@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import { Rng } from '../../core/rng';
 import { type Gym, GymBuilder, MAT } from '../gym';
 import type { StairCore } from '../nav/build';
@@ -118,7 +119,7 @@ export function buildQuarter(seed = 1): Quarter {
         const rise = south.y - h.y;
         if (Math.abs(rise) / dz < 0.5) {
           const l = Math.hypot(dz + 0.6, rise) / 2;
-          g.box(v3(x, (h.y + south.y) / 2 - 0.08, (h.z1 + south.z0) / 2), v3(1, 0.08, l), MAT.steel, 0, -Math.atan2(rise, dz + 0.6));
+          g.box(v3(x, (h.y + south.y) / 2 - 0.08, (h.z1 + south.z0) / 2), v3(1, 0.08, l), MAT.steel, 0, -M.atan2(rise, dz + 0.6));
           for (const s of [-1, 1]) g.pipe(v3(x + s, h.y + 1, h.z1), v3(x + s, south.y + 1, south.z0), 0.025, MAT.steel, 6);
         }
       } else if (roll < 0.6 && h.x1 - h.x0 > 15) {

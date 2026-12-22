@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import type { CollisionWorld } from './collision';
 import { DT, LIMBS, type Assist, type Contact, type InputFrame, type Limb, type Mode, type Offer, type SimEvent, type Technique, type Verb } from './contract';
 import { NO_INPUT } from './contract';
@@ -22,7 +23,7 @@ export class Spring {
     // Critically damped, integrated exactly.
     const x = this.value - target;
     const k = this.velocity + omega * x;
-    const e = Math.exp(-omega * DT);
+    const e = M.exp(-omega * DT);
     this.value = target + (x + k * DT) * e;
     this.velocity = (this.velocity - omega * k * DT) * e;
     return this.value;
@@ -390,8 +391,8 @@ export class Body {
     const f = this.facing;
     const r = yawRight(this.yaw);
     const reach = lerp(0.36, BODY.eye, clamp01((this.stature.value - 0.35) / 0.65));
-    const up = reach * Math.cos(pitch) * Math.cos(roll);
-    const e = mad(mad(this.p, f, reach * Math.sin(pitch) + 0.07 * Math.cos(this.spin)), r, reach * Math.sin(roll) * Math.cos(pitch) + this.sideways.value);
+    const up = reach * M.cos(pitch) * M.cos(roll);
+    const e = mad(mad(this.p, f, reach * M.sin(pitch) + 0.07 * M.cos(this.spin)), r, reach * M.sin(roll) * M.cos(pitch) + this.sideways.value);
     e.y += up;
     return e;
   }
@@ -400,8 +401,8 @@ export class Body {
   shoulder(side: -1 | 1): V3 {
     const pitch = this.pitch.value + this.spin;
     const roll = this.roll.value;
-    const s = mad(mad(this.p, this.facing, 0.45 * Math.sin(pitch)), yawRight(this.yaw), 0.45 * Math.sin(roll) * Math.cos(pitch) + side * BODY.shoulder * Math.cos(roll));
-    s.y += 0.45 * Math.cos(pitch) * Math.cos(roll) - side * BODY.shoulder * Math.sin(roll);
+    const s = mad(mad(this.p, this.facing, 0.45 * M.sin(pitch)), yawRight(this.yaw), 0.45 * M.sin(roll) * M.cos(pitch) + side * BODY.shoulder * M.cos(roll));
+    s.y += 0.45 * M.cos(pitch) * M.cos(roll) - side * BODY.shoulder * M.sin(roll);
     return s;
   }
 

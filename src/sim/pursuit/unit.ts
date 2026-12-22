@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import type { Rng } from '../../core/rng';
 import { RagdollBody } from '../combat/ragdoll';
 import type { CollisionWorld } from '../collision';
@@ -445,11 +446,11 @@ export class Unit {
       // People glance around, more so when they search.
       const wide = this.intent === 'search' || this.intent === 'look' || this.intent === 'cover' ? 1.25 : 0.55;
       const t = tick * DT;
-      const swing = Math.sin(t * 0.9 + this.id * 1.7) * 0.7 + Math.sin(t * 0.37 + this.id) * 0.3;
+      const swing = M.sin(t * 0.9 + this.id * 1.7) * 0.7 + M.sin(t * 0.37 + this.id) * 0.3;
       to = yawDir(p.yaw + swing * wide);
       to.y = -0.06;
     }
-    const k = 1 - Math.exp(-7 * DT * 6);
+    const k = 1 - M.exp(-7 * DT * 6);
     this.gaze = norm(mad(this.gaze, sub(to, this.gaze), k), this.gaze);
   }
 

@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import type { InputFrame } from '../contract';
 import { DT, NO_INPUT } from '../contract';
 import { clamp, clamp01, dist, distH, dot, len, lenH, lerp, mad, norm, sub, v3, wrapAngle, yawDir, yawOf, type V3 } from '../vec';
@@ -274,7 +275,7 @@ function obey(h: Hunt, u: Unit, t: Track | null): void {
     case 'cover':
       if (!same && !u.arrived) u.goTo(o.cell);
       u.intent = u.arrived ? 'cover' : 'cut';
-      if (u.arrived && t) u.lookAt = Math.sin(h.tick * 0.006 + u.id) > 0.2 ? t.at : null;
+      if (u.arrived && t) u.lookAt = M.sin(h.tick * 0.006 + u.id) > 0.2 ? t.at : null;
       break;
     case 'search': {
       if (!same && !u.arrived) u.goTo(o.cell);
@@ -507,7 +508,7 @@ function scope(h: Hunt, u: Unit): void {
   if (u.aimT < rest) {
     // A hand that follows: smooth, a little behind.
     const chest = mad(t.at, t.velocity, (h.tick - t.tick) * DT + 0.04);
-    l.to = mad(l.to, sub(chest, l.to), 1 - Math.exp(-7 * DT));
+    l.to = mad(l.to, sub(chest, l.to), 1 - M.exp(-7 * DT));
     l.lock = clamp01(u.aimT / rest) * 0.6;
     return;
   }

@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import type { Body, ModeRun } from './body';
 import { DT, type Mode } from './contract';
 import { footAt } from './perceive';
@@ -54,7 +55,7 @@ export class Down implements ModeRun {
     if (supported && len(vh) > 0.6 && b.tick % 8 === 0) b.emit({ type: 'scrape', tick: b.tick, part: 'body', point: v3(b.p.x, this.groundY, b.p.z), surface: b.surface, speed: len(vh) });
 
     // Up from the seat goes forward over the knee first, then straight.
-    const over = Math.sin(Math.PI * rise);
+    const over = M.sin(Math.PI * rise);
     b.pitch.to(this.back ? lerp(-0.75, 0.15, rise) + 0.75 * over : lerp(1.1, 0.2, rise), 9);
     b.roll.to(this.back ? this.side * 0.4 * over : 0);
     b.sideways.to(0);

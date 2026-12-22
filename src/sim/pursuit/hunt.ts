@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import { Rng } from '../../core/rng';
 import { type Flight, passes, shoot, silhouette, type Target } from '../combat/ballistics';
 import { bodies } from '../combat/bodies';
@@ -499,7 +500,7 @@ export class Hunt {
     const shot = this.gun.step(p, { yaw: input.yaw, pitch: input.pitch }, action, this.suppression, busy, this.tick, this.events);
     if (!shot) return;
     this.score.stats.shotsFired++;
-    const dir = v3(-Math.sin(shot.yaw) * Math.cos(shot.pitch), Math.sin(shot.pitch), -Math.cos(shot.yaw) * Math.cos(shot.pitch));
+    const dir = v3(-M.sin(shot.yaw) * M.cos(shot.pitch), M.sin(shot.pitch), -M.cos(shot.yaw) * M.cos(shot.pitch));
     const flight = shoot(this.world, this.targets(null), shot.muzzle, dir, this.rng);
     this.landed(flight, 'runner', 'handgun');
     // Everybody within earshot now knows where the runner is.

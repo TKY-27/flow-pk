@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import { DT, type InputFrame, type Verb } from '../sim/contract';
 import type { GameEvent } from '../sim/pursuit/contract';
 import { dist, lenH } from '../sim/vec';
@@ -11,6 +12,7 @@ const OFFER: Partial<Record<Verb, PromptId>> = {
   'step-vault': 'vault', 'speed-vault': 'vault', kong: 'vault', 'dash-vault': 'vault', 'lazy-vault': 'vault', mount: 'climb', mantle: 'climb', 'wall-climb': 'climb', 'climb-up': 'climb', 'cat-leap': 'jump',
   jump: 'jump', precision: 'jump', stride: 'jump', 'wall-run': 'wallRun',
 };
+const SHOWN_WHILE_OFFERED: ReadonlySet<PromptId> = new Set(['vault', 'climb', 'jump', 'wallRun']);
 /** Verbs that show that a player has understood a prompt. */
 const DONE: Partial<Record<PromptId, readonly Verb[]>> = {
   vault: ['step-vault', 'speed-vault', 'kong', 'dash-vault', 'lazy-vault'], climb: ['mount', 'mantle', 'wall-climb', 'climb-up', 'cat-leap'], jump: ['jump', 'precision', 'stride', 'cat-leap', 'standing-jump'],
@@ -67,10 +69,16 @@ export class Tutorial {
     if (input.sprint && lenH(s.velocity) > 5.5) this.learn('sprint', out);
     if (input.glance) this.learn('lookBack', out);
 
+    // A narrow place is one with a drop beside it, and lasts longer than a step on a stair.
+    this.narrow = s.mode === 'ground' && s.supportWidth < 0.3 && this.above(run) ? this.narrow + DT : 0;
+    const offered = s.offer ? OFFER[s.offer.verb] : undefined;
     const c = this.current;
     if (c) {
       c.time += DT;
-      if (c.time > PATIENCE || run.outcome) {
+      // What was offered is behind: the words go with it.
+      const about = c.id === 'balance' ? this.narrow > 0 : SHOWN_WHILE_OFFERED.has(c.id) ? offered === c.id || s.mode !== 'ground' : true;
+      this.gone = about ? 0 : this.gone + DT;
+      if (c.time > PATIENCE || this.gone > 1.2 || run.outcome) {
         out.push({ type: 'prompt-done', id: c.id, success: false });
         // A prompt that has been ignored twice is not wanted.
         const n = (this.failures.get(c.id) ?? 0) + 1;
@@ -85,6 +93,7 @@ export class Tutorial {
     const wanted = this.wanted(run, hunt.seconds);
     if (wanted) {
       this.current = { id: wanted, time: 0 };
+      this.gone = 0;
       if (SLOWS.has(wanted)) this.slow = SLOW.seconds;
       out.push({ type: 'prompt', id: wanted });
     }
@@ -121,7 +130,7 @@ export class Tutorial {
     if (s.mode === 'air' && s.velocity.y < -6 && s.altitude > 1.5 && s.altitude < 6 && fresh('roll')) return 'roll';
     if (s.mode === 'hang' && s.verbTime > 1.5 && fresh('drop') && s.altitude < 3.2) return 'drop';
     if (s.mode === 'swing' && s.verbTime > 0.8 && fresh('swing')) return 'swing';
-    if (s.mode === 'ground' && s.supportWidth < 0.35 && speed > 2.5 && fresh('balance')) return 'balance';
+    if (this.narrow > 0.5 && speed > 2.5 && fresh('balance')) return 'balance';
     const offer = s.offer ? OFFER[s.offer.verb] : undefined;
     if (offer && fresh(offer) && speed > 2) {
       const away = Math.hypot(s.offer!.point.x - p.x, s.offer!.point.z - p.z);
@@ -131,6 +140,18 @@ export class Tutorial {
     if (fresh('lookBack') && seconds > 40 && speed > 4 && hunt.units.some((u) => u.sees && u.intent === 'chase' && dist(u.com, p) < 18 && (u.com.x - p.x) * s.velocity.x + (u.com.z - p.z) * s.velocity.z < 0)) return 'lookBack';
     if (fresh('slide') && s.mode === 'ground' && speed > 5 && seconds > 20 && this.low(run)) return 'slide';
     return null;
+  }
+
+  private narrow = 0;
+  private gone = 0;
+  /** Nothing to stand on for 2 m below, on one side of the feet. */
+  private above(run: Run): boolean {
+    const p = run.hunt.player.position;
+    const yaw = run.after.player.yaw;
+    return [-1, 1].some((side) => {
+      const at = { x: p.x + M.cos(yaw) * 0.6 * side, y: p.y, z: p.z - M.sin(yaw) * 0.6 * side };
+      return run.hunt.world.clear(at, { ...at, y: at.y - 3 });
+    });
   }
 
   /** Something at the height of the chest ahead with room below it. */

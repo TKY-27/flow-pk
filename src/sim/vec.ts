@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 /** Small immutable vector helpers for the simulation. Y is up. */
 export interface V3 {
   x: number;
@@ -47,14 +48,14 @@ export const smooth = (x: number): number => {
   return t * t * (3 - 2 * t);
 };
 /** Yaw 0 looks along −Z and positive yaw turns left, as in `View`. */
-export const yawDir = (yaw: number): V3 => ({ x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw) });
-export const yawRight = (yaw: number): V3 => ({ x: Math.cos(yaw), y: 0, z: -Math.sin(yaw) });
-export const yawOf = (d: V3): number => Math.atan2(-d.x, -d.z);
+export const yawDir = (yaw: number): V3 => ({ x: -M.sin(yaw), y: 0, z: -M.cos(yaw) });
+export const yawRight = (yaw: number): V3 => ({ x: M.cos(yaw), y: 0, z: -M.sin(yaw) });
+export const yawOf = (d: V3): number => M.atan2(-d.x, -d.z);
 export const wrapAngle = (a: number): number => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 /** Rotates a horizontal vector about Y; positive turns left. */
 export const turn = (d: V3, angle: number): V3 => {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
+  const c = M.cos(angle);
+  const s = M.sin(angle);
   return { x: d.x * c + d.z * s, y: d.y, z: d.z * c - d.x * s };
 };
 export const finite = (a: V3): boolean => Number.isFinite(a.x) && Number.isFinite(a.y) && Number.isFinite(a.z);

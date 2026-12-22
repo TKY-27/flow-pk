@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import { act } from './actions';
 import { footLimb, other, type Body, type ModeRun } from './body';
 import { catchNow } from './climb';
@@ -135,7 +136,7 @@ export function wallRun(b: Body, from: Launch, dir: V3, o: Obstacle): Option | n
     b.why?.(`wall-run: ${reason}`);
     return null;
   };
-  if (square < 0.1 || square > 0.8) return refuse(`approach ${((Math.asin(square) * 180) / Math.PI).toFixed(0)} degrees`);
+  if (square < 0.1 || square > 0.8) return refuse(`approach ${((M.asin(square) * 180) / Math.PI).toFixed(0)} degrees`);
   if (b.speed < 3.4) return refuse('too slow');
   if (o.height < 2) return refuse('wall too low');
   const away = dot(sub(b.p, o.point), o.out);

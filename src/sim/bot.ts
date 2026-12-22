@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import { Rng } from '../core/rng';
 import type { CollisionWorld } from './collision';
 import { DT, NO_INPUT, type InputFrame } from './contract';
@@ -164,7 +165,7 @@ export class Bot {
     } else if (this.since > 2.5) {
       const turn = this.rng.range(0, 2 * Math.PI);
       const far = this.rng.range(5, 13);
-      this.detour = { at: { x: at.x + Math.sin(turn) * far, y: at.y, z: at.z + Math.cos(turn) * far }, left: 2.8 };
+      this.detour = { at: { x: at.x + M.sin(turn) * far, y: at.y, z: at.z + M.cos(turn) * far }, left: 2.8 };
       this.t = Infinity;
     }
     return this.play(player);

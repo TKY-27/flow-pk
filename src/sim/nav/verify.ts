@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import type { CollisionWorld } from '../collision';
 import { DT } from '../contract';
 import { Player } from '../player';
@@ -51,7 +52,7 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
       from = g.at(corner);
     }
   }
-  const yaw = Math.atan2(from === start ? -dir.x : from.x - start.x, from === start ? -dir.z : from.z - start.z);
+  const yaw = M.atan2(from === start ? -dir.x : from.x - start.x, from === start ? -dir.z : from.z - start.z);
   const player = new Player(world, { at: from, yaw, seed });
   player.condition = FITNESS[m].condition;
   const driver = new Driver();

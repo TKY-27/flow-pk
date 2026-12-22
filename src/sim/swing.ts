@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import type { Body, ModeRun } from './body';
 import type { Rod } from './collision';
 import { HandOverHand } from './bars';
@@ -90,11 +91,11 @@ export class Swing implements ModeRun {
     if ((b.crouchPressed && this.t > 0.1) || this.slipping > 0.08 || len(offset) > ARM + 0.26) return this.release(b, false);
 
     const f = b.facing;
-    b.pitch.to(clamp(Math.atan2(-dot(across, f), -across.y), -1.3, 1.3), 20);
+    b.pitch.to(clamp(M.atan2(-dot(across, f), -across.y), -1.3, 1.3), 20);
     b.roll.to(0);
     b.sideways.to(0);
     b.stature.to(0.95);
-    b.phase = clamp(0.5 + Math.atan2(dot(across, f), -across.y) / Math.PI, 0, 1);
+    b.phase = clamp(0.5 + M.atan2(dot(across, f), -across.y) / Math.PI, 0, 1);
     const through = norm(v3(swingDir.x, 0, swingDir.z), b.look);
     b.face(yawOf(dot(through, b.look) >= 0 ? through : mul(through, -1)), 6);
     return null;
@@ -107,7 +108,7 @@ export class Swing implements ModeRun {
     b.liftAll();
     b.noGrab = 40;
     b.apex = b.p.y;
-    const angle = Math.atan2(b.v.y, Math.sqrt(b.v.x ** 2 + b.v.z ** 2));
+    const angle = M.atan2(b.v.y, Math.sqrt(b.v.x ** 2 + b.v.z ** 2));
     // Letting go while rising at about 35 degrees carries furthest.
     const quality = push ? clamp(1 - Math.abs(angle - 0.6) / 1.1, 0, 1) : 0.5;
     b.technique = { verb: 'swing', quality, error: angle - 0.6, tick: b.tick };

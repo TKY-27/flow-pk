@@ -21,7 +21,7 @@ import { dist, distH, dot, lenH, norm, sub, v3, type V3 } from '../sim/vec';
 import { DIFFICULTIES, type Difficulty, type DifficultyFacts, type LoadStage, type Projected, type PursuerView, type RunnerInfo, type UiCommand, type UiFrame, type UiHost } from '../ui/contract';
 import { FlowUi } from '../ui/index';
 import type { Settings } from '../ui/settings';
-import { districtOf, soundSources, streetLevel } from '../world/places';
+import { districtOf, layoutOf, soundSources, streetLevel } from '../world/places';
 import { Streamer } from '../world/stream';
 import { Controls } from './controls';
 import type { Course } from './course';
@@ -116,7 +116,7 @@ export class Game implements UiHost {
   private readonly off = new AbortController();
   private began = 0;
 
-  constructor(readonly app: App, private readonly options: GameOptions) {
+  constructor(readonly app: App, readonly options: GameOptions) {
     this.memory = { heard: {}, learned: [], intro: false, ...readMemory() };
     // The interface listens first: the input layer marks every key it takes as handled, pause and restart included.
     this.ui = new FlowUi(this, document.body);
@@ -288,7 +288,7 @@ export class Game implements UiHost {
     const seed = this.options.seed ?? Math.floor(Math.random() * 2 ** 31);
     const { settings } = ui;
     this.run = new Run({
-      world: this.world, map: this.map, course, seed, difficulty, runner, assistance: settings.assistance, head: headOf(settings), district: this.district, streetY: this.street,
+      world: this.world, map: this.map, course, seed, difficulty, runner, assistance: settings.assistance, head: headOf(settings), district: this.district, streetY: this.street, layout: layoutOf(this.index),
     });
     this.dialogue = new Dialogue(this.script, { speak: (s) => this.speak(s), cue: (name) => this.cue(name) }, this.memory, seed);
     this.tutorial = new Tutorial(new Set(this.memory.learned as never[]), settings.prompts);

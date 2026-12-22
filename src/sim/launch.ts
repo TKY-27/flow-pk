@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import { footLimb, type Body, type ModeRun } from './body';
 import type { Verb } from './contract';
 import { Follow, type Plan } from './follow';
@@ -109,7 +110,7 @@ export const SLOW = 3.2;
 /** Take-off that brings the centre of mass through `target`, with the flight time to it. */
 export function pushOffTo(b: Body, from: Launch, target: V3, minRise = 0.3, pace = speeds(b, from)): { toe: Toe; time: number } | null {
   const dir = norm(sub({ ...target, y: 0 }, { ...b.p, y: 0 }), b.heading);
-  if (b.speed > 1.5 && Math.acos(clamp(dot(dir, b.heading), -1, 1)) > turnLimit(b)) return null;
+  if (b.speed > 1.5 && M.acos(clamp(dot(dir, b.heading), -1, 1)) > turnLimit(b)) return null;
   const limit = (from.standing ? JUMP.standing : JUMP.running) * b.can.power;
   const foot = b.contacts[footLimb(from.foot)].point;
   for (const s of pace) {
@@ -163,7 +164,7 @@ export function scoreArc(b: Body, arc: Arc, start: V3, feetY: number, edge: numb
   score -= 0.12 * Math.max(0, -up);
   // Looking at a landing means wanting it.
   const eye = b.eye;
-  const pitch = Math.atan2(arc.point.y - eye.y, Math.max(0.3, distH(arc.point, eye)));
+  const pitch = M.atan2(arc.point.y - eye.y, Math.max(0.3, distH(arc.point, eye)));
   score -= 0.35 * Math.min(1, Math.abs(pitch - b.input.pitch));
   score += 0.1 * length;
   return score;

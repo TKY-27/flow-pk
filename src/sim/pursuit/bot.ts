@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import { Rng } from '../../core/rng';
 import { NO_INPUT, type InputFrame } from '../contract';
 import { Driver, NO_SLIP } from '../nav/driver';
@@ -240,7 +241,7 @@ export class RunnerBot {
     const p = h.player;
     const holder: V3 | undefined = h.units.find((u) => u.id === by)?.com ?? h.kestrels.find((k) => k.id === by)?.position;
     const away = holder ? norm(v3(p.position.x - holder.x, 0, p.position.z - holder.z), yawDir(p.yaw)) : yawDir(p.yaw);
-    const swing = Math.sin(h.tick * 0.05 * this.skill.fury * 0.5) * 0.8;
+    const swing = M.sin(h.tick * 0.05 * this.skill.fury * 0.5) * 0.8;
     // Not over the edge.
     let yaw = yawOf(away) + swing;
     for (const turn of [0, 0.8, -0.8, 1.6, -1.6]) {

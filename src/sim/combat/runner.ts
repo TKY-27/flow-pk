@@ -1,3 +1,4 @@
+import * as M from '../../core/exact';
 import type { Rng } from '../../core/rng';
 import { DT } from '../contract';
 import type { Player } from '../player';
@@ -104,8 +105,8 @@ export class RunnerGun {
     const tremor = (1 - player.condition) * 1.1 + suppression * 0.9;
     const hold = lerp(1, 0.38, this.raised);
     const rate = lerp(1.4, 3, player.exertion);
-    sway.pitch = hold * (0.011 * breath * Math.sin(this.t * rate) + 0.02 * move * Math.sin(this.t * 9.3) + 0.006 * tremor * Math.sin(this.t * 31.7));
-    sway.yaw = hold * (0.007 * breath * Math.sin(this.t * rate * 0.53 + 1) + 0.022 * move * Math.sin(this.t * 4.65 + 0.6) + 0.006 * tremor * Math.sin(this.t * 27.1 + 2));
+    sway.pitch = hold * (0.011 * breath * M.sin(this.t * rate) + 0.02 * move * M.sin(this.t * 9.3) + 0.006 * tremor * M.sin(this.t * 31.7));
+    sway.yaw = hold * (0.007 * breath * M.sin(this.t * rate * 0.53 + 1) + 0.022 * move * M.sin(this.t * 4.65 + 0.6) + 0.006 * tremor * M.sin(this.t * 27.1 + 2));
 
     this.cooldown = Math.max(0, this.cooldown - DT);
     if (this.reloading > 0) {
@@ -139,7 +140,7 @@ export class RunnerGun {
     const e = player.eye;
     const yaw = view.yaw + off.yaw;
     const pitch = view.pitch + off.pitch;
-    const f = v3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    const f = v3(-M.sin(yaw) * M.cos(pitch), M.sin(pitch), -M.cos(yaw) * M.cos(pitch));
     const strong = lerp(1.25, 0.85, this.raised) * lerp(1.3, 1, player.condition);
     recoil.vp += this.rng.range(1.15, 1.5) * strong;
     recoil.vy += this.rng.range(-0.45, 0.55) * strong;
@@ -169,7 +170,7 @@ export class Hold {
    */
   step(rules: Rules, player: Player, pull: number, jerk: number, viewYaw: number, helpers: number): 'break' | 'secured' | null {
     // Turning helps, shaking the mouse does not help more.
-    const twist = Math.min(0.05, Math.abs(Math.atan2(Math.sin(viewYaw - this.lastYaw), Math.cos(viewYaw - this.lastYaw))));
+    const twist = Math.min(0.05, Math.abs(M.atan2(M.sin(viewYaw - this.lastYaw), M.cos(viewYaw - this.lastYaw))));
     const speed = lenH(player.velocity);
     const surge = Math.max(0, speed - this.lastSpeed);
     this.lastYaw = viewYaw;
