@@ -125,9 +125,9 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     found: [2, 5],
     regenDelay: 5,
     regenRate: 0.11,
-    secure: 2.1,
-    grace: 1.8,
-    struggle: 1.15,
+    secure: 1.7,
+    grace: 1.6,
+    struggle: 1.02,
     director: { rest: [17, 28], peak: 34, cadence: [5, 10], ahead: true, merciless: false, combine: true },
   },
   /** People who have done this before. Quiet until they have you, patient when they do not. */
