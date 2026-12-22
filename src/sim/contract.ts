@@ -186,7 +186,7 @@ export interface HeadProfile {
 
 export const HEAD: Record<'authentic' | 'comfortable' | 'motion_safe', HeadProfile> = {
   authentic: { pitch: 1, pan: 0.7, roll: 0.8, height: 1, landing: 1, gaze: 1, level: false },
-  comfortable: { pitch: 0.3, pan: 0.2, roll: 0.35, height: 0.6, landing: 0.5, gaze: 0.8, level: false },
+  comfortable: { pitch: 0.3, pan: 0.2, roll: 0.55, height: 0.6, landing: 0.5, gaze: 0.8, level: false },
   motion_safe: { pitch: 0, pan: 0, roll: 0, height: 0, landing: 0, gaze: 0, level: true },
 };
 

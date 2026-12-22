@@ -1,6 +1,6 @@
 import { act } from './actions';
 import type { Body, ModeRun } from './body';
-import { HANG_OUT, overLedge } from './climb';
+import { catchNow, HANG_OUT, overLedge } from './climb';
 import { DT, type Limb, type Mode } from './contract';
 import { Follow } from './follow';
 import { type LadderHold, ledgeInFront } from './perceive';
@@ -71,6 +71,13 @@ export class Ladder implements ModeRun {
     else b.step(limb === 'leftFoot' ? 0 : 1, this.hold.pipe ? 'wall' : 'rung', this.hold.pipe ? 0.8 : 1);
   }
 
+  private leave(b: Body, launched: boolean): ModeRun {
+    b.liftAll();
+    b.noGrab = 40;
+    b.act('drop');
+    return new Stride('flight', { launched });
+  }
+
   tick(b: Body): ModeRun | null {
     this.t += DT;
     const { hold } = this;
@@ -101,25 +108,27 @@ export class Ladder implements ModeRun {
     }
     this.within(b);
 
-
     if (b.input.jump && b.jumpPressed && this.t > 0.1) {
       const kick = act.kickOff(b, hold.out, 0);
       if (kick) return kick;
+      // Nothing to kick against: off it, if that is no fall.
+      if (climb <= 0 && b.world.raycast(b.p, v3(0, -1, 0), BODY.stand + b.safeFall)) return this.leave(b, true);
     }
     // Off at the top, or at any floor on the way that the climber is looking at.
     if (climb > 0 && b.tick % 4 === 0 && (this.y > top - 0.45 || b.input.pitch < 0.35)) {
-      const l = ledgeInFront(b.world, b.p, inward, 1.1, b.p.y - 0.3, b.p.y + 0.5);
+      // Where the rungs end below or short of the edge, the arms reach the rest of the way.
+      const end = this.y > top + 0.2;
+      const l = ledgeInFront(b.world, b.p, inward, end ? 1.4 : 1.1, b.p.y - 0.3, b.p.y + (end ? 1.15 : 0.5));
       const over = l && overLedge(b, { p: b.p, v: b.v }, 0, l, v3(a.x, a.y, a.z));
       if (over) return new Follow(b, { verb: 'climb-up', ...over, quality: 1, error: 0, yaw: yawOf(inward) });
+      const hang = end && l ? catchNow(b, l) : null;
+      if (hang) return hang;
     }
     const ground = b.world.raycast(b.p, v3(0, -1, 0), BODY.stand + 0.05);
     const stepOff = climb < 0 && (ground !== null || this.y <= bottom + 0.71);
     if (stepOff || b.crouchPressed) {
       b.takeCrouch();
-      b.liftAll();
-      b.noGrab = 40;
-      b.act('drop');
-      return new Stride('flight', { launched: ground === null });
+      return this.leave(b, ground === null);
     }
     b.face(yawOf(norm(inward)), 9);
     b.pitch.to(0.05);

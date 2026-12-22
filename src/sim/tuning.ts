@@ -74,8 +74,10 @@ export const FALL = {
   soft: 3.4,
   /** Legs alone absorb up to here (about 2.4 m). The laboratory saw 2.3 m on two feet. */
   legs: 6.9,
-  /** Above this both hands go down to help, which is a normal way to land hard. */
-  hands: 5.5,
+  /** Above this (about 2 m) both hands go down to help, which is a normal way to land hard. */
+  hands: 6.2,
+  /** Legs and hands together keep the runner going up to here (about 4.3 m). It hurts, but only above it does anybody lie down. */
+  knock: 9.2,
   /** A clean roll saves up to here (about 5.6 m). */
   roll: 10.5,
   /** Nobody walks away above this (about 9 m). */

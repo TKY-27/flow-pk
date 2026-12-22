@@ -23,6 +23,7 @@ export class Down implements ModeRun {
   private readonly lying: number;
   private readonly rising: number;
   private fallTicks = 0;
+  private readonly slapped = { leftHand: false, rightHand: false };
 
   constructor(
     severity: number,
@@ -31,8 +32,8 @@ export class Down implements ModeRun {
     /** The side the body gets up over. */
     private readonly side: -1 | 1 = 1,
   ) {
-    this.lying = lerp(0.45, 1.3, severity) * (back ? 0.8 : 1);
-    this.rising = back ? 0.85 : 0.55;
+    this.lying = lerp(0.35, 1, severity) * (back ? 0.8 : 1);
+    this.rising = back ? 0.7 : 0.45;
   }
 
   tick(b: Body): ModeRun | null {
@@ -74,11 +75,13 @@ export class Down implements ModeRun {
         const spot = mad(mad(mad(b.p, b.facing, ahead), yawRight(b.yaw), s * 0.24), vh, Math.max(0, wait));
         const palm = footAt(b.world, spot.x, spot.z, b.p.y + 0.2, b.p.y - 0.8);
         if (palm && wait > 0) b.plan(limb, palm.point, palm.normal, palm.surface, wait);
-        else if (palm) {
-          b.touch(limb, palm.point, palm.normal, palm.surface, 0.3, true);
-          b.handEvent(limb, 'slap', 1.5);
+        else if (palm && (!this.slapped[limb] || len(vh) < 0.9)) {
+          // The palm stays where it struck and the body goes past it. It only comes down again once the body lies still.
+          b.touch(limb, palm.point, palm.normal, palm.surface, 0.3);
+          if (!this.slapped[limb]) b.handEvent(limb, 'slap', 1.5);
+          this.slapped[limb] = true;
         }
-      } else if (b.contacts[limb].sliding) b.contacts[limb].point = add(b.contacts[limb].point, mul(vh, DT));
+      }
     }
     for (const [limb, s] of [['leftFoot', -1], ['rightFoot', 1]] as const) {
       // Sitting, the legs are out in front with the heels down.

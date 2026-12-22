@@ -121,10 +121,10 @@ describe('details a viewer would miss', () => {
   it('knocked over without way on, the runner sits down and gets up sideways; at a run they go down forwards', () => {
     const drop = (speed: number): string[] => {
       const w = env.worldOf((g) => {
-        g.block(-3, 3, 0, 3.7, 3, -1, MAT.concrete);
+        g.block(-3, 3, 0, 5.2, 3, -1, MAT.concrete);
         g.block(-6, 6, -1, 0, 4, -60, MAT.asphalt);
       });
-      const { events } = env.run(w, 6, (s) => (s.com.y > 4.5 ? { moveY: speed, sprint: true } : {}), { at: { x: 0, y: 3.7, z: 2 } });
+      const { events } = env.run(w, 6, (s) => (s.com.y > 6 ? { moveY: speed, sprint: true } : {}), { at: { x: 0, y: 5.2, z: 2 } });
       return events.flatMap((e) => (e.type === 'verb' ? [e.verb] : []));
     };
     expect(drop(0.42)).toContain('back-fall');

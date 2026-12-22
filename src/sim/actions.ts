@@ -15,6 +15,7 @@ import { hold, rodUse } from './swing';
 import { BODY, FALL, G, JUMP } from './tuning';
 import { clamp, clamp01, dist, distH, dot, lenH, mad, mul, norm, reject, sub, turn, v3, wrapAngle, yawOf, yawRight, type V3 } from './vec';
 import { passable, vault } from './vault';
+import { scale } from './onto';
 import { mount, spring } from './top';
 import { WallRun, wallRun } from './wall';
 
@@ -235,6 +236,15 @@ export function survey(b: Body, from: Launch): Option[] {
     const make = ontoPipe(b, from, pipe);
     if (make) options.push({ name: 'pipe', score: 1.95, make });
     else if (from.nextGround && away > 1) options.push({ name: 'pipe', score: 1.95, wait: away - 0.95, make: () => null });
+  }
+
+  // At a wall that can be climbed the answer is now, from this very foot. A cleaner way a step later is for walls further off.
+  const hold = o && moving && o.dist < 2.5 && (ahead.edge === null || o.dist < ahead.edge + 0.3) && dot(o.out, dir) < -0.5 && o.height > 0.95
+    ? (o.ledge && o.height < 3 && o.ledge.headroom >= 1.05 ? o.ledge : climbHold(b, o, foot.y)) : null;
+  const plan = hold && o && (o.height > 1.42 || o.depth > 2.3) ? scale(b, from, hold) : null;
+  if (plan) {
+    options.splice(0, options.length, ...options.filter((x) => x.wait === undefined));
+    options.push({ name: 'scale', score: 1.95, make: () => (b.takeJump(), new Follow(b, plan)) });
   }
 
   const edge = ahead.edge;

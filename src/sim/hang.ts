@@ -5,6 +5,7 @@ import { DT, type Mode } from './contract';
 import { Follow } from './follow';
 import { type PathContact, push } from './path';
 import { edgeAt, footAt, type Ledge, ledges } from './perceive';
+import { change, climbDown, leadsOn, reachOn } from './onto';
 import { Regrip } from './regrip';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
@@ -26,11 +27,15 @@ export class Hang implements ModeRun {
   private travelled = 0;
   /** Seconds the player has been pulling away from the wall. */
   private back = 0;
+  /** Going along by itself to a place where the edge can be climbed over. */
+  private way: -1 | 0 | 1 = 0;
   private readonly moves = new Regrip();
 
   constructor(
     b: Body,
     private ledge: Ledge,
+    /** Edges on this wall that led nowhere, so that nobody climbs up and down between them. */
+    private readonly tried: readonly V3[] = [],
   ) {
     b.act('hang');
     b.apex = b.p.y;
@@ -58,7 +63,7 @@ export class Hang implements ModeRun {
     b.apex = b.p.y;
 
     // A fresh press at once; a held button or stick after the body has settled, so that hanging still reads as a hang.
-    const wantsUp = (b.input.jump && b.jumpPressed) || (this.t > 0.22 && b.tick % 8 === 0 && (upwards(b, inward) || (b.assist.hold && b.input.jump)));
+    const wantsUp = b.jumpPressed || (this.t > 0.22 && b.tick % 8 === 0 && (upwards(b, inward) || (b.assist.hold && b.input.jump)));
     const away = dot(b.look, l.out) > 0.35 || (b.wishSpeed > 0 && dot(b.wish, l.out) > 0.6);
     if (wantsUp && this.t > 0.05) {
       if (away) {
@@ -71,6 +76,8 @@ export class Hang implements ModeRun {
         b.takeJump();
         return new Follow(b, { verb: 'climb-up', ...over, poses: over.poses, quality: 1, error: 0, yaw: yawOf(inward) });
       }
+      const next = this.onward(b, inward);
+      if (next) return next;
     }
     // Pulling back means down, where down is harmless.
     this.back = b.wishSpeed > 0 && dot(b.wish, l.out) > 0.7 && !b.input.jump ? this.back + DT : 0;
@@ -84,7 +91,9 @@ export class Hang implements ModeRun {
     // Something keeps the body too far from the edge to hold it.
     if (Math.max(dist(b.contacts.leftHand.point, b.p), dist(b.contacts.rightHand.point, b.p), dist(l.point, b.p) + 0.08) > BODY.reach + 0.12) return this.letGo(b);
 
-    const side = b.wishSpeed > 0 ? dot(b.wish, this.along) : 0;
+    const wish = b.wishSpeed > 0 ? dot(b.wish, this.along) : 0;
+    if (Math.abs(wish) > 0.45 || b.crouchPressed) this.way = 0;
+    const side = this.way || wish;
     if (Math.abs(side) > 0.45 && !away) {
       const next = this.shimmy(b, Math.sign(side) as -1 | 1);
       if (next) return next;
@@ -99,6 +108,37 @@ export class Hang implements ModeRun {
     b.stature.to(0.96);
     this.swing *= 0.97;
     b.phase = (this.travelled / REGRAB) % 1;
+    return null;
+  }
+
+  /**
+   * This edge cannot be climbed over from here. A press still leads somewhere: up to the next edge, along to a place where
+   * there is room, off to something across, down to the ground or to the edge below, or at least along.
+   */
+  private onward(b: Body, inward: V3): ModeRun | null {
+    const pressed = b.jumpPressed;
+    const tried = [...this.tried, this.ledge.point];
+    const up = reachOn(b, this.ledge, tried);
+    if (up) return up;
+    const beside = (s: number, d: number): Ledge | null => this.near(b, mad(this.ledge.point, this.along, s * d), inward);
+    for (let d = 0.35; d < 3.2; d += 0.35) {
+      for (const s of [1, -1] as const) {
+        const l = beside(s, d);
+        if (l && leadsOn(b, l)) {
+          this.way = s;
+          return null;
+        }
+      }
+    }
+    // Leaning on into the wall asks for up. Everything else takes a press.
+    if (!pressed) return null;
+    const floor = b.world.raycast(b.p, v3(0, -1, 0), BODY.stand + b.safeFall);
+    const leave = act.kickOff(b, this.ledge.out, 0, true) ?? (floor ? this.letGo(b) : climbDown(b, this.ledge, tried));
+    if (leave) return leave;
+    // To the side the player looks at, if the edge runs on there.
+    const eye = dot(b.look, this.along) < 0 ? -1 : 1;
+    const run = (s: number): number => [0.4, 0.7, 1, 1.3, 1.6].filter((d) => beside(s, d)).length;
+    this.way = run(eye) >= Math.min(2, run(-eye)) ? eye : (-eye as -1 | 1);
     return null;
   }
 
@@ -156,7 +196,16 @@ export class Hang implements ModeRun {
       // The edge ends or turns away: look round the outside corner.
       const past = mad(mad(l.point, this.along, dir * 0.62), inward, 0.3);
       const face = b.world.raycast({ ...past, y: l.point.y - 0.08 }, mul(this.along, -dir), 0.7);
-      return face && Math.abs(face.face.y) < 0.3 ? this.corner(b, norm(v3(face.face.x, 0, face.face.z)), face.point) : null;
+      const round = face && Math.abs(face.face.y) < 0.3 ? this.corner(b, norm(v3(face.face.x, 0, face.face.z)), face.point) : null;
+      if (round) return round;
+      // Over a gap an arm can span.
+      for (const d of [0.55, 0.75, 0.95, 1.15]) {
+        const beyond = this.near(b, mad(l.point, this.along, dir * d), inward);
+        const run = beyond && change(b, l, beyond, this.tried);
+        if (run) return run;
+      }
+      this.way = 0;
+      return null;
     }
     // Follow the edge as it bends or slopes, a little at a time.
     const here = this.near(b, add(l.point, step), inward) ?? next;

@@ -38,6 +38,8 @@ export class WallRun implements ModeRun {
     private distance: number,
   ) {
     b.act('wall-run');
+    b.lift('leftHand');
+    b.lift('rightHand');
     this.entry = b.speed;
     const into = Math.max(0.3, -dot(b.v, out));
     this.press = clamp((into * into) / (2 * Math.max(0.12, distance - NEAR)), 2, 16);

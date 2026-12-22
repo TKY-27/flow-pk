@@ -87,7 +87,7 @@ export function mount(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nul
               quality: 1,
               error: 0,
               yaw: yawOf(inward),
-              then: settle(top),
+              then: settle,
             });
           },
         };

@@ -118,7 +118,7 @@ export interface Path {
 
 export const pathTime = (p: Path): number => p.segments.reduce((t, s) => t + s.time, 0);
 
-export function pathAt(path: Path, t: number): State & { force: V3; support: Support } {
+export function pathAt(path: Pick<Path, 'segments'>, t: number): State & { force: V3; support: Support } {
   let rest = t;
   for (const s of path.segments) {
     if (rest <= s.time) return { ...segState(s, rest), force: segForce(s, rest), support: s.support };

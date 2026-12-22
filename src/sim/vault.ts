@@ -6,7 +6,7 @@ import { ballistic, type Path, type PathContact, peakForce, push, type Segment, 
 import { fly, footAt, type Obstacle, room } from './perceive';
 import { Stride } from './stride';
 import { BODY, FALL, G, JUMP } from './tuning';
-import { clamp, clamp01, dot, lerp, mad, mul, norm, sub, v3, yawOf, yawRight, type V3 } from './vec';
+import { clamp, clamp01, dot, lerp, mad, mul, norm, sub, v3, UP, yawOf, yawRight, type V3 } from './vec';
 
 interface Style {
   verb: Verb;
@@ -27,12 +27,12 @@ interface Style {
 function style(b: Body, o: Obstacle, square: number): Style {
   const v = b.speed;
   if (o.depth > 0.6) {
-    return { verb: 'kong', clear: 0.36, on: -0.66, off: clamp(o.depth * 0.5, 0.35, 0.8), hands: 'both', pitch: 1.25, roll: 0, keep: 0.95 };
+    return { verb: 'kong', clear: 0.36, on: -0.66, off: clamp(o.depth * 0.5, 0.35, 0.8), hands: 'both', pitch: 1.25, roll: 0, keep: 0.99 };
   }
-  if (o.height < 0.72) return { verb: 'step-vault', clear: 0.62, on: -0.12, off: 0.3, hands: 'none', pitch: 0.35, roll: 0, keep: 0.97 };
-  if (square < 0.82) return { verb: 'lazy-vault', clear: 0.28, on: -0.42, off: 0.42, hands: 'near', pitch: -0.12, roll: 0.3, keep: 0.93 };
-  if (v > 6 && o.height > 0.8) return { verb: 'dash-vault', clear: 0.28, on: -0.05, off: 0.62, hands: 'behind', pitch: -0.5, roll: 0, keep: 0.97 };
-  if (v > 3.4) return { verb: 'speed-vault', clear: 0.3, on: -0.75, off: 0.56, hands: 'near', pitch: 0.75, roll: 0.68, keep: 0.97, leave: 0.1 };
+  if (o.height < 0.72) return { verb: 'step-vault', clear: 0.62, on: -0.12, off: 0.3, hands: 'none', pitch: 0.35, roll: 0, keep: 1 };
+  if (square < 0.82) return { verb: 'lazy-vault', clear: 0.28, on: -0.42, off: 0.42, hands: 'near', pitch: -0.12, roll: 0.3, keep: 0.96 };
+  if (v > 6 && o.height > 0.8) return { verb: 'dash-vault', clear: 0.28, on: -0.05, off: 0.62, hands: 'behind', pitch: -0.5, roll: 0, keep: 0.99 };
+  if (v > 3.4) return { verb: 'speed-vault', clear: 0.3, on: -0.75, off: 0.56, hands: 'near', pitch: 0.75, roll: 0.68, keep: 0.99, leave: 0.1 };
   return { verb: 'lazy-vault', clear: 0.28, on: -0.42, off: 0.42, hands: 'near', pitch: -0.12, roll: 0.3, keep: 0.94 };
 }
 
@@ -58,7 +58,8 @@ export function palms(b: Body, edge: V3, inward: V3, inset: number): { left: V3;
     for (const w of [0.24, 0.16, 0.3, 0.06]) {
       for (const d of [inset, 0.03, 0.09]) {
         const s = mad(mad(edge, right, side * w), inward, d);
-        const hold = footAt(b.world, s.x, s.z, edge.y + 0.2, edge.y - 0.15);
+        // A second sheet may lie a hand's breadth above the first.
+        const hold = footAt(b.world, s.x, s.z, edge.y + 0.2, edge.y - 0.15) ?? footAt(b.world, s.x, s.z, edge.y + 0.1, edge.y - 0.15);
         if (hold) return hold;
       }
     }
@@ -67,7 +68,12 @@ export function palms(b: Body, edge: V3, inward: V3, inset: number): { left: V3;
   const l = find(-1);
   const r = find(1);
   const any = l ?? r;
-  if (!any) return null;
+  // Under a second sheet a finger's breadth above there is only the edge itself to hold.
+  if (!any) {
+    const bare = inset < 0.06 ? b.world.closest(edge, 0.1) : null;
+    const at = (side: number): V3 => b.world.closest(mad(edge, right, side * 0.2), 0.05)?.point ?? edge;
+    return bare ? { left: at(-1), right: at(1), normal: UP, surface: bare.surface } : null;
+  }
   return { left: (l ?? any).point, right: (r ?? any).point, normal: any.normal, surface: any.surface };
 }
 
@@ -125,6 +131,9 @@ function announce(b: Body, from: Launch, dir: V3, o: Obstacle, s: Style, stride:
   return { holds, due: b.tick + Math.round((o.dist + s.on) / Math.max(1, b.speed) / DT) };
 }
 
+/** Seconds before the take-off within which a press counts as timed. */
+const CRISP = 0.2;
+
 /** How far onto the top the palms go. Deep things are reached into, which keeps the hands in front of the eyes. */
 const inset = (s: Style, o: Obstacle): number => (s.hands === 'both' ? Math.min(0.4, o.depth * 0.4) : Math.min(0.12, o.depth * 0.5));
 
@@ -141,8 +150,10 @@ function solve(b: Body, from: Launch, dir: V3, o: Obstacle, s: Style, ideal: num
   const error = ideal - o.dist;
   const quality = clamp01(1.1 - Math.abs(error) / 1.2);
   const v0 = Math.max(b.speed, 2.2);
-  // A clumsy distance costs speed: the body has to brake into its hands.
-  const speed = v0 * s.keep * (1 - 0.14 * (1 - quality));
+  // A clumsy distance costs speed: the body has to brake into its hands. A press at the right moment, rather than a button
+  // held since long before, throws the body over it.
+  const crisp = quality > 0.75 && b.jumpPressAge < CRISP ? 1.04 : 1;
+  const speed = v0 * s.keep * crisp * (1 - 0.12 * (1 - quality));
   const cap = (from.standing ? JUMP.standing : JUMP.running) * b.can.power;
   const crossing = { ...ledge.point, y: top + s.clear };
   // Along-travel distance to a point past the edge, measured from toe-off.

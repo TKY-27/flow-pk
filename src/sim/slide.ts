@@ -6,7 +6,7 @@ import { footAt } from './perceive';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { BODY, G } from './tuning';
-import { add, clamp, dist, dot, len, mad, mul, reject, v3, yawOf, yawRight, type V3 } from './vec';
+import { add, clamp, clamp01, dist, dot, len, lerp, mad, mul, reject, v3, yawOf, yawRight, type V3 } from './vec';
 
 const HEIGHT = 0.4;
 /** Below this speed a slide is over. */
@@ -22,6 +22,11 @@ export class Slide implements ModeRun {
   private out: V3 | null = null;
 
   constructor(private readonly foot: 0 | 1) {}
+
+  /** Share of the friction that acts. Thrown into it at speed, the body skims on heel and hip before it sits down heavily. */
+  private grip(speed: number): number {
+    return lerp(speed > 4 ? 0.12 : 0.6, 1, clamp01((this.t - 0.45) / 0.25));
+  }
 
   tick(b: Body): ModeRun | null {
     this.t += DT;
@@ -49,8 +54,8 @@ export class Slide implements ModeRun {
       const load = ay + G;
       const vt = reject(b.v, n);
       const speed = len(vt);
-      const mu = surfaceProps(ground.surface).cloth * (crawls ? 0.3 : 1);
-      const friction = speed > 0.05 ? mul(vt, -Math.min(mu * load, speed / DT) / speed) : v3();
+      const mu = surfaceProps(ground.surface).cloth * (crawls ? 0.3 : this.grip(speed));
+      const friction = speed > 0.05 ? mul(vt, -Math.min(mu * Math.min(load, 2 * G), speed / DT) / speed) : v3();
       // Weight on one side steers a little.
       const steer = clamp(dot(b.wish, right), -1, 1) * Math.min(1.6, speed * 0.4);
       ah = v3(friction.x + (n.x / n.y) * load + right.x * steer, 0, friction.z + (n.z / n.y) * load + right.z * steer);
@@ -91,7 +96,7 @@ export class Slide implements ModeRun {
       return this.rise(b);
     }
     // Too low to stand but high enough to walk bent.
-    if (wantsUp && !clear && near && ground && b.fits({ ...b.p, y: ground.point.y + BODY.stand * 0.6 }, false, 0.55)) return this.rise(b, 0.56);
+    if (wantsUp && !clear && near && ground && b.fits({ ...b.p, y: ground.point.y + BODY.stand * 0.6 }, false, 0.55)) return this.rise(b, 0.56, 0.56);
     if (speed < END && !clear) {
       // Scramble out: hands and feet push towards the wish, or back the way the space opens.
       if (this.stuck > 0.5 && b.tick % 60 === 0) this.out = wayOut(b);
@@ -106,11 +111,11 @@ export class Slide implements ModeRun {
     return null;
   }
 
-  private rise(b: Body, leg = 0.62): ModeRun {
+  private rise(b: Body, leg = 0.62, duck = 1): ModeRun {
     b.low = false;
     b.liftAll();
     b.apex = b.p.y;
-    return new Stride('stand', { leg, foot: this.foot });
+    return new Stride('stand', { leg, duck, foot: this.foot });
   }
 
   private limbs(b: Body, down: boolean, right: V3): void {

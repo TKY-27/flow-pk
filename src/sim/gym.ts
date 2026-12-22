@@ -255,8 +255,8 @@ export function buildGym(): Gym & { situations: Situation[] } {
     return { floor: [[2, -5.6], [-10.8, -20]], cues: [{ input: { ...JOG, pitch: 0.2 } }, { at: 4.2, input: { jump: true } }, { at: 6, input: { jump: false } }, { at: 11, input: { crouch: true } }] };
   });
   lane('back-fall', ['fall', 'back-fall', 'stand'], 6, (c) => {
-    g.block(c - 2, c + 2, 0, 3.7, 1.5, -1, MAT.concrete);
-    return { y: 3.7, cues: [{ input: { moveY: 0.45, sprint: true } }, { at: 1.3, input: { moveY: 0, sprint: false } }] };
+    g.block(c - 2, c + 2, 0, 5.2, 1.5, -1, MAT.concrete);
+    return { y: 5.2, cues: [{ input: { moveY: 0.45, sprint: true } }, { at: 1.3, input: { moveY: 0, sprint: false } }] };
   });
   return { ...g.build(), situations };
 }

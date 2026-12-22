@@ -100,6 +100,13 @@ export function edgeAt(world: CollisionWorld, top: V3, inward: V3, surface: numb
     if (dot(n, inward) < -0.2) out = n;
     point = { x: probe.point.x, y: top.y, z: probe.point.z };
   }
+  // A thin sheet jutting out has no front to find: its edge is where the top ends.
+  for (let i = 0; i < 18; i++) {
+    const further = mad(point, out, 0.05);
+    const more = world.raycast({ ...further, y: top.y + 0.05 }, DOWN, 0.08);
+    if (!more) break;
+    point = further;
+  }
   return { point, out, surface, headroom: Math.min(up ? up.dist + 0.03 : 1.9, bar ? bar.dist + 0.3 : 1.9) };
 }
 

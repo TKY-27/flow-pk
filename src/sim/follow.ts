@@ -134,13 +134,17 @@ export class Follow implements ModeRun {
 
 /** A shoulder roll out of a fall, or null when there is no room for one. With a wall close ahead it is a short, slow one. */
 export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | null {
-  const full = Math.max(2.4, b.speed * (0.93 - 0.012 * impact));
+  // Rolled at the right moment a fall costs next to nothing, which is what a roll is for.
+  const full = Math.max(2.4, b.speed * (1.01 - 0.004 * impact - 0.07 * (1 - timing(b))));
   for (const speed of [full, Math.max(2.4, full * 0.6), 2]) {
     const roll = rollAt(b, hold, impact, speed);
     if (roll) return roll;
   }
   return null;
 }
+
+/** How well the press fits the landing, 0..1: best in the moment before the impact, worse the longer it was held. */
+const timing = (b: Body): number => clamp01(1.15 - Math.abs(b.crouchPressAge === Infinity ? 0.3 : b.crouchPressAge) * 1.6);
 
 function rollAt(b: Body, hold: Foothold, impact: number, speed: number): ModeRun | null {
   const dir = b.speed > 0.8 ? b.heading : b.intent;
@@ -173,9 +177,8 @@ function rollAt(b: Body, hold: Foothold, impact: number, speed: number): ModeRun
   const hands = mad(low, dir, 0.56);
   hands.y = hold.point.y;
   const lean = b.rng.next() < 0.5 ? -1 : 1;
+  const quality = timing(b);
   b.takeCrouch();
-  // Rolling the moment before the impact keeps the most speed; mashing early costs some.
-  const quality = clamp01(1.15 - Math.abs(b.crouchPressAge === Infinity ? 0.3 : b.crouchPressAge) * 1.6);
   const contacts: Plan['contacts'] = [];
   const place = (limb: Limb, at: V3, y: number, from: number, to: number, weight: number): void => {
     const spot = footAt(b.world, at.x, at.z, y + 0.3, y - 0.3);

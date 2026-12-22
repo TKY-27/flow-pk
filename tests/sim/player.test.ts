@@ -69,7 +69,8 @@ describe('human envelope (docs/reference/motion-standard.md)', () => {
     between(wall.length, 2, 4.2);
     expect(wall.seconds).toBeLessThan(0.9);
     between(env.highestLedge(), 3, 3.7);
-    between(env.slideDistance(), 3.2, 5.6);
+    // Half as far again as cloth on concrete: a slide must not cost the flow (rule 2 of docs/FUN.md).
+    between(env.slideDistance(), 3.2, 8.8);
   });
 
   it('decides landings by height: legs, then a roll, then injury, then death', () => {
@@ -129,7 +130,13 @@ describe('what the player controls', () => {
     expect(Math.min(...snapshots.map((s) => s.com.y))).toBeLessThan(-3);
   });
 
-  it('keeps the horizon level for the motion-safe head and nods the default one gently', () => {
+  it('keeps the horizon level and the bob out of the motion-safe head, and nods the default one gently', () => {
+    const bob = (head: (typeof HEAD)['authentic']): number => {
+      const y = env.run(env.flat, 8, () => env.GO, { head }).snapshots.slice(600).map((q) => q.head.position.y);
+      return Math.max(...y) - Math.min(...y);
+    };
+    expect(bob(HEAD.motion_safe)).toBeLessThan(0.02);
+    expect(bob(HEAD.authentic)).toBeGreaterThan(0.05);
     const nod = (head: (typeof HEAD)['authentic']): number => {
       const s = env.run(env.flat, 8, () => env.GO, { head }).snapshots.slice(600);
       const pitch = s.map((q) => q.head.pitch);

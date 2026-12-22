@@ -1,11 +1,16 @@
 import * as M from '../core/exact';
 import { type Body, Spring } from './body';
 import { DT, type HeadProfile, LIMBS, type Mode, type PlayerSnapshot, type Verb } from './contract';
-import { add, clamp, clamp01, len, lerp, mad, reject, sub, wrapAngle, yawRight, type V3 } from './vec';
+import { add, clamp, clamp01, clampLen, dist, len, lerp, mad, mul, reject, sub, v3, wrapAngle, yawRight, type V3 } from './vec';
 
 const DEG = Math.PI / 180;
 /** Free space kept round the eyes: the near plane of a camera and the depth of a brow. */
 const FACE = 0.11;
+/** The same where there is no room for that. */
+const BROW = 0.06;
+/** Fastest the eyes move against the body, m/s, and how hard they get there, m/s². A neck does no more, and more reads as a cut. */
+const NECK = 4.2;
+const JERK = 260;
 /** Neck, back and eyes together turn this far from the chest. Beyond it the view would look through the runner's own body. */
 const TURN = 2;
 
@@ -45,18 +50,21 @@ const curve = (table: readonly (readonly [number, number])[], x: number): number
 export class Head {
   /** Slow average of the eye height, so that only the bob is scaled and not the way uphill. */
   private readonly level: Spring;
-  private readonly lift = new Spring(0, 14);
+  private lift = 0;
   private pitch = 0;
   private yaw = 0;
   private roll = 0;
   private kick = 0;
   /** Where the eyes would be, moved out of anything the lean of the body or the bob would push them into. */
   private free: V3 | null = null;
+  /** The camera as seen from the centre of mass, and how fast it moves there. */
+  private place: V3 | null = null;
+  private drift: V3 = v3();
+  private brush: V3 = v3();
   private camera: V3 | null = null;
   /** View against chest, unwrapped, and how much of it the neck gives back. */
   private apart = 0;
   private readonly held = new Spring(0, 16);
-  private push: V3 = { x: 0, y: 0, z: 0 };
   private readonly glance = new Spring(0, 14);
 
   constructor(
@@ -68,22 +76,41 @@ export class Head {
 
   /** The nearest clear place to `want` on the way from the middle of the chest, which is never inside anything. */
   private clear(b: Body, want: V3): V3 {
+    const roomy = this.past(b, want, FACE);
+    // Rather close to the brick than back in the runner's own collar.
+    return dist(roomy, want) < 0.08 ? roomy : this.past(b, want, BROW);
+  }
+
+  private past(b: Body, want: V3, size: number): V3 {
     const from = { ...b.p, y: Math.min(want.y, b.p.y + 0.3) };
     const way = sub(want, from);
-    const hit = b.world.sweep(from, from, FACE, way);
+    const hit = b.world.sweep(from, from, size, way);
     if (!hit) return want;
     // A face turns aside: along the wall it goes on, into it it does not.
     const at = mad(from, way, Math.max(0, hit.dist - 0.01) / Math.max(1e-6, len(way)));
     const rest = reject(sub(want, at), hit.normal);
-    const again = b.world.sweep(at, at, FACE, rest);
+    const again = b.world.sweep(at, at, size, rest);
     return again ? mad(at, rest, Math.max(0, again.dist - 0.01) / Math.max(1e-6, len(rest))) : add(at, rest);
+  }
+
+  /** Exactly to where the head belongs as long as a neck keeps up, and in one smooth movement where it does not. */
+  private follow(aim: V3): void {
+    if (!this.place) this.place = aim;
+    const left = sub(aim, this.place);
+    const far = len(left);
+    const pace = Math.min(far / DT, NECK, Math.sqrt(1.4 * JERK * far));
+    const want = far > 1e-9 ? mul(left, pace / far) : left;
+    this.drift = add(this.drift, clampLen(sub(want, this.drift), JERK * DT));
+    this.place = mad(this.place, this.drift, DT);
   }
 
   /** The place the eyes are on: the next hold until the palm lies on it, or the ground at the end of a deep fall. */
   private target(b: Body, mode: Mode): { at: V3; share: number } | null {
     let at: V3 | null = null;
     let share = 1;
-    let soonest = 0.6;
+    // A runner in full flow glances at a hold. Only a climber studies it.
+    const swift = mode === 'path' && b.speed > 4.5;
+    let soonest = swift ? 0.4 : 0.6;
     for (const limb of LIMBS) {
       const c = b.contacts[limb];
       const foot = limb === 'leftFoot' || limb === 'rightFoot';
@@ -94,7 +121,7 @@ export class Head {
       if (due < 0 || due >= soonest) continue;
       at = c.point;
       soonest = due;
-      share = foot && b.verb !== 'precision' && b.verb !== 'standing-jump' ? FEET : low ? SLAP : 1;
+      share = swift ? 0.7 : foot && b.verb !== 'precision' && b.verb !== 'standing-jump' ? FEET : low ? SLAP : 1;
     }
     // Over the edge of a climb, all there is to see is the top in front of the hands.
     const { leftHand, rightHand } = b.contacts;
@@ -113,7 +140,7 @@ export class Head {
       const { at, share } = target;
       const away = Math.max(0.05, (at.x - eye.x) * facing.x + (at.z - eye.z) * facing.z);
       this.glance.to(clamp(M.atan2(at.y - eye.y, away) - b.input.pitch, -GLANCE.down * share, GLANCE.up));
-    } else this.glance.to(0, 7);
+    } else this.glance.to(0, b.speed > 4 ? 11 : 7);
     const eyeY = b.eye.y;
     const ms = (b.tick - b.landed.tick) * DT * 1000;
     const striding = mode === 'ground' && b.speed > 0.6;
@@ -123,7 +150,8 @@ export class Head {
     let keep = ms < 900 ? lerp(profile.landing, profile.height, clamp01((ms - 500) / 400)) : profile.height;
     // Without any shake a landing still shows, as a small eased dip.
     if (keep === 0 && ms < 900) keep = Math.min(1, 0.06 / Math.max(0.06, Math.abs(bob)));
-    this.lift.to(-bob * (1 - keep), 40);
+    // Taken out in the same tick. A follower would come half a step late and shake the view instead of calming it.
+    this.lift = -bob * (1 - keep);
 
     const size = striding ? clamp01((b.speed - 0.6) / 2.2) : 0;
     const stride = 2 * Math.PI * b.phase;
@@ -148,17 +176,17 @@ export class Head {
     this.held.to(clamp(this.apart, -TURN, TURN) - this.apart);
 
     const want = b.eye;
-    const free = this.clear(b, want);
-    // Eased back out, so that leaving a wall does not flick the view.
-    const push = sub(free, want);
-    const held = this.push;
-    const k = len(push) > len(held) ? 1 : 0.12;
-    this.push = add(held, { x: (push.x - held.x) * k, y: (push.y - held.y) * k, z: (push.z - held.z) * k });
-    this.free = len(this.push) < 1e-4 ? want : this.clear(b, add(want, this.push));
-    // The camera adds its share of the bob and sway, which must not reach a wall either.
-    const swayed = mad(this.free, yawRight(b.yaw), -b.sideways.value * (1 - Math.max(profile.height, 0)));
-    swayed.y += this.lift.value;
-    this.camera = this.clear(b, swayed);
+    // The camera has its own share of the bob and sway.
+    const own = mul(yawRight(b.yaw), -b.sideways.value * (1 - Math.max(profile.height, 0)));
+    own.y += this.lift;
+    const aim = sub(this.clear(b, add(want, own)), b.p);
+    this.follow(aim);
+    const at = add(b.p, this.place as V3);
+    // On the way there it may brush something. It is let out of it by the shortest way, and not in one go.
+    const near = b.world.closest(at, BROW);
+    this.brush = add(this.brush, clampLen(sub(near ? mul(near.normal, BROW - near.dist) : v3(), this.brush), 0.012));
+    this.camera = add(at, this.brush);
+    this.free = sub(this.camera, own);
 
     const { impact } = b.landed;
     const deep = b.input.pitch > -0.25 ? 0 : clamp01((impact - 5) / 2);
@@ -179,7 +207,7 @@ export class Head {
       yaw: this.yaw * profile.pan + this.held.value,
       pitch: (profile.level ? 0 : -b.spin - TUCK * M.sin(b.spin / 2) ** 2) + clamp(posture, -0.12, 0.12) + this.pitch * profile.pitch + this.kick * profile.landing + this.glance.value * profile.gaze,
       // In a roll the head goes the way of the shoulder, and the horizon with it.
-      roll: this.roll * profile.roll - b.roll.value * 0.3 * profile.roll + (profile.level ? 0 : b.roll.value * 1.2 * M.sin(b.spin / 2)),
+      roll: this.roll * profile.roll - b.roll.value * 0.5 * profile.roll + (profile.level ? 0 : b.roll.value * 1.2 * M.sin(b.spin / 2)),
     };
   }
 }
