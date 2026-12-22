@@ -115,11 +115,13 @@ def _relief_raw():
     sea = inland < 0
     n = fbm((N, N), 41, 6)
     # Uplift: a coastal range to the north-east, lower hills to the west, almost none under the city.
-    belt = smooth(1500, 5200, inland) * (0.45 + 0.75 * smooth(-3000, 6500, x)) + 0.35 * smooth(300, 2600, inland) * smooth(2200, 4200, x) + 0.32 * smooth(200, 1700, inland) * smooth(-2300, -4600, x)
+    belt = smooth(2600, 8200, inland) * (0.5 + 0.7 * smooth(-3000, 6500, x)) + 0.22 * smooth(700, 3400, inland) * smooth(2600, 5200, x) + 0.24 * smooth(500, 2600, inland) * smooth(-2600, -5200, x) + 0.05 * smooth(1300, 2600, inland)
     belt *= np.clip(0.9 + 0.35 * gaussian_filter(n, 9), 0.25, 1.7)
     z = np.where(sea, -12.0, 4 + 0.012 * np.clip(inland, 0, None) + 9 * np.clip(n, -1, 2))
-    z = _erode(z, belt * 1.0, sea, CELL, 130, 0.0032, 9.0)
-    return gaussian_filter(z, 0.7)
+    # Old, soft mountains: strong rivers against slow uplift, then hillside creep rounds the ridges.
+    z = _erode(z, belt * 0.24, sea, CELL, 130, 0.0062, 9.0)
+    soft = gaussian_filter(z, 1.6)
+    return np.where(sea, z, 0.35 * z + 0.65 * soft)
 
 
 def height(x, y):
@@ -147,12 +149,12 @@ def axis(lo, hi, near_lo, near_hi, step, grow, marks):
     v = list(np.arange(near_lo, near_hi + 1, step))
     s, a = step, near_hi
     while a < hi:
-        s = min(s * grow, 520)
+        s = min(s * grow, 210)
         a += s
         v.append(min(a, hi))
     s, a = step, near_lo
     while a > lo:
-        s = min(s * grow, 520)
+        s = min(s * grow, 210)
         a -= s
         v.append(max(a, lo))
     v = np.array(sorted(v))
@@ -180,7 +182,7 @@ def terrain() -> Builder:
     slope = np.hypot(gx, gy)[i, j]
     mottle = fbm(Z.shape, 77, 5, base=14)[i, j]
     urban = (cy < 1500) & (cx > -1500) & (cx < 2300) & (zc < 95)
-    mat = np.where(urban, np.where(mottle > 0.35, CALCADA, ASPHALT), np.where(slope > 0.62, ROCK, np.where(mottle > -0.15, LEAF, SOIL)))
+    mat = np.where(urban, np.where(mottle > 0.35, CALCADA, ASPHALT), np.where(slope + 0.12 * mottle > 0.62, ROCK, np.where(mottle > -0.75, LEAF, SOIL)))
     k = (i * n + j)
     for q in np.unique(mat):
         s = (mat == q) & ~hole

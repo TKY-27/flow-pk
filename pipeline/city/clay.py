@@ -30,6 +30,7 @@ ALBEDO = {
     "steel_painted_dark": (.06, .065, .07), "aluminium_brushed": (.52, .52, .52), "rust": (.20, .10, .055), "copper_patina": (.16, .20, .10), "timber_oak": (.38, .26, .16), "timber_deck": (.33, .28, .22),
     "plywood_form": (.45, .33, .18), "terrazzo": (.60, .58, .54), "plasterboard": (.72, .71, .68), "ceiling_tile": (.68, .68, .66), "carpet_office": (.13, .145, .16), "rubber_floor": (.05, .05, .05),
     "plastic_white": (.68, .68, .65), "soil": (.12, .085, .055), "brick_common": (.40, .22, .15), "solar_glass": (.02, .025, .05), "ballast_rail": (.30, .28, .25), "glass_facade": (.03, .035, .04), "glass_clear": (.03, .035, .04),
+    "foliage": (.10, .115, .055), "bark": (.22, .18, .14), "terracotta": (.40, .26, .19), "paint_colour": (.5, .5, .5),
 }
 PALETTE = np.array([(.72, .70, .66), (.16, .26, .38), (.70, .68, .62), (.55, .44, .28), (.30, .42, .40), (.66, .64, .62), (.50, .24, .20), (.62, .60, .50)])
 
@@ -70,7 +71,7 @@ class Clay:
         M = mesh["M"][mesh["F"][:, 0]]
         E = mesh["E"][mesh["F"][:, 0]]
         self.color = table[M] * (0.93 + 0.12 * E[:, None])
-        cloth = M == MAT["fabric_awning"]
+        cloth = np.isin(M, [MAT["fabric_awning"], MAT.get("paint_colour", 255)])
         self.color[cloth] = PALETTE[(E[cloth] * len(PALETTE)).astype(int) % len(PALETTE)]
         self.glass = np.isin(M, list(GLASS | {MAT["solar_glass"]}))
 
