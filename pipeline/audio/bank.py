@@ -1,7 +1,7 @@
 """Renders every asset and packs it into public/assets/audio. From pipeline/:  uv run python -m audio.bank [group ...]
 
-Each group becomes one sprite file in Opus (Ogg) and one in AAC (m4a, the fallback), listed in manifest.json. A click 50 ms
-into every file lets the engine measure the decoder's delay, so offsets hold for any codec.
+Each group becomes one Ogg Opus sprite file, listed in manifest.json. A click 50 ms into every file lets the engine measure
+the decoder's delay, so offsets hold in any browser. No second codec: browsers with WebGPU decode Ogg Opus.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from .dsp import SR, Array, rms_norm, secs
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "public/assets/audio"
 MARK, START, GAP, WRAP = 0.05, 0.25, 0.04, 0.05
-RATES = {"foley": (1, 72, 88), "world": (1, 72, 88), "beds": (2, 88, 104), "ir": (2, 112, 128), "score": (1, 72, 80)}  # channels, opus, aac kbit/s
+RATES = {"foley": (1, 72), "world": (1, 72), "beds": (2, 88), "ir": (2, 112), "score": (1, 72)}  # channels, kbit/s
 HIT_SURFACES = ("plaster", "concrete", "gravel", "tile", "sheet_metal", "steel", "wood", "glass", "soil", "brick")
 
 Job = tuple[str, str, Callable, tuple, float | None, bool]  # group, clip, function, arguments, level dB, loops
@@ -116,7 +116,7 @@ def run(job: tuple[int, Job]) -> Array:
 
 
 def pack(group: str, items: list[tuple[Job, Array]], manifest: dict) -> None:
-    channels, opus, aac = RATES[group]
+    channels, rate = RATES[group]
     parts, at = [np.zeros((secs(START), channels), np.float32)], START
     mark = secs(MARK)
     parts[0][mark - 1 : mark + 2] = np.array([0.45, 0.9, 0.45])[:, None]
@@ -139,11 +139,10 @@ def pack(group: str, items: list[tuple[Job, Array]], manifest: dict) -> None:
         at = sum(len(p) for p in parts) / SR
     pcm = np.clip(np.concatenate(parts) * scale, -1, 1).astype("<f4").tobytes()
     common = ["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(channels), "-i", "pipe:0", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags", "+bitexact"]
-    subprocess.run([*common, "-c:a", "libopus", "-b:a", f"{opus}k", "-vbr", "on", "-compression_level", "10", str(OUT / f"{group}.opus")], input=pcm, check=True)
-    subprocess.run([*common, "-c:a", "aac_at", "-b:a", f"{aac}k", "-movflags", "+faststart", str(OUT / f"{group}.m4a")], input=pcm, check=True)
-    manifest["files"][group] = {"seconds": round(at, 3), "channels": channels, "gain": round(float(1 / scale), 5), "opus": f"{group}.opus", "aac": f"{group}.m4a"}
-    sizes = [(OUT / f"{group}.{e}").stat().st_size / 1e6 for e in ("opus", "m4a")]
-    print(f"{group:6s} {len(items):4d} clips {at:7.1f} s  opus {sizes[0]:.2f} MB  aac {sizes[1]:.2f} MB", flush=True)
+    subprocess.run([*common, "-c:a", "libopus", "-b:a", f"{rate}k", "-vbr", "on", "-compression_level", "10", str(OUT / f"{group}.opus")], input=pcm, check=True)
+    manifest["files"][group] = {"seconds": round(at, 3), "channels": channels, "gain": round(float(1 / scale), 5), "opus": f"{group}.opus"}
+    size = (OUT / f"{group}.opus").stat().st_size / 1e6
+    print(f"{group:6s} {len(items):4d} clips {at:7.1f} s  {size:.2f} MB", flush=True)
 
 
 def main() -> None:

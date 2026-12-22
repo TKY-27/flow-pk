@@ -38,7 +38,7 @@ const wall = (at: number, top: number): AcousticWorld => ({
 const v = (x: number, y: number, z: number): V3 => ({ x, y, z });
 
 describe('shipped assets', () => {
-  const manifest = JSON.parse(readFileSync(new URL('manifest.json', ASSETS), 'utf8')) as { files: Record<string, { opus: string; aac: string; seconds: number }>; clips: Record<string, { file: string; at: [number, number][] }> };
+  const manifest = JSON.parse(readFileSync(new URL('manifest.json', ASSETS), 'utf8')) as { files: Record<string, { opus: string; seconds: number }>; clips: Record<string, { file: string; at: [number, number][] }> };
 
   it('has every contact sound for every surface the simulation can report', () => {
     for (const s of new Set(SURFACE_CLASSES)) {
@@ -60,7 +60,7 @@ describe('shipped assets', () => {
 
   it('stays inside its files and under 25 MB', () => {
     for (const [name, c] of Object.entries(manifest.clips)) for (const [start, length] of c.at) expect(start + length, name).toBeLessThanOrEqual(manifest.files[c.file]!.seconds);
-    const bytes = Object.values(manifest.files).reduce((s, f) => s + statSync(new URL(f.opus, ASSETS)).size + statSync(new URL(f.aac, ASSETS)).size, 0);
+    const bytes = Object.values(manifest.files).reduce((s, f) => s + statSync(new URL(f.opus, ASSETS)).size, 0);
     expect(bytes / 1e6).toBeLessThan(25);
   });
 });

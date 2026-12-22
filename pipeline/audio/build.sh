@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rebuilds every shipped audio asset from code and proves it. From anywhere: pipeline/audio/build.sh
-# About a minute. Needs uv, node and ffmpeg with libopus on macOS (aac_at). No downloads, no recordings.
+# About a minute. Needs uv, node and ffmpeg with libopus. No downloads, no recordings.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 for group in foley world beds ir score; do uv run python -m audio.bank "$group"; done

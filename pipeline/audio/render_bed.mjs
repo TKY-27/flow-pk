@@ -1,5 +1,5 @@
 // Renders takes of ?scene=audio to WAV through the real engine in Chrome.
-// node pipeline/audio/render_bed.mjs [--port 5176] [--takes run,spaces] [--out build/audio/bed] [--codec aac] [--set night=true,smallSpeaker=true]
+// node pipeline/audio/render_bed.mjs [--port 5176] [--takes run,spaces] [--out build/audio/bed] [--set night=true,smallSpeaker=true]
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { openGame, parseArgs } from '../../tools/browser.mjs';
@@ -19,11 +19,11 @@ try {
   await page.evaluate(() => window.__flow.advance(0, 1)); // stop the live loop: only the audio matters here
   const all = await page.evaluate(() => window.__audio.takes);
   for (const take of args.takes ? args.takes.split(',') : all) {
-    const info = await page.evaluate(async ([name, set, codec]) => {
-      const r = await window.__audio.render(name, set, codec);
+    const info = await page.evaluate(async ([name, set]) => {
+      const r = await window.__audio.render(name, set);
       window.__pcm = r.pcm;
       return { length: r.pcm.length, log: r.log, loadMs: r.loadMs, renderMs: r.renderMs, seconds: r.seconds };
-    }, [take, settings, args.codec]);
+    }, [take, settings]);
     const chunks = [];
     for (let at = 0; at < info.length; at += 1 << 20) {
       chunks.push(Buffer.from(await page.evaluate((from) => {

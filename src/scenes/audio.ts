@@ -384,14 +384,14 @@ const TAKES: Record<string, Step[]> = {
 };
 
 /** Renders a take faster than real time. Returns interleaved 16-bit PCM and the engine's own log. */
-async function render(take: string, settings: Partial<AudioSettings> = {}, codec?: 'opus' | 'aac'): Promise<{ pcm: Int16Array; log: unknown[]; loadMs: number; renderMs: number; seconds: number }> {
+async function render(take: string, settings: Partial<AudioSettings> = {}): Promise<{ pcm: Int16Array; log: unknown[]; loadMs: number; renderMs: number; seconds: number }> {
   const steps = TAKES[take];
   if (!steps && take !== 'sim') throw new Error(`Unknown take "${take}". Available: ${Object.keys(TAKES).join(', ')}`);
   const rate = 48000;
   const seconds = (steps ? steps.reduce((sum, s) => sum + s.seconds, 0) : SimStage.seconds) + 0.5;
   const context = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
   const t0 = performance.now();
-  const engine = await AudioEngine.create({ context, settings, ...(codec && { codec }) });
+  const engine = await AudioEngine.create({ context, settings });
   await engine.complete;
   const stage = steps ? new Stage(engine, steps) : new SimStage(engine);
   const frame = 1 / 60;

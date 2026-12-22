@@ -21,7 +21,6 @@ export interface AudioOptions {
   context?: BaseAudioContext;
   base?: string;
   settings?: Partial<AudioSettings>;
-  codec?: 'opus' | 'aac';
 }
 
 /** Everything audio needs once per displayed frame. */
@@ -95,7 +94,7 @@ export class AudioEngine {
     const context = options.context ?? new AudioContext({ latencyHint: 0.012, sampleRate: 48000 });
     const base = options.base ?? `${import.meta.env.BASE_URL}assets/audio/`;
     await context.audioWorklet.addModule(workletUrl);
-    const bank = await Bank.open(context, base, options.codec);
+    const bank = await Bank.open(context, base);
     const engine = new AudioEngine(context, bank, base, { ...DEFAULT_SETTINGS, ...options.settings });
     await Promise.all([bank.load('foley'), bank.load('ir')]);
     engine.mixer.addSpaces(bank);

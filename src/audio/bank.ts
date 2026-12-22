@@ -6,7 +6,6 @@ interface FileEntry {
   /** Multiply decoded samples by this to restore the authored level. */
   gain: number;
   opus: string;
-  aac: string;
 }
 interface ClipEntry {
   file: string;
@@ -37,15 +36,12 @@ export class Bank {
     private readonly context: BaseAudioContext,
     private readonly base: string,
     private readonly manifest: Manifest,
-    private readonly codec: 'opus' | 'aac',
   ) {}
 
-  static async open(context: BaseAudioContext, base: string, codec?: 'opus' | 'aac'): Promise<Bank> {
+  static async open(context: BaseAudioContext, base: string): Promise<Bank> {
     const response = await fetch(`${base}manifest.json`);
     if (!response.ok) throw new Error(`Audio manifest: HTTP ${response.status}`);
-    // Every browser with WebGPU decodes Opus in Ogg except Safari before 18.4, which gets AAC.
-    const opus = typeof Audio === 'undefined' || new Audio().canPlayType('audio/ogg; codecs=opus') !== '';
-    return new Bank(context, base, (await response.json()) as Manifest, codec ?? (opus ? 'opus' : 'aac'));
+    return new Bank(context, base, (await response.json()) as Manifest);
   }
 
   load(file: string): Promise<void> {
@@ -60,7 +56,7 @@ export class Bank {
   private async fetch(file: string): Promise<void> {
     const entry = this.manifest.files[file];
     if (!entry) throw new Error(`Unknown audio file "${file}"`);
-    const response = await fetch(this.base + entry[this.codec]);
+    const response = await fetch(this.base + entry.opus);
     if (!response.ok) throw new Error(`Audio file ${file}: HTTP ${response.status}`);
     // Beds and score hold nothing above 15 kHz worth keeping, and a decoded second costs 4 bytes per sample.
     const decoder = file === 'beds' || file === 'score' ? new OfflineAudioContext(1, 1, 32000) : this.context;
