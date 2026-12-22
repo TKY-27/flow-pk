@@ -1,0 +1,218 @@
+import { act } from './actions';
+import type { Body, ModeRun } from './body';
+import { HANG_OUT, hangPoint, overLedge } from './climb';
+import { DT, type Mode } from './contract';
+import { Follow } from './follow';
+import { push } from './path';
+import { edgeAt, footAt, type Ledge, ledges } from './perceive';
+import { Stride } from './stride';
+import { surfaceProps } from './surfaces';
+import { BODY, G } from './tuning';
+import { passable } from './vault';
+import { add, clamp, clampLen, cross, dist, dot, mad, mul, norm, sub, UP, v3, yawOf, type V3 } from './vec';
+
+const REGRAB = 0.26;
+
+/** Hanging from an edge by the hands, feet against the wall if there is one. */
+export class Hang implements ModeRun {
+  readonly mode: Mode = 'hang';
+  private t = 0;
+  private swing = 0;
+  /** Which hand moves next while shimmying. */
+  private lead: -1 | 1 = 1;
+  private travelled = 0;
+
+  constructor(
+    b: Body,
+    private ledge: Ledge,
+  ) {
+    b.act('hang');
+    b.apex = b.p.y;
+  }
+
+  /** Unit vector along the edge, to the climber's right when facing the wall. */
+  private get along(): V3 {
+    return norm(cross(mul(this.ledge.out, -1), UP));
+  }
+
+  tick(b: Body): ModeRun | null {
+    this.t += DT;
+    const l = this.ledge;
+    const inward = mul(l.out, -1);
+    if (!b.contacts.leftHand.active || !b.contacts.rightHand.active) this.grab(b);
+
+    // The body is a damped pendulum under the hands.
+    const target = hangPoint(l);
+    const pull = sub(target, b.p);
+    const a = clampLen(add(mul(pull, 90), mul(b.v, -15)), 30);
+    b.force = v3(a.x, a.y + G, a.z);
+    b.v = mad(b.v, a, DT);
+    b.move(mul(b.v, DT));
+    b.apex = b.p.y;
+
+    const wantsUp = b.input.jump && b.jumpPressed;
+    const away = dot(b.look, l.out) > 0.35 || (b.wishSpeed > 0 && dot(b.wish, l.out) > 0.6);
+    if (wantsUp && this.t > 0.05) {
+      if (away) {
+        const off = act.kickOff(b, l.out, 0);
+        if (off) return off;
+      } else {
+        const over = overLedge(b, { p: b.p, v: b.v }, 0, l, v3(b.force.x, b.force.y - G, b.force.z));
+        if (over) {
+          b.takeJump();
+          return new Follow(b, { verb: 'climb-up', ...over, poses: over.poses, quality: 1, error: 0, yaw: yawOf(inward) });
+        }
+      }
+    }
+    if (b.crouchPressed && this.t > 0.1) {
+      b.takeCrouch();
+      return this.letGo(b);
+    }
+    // Hands give out only when badly hurt or on something nobody can hold.
+    if (b.can.grip * surfaceProps(l.surface).grip < 0.3 && this.t > 1.2) return this.letGo(b);
+
+    const side = b.wishSpeed > 0 ? dot(b.wish, this.along) : 0;
+    if (Math.abs(side) > 0.45 && !away) {
+      const next = this.shimmy(b, Math.sign(side) as -1 | 1);
+      if (next) return next;
+    } else {
+      this.travelled = 0;
+      b.act('hang');
+    }
+    b.face(yawOf(inward), 10);
+    b.pitch.to(0.04);
+    b.roll.to(this.swing);
+    b.sideways.to(0);
+    b.stature.to(0.96);
+    this.swing *= 0.97;
+    b.phase = (this.travelled / REGRAB) % 1;
+    return null;
+  }
+
+  private letGo(b: Body): ModeRun {
+    b.liftAll();
+    b.noGrab = 45;
+    b.act('drop');
+    return new Stride('flight', { launched: true });
+  }
+
+  /** Puts the hands on the edge and the feet on the wall. */
+  private grab(b: Body): void {
+    for (const s of [-1, 1] as const) this.place(b, s, 0.22);
+    this.feet(b);
+  }
+
+  private place(b: Body, s: -1 | 1, width: number): boolean {
+    const spot = mad(mad(this.ledge.point, this.along, s * width), this.ledge.out, -0.05);
+    const hold = footAt(b.world, spot.x, spot.z, spot.y + 0.25, spot.y - 0.3);
+    const limb = s < 0 ? 'leftHand' : 'rightHand';
+    if (!hold && b.contacts[limb].active) return false;
+    b.lift(limb);
+    b.touch(limb, hold ? hold.point : this.ledge.point, hold ? hold.normal : UP, this.ledge.surface, 0.48);
+    b.handEvent(limb, 'grab', 0.6);
+    return true;
+  }
+
+  private feet(b: Body): void {
+    const l = this.ledge;
+    for (const s of [-1, 1]) {
+      const o = { ...mad(mad(l.point, this.along, s * 0.12), l.out, HANG_OUT), y: l.point.y - BODY.hang - 0.52 - s * 0.06 };
+      const hit = b.world.raycast(o, mul(l.out, -1), 0.8);
+      const limb = s < 0 ? 'leftFoot' : 'rightFoot';
+      b.lift(limb);
+      if (hit) b.touch(limb, hit.point, hit.face, hit.surface, 0.02);
+    }
+  }
+
+  /** Hand over hand along the edge, round corners when the edge turns. */
+  private shimmy(b: Body, dir: -1 | 1): ModeRun | null {
+    const l = this.ledge;
+    const speed = 0.95 * b.can.grip;
+    const step = mul(this.along, dir * speed * DT);
+    const inward = mul(l.out, -1);
+    const ahead = mad(l.point, this.along, dir * (0.26 + speed * DT));
+    const wall = b.world.raycast({ ...mad(l.point, l.out, 0.2), y: l.point.y - 0.4 }, mul(this.along, dir), 0.42);
+    if (wall && Math.abs(wall.face.y) < 0.3) return this.corner(b, norm(v3(wall.face.x, 0, wall.face.z)), wall.point);
+    const next = this.near(b, ahead, inward);
+    if (!next) {
+      // The edge ends or turns away: look round the outside corner.
+      const past = mad(mad(l.point, this.along, dir * 0.62), inward, 0.3);
+      const face = b.world.raycast({ ...past, y: l.point.y - 0.08 }, mul(this.along, -dir), 0.7);
+      return face && Math.abs(face.face.y) < 0.3 ? this.corner(b, norm(v3(face.face.x, 0, face.face.z)), face.point) : null;
+    }
+    // Follow the edge as it bends or slopes, a little at a time.
+    const here = this.near(b, add(l.point, step), inward) ?? next;
+    const out = norm(add(mul(l.out, 0.94), mul(here.out, 0.06)), l.out);
+    const point = add(l.point, step);
+    point.y += clamp(here.point.y - point.y, -0.006, 0.006);
+    const face = dot(sub(here.point, point), l.out);
+    this.ledge = { ...here, point: mad(point, l.out, clamp(face, -0.004, 0.004)), out };
+    this.travelled += speed * DT;
+    b.act('shimmy');
+    this.swing = clamp(this.swing + dir * 0.004, -0.12, 0.12);
+    // One hand always holds; the other reaches on once it trails too far.
+    const hand = this.lead === dir ? dir : (-dir as -1 | 1);
+    const c = b.contacts[hand < 0 ? 'leftHand' : 'rightHand'];
+    const offset = dot(sub(c.point, this.ledge.point), this.along) * dir;
+    if (offset < (hand === dir ? 0.22 : -0.22) - REGRAB / 2) {
+      this.place(b, hand, 0.22 + (hand === dir ? REGRAB / 2 : -REGRAB / 2));
+      this.lead = this.lead === 1 ? -1 : 1;
+      if (this.lead === 1) this.feet(b);
+    }
+    return null;
+  }
+
+  private near(b: Body, p: V3, inward: V3): Ledge | null {
+    const all = ledges(b.world, p, inward, p.y - 0.22, p.y + 0.22);
+    if (all[0]) return all[0];
+    const flat = edgeAt(b.world, mad(p, inward, 0.03), inward, this.ledge.surface);
+    return flat && footAt(b.world, p.x + inward.x * 0.05, p.z + inward.z * 0.05, p.y + 0.15, p.y - 0.1) ? flat : null;
+  }
+
+  private corner(b: Body, out: V3, face: V3): ModeRun | null {
+    if (dot(out, this.ledge.out) > 0.85) return null;
+    const inward = mul(out, -1);
+    const spot = { ...mad(face, inward, 0), y: this.ledge.point.y };
+    const along = norm(cross(inward, UP));
+    // Take hold a hand's breadth past the corner.
+    const shift = dot(sub(this.ledge.point, spot), along) > 0 ? -1 : 1;
+    for (const d of [0.3, 0.2, 0.42]) {
+      for (const s of [shift, -shift]) {
+        const l = ledges(b.world, mad(spot, along, s * d), inward, spot.y - 0.25, spot.y + 0.25)[0];
+        if (!l || dist(l.point, b.p) > BODY.reach + 0.35) continue;
+        const goal = hangPoint(l);
+        if (!b.fits(goal, false, 0.95)) continue;
+        // An outside corner is in the way: swing out round it. Inside a corner the way is free.
+        const outside = dot(sub(goal, this.ledge.point), this.ledge.out) < 0.2;
+        const time = clamp(dist(goal, b.p) / 1.1, 0.5, 1);
+        const from = { p: b.p, v: b.v };
+        const to = { p: goal, v: v3() };
+        const via = { p: { ...mad(mad(spot, this.ledge.out, HANG_OUT + 0.04), out, HANG_OUT + 0.04), y: (b.p.y + goal.y) / 2 }, v: mul(sub(goal, b.p), 1.2 / time) };
+        const segments = outside
+          ? [push('arms', from, via, time / 2, v3(), v3()), push('arms', via, to, time / 2, v3(), v3())]
+          : [push('arms', from, to, time, v3(), v3())];
+        if (!passable(b, segments, 0.12)) continue;
+        const hand = (limb: 'leftHand' | 'rightHand') => ({ limb, from: 0, to: time, point: b.contacts[limb].point, normal: UP, surface: l.surface, weight: 0.5 });
+        return new Follow(b, {
+          verb: 'corner',
+          segments,
+          contacts: [hand('leftHand'), hand('rightHand')],
+          poses: [
+            { t: 0, pitch: 0.05, roll: 0, stature: 0.95 },
+            { t: time, pitch: 0.05, roll: 0, stature: 0.95 },
+          ],
+          exit: 'hang',
+          quality: 1,
+          error: 0,
+          yaw: yawOf(inward),
+          then: (body) => {
+            body.lift('leftHand');
+            body.lift('rightHand');
+            return new Hang(body, l);
+          },
+        });
+      }
+    }
+    return null;
+  }
+}

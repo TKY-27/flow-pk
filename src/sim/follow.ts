@@ -1,0 +1,191 @@
+import { act } from './actions';
+import type { Body, ModeRun } from './body';
+import { DT, type Limb, type Mode } from './contract';
+import { type Path, pathAt, pathTime, poseAt, push } from './path';
+import { footAt, type Foothold } from './perceive';
+import { Stride } from './stride';
+import { BODY, G } from './tuning';
+import { clamp, clamp01, lenH, mad, mul, norm, sub, UP, v3, yawOf, yawRight, type V3 } from './vec';
+
+export interface Plan extends Path {
+  then: (b: Body) => ModeRun;
+  /** While feet are on a wall, a jump press between these times kicks off it instead. */
+  kick?: { from: number; to: number; normal: V3; foot: 0 | 1 };
+  /** Chest direction during the manoeuvre. */
+  yaw?: number;
+  /** Full forward turns, for a roll. */
+  turns?: { from: number; to: number };
+}
+
+/**
+ * Executes a plan. The centre of mass follows the solved curve exactly, so hands and feet meet their contacts,
+ * and a probe ahead of it aborts into an honest fall if the world disagrees with the plan.
+ */
+export class Follow implements ModeRun {
+  readonly mode: Mode = 'path';
+  private t = 0;
+  private readonly total: number;
+
+  constructor(
+    b: Body,
+    private readonly plan: Plan,
+  ) {
+    this.total = pathTime(plan);
+    b.act(plan.verb);
+    b.technique = { verb: plan.verb, quality: plan.quality, error: plan.error, tick: b.tick };
+    for (const limb of ['leftHand', 'rightHand', 'leftFoot', 'rightFoot'] as Limb[]) {
+      if (!plan.contacts.some((c) => c.limb === limb && c.from <= 0)) b.lift(limb);
+    }
+  }
+
+  tick(b: Body): ModeRun | null {
+    const spare = Math.max(0, this.t + DT - this.total);
+    this.t = Math.min(this.total, this.t + DT);
+    const t = this.t;
+    const s = pathAt(this.plan, t);
+    const delta = sub(s.p, b.p);
+    const probe = b.world.sweep(b.p, { ...b.p, y: b.p.y + 0.12 }, 0.12, delta);
+    if (probe) {
+      // The plan was made against the same mesh, so this is rare: something moved in, or a sliver was missed.
+      b.liftAll();
+      b.spin = 0;
+      b.shaken = 0.5;
+      b.emit({ type: 'stumble', tick: b.tick, cause: 'clip', severity: clamp01(lenH(b.v) / 7) });
+      b.act('stumble');
+      const into = b.v.x * probe.normal.x + b.v.y * probe.normal.y + b.v.z * probe.normal.z;
+      if (into < 0) b.v = mad(b.v, probe.normal, -into);
+      return new Stride('flight', { launched: true });
+    }
+    b.moved = true;
+    b.p = s.p;
+    b.v = s.v;
+    b.force = s.force;
+    b.apex = s.support === 'none' ? Math.max(b.apex, b.p.y) : b.p.y;
+
+    for (const c of this.plan.contacts) {
+      const live = b.contacts[c.limb];
+      if (t >= c.from && t < c.to) {
+        const fresh = !live.active;
+        b.touch(c.limb, c.point, c.normal, c.surface, c.weight);
+        if (fresh) this.announce(b, c.limb, s.force);
+      } else if (live.active && t >= c.to && t - DT < c.to) b.lift(c.limb);
+      else if (c.from > t && c.from - t < 0.8) b.plan(c.limb, c.point, c.normal, c.surface, c.from - t);
+    }
+    const pose = poseAt(this.plan.poses, t);
+    b.pitch.to(pose.pitch, 16);
+    b.roll.to(pose.roll, 16);
+    b.stature.to(pose.stature);
+    b.sideways.to(0);
+    b.phase = t / this.total;
+    if (this.plan.yaw !== undefined) b.face(this.plan.yaw, 8);
+    if (this.plan.turns) {
+      const { from, to } = this.plan.turns;
+      const k = clamp01((t - from) / (to - from));
+      b.spin = 2 * Math.PI * (k - Math.sin(2 * Math.PI * k) / (2 * Math.PI) * 0.35);
+    }
+
+    const kick = this.plan.kick;
+    if (kick && t >= kick.from && t <= kick.to && b.jumpPressed) {
+      const off = act.kickOff(b, kick.normal, kick.foot);
+      if (off) return off;
+    }
+    if (t < this.total - 1e-9) return null;
+    b.spin = 0;
+    if (spare > 1e-6 && this.plan.exit !== 'hang') {
+      // The plan ended part-way through the tick: coast through the rest of it.
+      const fall = this.plan.exit === 'air' ? G * spare : 0;
+      b.move(mul({ ...b.v, y: b.v.y - fall / 2 }, spare));
+      b.v = { ...b.v, y: b.v.y - fall };
+    }
+    return this.plan.then(b);
+  }
+
+  private announce(b: Body, limb: Limb, force: V3): void {
+    const load = Math.max(0.4, Math.hypot(force.x, force.y, force.z) / G);
+    if (limb === 'leftHand' || limb === 'rightHand') b.handEvent(limb, this.plan.exit === 'hang' ? 'grab' : 'push', load);
+    else {
+      const wall = b.contacts[limb].normal.y < 0.5;
+      b.step(limb === 'leftFoot' ? 0 : 1, wall ? 'wall' : 'plant', load);
+    }
+  }
+}
+
+/** A shoulder roll out of a fall, or null when there is no room for one. */
+export function rollFrom(b: Body, hold: Foothold, impact: number): ModeRun | null {
+  const dir = b.speed > 0.8 ? b.heading : b.intent;
+  const entry = b.speed;
+  const speed = Math.max(2.4, entry * (0.93 - 0.012 * impact));
+  const drop = b.p.y - (hold.point.y + 0.36);
+  if (drop < 0.05) return null;
+  const down = clamp((2 * drop) / Math.max(impact, 2.5), 0.1, 0.3);
+  const over = 0.4;
+  const up = 0.26;
+  const enter = (Math.max(entry, 1.2) + speed) / 2;
+  const low = mad(b.p, dir, enter * down);
+  low.y = hold.point.y + 0.36;
+  const reach = mad(low, dir, speed * over);
+  const ground = footAt(b.world, reach.x, reach.z, low.y + 0.3, low.y - 0.9);
+  if (!ground) return null;
+  reach.y = ground.point.y + 0.4;
+  const end = mad(reach, dir, speed * up);
+  const floor = footAt(b.world, end.x, end.z, reach.y + 0.3, reach.y - 1);
+  if (!floor) return null;
+  end.y = floor.point.y + BODY.stand * 0.9;
+  const travel = sub(reach, low);
+  if (b.world.sweep(low, { ...low, y: low.y + 0.05 }, 0.24, travel)) return null;
+  if (!b.fits(end, false)) return null;
+  const v = mul(dir, speed);
+  const flat = v3();
+  const slope = travel.y / over;
+  const tilted = v3(v.x, slope, v.z);
+  const right = yawRight(yawOf(dir));
+  const hands = mad(low, dir, 0.25);
+  hands.y = hold.point.y;
+  b.takeCrouch();
+  // Rolling the moment before the impact keeps the most speed; mashing early costs some.
+  const quality = clamp01(1.15 - Math.abs(b.crouchPressAge === Infinity ? 0.3 : b.crouchPressAge) * 1.6);
+  const palm = (s: number): Plan['contacts'][number] => ({
+    limb: s < 0 ? 'leftHand' : 'rightHand',
+    from: down * 0.6,
+    to: down + over * 0.4,
+    point: mad(hands, right, s * 0.2),
+    normal: hold.normal,
+    surface: hold.surface,
+    weight: 0.25,
+  });
+  const foot = (s: number, at: number): Plan['contacts'][number] => ({
+    limb: s < 0 ? 'leftFoot' : 'rightFoot',
+    from: at,
+    to: down + over + up,
+    point: { ...mad(mad(reach, dir, 0.15 + (s > 0 ? 0.3 : 0)), right, s * 0.1), y: ground.point.y },
+    normal: ground.normal,
+    surface: ground.surface,
+    weight: 0.5,
+  });
+  return new Follow(b, {
+    verb: 'roll',
+    segments: [
+      push('legs', { p: b.p, v: b.v }, { p: low, v: tilted }, down, v3(0, -G, 0), flat),
+      push('legs', { p: low, v: tilted }, { p: reach, v }, over, flat, flat),
+      push('legs', { p: reach, v }, { p: end, v }, up, flat, flat),
+    ],
+    contacts: [palm(-1), palm(1), foot(-1, down + over * 0.85), foot(1, down + over)],
+    poses: [
+      { t: 0, pitch: 0.5, roll: 0, stature: 0.8 },
+      { t: down, pitch: 0.7, roll: 0.25, stature: 0.37 },
+      { t: down + over, pitch: 0.5, roll: 0, stature: 0.42 },
+      { t: down + over + up, pitch: 0.15, roll: 0, stature: 0.92 },
+    ],
+    exit: 'ground',
+    quality,
+    error: 0,
+    yaw: yawOf(dir),
+    turns: { from: down * 0.5, to: down + over + up * 0.3 },
+    then: (body) => {
+      body.v = mul(norm(v3(body.v.x, 0, body.v.z), dir), lenH(body.v));
+      body.liftAll();
+      body.normal = UP;
+      return new Stride('flight', { leg: 0.92 });
+    },
+  });
+}

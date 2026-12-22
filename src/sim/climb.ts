@@ -1,0 +1,406 @@
+import type { Body, ModeRun } from './body';
+import type { Verb } from './contract';
+import { Follow, type Plan } from './follow';
+import { Hang } from './hang';
+import { bestPushOff, type Launch, type Option, plantContact, pushOffTo, speeds } from './launch';
+import { ballistic, type Path, type PathContact, peakForce, push, type Segment, segEnd, segState, type State, withinStrength } from './path';
+import { footAt, type Ledge, type Obstacle } from './perceive';
+import { Stride } from './stride';
+import { surfaceProps } from './surfaces';
+import { BODY, G, JUMP } from './tuning';
+import { clamp, clamp01, dot, len, lenH, mad, mul, sub, v3, yawOf, yawRight, type V3 } from './vec';
+import { palms, passable } from './vault';
+
+/** Centre of mass to wall face while hanging with the feet against it, and while climbing. */
+export const HANG_OUT = 0.36;
+
+export const hangPoint = (l: Ledge): V3 => ({ ...mad(l.point, l.out, HANG_OUT), y: l.point.y - BODY.hang });
+
+const hands = (b: Body, l: Ledge, from: number, to: number): PathContact[] | null => {
+  const grip = palms(b, l.point, mul(l.out, -1), 0.05);
+  if (!grip) return null;
+  const base = { from, to, normal: grip.normal, surface: grip.surface, weight: 0.45 };
+  return [
+    { ...base, limb: 'leftHand', point: grip.left },
+    { ...base, limb: 'rightHand', point: grip.right },
+  ];
+};
+
+/** A foot against the wall below the body, if there is wall there. */
+function wallFoot(b: Body, p: V3, out: V3, side: number, below: number): { point: V3; normal: V3; surface: number } | null {
+  const o = mad(p, yawRight(yawOf(out)), -side * 0.12);
+  o.y -= below;
+  const hit = b.world.raycast(o, mul(out, -1), 1);
+  return hit && hit.face.y > -0.3 ? { point: hit.point, normal: hit.face, surface: hit.surface } : null;
+}
+
+/** Parts of a path that take the body from hands on an edge to feet on top of it. */
+export interface Over {
+  segments: Segment[];
+  contacts: PathContact[];
+  poses: Path['poses'];
+  then: Plan['then'];
+  exit: Path['exit'];
+}
+
+/**
+ * Pulls and presses the body over an edge starting from `s`, `t0` seconds into the path.
+ * Null when there is no room on top or the arms are not strong enough for any tempo.
+ */
+export function overLedge(b: Body, s: State, t0: number, l: Ledge, a0: V3): Over | null {
+  if (l.headroom < 1.05) return null;
+  const inward = mul(l.out, -1);
+  const strength = b.can.grip * surfaceProps(l.surface).grip;
+  const flow = clamp(dot(s.v, inward) * 0.5 + Math.max(0, s.v.y) * 0.35, 0, 1.6);
+  const spot = mad(l.point, inward, 0.36);
+  const step = footAt(b.world, spot.x, spot.z, l.point.y + 0.35, l.point.y - 0.45) ?? footAt(b.world, spot.x - inward.x * 0.2, spot.z - inward.z * 0.2, l.point.y + 0.35, l.point.y - 0.2);
+  const mount: State = { p: { ...mad(l.point, inward, 0.02), y: l.point.y + 0.46 }, v: v3(inward.x * (0.9 + flow), 0.45, inward.z * (0.9 + flow)) };
+  const rise = Math.max(0.2, mount.p.y - s.p.y);
+  const grip = hands(b, l, t0, 0);
+  if (!grip) return null;
+  for (const time of [0.3, 0.36, 0.44, 0.54, 0.66, 0.8, 0.95]) {
+    if (time < rise / 2.6) continue;
+    const pull = push('mixed', s, mount, time, a0, v3(0, -3, 0));
+    if (!withinStrength(pull, strength)) continue;
+    // Keep in front of the wall until the chest is over the edge.
+    let clear = true;
+    for (let i = 1; i < 8; i++) {
+      const { p } = segState(pull, (time * i) / 8);
+      if (p.y < l.point.y + 0.12 && dot(sub(p, l.point), l.out) < 0.2) clear = false;
+    }
+    if (!clear || !passable(b, [pull], 0.14)) continue;
+    const t1 = t0 + time;
+    for (const g of grip) g.to = t1 + 0.12;
+    const contacts: PathContact[] = [...grip];
+    for (const side of [-1, 1]) {
+      const at = segState(pull, time * (side < 0 ? 0.1 : 0.4)).p;
+      const w = wallFoot(b, at, l.out, side, 0.7);
+      if (w && w.point.y < l.point.y - 0.1) contacts.push({ limb: side < 0 ? 'leftFoot' : 'rightFoot', from: t0 + time * (side < 0 ? 0.08 : 0.38), to: t0 + time * (side < 0 ? 0.5 : 0.82), ...w, weight: 0.2 });
+    }
+    const poses: Path['poses'] = [
+      { t: t0, pitch: 0.05, roll: 0, stature: 0.95 },
+      { t: t0 + time * 0.55, pitch: 0.35, roll: 0, stature: 0.85 },
+      { t: t1, pitch: 0.75, roll: 0, stature: 0.52 },
+    ];
+    if (!step) {
+      // Nothing to stand on behind the edge: a wall top. Swing over and drop on the far side.
+      return { segments: [pull], contacts, poses, exit: 'air', then: (body) => drop(body) };
+    }
+    const exitSpeed = 1.5 + flow;
+    const stand: State = { p: { ...mad(l.point, inward, 0.66), y: step.point.y + BODY.stand * 0.93 }, v: v3(inward.x * exitSpeed, 0.1, inward.z * exitSpeed) };
+    const length = 0.64;
+    const tStep = clamp(length / ((0.9 + flow + exitSpeed) / 2), 0.24, 0.5);
+    const press = push('leg', mount, stand, tStep, v3(0, -3, 0), v3(0, 0, 0));
+    if (!withinStrength(press, b.can.power) || !b.fits(stand.p, false, 0.85) || !passable(b, [press], 0.16)) continue;
+    contacts.push({ limb: 'rightFoot', from: t1, to: t1 + tStep, ...step, weight: 1 });
+    poses.push({ t: t1 + tStep, pitch: 0.2, roll: 0, stature: 0.93 });
+    return {
+      segments: [pull, press],
+      contacts: contacts.map((c) => (c.limb === 'rightFoot' && c.to > t1 && c.from < t1 ? { ...c, to: t1 - 0.01 } : c)),
+      poses,
+      exit: 'ground',
+      then: (body) => {
+        body.lift('leftHand');
+        body.lift('rightHand');
+        body.lift('leftFoot');
+        body.lift('rightFoot');
+        body.apex = body.p.y;
+        return new Stride('flight', { foot: 1, leg: 0.94 });
+      },
+    };
+  }
+  return null;
+}
+
+const drop = (b: Body): ModeRun => {
+  b.liftAll();
+  b.apex = b.p.y;
+  b.noGrab = 40;
+  return new Stride('flight', { launched: true });
+};
+
+const holdOn = (l: Ledge): Plan['then'] => (b) => new Hang(b, l);
+
+/** Arrests the body into a hang from free flight state `s`. */
+export function catchSegment(b: Body, s: State, l: Ledge): Segment | null {
+  const strength = b.can.grip * surfaceProps(l.surface).grip;
+  const end: State = { p: hangPoint(l), v: v3() };
+  // With a wall under the edge the legs take the speed into it and the arms only hold the weight.
+  const support = wallFoot(b, end.p, l.out, 0, 0.5) ? 'brace' : 'mixed';
+  for (const time of [0.2, 0.24, 0.3, 0.38, 0.48, 0.6]) {
+    const seg = push(support, s, end, time, v3(0, -G, 0), v3());
+    if (!withinStrength(seg, 0.6 + 0.4 * strength)) continue;
+    let clear = true;
+    for (let i = 1; i < 8; i++) {
+      const { p } = segState(seg, (time * i) / 8);
+      if (dot(sub(p, l.point), l.out) < 0.16 || len(sub(l.point, p)) > BODY.reach + 0.12) clear = false;
+    }
+    if (clear && passable(b, [seg], 0.12)) return seg;
+  }
+  return null;
+}
+
+/** Ledge catch straight out of a fall or a drifting jump. */
+export function catchNow(b: Body, l: Ledge, verb: Verb = 'catch'): ModeRun | null {
+  const s: State = { p: b.p, v: b.v };
+  if (len(sub(l.point, b.p)) > BODY.reach) return null;
+  const seg = catchSegment(b, s, l);
+  if (!seg) return null;
+  const grip = hands(b, l, 0, seg.time + 1);
+  if (!grip) return null;
+  b.takeJump();
+  return new Follow(b, hangPath(b, [seg], [...grip, ...feetOnWall(b, l, seg.time * 0.5, seg.time + 1)], 0, seg.time, verb, l, 1, 0));
+}
+
+const feetOnWall = (b: Body, l: Ledge, from: number, to: number): PathContact[] => {
+  const out: PathContact[] = [];
+  for (const side of [-1, 1]) {
+    const w = wallFoot(b, hangPoint(l), l.out, side, 0.52 + side * 0.06);
+    if (w) out.push({ limb: side < 0 ? 'leftFoot' : 'rightFoot', from: from + (side > 0 ? 0.04 : 0), to, ...w, weight: 0.05 });
+  }
+  return out;
+};
+
+const hangPath = (b: Body, segments: Segment[], contacts: PathContact[], t0: number, t1: number, verb: Verb, l: Ledge, quality: number, error: number): Plan => ({
+  verb,
+  segments,
+  contacts,
+  poses: [
+    { t: 0, pitch: b.pitch.value, roll: b.roll.value, stature: 0.95 },
+    { t: t0, pitch: -0.12, roll: 0, stature: 1 },
+    { t: t1, pitch: 0.05, roll: 0, stature: 0.95 },
+  ],
+  exit: 'hang',
+  quality,
+  error,
+  yaw: yawOf(mul(l.out, -1)),
+  then: holdOn(l),
+});
+
+/** Jump across to a wall and catch its edge: the arms meet the ledge while the feet meet the wall. */
+export function catLeap(b: Body, from: Launch, l: Ledge, gap: number | null): Option | null {
+  // Aim to arrive a little in front of the hang and slightly high, so that the arms take load from above.
+  for (const [out, below] of [[0.75, 0.72], [0.62, 0.86], [0.85, 0.95], [0.6, 0.55]] as const) {
+    const target = { ...mad(l.point, l.out, out), y: l.point.y - below };
+    const solved = pushOffTo(b, from, target, 0.4);
+    if (!solved) {
+      b.why?.('cat-leap: no take-off reaches the edge');
+      continue;
+    }
+    const fly = ballistic(solved.toe.state, solved.time);
+    if (!passable(b, [fly])) {
+      b.why?.('cat-leap: something in the way');
+      continue;
+    }
+    const seg = catchSegment(b, segEnd(fly), l);
+    if (!seg) {
+      const s = segEnd(fly);
+      b.why?.(`cat-leap: arms cannot stop ${len(s.v).toFixed(1)} m/s`);
+      continue;
+    }
+    const t0 = solved.toe.segment.time;
+    const t1 = t0 + solved.time;
+    const t2 = t1 + seg.time;
+    const grip = hands(b, l, t1, t2 + 1);
+    if (!grip) continue;
+    const error = gap === null ? 0 : gap - 0.3;
+    return {
+      name: 'cat-leap',
+      score: gap === null ? 1.6 : 1.9,
+      make: () => {
+        b.takeJump();
+        const verb: Verb = gap === null ? 'mantle' : 'cat-leap';
+        return new Follow(b, hangPath(b, [solved.toe.segment, fly, seg], [...plantContact(b, from, t0), ...grip, ...feetOnWall(b, l, t1 + 0.04, t2 + 1)], t1, t2, verb, l, clamp01(1.1 - Math.abs(error)), error));
+      },
+    };
+  }
+  return null;
+}
+
+/** Up and over something chest to overhead high, in one movement. */
+export function mantle(b: Body, from: Launch, o: Obstacle): Option | null {
+  const l = o.ledge;
+  if (!l || o.height < 0.95 || o.height > 2.45) return null;
+  const strideLength = b.speed * (from.contactTime + 0.13);
+  const wait = from.nextGround && !from.standing && o.dist - strideLength > 0.75;
+  if (o.dist > 1.2 + b.speed * 0.3 && !wait) return null;
+  const score = 2.1 - 0.25 * Math.max(0, 1.3 - o.height);
+  if (wait) return { name: 'mantle', score, wait, make: () => null };
+  for (const below of [0.35, 0.55, 0.75, 0.95]) {
+    if (l.point.y - below < b.p.y + 0.05) continue;
+    // Arrive slowly enough for the hands to turn the run into a climb.
+    const target = { ...mad(l.point, l.out, 0.5), y: l.point.y - below };
+    const near = lenH(sub(target, b.p)) < 0.25;
+    const solved = near ? straightUp(b, from, target) : pushOffTo(b, from, target, 0.4, [2.4, 1.9, 1.4, 3].map((s) => Math.max(s, b.speed * 0.45)));
+    if (!solved) {
+      b.why?.('mantle: no take-off reaches the edge');
+      continue;
+    }
+    const fly = ballistic(solved.toe.state, solved.time);
+    if (!passable(b, [fly], 0.15)) {
+      b.why?.('mantle: something in the way');
+      continue;
+    }
+    const t0 = solved.toe.segment.time;
+    const over = overLedge(b, segEnd(fly), t0 + solved.time, l, v3(0, -G, 0));
+    if (!over) {
+      b.why?.('mantle: cannot pull over from there');
+      continue;
+    }
+    return {
+      name: 'mantle',
+      score,
+      make: () => {
+        b.takeJump();
+        return new Follow(b, {
+          verb: 'mantle',
+          segments: [solved.toe.segment, fly, ...over.segments],
+          contacts: [...plantContact(b, from, t0), ...over.contacts],
+          poses: [{ t: 0, pitch: b.pitch.value, roll: b.roll.value, stature: 0.88 }, ...over.poses],
+          exit: over.exit,
+          quality: 1,
+          error: 0,
+          yaw: yawOf(mul(l.out, -1)),
+          then: over.then,
+        });
+      },
+    };
+  }
+  return null;
+}
+
+/** Vertical push-off for a wall that is already at arm's length. */
+function straightUp(b: Body, from: Launch, target: V3): { toe: { segment: Segment; state: State }; time: number } | null {
+  for (const vy of [1.4, 1.9, 2.4, 2.8, JUMP.standing]) {
+    const toe = bestPushOff(b, from, mul(sub(target, b.p), 0.6), vy * b.can.power);
+    if (!toe) continue;
+    const d = toe.state.v.y ** 2 - 2 * G * (target.y - toe.state.p.y);
+    if (d < 0) continue;
+    const time = (toe.state.v.y - Math.sqrt(d)) / G;
+    if (time > 0.02) return { toe, time };
+  }
+  return null;
+}
+
+/** Runs up a wall: one foot on it turns speed into height, then hands take an edge if there is one in reach. */
+export function wallClimb(b: Body, from: Launch, o: Obstacle, l: Ledge | null): Option | null {
+  const strideLength = b.speed * (from.contactTime + 0.13);
+  const wait = from.nextGround && !from.standing && o.dist - strideLength > 0.95;
+  if (o.dist > 1.5 + b.speed * 0.25 && !wait) return null;
+  const score = l ? 2 : 1.2;
+  if (wait) return { name: 'wall-climb', score, wait, make: () => null };
+  const refuse = (reason: string): void => b.why?.(`wall-climb: ${reason}`);
+  const inward = mul(o.out, -1);
+  const mu = surfaceProps(o.surface).sole;
+  for (const s of speeds(b, from)) {
+    const toe = bestPushOff(b, from, mul(inward, Math.max(s, 1)), JUMP.running * 0.92 * b.can.power);
+    if (!toe) {
+      refuse(`no push-off at ${s.toFixed(1)} m/s`);
+      continue;
+    }
+    const moved = dot(sub(toe.state.p, b.p), inward);
+    const into = dot(toe.state.v, inward);
+    // A faster body meets the wall with a longer leg and has more room to stop in.
+    const first = clamp(0.4 + into * 0.095, 0.5, 0.92);
+    const time = Math.max(0.03, (o.dist - first - moved) / into);
+    if (time > 0.55) {
+      refuse('wall too far');
+      continue;
+    }
+    const fly = ballistic(toe.state, time);
+    const at = segEnd(fly);
+    if (!passable(b, [fly], 0.15)) {
+      refuse('something in the way');
+      continue;
+    }
+    // The wall can only lift as hard as it is pushed: friction times the impulse that stops the body.
+    const contact = clamp((2 * (first - 0.4)) / into, 0.13, 0.26);
+    const up = Math.min(3.35 * b.can.power, at.v.y + mu * (into + 0.5) * 1.05 - G * contact);
+    if (up < 0.8) {
+      refuse('no speed to climb with');
+      continue;
+    }
+    const top: State = {
+      p: mad(at.p, inward, (into * contact) / 2),
+      v: v3(0, up, 0),
+    };
+    top.p.y = at.p.y + ((at.v.y + up) / 2) * contact;
+    const kick = push('leg', at, top, contact);
+    if (!withinStrength(kick, b.can.power)) {
+      refuse(`leg would need ${(peakForce(kick) / G).toFixed(1)} body weights`);
+      continue;
+    }
+    const foot = wallFoot(b, at.p, o.out, from.foot === 0 ? 1 : -1, 0.45);
+    if (!foot) continue;
+    const t0 = toe.segment.time;
+    const t1 = t0 + time;
+    const t2 = t1 + contact;
+    const other = from.foot === 0 ? 1 : 0;
+    const base: PathContact[] = [...plantContact(b, from, t0), { limb: other === 0 ? 'leftFoot' : 'rightFoot', from: t1, to: t2, ...foot, weight: 1 }];
+    const poses: Path['poses'] = [
+      { t: 0, pitch: b.pitch.value, roll: b.roll.value, stature: 0.88 },
+      { t: t1, pitch: -0.15, roll: 0, stature: 0.85 },
+      { t: t2, pitch: -0.05, roll: 0, stature: 1.05 },
+    ];
+    const plan = l ? withLedge(b, l, top, [toe.segment, fly, kick], base, poses, t2) : null;
+    if (l && !plan) {
+      refuse(`edge at ${(l.point.y - b.p.y + BODY.stand).toFixed(1)} m stays out of reach`);
+      continue;
+    }
+    if (plan) return { name: 'wall-climb', score, make: () => (b.takeJump(), new Follow(b, plan)) };
+    // Nothing to hold on to: up, a moment to kick off, and down again.
+    const float = ballistic(top, clamp(up / G + 0.12, 0.15, 0.5));
+    if (!passable(b, [float], 0.14)) continue;
+    return {
+      name: 'wall-climb',
+      score,
+      make: () => {
+        b.takeJump();
+        return new Follow(b, {
+          verb: 'wall-climb',
+          segments: [toe.segment, fly, kick, float],
+          contacts: base,
+          poses,
+          exit: 'air',
+          quality: 1,
+          error: 0,
+          yaw: yawOf(inward),
+          kick: { from: t1 + 0.05, to: t2 + float.time, normal: o.out, foot: other },
+          then: drop,
+        });
+      },
+    };
+  }
+  return null;
+}
+
+function withLedge(b: Body, l: Ledge, top: State, segments: Segment[], contacts: PathContact[], poses: Path['poses'], t2: number): Plan | null {
+  const inward = mul(l.out, -1);
+  // Fly until the hands arrive, as late as the rise allows: higher hands mean an easier pull.
+  const apex = top.v.y / G;
+  for (const part of [0.9, 0.7, 0.5, 0.3, 0.12]) {
+    const float = ballistic(top, Math.max(0.03, apex * part));
+    const s = segEnd(float);
+    const away = l.point.y - s.p.y;
+    if (away > BODY.reach - 0.04 || away < 0.15 || !passable(b, [float], 0.14)) continue;
+    const t3 = t2 + float.time;
+    const common = { quality: 1, error: 0, yaw: yawOf(inward) };
+    if (b.input.jump && away < 1.05) {
+      const over = overLedge(b, s, t3, l, v3(0, -G, 0));
+      if (over) return { ...common, verb: 'wall-climb', segments: [...segments, float, ...over.segments], contacts: [...contacts, ...over.contacts], poses: [...poses, ...over.poses], exit: over.exit, then: over.then };
+    }
+    const seg = catchSegment(b, s, l);
+    const grip = hands(b, l, t3, t3 + 5);
+    if (!seg || !grip) continue;
+    return {
+      ...common,
+      verb: 'wall-climb',
+      segments: [...segments, float, seg],
+      contacts: [...contacts, ...grip],
+      poses: [...poses, { t: t3 + seg.time, pitch: 0, roll: 0, stature: 0.95 }],
+      exit: 'hang',
+      then: holdOn(l),
+    };
+  }
+  return null;
+}

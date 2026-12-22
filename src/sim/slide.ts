@@ -1,0 +1,123 @@
+import { act } from './actions';
+import type { Body, ModeRun } from './body';
+import { DT, type Mode } from './contract';
+import { footAt } from './perceive';
+import { Stride } from './stride';
+import { surfaceProps } from './surfaces';
+import { BODY, G } from './tuning';
+import { add, clamp, dot, len, mad, mul, reject, v3, yawOf, yawRight, type V3 } from './vec';
+
+const HEIGHT = 0.4;
+/** Below this speed a slide is over. */
+const END = 1.5;
+
+/** Sliding on one hip: friction of cloth and shoe takes the speed, gravity along the slope gives it back. */
+export class Slide implements ModeRun {
+  readonly mode: Mode = 'slide';
+  private t = 0;
+  private air = 0;
+  private stuck = 0;
+
+  constructor(private readonly foot: 0 | 1) {}
+
+  tick(b: Body): ModeRun | null {
+    this.t += DT;
+    b.act('slide');
+    b.low = true;
+    const right = yawRight(yawOf(b.heading));
+    const ground = footAt(b.world, b.p.x, b.p.z, b.p.y + 0.05, b.p.y - 1.25);
+    const height = ground ? b.p.y - ground.point.y : Infinity;
+    const n = ground ? ground.normal : v3(0, 1, 0);
+    const near = height < HEIGHT + 0.12 || (this.t < 0.45 && height < BODY.stand + 0.1);
+    this.air = near ? 0 : this.air + DT;
+
+    let ay = -G;
+    let ah: V3 = v3();
+    if (ground && near) {
+      b.surface = ground.surface;
+      b.normal = n;
+      // The body drops onto the hip in about a third of a second, then follows the ground.
+      const slopeV = -(n.x * b.v.x + n.z * b.v.z) / n.y;
+      const target = ground.point.y + HEIGHT / Math.max(0.6, n.y);
+      const omega = 15;
+      ay = clamp((target - b.p.y) * omega * omega - 2 * omega * (b.v.y - slopeV), -G * 0.75, 90);
+      const load = ay + G;
+      const vt = reject(b.v, n);
+      const speed = len(vt);
+      const mu = surfaceProps(ground.surface).cloth;
+      const friction = speed > 0.05 ? mul(vt, -Math.min(mu * load, speed / DT) / speed) : v3();
+      // Weight on one side steers a little.
+      const steer = clamp(dot(b.wish, right), -1, 1) * Math.min(1.6, speed * 0.4);
+      ah = v3(friction.x + (n.x / n.y) * load + right.x * steer, 0, friction.z + (n.z / n.y) * load + right.z * steer);
+    }
+    b.force = v3(ah.x, ay + G, ah.z);
+    const delta = add(mul(b.v, DT), v3(0.5 * ah.x * DT * DT, 0.5 * ay * DT * DT, 0.5 * ah.z * DT * DT));
+    b.v = add(b.v, v3(ah.x * DT, ay * DT, ah.z * DT));
+    const hit = b.move(delta);
+    if (hit && hit.normal.y < 0.5 && hit.speed > 1.5) {
+      b.emit({ type: 'bump', tick: b.tick, point: hit.point, normal: hit.normal, surface: hit.surface, speed: hit.speed });
+    }
+    b.apex = Math.max(b.p.y, this.air > 0 ? b.apex : -Infinity);
+
+    this.limbs(b, ground !== null && near, right);
+    b.pitch.to(-0.55, 9);
+    b.roll.to(this.foot === 0 ? -0.15 : 0.15);
+    b.sideways.to(0);
+    b.stature.to(0.42, 12);
+    b.phase = Math.min(1, this.t / 1.2);
+    b.face(yawOf(b.heading), 6);
+    const speed = b.speed;
+    if (near && b.tick % 6 === 0 && speed > 0.5) b.emit({ type: 'scrape', tick: b.tick, part: 'body', point: v3(b.p.x, b.p.y - HEIGHT, b.p.z), surface: b.surface, speed });
+
+    if (this.air > 0.14) {
+      b.liftAll();
+      b.low = false;
+      b.apex = b.p.y;
+      return new Stride('flight', { launched: true, leg: 0.8 });
+    }
+    // Standing up needs room. Without it the slide becomes a crawl until there is some.
+    const clear = b.fits(ground ? { ...b.p, y: ground.point.y + BODY.stand * 0.88 } : b.p, false, 0.9);
+    const wantsUp = this.t > 0.35 && (!b.input.crouch || b.jumpWanted || speed < END);
+    if (wantsUp && clear && near && ground) {
+      if (b.jumpPressed && speed > 2) {
+        const hop = act.slideJump(b, this.foot);
+        if (hop) return hop;
+      }
+      return this.rise(b);
+    }
+    if (speed < END && !clear) {
+      // Scramble out: hands and feet push towards the wish, or back the way the space opens.
+      const want = b.wishSpeed > 0 ? b.wish : mul(b.heading, 1);
+      const push = mad(mul(want, 1.4), v3(b.v.x, 0, b.v.z), -1);
+      b.v = mad(b.v, push, Math.min(1, 6 * DT));
+      this.stuck += DT;
+    }
+    return null;
+  }
+
+  private rise(b: Body): ModeRun {
+    b.low = false;
+    b.liftAll();
+    b.apex = b.p.y;
+    return new Stride('stand', { leg: 0.62, foot: this.foot });
+  }
+
+  private limbs(b: Body, down: boolean, right: V3): void {
+    if (!down) {
+      b.liftAll();
+      return;
+    }
+    const f = b.heading;
+    const side = this.foot === 0 ? -1 : 1;
+    const place = (limb: 'leftFoot' | 'rightFoot' | 'leftHand' | 'rightHand', forward: number, across: number, weight: number): void => {
+      const s = mad(mad(b.p, f, forward), right, across);
+      const hold = footAt(b.world, s.x, s.z, b.p.y + 0.1, b.p.y - 0.8);
+      if (hold) b.touch(limb, hold.point, hold.normal, hold.surface, weight, true);
+      else b.lift(limb);
+    };
+    place(side < 0 ? 'leftFoot' : 'rightFoot', 0.72, side * 0.08, 0.3);
+    place(side < 0 ? 'rightFoot' : 'leftFoot', 0.3, -side * 0.16, 0.2);
+    place(side < 0 ? 'rightHand' : 'leftHand', -0.28, -side * 0.34, 0.15);
+    b.lift(side < 0 ? 'leftHand' : 'rightHand');
+  }
+}

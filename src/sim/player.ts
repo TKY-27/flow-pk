@@ -1,0 +1,178 @@
+import { Rng } from '../core/rng';
+import { Body, type ModeRun } from './body';
+import type { CollisionWorld } from './collision';
+import { ASSIST, DT, LIMBS, type Assist, type Contact, type InputFrame, type Limb, type PlayerSnapshot, type SimEvent } from './contract';
+import { Stride } from './stride';
+import { BODY, G } from './tuning';
+import { clamp01, lerp, mad, v3, yawRight, type V3 } from './vec';
+
+export interface PlayerOptions {
+  /** Ground position of the feet. */
+  at: V3;
+  yaw?: number;
+  seed?: number;
+  assist?: Assist;
+}
+
+/** The runner. Call `step` once per tick with an input frame, then read `snapshot()` and `drain()`. */
+export class Player {
+  private readonly b: Body;
+  private run: ModeRun;
+  private near = 0;
+
+  constructor(world: CollisionWorld, options: PlayerOptions) {
+    const { at, yaw = 0, seed = 1, assist = ASSIST.light } = options;
+    this.b = new Body(world, new Rng(seed), assist, { x: at.x, y: at.y + BODY.stand, z: at.z }, yaw);
+    this.run = new Stride('stand');
+  }
+
+  /** Movement-relevant health, 0..1. Scales speed, jump power, grip and steadiness together. */
+  set condition(value: number) {
+    this.b.setCondition(value);
+  }
+  get condition(): number {
+    return this.b.condition;
+  }
+  set assist(value: Assist) {
+    this.b.assist = value;
+  }
+  get assist(): Assist {
+    return this.b.assist;
+  }
+  get position(): V3 {
+    return this.b.p;
+  }
+  get velocity(): V3 {
+    return this.b.v;
+  }
+
+  /** Receives the reason whenever a manoeuvre is considered and refused. For tools. */
+  set onRefusal(f: ((reason: string) => void) | null) {
+    this.b.why = f;
+  }
+
+  /** Adds momentum from outside: a tackle, a blast, a moving deck. Metres per second. */
+  shove(dv: V3): void {
+    this.b.v = { x: this.b.v.x + dv.x, y: this.b.v.y + dv.y, z: this.b.v.z + dv.z };
+    if (Math.hypot(dv.x, dv.y, dv.z) > 1.5) this.b.shaken = Math.max(this.b.shaken, 0.5);
+    this.b.liftAll();
+    this.b.spin = 0;
+    this.b.low = false;
+    this.run = new Stride('flight');
+  }
+
+  step(input: InputFrame): void {
+    const b = this.b;
+    b.tick++;
+    for (const limb of LIMBS) {
+      const c = b.contacts[limb];
+      c.time += DT;
+      c.eta = -1;
+    }
+    b.listen(input);
+    // Whoever takes over within a tick also moves the body in it, so a change of mode never costs a frozen frame.
+    b.moved = false;
+    for (let i = 0; i < 4 && !b.moved; i++) {
+      const next = this.run.tick(b);
+      if (next) this.run = next;
+    }
+    this.effort();
+    if (b.tick % 6 === 0) this.passing();
+  }
+
+  /** Events since the last call, oldest first. */
+  drain(): SimEvent[] {
+    const events = this.b.events;
+    this.b.events = [];
+    return events;
+  }
+
+  private effort(): void {
+    const b = this.b;
+    const work = clamp01((b.speed / 7.6) ** 2 * 0.75 + (this.run.mode === 'ground' || this.run.mode === 'air' ? 0 : 0.35) + Math.max(0, b.force.y / G - 3) * 0.1);
+    b.exertion += (work - b.exertion) * DT * (work > b.exertion ? 0.16 : 0.055);
+  }
+
+  /** Reports geometry that goes by close to the head at speed. */
+  private passing(): void {
+    const b = this.b;
+    const speed = Math.hypot(b.v.x, b.v.y, b.v.z);
+    if (this.near > 0) this.near--;
+    if (speed < 3.5 || this.near > 0) return;
+    const eye = b.eye;
+    const right = yawRight(b.yaw);
+    const sides = [[-1, v3(-right.x, 0, -right.z), 0.55], [1, right, 0.55], [0, v3(0, 1, 0), 0.45]] as const;
+    for (const [side, dir, max] of sides) {
+      const hit = b.world.raycast(eye, dir, max);
+      if (!hit) continue;
+      b.emit({ type: 'near-miss', tick: b.tick, point: hit.point, distance: hit.dist, speed, side, surface: hit.surface });
+      this.near = 5;
+      return;
+    }
+  }
+
+  snapshot(): PlayerSnapshot {
+    const b = this.b;
+    const down = b.world.raycast(b.p, v3(0, -1, 0), 61);
+    const contacts = {} as Record<Limb, Contact>;
+    for (const limb of LIMBS) {
+      const c = b.contacts[limb];
+      contacts[limb] = { ...c, point: { ...c.point }, normal: { ...c.normal } };
+    }
+    return {
+      tick: b.tick,
+      mode: this.run.mode,
+      verb: b.verb,
+      phase: b.phase,
+      verbTime: (b.tick - b.verbTick) * DT,
+      com: { ...b.p },
+      position: { ...b.p, y: b.p.y - BODY.stand * lerp(1, b.stature.value, 0.8) },
+      velocity: { ...b.v },
+      force: { ...b.force },
+      yaw: b.yaw,
+      viewYaw: b.input.yaw,
+      viewPitch: b.input.pitch,
+      torsoPitch: b.pitch.value + b.spin,
+      torsoRoll: b.roll.value,
+      stature: b.stature.value,
+      contacts,
+      head: {
+        position: b.eye,
+        // The neck takes out most of the torso's lean, except while rolling.
+        pitch: -b.spin - (b.pitch.value - 0.1) * 0.12,
+        roll: -b.roll.value * 0.3,
+      },
+      surface: b.surface,
+      normal: { ...b.normal },
+      altitude: down ? Math.max(0, down.dist - BODY.stand) : 60,
+      supportWidth: b.supportWidth,
+      sway: b.sway,
+      condition: b.condition,
+      exertion: b.exertion,
+      technique: b.technique,
+      offer: b.offer,
+      dead: b.dead,
+    };
+  }
+}
+
+/** Blends two consecutive snapshots for display between ticks. Discrete fields come from the newer one. */
+export function interpolate(a: PlayerSnapshot, b: PlayerSnapshot, t: number): PlayerSnapshot {
+  const mix = (p: V3, q: V3): V3 => mad(p, { x: q.x - p.x, y: q.y - p.y, z: q.z - p.z }, t);
+  const angle = (p: number, q: number): number => p + (q - p - 2 * Math.PI * Math.round((q - p) / (2 * Math.PI))) * t;
+  return {
+    ...b,
+    com: mix(a.com, b.com),
+    position: mix(a.position, b.position),
+    velocity: mix(a.velocity, b.velocity),
+    force: mix(a.force, b.force),
+    yaw: angle(a.yaw, b.yaw),
+    viewYaw: angle(a.viewYaw, b.viewYaw),
+    viewPitch: lerp(a.viewPitch, b.viewPitch, t),
+    torsoPitch: angle(a.torsoPitch, b.torsoPitch),
+    torsoRoll: lerp(a.torsoRoll, b.torsoRoll, t),
+    stature: lerp(a.stature, b.stature, t),
+    sway: lerp(a.sway, b.sway, t),
+    head: { position: mix(a.head.position, b.head.position), pitch: angle(a.head.pitch, b.head.pitch), roll: lerp(a.head.roll, b.head.roll, t) },
+  };
+}

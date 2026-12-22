@@ -1,0 +1,604 @@
+import { act } from './actions';
+import { Body, footLimb, other, sideOf, type ModeRun } from './body';
+import { DT, type LandingClass, type Mode } from './contract';
+import { Down } from './down';
+import { rollFrom } from './follow';
+import type { Launch } from './launch';
+import { fly, footAt, type Foothold, LAND_LEG, lookAhead, STEP, supportWidth } from './perceive';
+import { surfaceProps } from './surfaces';
+import { BODY, FALL, FORCE, G, gait, RUN } from './tuning';
+import { add, clamp, clamp01, clampLen, cross, dist, dot, len, lenH, lerp, mad, mul, norm, sub, UP, v3, yawOf, yawRight, type V3 } from './vec';
+
+/** A chosen landing: the flight was solved to put the feet exactly here. */
+export interface Aim {
+  point: V3;
+  normal: V3;
+  surface: number;
+  /** Ticks until touchdown. */
+  ticks: number;
+  /** Land on both feet and stay, instead of running out. */
+  stick: boolean;
+}
+
+const LANDING_FORCE = 108;
+
+/**
+ * Everything done on the feet. Standing, walking, running, landing and falling are one mechanism: a foot is
+ * planted on a real foothold, the leg pushes with a force that friction and strength allow, and the body flies
+ * until the next foothold. A landing is a step with more to absorb.
+ */
+export class Stride implements ModeRun {
+  private phase: 'stand' | 'stance' | 'flight';
+  private foot: 0 | 1 = 0;
+  private t = 0;
+  private contactTime = 0.25;
+  private flightTime = 0;
+  private ay = 0;
+  /** Height the leg works towards, as a share of standing height. Recovers after an absorbed landing. */
+  private leg = 1;
+  /** Speed to shed during this stance through the landing, m/s per unit of vertical impulse. */
+  private drag = 0;
+  private limit: number = FORCE.leg;
+  private airTime = 0;
+  private launched: boolean;
+  private aim: Aim | null;
+  private trail: 0 | 1 | null = null;
+  /** Speed limit from what lies ahead. */
+  private care = Infinity;
+  /** Beam direction while balancing. */
+  private beam: V3 | null = null;
+  private nextGround = true;
+  private asked = false;
+  /** Height of the previous foothold. */
+  private lastY = Infinity;
+
+  constructor(start: 'stand' | 'flight', launch: { aim?: Aim | null; foot?: 0 | 1; launched?: boolean; leg?: number } = {}) {
+    this.phase = start;
+    this.aim = launch.aim ?? null;
+    this.foot = launch.foot ?? 0;
+    this.launched = launch.launched ?? false;
+    this.leg = launch.leg ?? 1;
+  }
+
+  get mode(): Mode {
+    return this.phase === 'flight' && (this.launched || this.airTime > 0.22) ? 'air' : 'ground';
+  }
+
+  tick(b: Body): ModeRun | null {
+    this.t += DT;
+    if (b.shaken > 0) b.shaken -= DT;
+    const next = this.phase === 'stand' ? this.stand(b) : this.phase === 'stance' ? this.stance(b) : this.flight(b);
+    if (next) return next;
+    this.posture(b);
+    this.name(b);
+    return null;
+  }
+
+  // Standing ---------------------------------------------------------------------------------------------------
+
+  private stand(b: Body): ModeRun | null {
+    const l = b.contacts.leftFoot;
+    const r = b.contacts.rightFoot;
+    if (!l.active || !r.active) {
+      // First tick on the ground: put both feet under the body.
+      const feet = this.placeFeet(b);
+      if (!feet) return this.leave(b);
+    }
+    const mid = mul(add(l.point, r.point), 0.5);
+    const launch = this.tryAction(b, b.jumpWanted && (b.jumpPressed || b.tick % 12 === 0), 1);
+    if (launch) return launch;
+
+    if (b.wishSpeed > 0 && this.care > 0.05) {
+      // Push off from the foot that is further back.
+      const back = dot(sub(l.point, r.point), b.wish) < 0 ? 0 : 1;
+      this.beginStance(b, back, 0.2);
+      return this.stance(b);
+    }
+    if (b.tick % 10 === 0) this.watchOut(b);
+    const height = BODY.stand * lerp(0.62, 1, b.input.crouch ? 0 : this.leg);
+    this.leg = Math.min(1, this.leg + 1.6 * DT);
+    const omega = 7;
+    const ay = clamp((mid.y + height - b.p.y) * omega * omega - 2 * omega * b.v.y, -G, 25);
+    const pull = sub(mid, b.p);
+    const ah = clampLen(v3(pull.x * 40 - b.v.x * 11, 0, pull.z * 40 - b.v.z * 11), 0.7 * (ay + G) * surfaceProps(l.surface).sole);
+    this.integrate(b, ah, ay);
+    l.weight = r.weight = 0.5;
+    // Shuffle the feet round when the chest has turned too far for them, or when they drifted apart.
+    const across = norm(v3(r.point.x - l.point.x, 0, r.point.z - l.point.z), yawRight(b.yaw));
+    if (this.t > 0.25 && (dot(across, yawRight(b.yaw)) < 0.6 || dist(l.point, r.point) > 0.6)) {
+      this.foot = other(this.foot);
+      const spot = mad(b.p, yawRight(b.yaw), sideOf(this.foot) * 0.12);
+      const hold = footAt(b.world, spot.x, spot.z, b.p.y - 0.4, b.p.y - 1.4);
+      if (hold) {
+        b.lift(footLimb(this.foot));
+        b.touch(footLimb(this.foot), hold.point, hold.normal, hold.surface, 0.5);
+        b.step(this.foot, 'step', 0.9);
+      }
+      this.t = 0;
+    }
+    if (!footAt(b.world, b.p.x, b.p.z, b.p.y - 0.3, mid.y - 0.5) && dist(v3(mid.x, 0, mid.z), v3(b.p.x, 0, b.p.z)) > 0.35) return this.leave(b);
+    return null;
+  }
+
+  private placeFeet(b: Body): boolean {
+    let placed = 0;
+    let base: Foothold | null = null;
+    for (const foot of [0, 1] as const) {
+      const limb = footLimb(foot);
+      if (b.contacts[limb].active) {
+        placed++;
+        continue;
+      }
+      for (const w of [0.12, 0.06, 0]) {
+        const s = mad(b.p, yawRight(b.yaw), sideOf(foot) * w);
+        const hold = footAt(b.world, s.x, s.z, b.p.y - 0.35, b.p.y - 1.45);
+        if (!hold || (base && Math.abs(hold.point.y - base.point.y) > 0.45)) continue;
+        b.touch(limb, hold.point, hold.normal, hold.surface, 0.5);
+        base = hold;
+        placed++;
+        break;
+      }
+    }
+    if (placed < 2) return false;
+    this.support(b, b.contacts.leftFoot, b.yaw);
+    return true;
+  }
+
+  // Stance -----------------------------------------------------------------------------------------------------
+
+  private beginStance(b: Body, foot: 0 | 1, minSpeed = 0): void {
+    this.phase = 'stance';
+    this.foot = foot;
+    this.t = 0;
+    const v = Math.max(b.speed, minSpeed);
+    // When speeding up from rest the legs already turn over for the speed to come.
+    const pace = gait(b.wishSpeed > v ? Math.min(b.wishSpeed, v + 2.4) : v);
+    this.contactTime = pace.contact;
+    this.flightTime = pace.flight;
+    if (b.jumpPressed && this.flightTime > 0) this.flightTime = Math.min(this.flightTime, 0.05);
+    this.limit = FORCE.leg;
+    this.drag = 0;
+    this.airTime = 0;
+    this.launched = false;
+    this.aim = null;
+    this.asked = false;
+  }
+
+  private stance(b: Body): ModeRun | null {
+    const limb = footLimb(this.foot);
+    const foot = b.contacts[limb];
+    if (!foot.active) return this.leave(b);
+
+    // Think once per footfall, and again when the button goes down.
+    const ask = b.jumpWanted && (!this.asked || b.jumpPressAge === 0);
+    if (ask) this.asked = true;
+    const launch = this.tryAction(b, ask, clamp01(1 - this.t / this.contactTime));
+    if (launch) return launch;
+    if (b.jumpPressed && this.nextGround && this.flightTime > 0.05) {
+      // The press came too late for this foot: get the next one down quickly.
+      this.contactTime = Math.min(this.contactTime, this.t + 0.045);
+      this.flightTime = 0.05;
+    }
+    if (b.wishSpeed === 0 && b.speed < 0.35 && this.flightTime === 0 && this.t > 0.06) {
+      if (this.placeFeet(b)) {
+        this.phase = 'stand';
+        this.t = 0;
+        this.trail = null;
+        return this.stand(b);
+      }
+    }
+
+    // Coming to a stop, the last steps lose their flight.
+    if (this.flightTime > 0 && Math.min(b.wishSpeed, this.care) < 1.6 && b.speed < 2.8) this.flightTime = 0;
+    const rest = this.contactTime - this.t;
+    const reach = dist(b.p, foot.point);
+    const behind = dot(sub(b.p, foot.point), b.heading) > 0;
+    if (rest <= DT * 0.5 || (reach > BODY.leg && behind)) return this.toeOff(b);
+
+    // Vertical: a smooth push from the present state to the take-off state this step needs.
+    const height = BODY.stand * this.leg * (b.input.crouch && this.airTime === 0 ? 0.72 : 1);
+    const ahead = this.groundAhead(b, foot.point);
+    const rise = clamp(ahead - foot.point.y, -0.5, STEP);
+    let y1 = foot.point.y + height + rise * (this.flightTime > 0 ? 0.6 : 0.5);
+    let v1 = rise / (this.contactTime + this.flightTime);
+    if (this.flightTime > 0) v1 = (ahead + height - y1) / this.flightTime + (G * this.flightTime) / 2;
+    y1 = Math.min(y1, b.p.y + 1.6 * rest + 0.12);
+    let ay = this.pushY(b.p.y, b.v.y, y1, v1, rest);
+    ay = clamp(ay, -G, this.limit * b.can.power - G);
+    this.ay = ay;
+    const load = ay + G;
+    this.integrate(b, this.drive(b, load, foot.normal, foot.surface, foot.point), ay);
+
+    if (this.trail !== null) {
+      const share = 1 - this.t / (0.22 * this.contactTime);
+      const back = b.contacts[footLimb(this.trail)];
+      if (share <= 0 || !back.active || dist(b.p, back.point) > BODY.leg + 0.08) {
+        b.lift(footLimb(this.trail));
+        this.trail = null;
+        foot.weight = 1;
+      } else {
+        back.weight = share * 0.5;
+        foot.weight = 1 - back.weight;
+      }
+    } else foot.weight = 1;
+    // Folded further than legs can carry: the body goes down.
+    if (b.p.y - foot.point.y < BODY.fold - 0.14 && b.v.y < -1) return this.collapse(b, -b.v.y);
+    return null;
+  }
+
+  /** Acceleration that starts a minimum-jerk course to (y1, v1) in `rest` seconds and ends in free fall. */
+  private pushY(y: number, v: number, y1: number, v1: number, rest: number): number {
+    if (rest < DT * 3) return clamp((v1 - v) / Math.max(rest, DT), -G, 40);
+    const T = rest;
+    const a0 = this.ay;
+    const dp = y1 - y - v * T - 0.5 * a0 * T * T;
+    const dv = v1 - v - a0 * T;
+    const da = -G * (this.flightTime > 0 ? 1 : 0) - a0;
+    const c3 = (10 * dp - 4 * dv * T + 0.5 * da * T * T) / T ** 3;
+    const c4 = (-15 * dp + 7 * dv * T - da * T * T) / T ** 4;
+    return a0 + 6 * c3 * DT + 12 * c4 * DT * DT;
+  }
+
+  /** Horizontal acceleration under vertical load: what the player wants, within strength, friction and leg angle. */
+  private drive(b: Body, load: number, normal: V3, surface: number, foot: V3): V3 {
+    const vh = v3(b.v.x, 0, b.v.z);
+    const v = len(vh);
+    const h = v > 0.3 ? mul(vh, 1 / v) : b.wish;
+    // Slopes: legs lift the body on the way up and brake it on the way down.
+    const climb = -dot(normal, h) / Math.max(0.3, normal.y);
+    const grade = climb > 0 ? 1 / (1 + 1.6 * climb) : Math.min(1.08, 1 - 0.25 * climb);
+    let wish = mul(b.wish, Math.min(b.wishSpeed * grade * (b.input.crouch ? RUN.crouch / RUN.run : 1), this.care));
+    if (b.shaken > 0) wish = mul(wish, 0.6);
+    if (this.beam) {
+      // On something narrow the feet can only push along it. Off-line drift is caught by the ankles.
+      const along = dot(wish, this.beam);
+      wish = mul(this.beam, clamp(along, -3.4, lerp(2.2, 5, b.can.steady)));
+      const off = sub(b.p, foot);
+      const drift = v3(off.x - this.beam.x * dot(off, this.beam), 0, off.z - this.beam.z * dot(off, this.beam));
+      wish = add(wish, mul(drift, -3));
+    }
+    const want = mul(sub(wish, vh), 1 / 0.22);
+    const along = dot(want, h);
+    const side = mad(want, h, -along);
+    const push = along > 0 ? RUN.accel * b.can.power * Math.max(0.08, 1 - v / (RUN.sprint * 1.08 * b.can.speed)) : RUN.brake;
+    const a = add(mul(h, clamp(along, -push, push)), clampLen(side, RUN.corner));
+    let k = add(mul(a, 1 / G), mul(h, -this.drag));
+    // Friction holds the force inside a cone about the surface normal. Leg geometry allows about 42 degrees.
+    const tilt = v3(normal.x / normal.y, 0, normal.z / normal.y);
+    k = add(tilt, clampLen(sub(k, tilt), surfaceProps(surface).sole));
+    return mul(clampLen(k, 0.95), load);
+  }
+
+  private integrate(b: Body, ah: V3, ay: number): void {
+    const a = v3(ah.x, ay, ah.z);
+    b.force = v3(a.x, a.y + G, a.z);
+    const delta = add(mul(b.v, DT), mul(a, 0.5 * DT * DT));
+    b.v = mad(b.v, a, DT);
+    const hit = b.move(delta);
+    if (hit && hit.normal.y < 0.6 && hit.speed > 1.6) {
+      b.emit({ type: 'bump', tick: b.tick, point: hit.point, normal: hit.normal, surface: hit.surface, speed: hit.speed });
+      if (hit.speed > 4) {
+        b.shaken = Math.max(b.shaken, 0.45);
+        b.emit({ type: 'stumble', tick: b.tick, cause: 'clip', severity: clamp01(hit.speed / 8) });
+      }
+    }
+  }
+
+  /** Height of the ground where the next foot will land, or this one's when there is none. */
+  private groundAhead(b: Body, foot: V3): number {
+    if ((b.tick & 3) !== 0 && this.aheadY !== null) return this.aheadY;
+    const time = this.contactTime - this.t + this.flightTime * 0.8;
+    const x = b.p.x + b.v.x * time;
+    const z = b.p.z + b.v.z * time;
+    const hit = footAt(b.world, x, z, foot.y + STEP + 0.12, foot.y - 1.1);
+    this.nextGround = hit !== null;
+    this.aheadY = hit ? hit.point.y : foot.y;
+    return this.aheadY;
+  }
+  private aheadY: number | null = null;
+
+  private toeOff(b: Body): ModeRun | null {
+    this.aheadY = null;
+    if (this.flightTime > 0) {
+      b.lift(footLimb(this.foot));
+      this.phase = 'flight';
+      this.t = 0;
+      this.airTime = 0;
+      b.apex = b.p.y;
+      return this.flight(b);
+    }
+    // Walking: the other foot comes down while this one still carries.
+    const next = this.findFoot(b, other(this.foot), BODY.leg + 0.12);
+    if (!next) {
+      // Slow enough to stop at the edge: stay on this foot and bring the other one beside it.
+      if (b.speed < 1.1 && this.care < 0.5) {
+        this.contactTime = this.t + 0.2;
+        if (this.placeFeet(b)) this.phase = 'stand';
+        return null;
+      }
+      return this.leave(b);
+    }
+    this.trail = this.foot;
+    return this.land(b, other(this.foot), next, 0);
+  }
+
+  private leave(b: Body): null {
+    b.liftAll();
+    this.phase = 'flight';
+    this.trail = null;
+    this.beam = null;
+    this.t = 0;
+    this.airTime = 0;
+    b.apex = b.p.y;
+    return null;
+  }
+
+  // Flight -----------------------------------------------------------------------------------------------------
+
+  private flight(b: Body): ModeRun | null {
+    this.airTime += DT;
+    b.force = v3();
+    const air = this.launched || this.airTime > 0.15 ? b.assist.air : 0.2;
+    const want = clampLen(sub(mul(b.wish, Math.max(b.wishSpeed, 0)), v3(b.v.x, 0, b.v.z)), 1);
+    const a = b.wishSpeed > 0 && !this.aim ? mul(want, air) : v3();
+    const delta = add(mul(b.v, DT), v3(0.5 * a.x * DT * DT, -0.5 * G * DT * DT, 0.5 * a.z * DT * DT));
+    b.v = add(b.v, v3(a.x * DT, -G * DT, a.z * DT));
+    const hit = b.move(delta);
+    b.apex = Math.max(b.apex, b.p.y);
+    if (hit && hit.normal.y < 0.6) {
+      this.aim = null;
+      if (hit.speed > 1.2) b.emit({ type: 'bump', tick: b.tick, point: hit.point, normal: hit.normal, surface: hit.surface, speed: hit.speed });
+    }
+
+    const next = act.inFlight(b, { airTime: this.airTime, foot: this.foot, launched: this.launched, grounded: this.nextGround });
+    if (next) return next;
+
+    const foot = other(this.foot);
+    // While rising, only ground that comes up to meet the foot ends a stride.
+    const reach = b.v.y > 0.05 ? BODY.stand * 0.86 : this.legReach(b);
+    const hold = this.aim ? this.aimed(b) : this.findFoot(b, foot, reach);
+    if (hold) return this.land(b, foot, hold, Math.max(0, -dot(b.v, hold.normal)));
+    if (this.launched && !this.aim && b.tick % 6 === 0) this.foresee(b);
+    if (b.p.y < -200) b.dead = true;
+    return null;
+  }
+
+  private legReach(b: Body): number {
+    const running = !this.launched && this.airTime < 0.22;
+    if (running && b.jumpPressed) return BODY.stand * 1.05;
+    return running ? BODY.stand * Math.min(1, this.leg + 0.02) : LAND_LEG;
+  }
+
+  private aimed(b: Body): Foothold | null {
+    const aim = this.aim as Aim;
+    aim.ticks--;
+    const limb = footLimb(other(this.foot));
+    b.plan(limb, aim.point, aim.normal, aim.surface, aim.ticks * DT);
+    if (aim.stick) b.plan(footLimb(this.foot), aim.point, aim.normal, aim.surface, aim.ticks * DT);
+    const high = b.p.y - aim.point.y;
+    if (b.v.y < 0.5 && high <= LAND_LEG + 0.012 && Math.sqrt((b.p.x - aim.point.x) ** 2 + (b.p.z - aim.point.z) ** 2) < 0.75) return aim;
+    if (aim.ticks < -4) this.aim = null;
+    return null;
+  }
+
+  /** While falling freely, tells the presentation where the feet will meet the ground. */
+  private foresee(b: Body): void {
+    const arc = fly(b.world, b.p, b.v, 1.2, 0.08);
+    if (arc.kind !== 'land') return;
+    b.plan(footLimb(other(this.foot)), arc.point, arc.normal, arc.surface, arc.time);
+  }
+
+  /**
+   * Foothold for the swinging foot, or null while nothing is in reach. The foot goes where the step needs it
+   * for the push to come, and searches around that spot when it is not solid.
+   */
+  private findFoot(b: Body, foot: 0 | 1, reach: number): Foothold | null {
+    if (b.v.y > 1.2) return null;
+    const v = b.speed;
+    const pace = gait(v);
+    const wish = mul(b.wish, Math.min(b.wishSpeed, this.care));
+    const accel = clampLen(mul(sub(wish, v3(b.v.x, 0, b.v.z)), 1 / 0.22), RUN.brake);
+    let lead = add(mul(v3(b.v.x, 0, b.v.z), pace.contact / 2), mul(accel, -BODY.stand / G));
+    lead = clampLen(lead, 0.5);
+    const right = yawRight(v > 0.5 ? yawOf(b.heading) : b.yaw);
+    const spread = this.beam ? 0.015 : lerp(0.11, 0.035, clamp01(v / 5));
+    // Cheap early out: nothing solid anywhere near the soles yet.
+    const top = b.p.y - BODY.fold + 0.08;
+    for (const s of [1, 0.6, 0.2, -0.3]) {
+      for (const w of [spread, spread - 0.09, spread + 0.1]) {
+        const x = b.p.x + lead.x * s + right.x * sideOf(foot) * w;
+        const z = b.p.z + lead.z * s + right.z * sideOf(foot) * w;
+        const hold = footAt(b.world, x, z, top, b.p.y - reach);
+        if (!hold || hold.normal.y < 0.6) continue;
+        // The leg must be able to swing there: no wall between hip and foot.
+        const knee = { x: hold.point.x, y: hold.point.y + 0.2, z: hold.point.z };
+        if (!b.world.clear({ x: b.p.x, y: Math.max(knee.y, b.p.y - 0.3), z: b.p.z }, knee)) continue;
+        return hold;
+      }
+      if (v < 0.4) break;
+    }
+    return null;
+  }
+
+  // Landing ----------------------------------------------------------------------------------------------------
+
+  private land(b: Body, foot: 0 | 1, hold: Foothold, impact: number): ModeRun | null {
+    const limb = footLimb(foot);
+    const aim = this.aim;
+    const airborne = this.launched || this.airTime > 0.25 || impact > FALL.soft;
+    const drop = b.apex - b.p.y;
+    b.lift(limb);
+    b.touch(limb, hold.point, hold.normal, hold.surface, 1);
+    this.support(b, hold, yawOf(b.heading));
+
+    if (impact >= FALL.legs * lerp(0.8, 1, b.condition) || (impact > 2.6 && wantsRoll(b))) {
+      const willing = wantsRoll(b) || (b.assist.auto && impact < FALL.roll);
+      if (willing && impact < FALL.roll) {
+        const roll = rollFrom(b, hold, impact);
+        if (roll) {
+          this.report(b, 'rolled', hold, impact, drop);
+          b.step(foot, 'land', 3);
+          return roll;
+        }
+      }
+      if (impact >= FALL.legs * lerp(0.8, 1, b.condition)) return this.collapse(b, impact, drop);
+    }
+
+    this.beginStance(b, foot);
+    const v = b.speed;
+    if (impact > 1.2 && airborne) {
+      // Absorb: fold as far as the impact needs, for as long as the planted foot stays under the body.
+      const depth = Math.min(BODY.stand * 0.42, (impact * impact) / (2 * 26));
+      const stop = (2 * depth) / impact;
+      const under = v > 0.5 ? 1.05 / v : 1;
+      const both = (aim?.stick ?? false) || v < 2.5;
+      this.contactTime = clamp(stop * (both ? 2.1 : 1.7), 0.12, Math.max(0.14, under));
+      const finished = clamp01(this.contactTime / (stop * 1.7));
+      this.leg = clamp(1 - (depth / BODY.stand) * (1.25 - finished), 0.62, 1);
+      this.flightTime = b.wishSpeed > 2 && !both ? Math.max(0.06, this.flightTime * 0.7) : 0;
+      this.limit = LANDING_FORCE;
+      this.ay = -G;
+      const hard = clamp01((impact - FALL.soft) / (FALL.legs - FALL.soft));
+      const loss = 0.04 + 0.3 * hard * hard;
+      this.drag = (loss * v) / (impact + G * this.contactTime);
+      if (both) {
+        const spot = mad(hold.point, yawRight(b.yaw), sideOf(other(foot)) * 0.22);
+        const second = footAt(b.world, spot.x, spot.z, hold.point.y + 0.3, hold.point.y - 0.25);
+        if (second && b.world.clear({ ...hold.point, y: hold.point.y + 0.2 }, { ...second.point, y: second.point.y + 0.2 })) {
+          b.lift(footLimb(other(foot)));
+          b.touch(footLimb(other(foot)), second.point, second.normal, second.surface, 0.5);
+          this.trail = other(foot);
+        }
+      }
+      this.report(b, impact > FALL.soft ? 'absorbed' : 'soft', hold, impact, drop);
+      b.step(foot, 'land', (impact / stop / G + 1) * (both ? 0.8 : 1.5));
+      if (hard > 0.75) b.shaken = 0.35;
+      if (b.verb === 'precision' || b.verb === 'jump' || b.verb === 'stride' || b.verb === 'drop' || b.verb === 'fall') b.act('land');
+    } else {
+      // A bent leg straightens over several steps, a little faster while climbing.
+      const bent = (b.p.y - hold.point.y) / BODY.stand;
+      this.leg = clamp(bent + (hold.point.y > this.lastY + 0.1 ? 0.13 : 0.05), 0.55, 1);
+      this.ay = clamp(this.ay, -G, 0);
+      const cycle = this.contactTime + this.flightTime;
+      b.step(foot, 'step', this.flightTime > 0 ? (cycle / this.contactTime) * 1.45 : 1.15);
+    }
+    this.lastY = hold.point.y;
+    this.aim = null;
+    b.apex = b.p.y;
+    this.watchOut(b);
+    return null;
+  }
+
+  private report(b: Body, result: LandingClass, hold: Foothold, impact: number, drop: number): void {
+    b.emit({ type: 'landing', tick: b.tick, result, point: { ...hold.point }, surface: hold.surface, impact, drop: Math.max(0, drop), speed: b.speed });
+  }
+
+  private collapse(b: Body, impact: number, drop = b.apex - b.p.y): ModeRun {
+    const feet = [b.contacts.leftFoot, b.contacts.rightFoot].find((c) => c.active);
+    const hold = feet ?? { point: v3(b.p.x, b.p.y - 0.5, b.p.z), normal: UP, surface: b.surface };
+    const fatal = impact >= FALL.fatal;
+    this.report(b, fatal ? 'fatal' : 'hard', hold, impact, drop);
+    b.dead ||= fatal;
+    return new Down(clamp01((impact - 5) / 8), hold.point.y);
+  }
+
+  /** Records what the player stands on and whether it is narrow enough to need balance. */
+  private support(b: Body, hold: Foothold, yaw: number): void {
+    b.surface = hold.surface;
+    b.normal = { ...hold.normal };
+    const side = yawRight(yaw);
+    b.supportWidth = supportWidth(b.world, hold.point, side);
+    if (b.supportWidth >= 0.35) {
+      this.beam = null;
+      return;
+    }
+    // Find which way the narrow thing runs, near the direction of travel.
+    let best = -1;
+    let axis: V3 | null = null;
+    const f = cross(UP, side);
+    for (let i = -6; i <= 6; i++) {
+      const angle = i * 0.13;
+      const d = add(mul(f, Math.cos(angle)), mul(side, Math.sin(angle)));
+      let n = 0;
+      for (const s of [-0.6, -0.35, 0.35, 0.6, 0.9, 1.2]) {
+        const o = mad(hold.point, d, s);
+        if (b.world.raycast({ x: o.x, y: o.y + 0.15, z: o.z }, v3(0, -1, 0), 0.4)) n++;
+      }
+      const score = n - Math.abs(i) * 0.02;
+      if (n >= 3 && score > best) {
+        best = score;
+        axis = d;
+      }
+    }
+    this.beam = axis ? norm(axis) : null;
+  }
+
+  /** Reflexes every sighted person has: slow down for a wall or, when careful, for a drop. */
+  private watchOut(b: Body): void {
+    this.care = Infinity;
+    if (b.wishSpeed === 0) return;
+    const v = b.speed;
+    const range = Math.min(4, (v * v) / (2 * 5.5) + 0.9);
+    const ground = b.contacts[footLimb(this.foot)].active ? b.contacts[footLimb(this.foot)].point.y : b.p.y - BODY.stand;
+    const ahead = lookAhead(b.world, b.p, ground, b.wish, range);
+    const limit = (d: number): number => Math.sqrt(2 * 5.5 * Math.max(0, d));
+    if (ahead.obstacle && dot(ahead.obstacle.out, b.wish) < -0.55 && !b.input.jump) this.care = Math.max(0.3, limit(ahead.obstacle.dist - 0.42));
+    if (ahead.edge !== null && ahead.drop > 1 && b.assist.edges && !b.input.sprint && !b.input.jump && !b.input.crouch) {
+      this.care = Math.min(this.care, limit(ahead.edge - 0.28));
+      if (this.care < 0.35) this.care = 0;
+    }
+  }
+
+  // Decisions --------------------------------------------------------------------------------------------------
+
+  private tryAction(b: Body, jump: boolean, fresh: number): ModeRun | null {
+    const from: Launch = { foot: this.foot, fresh, standing: this.phase === 'stand', nextGround: this.nextGround, contactTime: this.contactTime };
+    return act.onGround(b, from, jump);
+  }
+
+  // Presentation -----------------------------------------------------------------------------------------------
+
+  private posture(b: Body): void {
+    const v = b.speed;
+    const f = b.facing;
+    const r = yawRight(b.yaw);
+    const load = Math.max(G, b.force.y);
+    const fwd = dot(b.force, f) / load;
+    const lat = dot(b.force, r) / load;
+    const air = this.mode === 'air';
+    const crouch = b.input.crouch && this.phase !== 'flight' ? 0.45 : 0;
+    b.pitch.to(air ? 0.16 : clamp(0.03 + v * 0.013 + fwd * 0.5 + crouch + (1 - this.leg) * 0.9, -0.3, 0.9));
+    b.roll.to(air ? 0 : clamp(lat * 0.55, -0.4, 0.4) + b.sway * 0.35);
+    const foot = b.contacts[footLimb(this.foot)];
+    if (this.phase !== 'flight') b.stature.to(clamp((b.p.y - foot.point.y) / BODY.stand, 0.4, 1.05));
+    else b.stature.to(air ? 0.86 : 1);
+    const swayWidth = this.phase === 'stance' ? sideOf(this.foot) * lerp(0.022, 0.012, clamp01(v / 6)) : 0;
+    b.sideways.to(v > 0.3 ? swayWidth : 0);
+    const step = Math.max(0.05, this.contactTime + this.flightTime);
+    const part = (this.phase === 'flight' ? this.contactTime + this.t : this.t) / step;
+    b.phase = this.phase === 'stand' ? 0 : clamp(part, 0, 0.999) * 0.5 + (this.foot === 1 ? 0.5 : 0);
+    // The chest follows the view when standing or moving slowly and settles between view and travel at speed.
+    const target = b.look;
+    b.face(yawOf(v > 1 && dot(b.heading, target) > 0.2 ? add(mul(b.heading, 0.5), mul(target, 0.5)) : target));
+  }
+
+  private name(b: Body): void {
+    if (this.mode === 'air') {
+      if (!this.launched || b.verb === 'land') b.act(b.apex - b.p.y > 1.6 ? 'fall' : 'drop');
+      else if (b.apex - b.p.y > 2.4) b.act('fall');
+      return;
+    }
+    if (this.phase === 'flight') return;
+    if (b.verb === 'land' && this.phase === 'stance' && this.limit === LANDING_FORCE) return;
+    const v = lenH(b.v);
+    if (this.beam) b.act('balance');
+    else if (b.shaken > 0) b.act('stumble');
+    else if (b.input.crouch) b.act('crouch');
+    else if (v < 0.35) b.act('stand');
+    else if (v < 2.3) b.act('walk');
+    else b.act(v < 5.6 ? 'run' : 'sprint');
+  }
+}
+
+/** A roll is asked for by pressing crouch shortly before the impact; with a hold assist, holding is enough. */
+export const wantsRoll = (b: Body): boolean => b.crouchPressAge < 0.45 || (b.assist.hold && b.input.crouch);

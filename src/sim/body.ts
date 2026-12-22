@@ -1,0 +1,332 @@
+import type { CollisionWorld } from './collision';
+import { DT, LIMBS, type Assist, type Contact, type InputFrame, type Limb, type Mode, type Offer, type SimEvent, type Technique, type Verb } from './contract';
+import { NO_INPUT } from './contract';
+import type { Rng } from '../core/rng';
+import { ability, BODY, RUN, type Ability } from './tuning';
+import { add, clamp, clamp01, dot, finite, len, lenH, lerp, mad, mul, norm, reject, UP, v3, wrapAngle, yawDir, yawRight, type V3 } from './vec';
+
+/** One physical situation of the body. `tick` returns the situation that follows, or null to stay. */
+export interface ModeRun {
+  readonly mode: Mode;
+  tick(b: Body): ModeRun | null;
+}
+
+/** Second-order follower: continuous velocity, so posture never snaps. */
+export class Spring {
+  velocity = 0;
+  constructor(
+    public value: number,
+    private readonly omega: number,
+  ) {}
+  to(target: number, omega = this.omega): number {
+    // Critically damped, integrated exactly.
+    const x = this.value - target;
+    const k = this.velocity + omega * x;
+    const e = Math.exp(-omega * DT);
+    this.value = target + (x + k * DT) * e;
+    this.velocity = (this.velocity - omega * k * DT) * e;
+    return this.value;
+  }
+  set(value: number): void {
+    this.value = value;
+    this.velocity = 0;
+  }
+}
+
+const newContact = (): Contact => ({ active: false, point: v3(), normal: v3(0, 1, 0), weight: 0, surface: 0, sliding: false, time: 0, eta: -1 });
+
+/** State and shared abilities of the runner. Modes decide; the body moves, touches, leans and reports. */
+export class Body {
+  tick = 0;
+  p: V3;
+  v: V3 = v3();
+  /** Contact force per mass during this tick. */
+  force: V3 = v3(0, 9.81, 0);
+  yaw: number;
+  verb: Verb = 'stand';
+  verbTick = 0;
+  phase = 0;
+  readonly contacts: Record<Limb, Contact> = {
+    leftHand: newContact(),
+    rightHand: newContact(),
+    leftFoot: newContact(),
+    rightFoot: newContact(),
+  };
+  readonly pitch = new Spring(0, 11);
+  readonly roll = new Spring(0, 11);
+  readonly stature = new Spring(1, 16);
+  readonly sideways = new Spring(0, 14);
+  /** Full turns of a roll, added on top of the pitch spring. */
+  spin = 0;
+  /** Hull is folded to fit low places. */
+  low = false;
+
+  input: InputFrame = NO_INPUT;
+  private before: InputFrame = NO_INPUT;
+  /** Horizontal unit wish, or zero, and the speed being asked for. */
+  wish: V3 = v3();
+  wishSpeed = 0;
+  look: V3 = v3(0, 0, -1);
+  private jumpAge = Infinity;
+  private crouchAge = Infinity;
+  jumpHeld = 0;
+  crouchHeld = 0;
+
+  condition = 1;
+  can: Ability = ability(1);
+  exertion = 0;
+  sway = 0;
+  supportWidth = 1.2;
+  surface = 0;
+  normal: V3 = v3(0, 1, 0);
+  /** Highest point since the last support, for fall damage. */
+  apex: number;
+  technique: Technique | null = null;
+  offer: Offer | null = null;
+  dead = false;
+  events: SimEvent[] = [];
+  /** Ticks during which hands do not grab again after letting go. */
+  noGrab = 0;
+  /** Set by tools to learn why a manoeuvre was refused. */
+  why: ((reason: string) => void) | null = null;
+  /** Set once the body has been advanced in this tick. */
+  moved = false;
+  /** Seconds during which control is reduced after a trip or a heavy landing. */
+  shaken = 0;
+
+  constructor(
+    readonly world: CollisionWorld,
+    readonly rng: Rng,
+    public assist: Assist,
+    at: V3,
+    yaw: number,
+  ) {
+    this.p = { ...at };
+    this.yaw = yaw;
+    this.apex = at.y;
+  }
+
+  get speed(): number {
+    return lenH(this.v);
+  }
+  get facing(): V3 {
+    return yawDir(this.yaw);
+  }
+  /** Direction of travel, or of the chest when nearly still. */
+  get heading(): V3 {
+    return this.speed > 0.5 ? norm(v3(this.v.x, 0, this.v.z)) : this.facing;
+  }
+  /** Where the player wants to go: the stick when it is pushed, the view otherwise. */
+  get intent(): V3 {
+    return this.wishSpeed > 0 ? this.wish : this.look;
+  }
+
+  // Input ------------------------------------------------------------------------------------------------------
+
+  listen(input: InputFrame): void {
+    this.before = this.input;
+    const m = Math.hypot(input.moveX, input.moveY);
+    const k = m > 1 ? 1 / m : 1;
+    const ok = Number.isFinite(m) && Number.isFinite(input.yaw) && Number.isFinite(input.pitch);
+    this.input = ok ? { ...input, moveX: input.moveX * k, moveY: input.moveY * k, pitch: clamp(input.pitch, -1.55, 1.55) } : { ...this.before };
+    this.jumpAge = this.input.jump && !this.before.jump ? 0 : this.jumpAge + DT;
+    this.crouchAge = this.input.crouch && !this.before.crouch ? 0 : this.crouchAge + DT;
+    this.jumpHeld = this.input.jump ? this.jumpHeld + DT : 0;
+    this.crouchHeld = this.input.crouch ? this.crouchHeld + DT : 0;
+
+    const { moveX, moveY, yaw } = this.input;
+    const f = yawDir(yaw);
+    const r = yawRight(yaw);
+    const size = Math.min(1, Math.hypot(moveX, moveY));
+    this.look = f;
+    this.wish = size > 0.05 ? norm(add(mul(f, moveY), mul(r, moveX))) : v3();
+    // Forwards is fastest; sideways and backwards a body is slower.
+    const fwd = size > 0.05 ? moveY / size : 1;
+    const top = this.input.sprint && fwd > 0.45 ? RUN.sprint : RUN.run;
+    const cap = fwd >= 0.45 ? top : fwd >= 0 ? lerp(RUN.strafe, RUN.run, fwd / 0.45) : lerp(RUN.strafe, RUN.back, -fwd);
+    // Half stick is a walk; the outer half goes up to the chosen gait.
+    const analog = size < 0.5 ? (size / 0.5) * RUN.walk : lerp(RUN.walk, cap, (size - 0.5) / 0.5);
+    this.wishSpeed = size > 0.05 ? Math.min(analog, cap) * this.can.speed : 0;
+  }
+
+  /** True while a jump press is waiting to be used. */
+  get jumpPressed(): boolean {
+    return this.jumpAge <= this.assist.buffer;
+  }
+  /** True when a press or, with assistance, a held button asks for a traversal. */
+  get jumpWanted(): boolean {
+    return this.jumpPressed || (this.assist.hold && this.input.jump);
+  }
+  /** Seconds since the last jump press. */
+  get jumpPressAge(): number {
+    return this.jumpAge;
+  }
+  takeJump(): void {
+    this.jumpAge = Infinity;
+  }
+  get crouchPressed(): boolean {
+    return this.crouchAge <= Math.max(0.15, this.assist.buffer);
+  }
+  takeCrouch(): void {
+    this.crouchAge = Infinity;
+  }
+  /** Seconds since the last crouch press, for judging a roll. */
+  get crouchPressAge(): number {
+    return this.crouchAge;
+  }
+
+  // Reports ----------------------------------------------------------------------------------------------------
+
+  emit(event: SimEvent): void {
+    this.events.push(event);
+  }
+
+  act(verb: Verb): void {
+    if (verb === this.verb) return;
+    this.emit({ type: 'verb', tick: this.tick, verb, from: this.verb });
+    this.verb = verb;
+    this.verbTick = this.tick;
+  }
+
+  setCondition(c: number): void {
+    this.condition = clamp01(c);
+    this.can = ability(this.condition);
+  }
+
+  // Contacts ---------------------------------------------------------------------------------------------------
+
+  touch(limb: Limb, point: V3, normal: V3, surface: number, weight: number, sliding = false): Contact {
+    const c = this.contacts[limb];
+    if (!c.active) c.time = 0;
+    c.active = true;
+    c.point = { ...point };
+    c.normal = { ...normal };
+    c.surface = surface;
+    c.weight = weight;
+    c.sliding = sliding;
+    c.eta = -1;
+    return c;
+  }
+  lift(limb: Limb): void {
+    const c = this.contacts[limb];
+    if (c.active) c.time = 0;
+    c.active = false;
+    c.weight = 0;
+    c.sliding = false;
+    c.eta = -1;
+  }
+  liftAll(): void {
+    for (const l of LIMBS) this.lift(l);
+  }
+  /** Announces a contact that will happen, so presentation can reach for it. */
+  plan(limb: Limb, point: V3, normal: V3, surface: number, eta: number): void {
+    const c = this.contacts[limb];
+    if (c.active) return;
+    c.point = { ...point };
+    c.normal = { ...normal };
+    c.surface = surface;
+    c.eta = Math.max(0, eta);
+  }
+
+  /** Emits a foot event for a contact just made. */
+  step(foot: 0 | 1, kind: 'step' | 'plant' | 'land' | 'wall' | 'rung', force: number): void {
+    const c = this.contacts[foot === 0 ? 'leftFoot' : 'rightFoot'];
+    this.emit({ type: 'footfall', tick: this.tick, foot: foot === 0 ? 'left' : 'right', kind, point: { ...c.point }, normal: { ...c.normal }, surface: c.surface, force, speed: this.speed });
+  }
+  handEvent(limb: 'leftHand' | 'rightHand', kind: 'push' | 'grab' | 'slap' | 'release', force: number): void {
+    const c = this.contacts[limb];
+    this.emit({ type: 'hand', tick: this.tick, hand: limb === 'leftHand' ? 'left' : 'right', kind, point: { ...c.point }, normal: { ...c.normal }, surface: c.surface, force });
+  }
+
+  // Movement ---------------------------------------------------------------------------------------------------
+
+  /** Torso hull for the current posture: lower and upper end of the capsule axis. */
+  hull(p: V3 = this.p): [V3, V3] {
+    if (this.low) return [{ ...p, y: p.y - 0.02 }, { ...p, y: p.y + 0.2 }];
+    const s = clamp01((this.stature.value - 0.5) / 0.5);
+    return [{ ...p, y: p.y + lerp(-0.1, BODY.hullLow, s) }, { ...p, y: p.y + lerp(0.3, BODY.hullHigh, s) }];
+  }
+
+  /**
+   * Moves the hull by `delta`, sliding along what it meets. Velocity loses the part that points into a surface.
+   * Returns the first contact, if any.
+   */
+  move(delta: V3): { normal: V3; point: V3; surface: number; speed: number } | null {
+    this.moved = true;
+    let rest = delta;
+    let first: { normal: V3; point: V3; surface: number; speed: number } | null = null;
+    const planes: V3[] = [];
+    for (let i = 0; i < 4 && len(rest) > 1e-7; i++) {
+      const [a, b] = this.hull();
+      const hit = this.world.sweep(a, b, BODY.radius, rest);
+      if (!hit) {
+        this.p = add(this.p, rest);
+        break;
+      }
+      const length = len(rest);
+      const travel = Math.max(0, hit.dist - 0.002);
+      this.p = mad(this.p, rest, travel / length);
+      const n = hit.normal;
+      if (!first) first = { normal: n, point: hit.point, surface: hit.surface, speed: Math.max(0, -dot(this.v, n)) };
+      rest = reject(mul(rest, 1 - travel / length), n);
+      const into = dot(this.v, n);
+      if (into < 0) this.v = mad(this.v, n, -into);
+      // In a crease, only the direction along both planes is left.
+      for (const q of planes) {
+        if (dot(rest, q) < -1e-6) rest = v3();
+        const again = dot(this.v, q);
+        if (again < -1e-6) this.v = mad(this.v, q, -again);
+      }
+      planes.push(n);
+    }
+    this.separate();
+    return first;
+  }
+
+  /** Works the hull out of geometry it overlaps, at most 8 mm per tick so nothing ever visibly jumps. */
+  separate(): void {
+    const [a, b] = this.hull();
+    const worst = this.world.overlaps(a, b, BODY.radius - 0.001)[0];
+    if (!worst) return;
+    this.p = mad(this.p, worst.normal, Math.min(worst.depth, 0.008));
+    const into = dot(this.v, worst.normal);
+    if (into < 0) this.v = mad(this.v, worst.normal, -into);
+  }
+
+  /** Whether the hull would fit at `p` with the given posture. */
+  fits(p: V3, low: boolean, stature = 1): boolean {
+    const s = clamp01((stature - 0.5) / 0.5);
+    const a = { ...p, y: p.y + (low ? -0.02 : lerp(-0.1, BODY.hullLow, s)) };
+    const b = { ...p, y: p.y + (low ? 0.2 : lerp(0.3, BODY.hullHigh, s)) };
+    return !this.world.blocked(a, b, BODY.radius - 0.01);
+  }
+
+  /** Turns the chest towards `yaw` like something with inertia. */
+  face(yaw: number, rate = 9): void {
+    const diff = wrapAngle(yaw - this.yaw);
+    this.yaw = wrapAngle(this.yaw + clamp(diff * rate, -7, 7) * DT);
+  }
+
+  /** Neutral eye position for the current posture. */
+  get eye(): V3 {
+    const pitch = this.pitch.value + this.spin;
+    const roll = this.roll.value;
+    const f = this.facing;
+    const r = yawRight(this.yaw);
+    const reach = lerp(0.36, BODY.eye, clamp01((this.stature.value - 0.35) / 0.65));
+    const up = reach * Math.cos(pitch) * Math.cos(roll);
+    const e = mad(mad(this.p, f, reach * Math.sin(pitch) + 0.07 * Math.cos(this.spin)), r, reach * Math.sin(roll) * Math.cos(pitch) + this.sideways.value);
+    e.y += up;
+    return e;
+  }
+
+  get healthy(): boolean {
+    return finite(this.p) && finite(this.v);
+  }
+}
+
+export const footLimb = (foot: 0 | 1): 'leftFoot' | 'rightFoot' => (foot === 0 ? 'leftFoot' : 'rightFoot');
+export const other = (foot: 0 | 1): 0 | 1 => (foot === 0 ? 1 : 0);
+/** −1 for the left foot, +1 for the right. */
+export const sideOf = (foot: 0 | 1): -1 | 1 => (foot === 0 ? -1 : 1);
+export const WORLD_UP = UP;

@@ -1,0 +1,107 @@
+import { act } from './actions';
+import type { Body, ModeRun } from './body';
+import { HANG_OUT, overLedge } from './climb';
+import { DT, type Mode } from './contract';
+import { Follow } from './follow';
+import { type LadderHold, ledgeInFront } from './perceive';
+import { Stride } from './stride';
+import { BODY, G } from './tuning';
+import { add, clamp, clampLen, dot, mad, mul, norm, sub, v3, yawOf, type V3 } from './vec';
+
+/** Climbing rungs. Hands and feet hold real rungs and move one at a time. */
+export class Ladder implements ModeRun {
+  readonly mode: Mode = 'ladder';
+  private t = 0;
+  /** Height of the centre of mass being climbed to. */
+  private y: number;
+  private side: -1 | 1 = 1;
+
+  constructor(
+    b: Body,
+    private readonly hold: LadderHold,
+  ) {
+    b.act('ladder');
+    this.y = b.p.y;
+    this.regrip(b, -1);
+    this.regrip(b, 1);
+  }
+
+  private rung(y: number): V3 {
+    return this.hold.rungs.reduce((a, r) => (Math.abs(r.y - y) < Math.abs(a.y - y) ? r : a));
+  }
+
+  /** Moves the hand and the opposite foot of one side to the rungs that suit the present height. */
+  private regrip(b: Body, side: -1 | 1): void {
+    const { hold } = this;
+    const reach = Math.min(0.17, hold.width / 2 - 0.05);
+    const hand = side < 0 ? 'leftHand' : 'rightHand';
+    const foot = side < 0 ? 'rightFoot' : 'leftFoot';
+    const h = mad(this.rung(b.p.y + 0.62 + side * 0.1), hold.side, side * reach);
+    const f = mad(this.rung(b.p.y - 0.72 + side * 0.1), hold.side, -side * reach * 0.7);
+    if (h.y > b.p.y - 0.2) {
+      b.lift(hand);
+      b.touch(hand, h, hold.out, hold.surface, 0.2);
+      b.handEvent(hand, 'grab', 0.4);
+    }
+    if (f.y < b.p.y - 0.35) {
+      b.lift(foot);
+      b.touch(foot, f, v3(0, 1, 0), hold.surface, 0.6);
+      b.step(foot === 'leftFoot' ? 0 : 1, 'rung', 1);
+    } else b.lift(foot);
+  }
+
+  tick(b: Body): ModeRun | null {
+    this.t += DT;
+    const { hold } = this;
+    const bottom = (hold.rungs[0] as V3).y;
+    const top = (hold.rungs[hold.rungs.length - 1] as V3).y;
+    const inward = mul(hold.out, -1);
+    // Towards the ladder is up, away is down; looking down swaps nothing, so it stays predictable.
+    const want = b.wishSpeed > 0 ? dot(b.wish, inward) : 0;
+    const pace = (b.input.sprint ? 2.1 : 1.35) * b.can.power;
+    const climb = Math.abs(want) > 0.3 ? Math.sign(want) * pace : 0;
+    this.y = clamp(this.y + climb * DT, bottom + 0.7, top + 0.35);
+    const rail = this.rung(b.p.y);
+    const target = { ...mad(rail, hold.out, HANG_OUT + 0.02), y: this.y };
+    const a = clampLen(add(mul(sub(target, b.p), 120), mul(sub(v3(0, climb, 0), b.v), 20)), 28);
+    b.force = v3(a.x, a.y + G, a.z);
+    b.v = mad(b.v, a, DT);
+    b.move(mul(b.v, DT));
+    b.apex = b.p.y;
+
+    // One side reaches on when its hand is left too low or too high.
+    const c = b.contacts[this.side < 0 ? 'leftHand' : 'rightHand'];
+    const off = c.active ? c.point.y - b.p.y : 0;
+    if (off < 0.36 || off > 0.88) {
+      this.regrip(b, this.side);
+      this.side = this.side === 1 ? -1 : 1;
+    }
+
+    if (b.input.jump && b.jumpPressed && this.t > 0.1) {
+      const kick = act.kickOff(b, hold.out, 0);
+      if (kick) return kick;
+    }
+    // Off at the top, or at any floor on the way that the climber is looking at.
+    if (climb > 0 && b.tick % 4 === 0 && (this.y > top - 0.45 || b.input.pitch < 0.35)) {
+      const l = ledgeInFront(b.world, b.p, inward, 1.1, b.p.y - 0.3, b.p.y + 0.5);
+      const over = l && overLedge(b, { p: b.p, v: b.v }, 0, l, v3(a.x, a.y, a.z));
+      if (over) return new Follow(b, { verb: 'climb-up', ...over, quality: 1, error: 0, yaw: yawOf(inward) });
+    }
+    const ground = b.world.raycast(b.p, v3(0, -1, 0), BODY.stand + 0.05);
+    const stepOff = climb < 0 && (ground !== null || this.y <= bottom + 0.71);
+    if (stepOff || b.crouchPressed) {
+      b.takeCrouch();
+      b.liftAll();
+      b.noGrab = 40;
+      b.act('drop');
+      return new Stride('flight', { launched: ground === null });
+    }
+    b.face(yawOf(norm(inward)), 9);
+    b.pitch.to(0.05);
+    b.roll.to(climb !== 0 ? this.side * 0.05 : 0);
+    b.sideways.to(climb !== 0 ? this.side * 0.02 : 0);
+    b.stature.to(0.94);
+    b.phase = (((this.y / 0.6) % 1) + 1) % 1;
+    return null;
+  }
+}
