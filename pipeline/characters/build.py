@@ -44,6 +44,8 @@ class Body:
         shape = torch.zeros(45, dtype=torch.float64)
         for k, v in spec.get("shape", {}).items():
             shape[int(k)] = v
+        if "face" in spec:  # MHR identity weights 20 to 39 shape the head
+            shape[20:40] = torch.tensor(np.random.default_rng(spec["face"]).normal(0, 1.7, 20)) * spec.get("face_amount", 0.85)
         with torch.no_grad():
             v, _ = m(p, shape)
         v = v.numpy()
@@ -57,6 +59,9 @@ class Body:
         self.v[:, 1] -= ground
         self.joints = rig.joint_positions(m, p) * self.grow
         self.joints[1:, 1] -= ground
+        with torch.no_grad():
+            T = m.skeleton(p)[0].numpy()
+        self.joints_cm = np.array([T[m.index[src]] if src else [0, 0, 0] for _, _, src in rig.TABLE])
         self.n = vertex_normals(self.v, m.faces)
         self.w = rig.fold_weights(m, m.si.numpy(), m.sw.numpy())
         self.reg = regions(m)
@@ -155,7 +160,7 @@ def shoes(b, spec, lift):
         way = (toe - heel) * [1, 0, 1]
         length = np.linalg.norm(way)
         way /= length
-        raw = wardrobe.shoe(spec["shoes"])
+        raw, hard = wardrobe.kit_boot() if spec["shoes"] == "kit_boot" else (wardrobe.layout(wardrobe.shoe(spec["shoes"])), None)
         v = raw.v * (length * 1.085 / np.ptp(raw.v[:, 2]))
         f = raw.f
         if side < 0:
@@ -171,7 +176,7 @@ def shoes(b, spec, lift):
         keep = [rig.INDEX[name + "Foot"], rig.INDEX[name + "Toes"]]
         only = np.zeros_like(w)
         only[:, keep] = w[:, keep]
-        out.append((v, f, raw.uv, only / only.sum(1, keepdims=True)))
+        out.append((v, f, raw.uv if hard is None else hard, only / only.sum(1, keepdims=True)))
     return out
 
 
@@ -196,6 +201,58 @@ def hair(b, spec):
     h, n, _ = skin.above(v)
     v = v + n * np.where((h < 0.25) & (h > -3), 0.25 - h, 0)[:, None]
     return v, f, np.stack([uv[:, 0], 1 - uv[:, 1]], 1)
+
+
+# Where rigid gear sits: joint it follows, offset from that joint (cm: x to the wearer's left, y up, z forward), size, yaw.
+MOUNT = {
+    "helmet": ("head", (0.0, 9.6, 2.2), 1.0, 0), "headset": ("head", (0.0, 7.6, 1.6), 0.62, 0), "carrier": ("spine3", (0.0, 6.5, 1.5), 0.93, 0),
+    "belt": ("hips", (0.0, 5.0, 1.0), 0.78, 0), "radio": ("chest", (9.5, 1.5, 13.0), 0.62, 0), "holster": ("rightThigh", (-10.5, -9.0, 2.0), 0.85, 90),
+    "kneepad": (None, (0.0, -0.5, 1.5), 0.70, 0), "pouch": ("hips", (-15.5, 2.0, 4.0), 0.6, -60),
+}
+
+
+def mounted(b, spec):
+    """Rigid gear on the body: [(v cm, f, hard flag, joint)]."""
+    out = []
+    skin = wardrobe.Skin(b.cm, b.cn)
+    joints = b.joints_cm
+    for item in spec.get("gear", []):
+        name = item if isinstance(item, str) else item["item"]
+        extra = {} if isinstance(item, str) else item
+        at, offset, size, yaw = MOUNT[name]
+        size *= extra.get("size", 1.0)
+        v, f, hard = wardrobe.gear(name)
+        a = np.radians(yaw)
+        v = (v * size) @ np.array([[np.cos(a), 0, -np.sin(a)], [0, 1, 0], [np.sin(a), 0, np.cos(a)]])
+        for joint in ([at] if at else ["leftCalf", "rightCalf"]):
+            p = v + joints[rig.INDEX[joint]] + offset + extra.get("shift", [0, 0, 0])
+            if name in ("carrier", "belt"):  # soft enough to follow the torso
+                p, _ = wardrobe.clear(p, skin, 2.6 if name == "carrier" else 2.2, rounds=3)
+            out.append((p, f, hard, joint))
+    return out
+
+
+def balaclava(b):
+    """A knitted hood over the head and neck, open around the eyes, made from the body surface itself."""
+    from wrap import face_vertices
+    m = b.m
+    lm = b.cm[face_vertices(m)[0]]
+    brow, nose = lm[[70, 105, 107, 336, 334, 300]].mean(0), lm[[196, 197, 419]].mean(0)
+    mid, half = (brow + nose) / 2, abs(brow[1] - nose[1]) / 2 + 1.0
+    q = b.cm - mid
+    across = np.abs(q[:, 0]) / 6.3
+    window = (across ** 4 + np.abs(q[:, 1] / half) ** 4 < 1) & (b.cm[:, 2] > mid[2] - 6)
+    ears = b.reg["head"] > 0.02
+    base = b.cm[:, 1].max()
+    zone = (ears | (b.w[:, rig.INDEX["neck"]] > 0.2)) & (b.cm[:, 1] > base - 36) & ~window
+    f = m.faces[zone[m.faces].all(1)]
+    v = b.cm + b.cn * 0.45
+    A = wardrobe.neighbours(len(v), m.faces)
+    s = v.copy()
+    for _ in range(14):  # cloth bridges the creases of lips, nostrils and ears
+        s = 0.5 * s + 0.5 * (A @ s)
+    h = ((s - v) * b.cn).sum(1)
+    return v + b.cn * np.clip(h, 0, 1.2)[:, None], f
 
 
 def garments(b, spec):
@@ -233,7 +290,13 @@ def build(name):
     b.joints[1:, 1] += lift * 0.01 * b.grow
     worn = garments(b, spec)
     feet = shoes(b, spec, lift) if spec.get("shoes") else []
+    if spec.get("balaclava"):
+        v, f = balaclava(b)
+        worn.append(({"cut": "balaclava", "cloth": "knit", "colour": spec["balaclava"]}, v, f, b.w))
+    kit = mounted(b, spec)
+    textured = spec.get("shoes") != "kit_boot"
     pieces = [(place(v), f) for _, v, f, _ in worn] + [(place(v), f) for v, f, _, _ in feet]
+    carried = [(place(v), f) for v, f, _, _ in kit]
 
     covered = covered_by(b, pieces)
     region = lambda *k: b.w[:, [i for i, n in enumerate(rig.NAMES) if any(q in n for q in k)]].sum(1)  # noqa: E731
@@ -245,9 +308,9 @@ def build(name):
     face = b.reg["head"] > 0.35
     skin, head = b.skin(bare & ~face), b.skin(grow_mask(face, b.m.faces, 1) & bare, "head")
 
-    solid_v = np.concatenate([b.v] + [v for v, _ in pieces])
-    off = np.cumsum([len(b.v)] + [len(v) for v, _ in pieces])
-    solid_f = np.concatenate([b.m.faces] + [f + o for (_, f), o in zip(pieces, off)])
+    solid_v = np.concatenate([b.v] + [v for v, _ in pieces + carried])
+    off = np.cumsum([len(b.v)] + [len(v) for v, _ in pieces + carried])
+    solid_f = np.concatenate([b.m.faces] + [f + o for (_, f), o in zip(pieces + carried, off)])
     for q in (skin, head):
         q.c[:, 1] = ambient(q.v, q.n, solid_v, solid_f)
 
@@ -264,16 +327,30 @@ def build(name):
         v = b.v + b.n * 0.0025
         c = np.tile([0.8, len(worn) / 15, 0, 1.0], (len(v), 1))
         cloth.append(glb.Mesh("cloth", "cloth", v, b.n, keep, np.zeros((len(v), 2)), b.w, None, c).take(keep))
+    for (cm, f, hard, joint), (v, _) in zip(kit, carried):
+        n = vertex_normals(v, f)
+        soft = len(worn) + 1
+        c = np.stack([ambient(v, n, solid_v, solid_f, rays=24), (soft + hard) / 15, ridges(v, n), np.ones(len(v))], 1)
+        w = np.zeros((len(v), len(rig.NAMES)))
+        w[:, rig.INDEX[joint]] = 1
+        if joint == "spine3":  # the carrier hangs from the shoulders and gives a little at the waist
+            t = np.clip((v[:, 1] - b.joints[rig.INDEX["spine3"]][1]) / 0.16, 0, 1)
+            w[:, rig.INDEX["spine3"]], w[:, rig.INDEX["chest"]] = 1 - t, t
+        cloth.append(glb.simplify(glb.Mesh("cloth", "cloth", v, n, f, np.zeros((len(v), 2)), w, None, c), 4500))
+    if feet and not textured:
+        for (cm, f, hard, w), (v, _) in zip(feet, pieces[len(worn):]):
+            n = vertex_normals(v, f)
+            c = np.stack([ambient(v, n, solid_v, solid_f, rays=24), np.full(len(v), (len(worn) + 3) / 15), ridges(v, n), np.ones(len(v))], 1)
+            cloth.append(glb.simplify(glb.Mesh("cloth", "cloth", v, n, f, np.zeros((len(v), 2)), w, None, c), 5000))
     if cloth:
         lod0.append(glb.merge(cloth))
-    if feet:
+    if feet and textured:
         parts = []
         for (cm, f, uv, w), (v, _) in zip(feet, pieces[len(worn):]):
-            n = vertex_normals(v, f)
+            n = vertex_normals(v, wardrobe.weld_map(v)[f])[wardrobe.weld_map(v)]
             c = np.stack([ambient(v, n, solid_v, solid_f), np.ones(len(v)), np.ones(len(v)), np.ones(len(v))], 1)
-            parts.append(glb.simplify(glb.Mesh("shoes", "shoes", v, n, f, np.stack([uv[:, 0], uv[:, 1]], 1), w, None, c), 5000, 1.5))
+            parts.append(glb.simplify(glb.Mesh("shoes", "shoes", v, n, f, uv, w, None, c), 6000, 0.3))
         lod0.append(glb.merge(parts))
-
     if spec.get("hair"):
         cm, f, uv = hair(b, spec)
         v = place(cm)
@@ -291,10 +368,13 @@ def build(name):
     lods = [lod0]
     for share in (0.30, 0.085, 0.022):
         lods.append([glb.simplify(q, max(60, int(len(q.f) * share))) for q in lod0])
-    textures = {"skin": f"skin-{spec['skin']}.ktx2"} | ({"shoes": f"{spec['shoes']}-{spec['shoe_colour']}.ktx2"} if feet else {})
+    textures = {"skin": f"skin-{spec['skin']}.ktx2"} | ({"shoes": f"{spec['shoes']}-{spec['shoe_colour']}.ktx2"} if feet and textured else {})
     if spec.get("hair"):
         textures["hair"] = f"hair-{spec['hair']}.ktx2"
     cloths = [dict(kind=p["cloth"], colour=p["colour"]) for p, *_ in worn] + [dict(kind="knit", colour=spec.get("sock", [0.05, 0.05, 0.055]))]
+    # Fixed palette slots after the garments: sock, gear cloth, straps and plastic, boot leather.
+    cloths += [dict(kind="nylon", colour=spec.get("gear_colour", [0.02] * 3)), dict(kind="plastic", colour=spec.get("strap_colour", [0.01] * 3)),
+               dict(kind="leather", colour=spec.get("boot_colour", [0.012, 0.012, 0.013]))]
     size = glb.write(OUT / f"{name}.glb", b.joints, lods, dict(height=float(b.v[:, 1].max()), textures=textures, cloths=cloths, hair=spec.get("hair_tint", CAST["skin"][spec["skin"]]["hair_colour"])))
     print(f"{name}: {size / 1e6:.2f} MB, height {b.v[:, 1].max():.2f} m, triangles per LOD", [sum(len(q.f) for q in lod) for lod in lods],
           {q.name: len(q.f) for q in lod0})

@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import wardrobe  # noqa: E402
 from gltf_in import Glb  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,6 +75,7 @@ def shoe(source, colour):
     g = Glb(ROOT / "vendor-eval/objaverse" / source / "model.glb")
     index = next(p.images["color"] for p in g.parts())
     c = lin(np.asarray(g.image(index).convert("RGB"), np.float32) / 255)
+    c = wardrobe.shoe_texture(source, c)
     k = SHOES[colour]
     lum = c.mean(2, keepdims=True)
     warmth = np.clip((c[..., :1] - c[..., 2:3]) / (lum + 0.02) * 1.6, 0, 1)
@@ -87,7 +89,7 @@ def shoe(source, colour):
 def hair(style):
     """Strand brightness in RGB, centred on 0.5 so the runtime can tint it, and coverage in alpha."""
     folder = next((ROOT / "vendor-eval/makehuman").glob(f"*/*/{style}"))
-    im = Image.open(next(p for p in folder.iterdir() if p.suffix.lower() == ".png" and "normal" not in p.name and "diffuse" in p.name.lower())).convert("RGBA")
+    im = Image.open(max((p for p in folder.iterdir() if p.suffix.lower() == ".png" and "norm" not in p.name.lower()), key=lambda p: "diffuse" in p.name.lower())).convert("RGBA")
     a = np.asarray(im.resize((1024, 1024), Image.LANCZOS), np.float32) / 255
     lum, alpha = lin(a[..., :3]).mean(2), a[..., 3]
     level = np.exp(np.log(lum[alpha > 0.5] + 1e-3).mean())

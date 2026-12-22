@@ -27,6 +27,8 @@ const CLOTH = {
   twill: { channel: 1, tile: 0.055, depth: 0.00022, roughness: 0.82, fuzz: 0.12 },
   denim: { channel: 1, tile: 0.075, depth: 0.0003, roughness: 0.86, fuzz: 0.15 },
   nylon: { channel: 2, tile: 0.045, depth: 0.00012, roughness: 0.52, fuzz: 0.05 },
+  leather: { channel: 3, tile: 0.03, depth: 0.00012, roughness: 0.5, fuzz: 0 },
+  plastic: { channel: 3, tile: 0.02, depth: 0.00004, roughness: 0.46, fuzz: 0 },
   fleece: { channel: 3, tile: 0.06, depth: 0.0007, roughness: 0.96, fuzz: 0.7 },
 } as const;
 

@@ -124,8 +124,10 @@ const scene: AppScene = {
       c.group.position.x = x;
       app.scene.add(c.group);
       poseStation(c, s);
-      const head = c.mesh('head', lod);
-      if (head) head.visible = false;
+      for (const part of ['head', 'hair']) {
+        const m = c.mesh(part, lod);
+        if (m) m.visible = false;
+      }
       const eye = c.height - EYE;
       addProp(s, eye, x);
       views.push({ name: s.name, pos: [x, eye, 0], yaw: 0, pitch: s.pitch, fov: 74 });

@@ -18,7 +18,7 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rig  # noqa: E402
 from fit import Subset, regions, robust, vertex_normals  # noqa: E402
-from gltf_in import load_parts  # noqa: E402
+from gltf_in import Glb, load_parts  # noqa: E402
 from mhr import ROOT, Mhr, qmul, qrot  # noqa: E402
 
 BUILD = ROOT / "build/characters"
@@ -28,7 +28,7 @@ KIT_CM = 2.05  # centimetres per unit of the clothing kit
 # Kit garments: loose parts by a point inside their sheet cell. x centre, sheet row (y range), vertical shift to the body row.
 KIT = {
     "suit": (-36.05, (0, 80), 0.0), "combat_shirt": (-97.6, (46, 80), 0.0), "cargo": (-97.2, (0, 55), 0.0),
-    "field_jacket": (-80.65, (127.5, 165), -87.2), "tee": (-27.8, (130, 168), -87.4), "tank": (15.8, (130, 168), -87.4),
+    "field_jacket": (-80.65, (127.5, 165), -87.2), "tee": (-27.8, (130, 168), -87.4), "tank": (15.8, (130, 168), -87.4), "sweater": (68.0, (130, 170), -89.5),
     "slim": (64.45, (2, 53.5), 0.0), "jeans": (93.1, (3, 52), 0.0), "coverall": (22.8, (2, 81), 0.0),
 }
 
@@ -45,6 +45,12 @@ def weld(v, f, digits=4):
     w, inv = np.unique(np.round(v, digits), axis=0, return_inverse=True)
     f = inv.reshape(-1)[f]
     return w, f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 2] != f[:, 0])]
+
+
+def weld_map(v, digits=4):
+    """Index of the first vertex at the same place, for normals that ignore texture seams."""
+    _, first, inv = np.unique(np.round(v, digits), axis=0, return_index=True, return_inverse=True)
+    return first[inv.reshape(-1)]
 
 
 def components(n, f):
@@ -77,6 +83,12 @@ def kit(name):
     mid = np.stack([np.bincount(lab, c[:, k], n) / np.maximum(np.bincount(lab, minlength=n), 1) for k in range(3)], 1)
     ok = (np.abs(mid[:, 0] - cx) < (30 if y1 - y0 < 45 and y0 > 45 else 13)) & (mid[:, 1] > y0) & (mid[:, 1] < y1)
     v, f = compact(v, f[ok[lab]])
+    if len(v) < 12000:
+        # A coarse piece: refine and round it, or its facets show and it cannot follow the body.
+        v, f = subdivide(v, f, 12000)
+        A = neighbours(len(v), f)
+        for k in (0.5, -0.52) * 6:
+            v = v + k * (A @ v - v)
     # Sheet neighbours can share a row: keep what lies within this garment's own half width.
     return Raw((v - [cx, 0, 0] + [0, dy, 0]) * KIT_CM, f)
 
@@ -100,6 +112,71 @@ def settle(raw, donor, vertical):
         span, step = (step, step), step / 3
     raw.v = raw.v + [0, *best]
     return raw, best
+
+
+CAPSULE = dict(y=4.2, half=7.5, reach=16.0)  # core segment of the shoe layout, cm
+
+
+def capsule_uv(v):
+    """Texture layout for a shoe: angle around its length across, arc from heel to toe down. One seam, along the sole."""
+    c = CAPSULE
+    x, y, z = v[:, 0], v[:, 1] - c["y"], v[:, 2]
+    beyond = z - np.clip(z, -c["half"], c["half"])
+    r = np.hypot(x, y)
+    arc = np.clip(z, -c["half"], c["half"]) + np.arctan2(beyond, np.maximum(r, 1e-6)) * 5.0
+    span = c["half"] + 2.5 * np.pi
+    return np.stack([np.arctan2(x, y) / (2 * np.pi) + 0.5, arc / (2 * span) + 0.5], 1)
+
+
+def shoe_texture(name, image, size=1024):
+    """Rebake a scanned shoe's colour onto the capsule layout by looking at it from outside."""
+    import trimesh
+    raw = shoe(name)
+    c, span = CAPSULE, CAPSULE["half"] + 2.5 * np.pi
+    g = (np.arange(size) + 0.5) / size
+    a, arc = np.meshgrid(((g - PAD) / (1 - 2 * PAD) - 0.5) * 2 * np.pi, (g - 0.5) * 2 * span)
+    core = np.clip(arc, -c["half"], c["half"])
+    polar = (arc - core) / 5.0
+    d = np.stack([np.sin(a) * np.cos(polar), np.cos(a) * np.cos(polar), np.sin(polar)], -1).reshape(-1, 3)
+    o = np.stack([np.zeros(size * size), np.full(size * size, c["y"]), core.ravel()], 1) + d * c["reach"]
+    mesh = trimesh.Trimesh(raw.v, raw.f, process=False)
+    loc, ray, tri = mesh.ray.intersects_location(o, -d, multiple_hits=False)
+    bary = trimesh.triangles.points_to_barycentric(mesh.triangles[tri], loc)
+    uv = (raw.uv[raw.f[tri]] * bary[..., None]).sum(1)
+    h, w = image.shape[:2]
+    px = image[np.clip((uv[:, 1] * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1)]
+    out, hit = np.zeros((size * size, 3), np.float32), np.zeros(size * size, bool)
+    out[ray], hit[ray] = px, True
+    near = cKDTree(np.argwhere(hit.reshape(size, size))).query(np.argwhere(~hit.reshape(size, size)))[1] if not hit.all() else []
+    out[~hit] = out[hit][near]
+    return out.reshape(size, size, 3)
+
+
+PAD = 0.03
+
+
+def layout(raw):
+    """The shoe with capsule texture coordinates; vertices on the sole seam are doubled."""
+    uv = capsule_uv(raw.v)
+    v, f = raw.v, raw.f.copy()
+    u = uv[f][:, :, 0]
+    cross = np.ptp(u, 1) > 0.5
+    low = (u < 0.5) & cross[:, None]
+    move = np.unique(f[low])
+    twin = np.full(len(v), -1)
+    twin[move] = len(v) + np.arange(len(move))
+    f[low] = twin[f[low]]
+    v, uv = np.concatenate([v, v[move]]), np.concatenate([uv, uv[move] + [1, 0]])
+    uv[:, 0] = np.clip(uv[:, 0], -PAD, 1 + PAD) * (1 - 2 * PAD) + PAD
+    return Raw(v, f, uv)
+
+
+def kit_boot(length=30.0):
+    """The military kit's black boot as a left shoe, untextured."""
+    v, f, hard = gear("boot")
+    v = v * (length / np.ptp(v[:, 2]))
+    v = v - [0, v[:, 1].min(), (v[:, 2].min() + v[:, 2].max()) / 2]
+    return Raw(v, f), hard
 
 
 def shoe(name, length=29.0):
@@ -146,6 +223,37 @@ def shoe(name, length=29.0):
     np.savez(cache, v=q, f=f, uv=uv)
     print(f"shoe {name}: size {np.ptp(q, 0).round(1)} tip offset {tip:.2f} cm, levelled by {np.degrees(np.arccos(up[1])):.0f} deg")
     return Raw(q, f, uv)
+
+
+# Gear of the military kit (CC0): sheet rectangle x0, y0, x1, y1. Sheet units are 27 cm; everything faces +Z.
+GEAR_CM = 27.0
+GEAR = {
+    "helmet": (-10.05, 6.0, -8.72, 7.55), "carrier": (-8.5, 3.25, -6.36, 5.72), "belt": (-10.85, 3.35, -8.85, 4.06),
+    "kneepad": (-4.52, 1.75, -3.52, 2.9), "radio": (-3.42, 6.3, -2.86, 8.25), "holster": (-5.25, 0.55, -4.12, 1.32),
+    "headset": (-3.65, 0.45, -2.25, 1.26), "boot": (-9.45, 1.82, -8.8, 2.94), "pouch": (-10.45, 4.2, -9.85, 5.7),
+}
+
+
+def gear(name):
+    """A rigid item in centimetres about its own centre, with a flag per vertex: 1 for straps, buckles and hard plastic."""
+    cache = BUILD / f"wraps/gear_{name}.npz"
+    if cache.exists():
+        z = np.load(cache)
+        return z["v"], z["f"], z["hard"]
+    x0, y0, x1, y1 = GEAR[name]
+    vs, fs, hs, n = [], [], [], 0
+    for q in Glb(VENDOR / "milkit/model.glb").parts():
+        mid = (q.v.min(0) + q.v.max(0)) / 2
+        if x0 < mid[0] < x1 and y0 < mid[1] < y1 and np.ptp(q.v[:, 0]) < (x1 - x0) * 1.3 and np.ptp(q.v[:, 1]) < (y1 - y0) * 1.3:
+            vs.append(q.v)
+            fs.append(q.f + n)
+            hs.append(np.full(len(q.v), any(k in q.material.lower() for k in ("strap", "stap", "velcro", "plastic", "metal", "rubber", "black", "dark"))))
+            n += len(q.v)
+    v, f, hard = np.concatenate(vs), np.concatenate(fs), np.concatenate(hs)
+    v = (v - (v.min(0) + v.max(0)) / 2) * GEAR_CM
+    np.savez(cache, v=v, f=f, hard=hard)
+    print(f"gear {name}: {len(f)} triangles, size {np.ptp(v, 0).round(1)} cm")
+    return v, f, hard
 
 
 def subdivide(v, f, target):
@@ -280,6 +388,17 @@ def unline(raw, donor, depth=1.8):
     # Decide by neighbourhood, so a crease does not punch single holes.
     d, k = cKDTree(c).query(c, k=10, workers=3)
     raw.v, raw.f = compact(raw.v, raw.f[~((hidden > 0) & (hidden[k].mean(1) > 0.12))])
+    lab = components(len(raw.v), raw.f)
+    size = np.bincount(lab)
+    raw.v, raw.f = compact(raw.v, raw.f[size[lab] > 150])
+    # What is left of the lining along seams sinks 4 mm, so simplification cannot bring it to the surface.
+    out = donor.n[donor.tree.query(raw.v, k=8, workers=3)[1]].mean(1)
+    out /= np.linalg.norm(out, axis=1, keepdims=True)
+    tm = trimesh.Trimesh(raw.v, raw.f, process=False)
+    loc, ray, _ = tm.ray.intersects_location(raw.v + out * 0.04, out, multiple_hits=False)
+    under = np.zeros(len(raw.v))
+    under[ray[np.linalg.norm(loc - raw.v[ray], axis=1) < 1.2]] = 1
+    raw.v = raw.v - out * (0.4 * under)[:, None]
     return raw
 
 
