@@ -116,9 +116,10 @@ M5, headless Chrome, 2026-12-22, machine shared with other agents (load average 
 | First paint, dev server | 196 to 1300 ms, always before the interface module had arrived | `play.mjs` |
 | Fonts | 34 KB Latin, plus 188 (ja), 213 (zh-Hans) or 240 KB (zh-Hant) | `fonts.py` |
 | Roof map | 46 KB, 10 KB gzipped | `map.py` |
-| HUD script per frame, 1920x1080 | **provisional, not under the GPU lock:** p50 0.1 ms, p99 0.2 ms, with style and layout 0.01 ms | `cost.mjs` |
+| Frame time over the real renderer, 1920x1080, High, under the GPU lock, two turns each | without the interface p50 7.4 and 7.6 ms, p95 11.9 and 12.4; with it p50 7.6 and 7.6, p95 12.4 and 11.7: no difference beyond the noise | `cost.mjs --seconds 5` |
+| HUD update alone, 3000 calls | p95 0.1 ms, p99 0.2 ms (the browser's clock has steps of 0.1); style and layout under 0.01 ms a frame | `cost.mjs` |
 
-Whether the HUD changes the frame time over the real renderer is not settled: runs with and without it overlapped in the noise of the shared machine.
+The lock kept other GPU jobs away, but the load average was still about 21. The absolute frame times belong to the renderer's test block, not to the city.
 
 ## Open
 
