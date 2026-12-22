@@ -48,7 +48,9 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | Cinema | assigned (port 5179) | `docs/cinema.md` when it appears |
 | Hero props | assigned: helicopter, handgun, drone, radio, film can, coaches | `docs/props.md` when it appears |
 | Integration | first playable committed (acdc788), boots to a title over the live city; widening in progress (port 5187) | `docs/game.md` when it appears |
-| Animation | in progress, first Actor API committed | `src/character/` |
+| Animation | first full pass done; sprint cycle strong, first-person vaults too empty. Merged with movement under one body engineer (port 5172). | `docs/animation.md`, `docs/evidence/animation/` |
+| Cloth, skin, eyes, hair | assigned (port 5175) | `docs/characters.md` |
+| Waiting for the user | One-line change to `Body.plan` in `src/sim/body.ts` (keep a limb's earliest announced contact). Auto mode refused it to the animation lead. Do not make it by another route. | animation report, 2026-12-22 |
 | Interface | built over a mock, direction "Levels" approved. Not connected to a game. Open: title over the real city, native review of Japanese and Chinese. | `docs/interface.md`, `docs/evidence/interface/` |
 | Scaffold and harness | working; `tools/perf.mjs` reads GPU timestamps; captures use private Vite caches | smoke test, 2026-12-22 |
 
