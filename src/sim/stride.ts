@@ -5,6 +5,7 @@ import { Down } from './down';
 import { rollFrom } from './follow';
 import type { Launch } from './launch';
 import { edgeAhead, fly, footAt, type Foothold, LAND_LEG, lookAhead, PROFILE_STEP, STEP, supportWidth, topOf } from './perceive';
+import { Slide } from './slide';
 import { surfaceProps } from './surfaces';
 import { BODY, FALL, FORCE, G, gait, RUN } from './tuning';
 import { add, clamp, clamp01, clampLen, cross, dist, dot, len, lenH, lerp, mad, mul, norm, reject, sub, UP, v3, yawOf, yawRight, type V3 } from './vec';
@@ -526,10 +527,10 @@ export class Stride implements ModeRun {
     const reach = b.v.y > 0.05 ? BODY.stand * 0.86 : this.legReach(b);
     const hold = this.aim ? this.aimed(b) : this.findFoot(b, foot, reach);
     if (hold) return this.land(b, foot, hold, Math.max(0, -dot(b.v, hold.normal)));
-    // Come to rest too low for the feet to get under the body: it is lying there. Get up.
-    if (this.airTime > 0.1 && Math.abs(b.v.y) < 0.5 && b.tick % 6 === 0) {
+    // Too low for the feet to get under the body: with speed left it slides, without it is lying there and gets up.
+    if (this.airTime > 0.3 && Math.abs(b.v.y) < 0.5 && b.tick % 6 === 0) {
       const floor = footAt(b.world, b.p.x, b.p.z, b.p.y - 0.02, b.p.y - 0.55);
-      if (floor) return new Down(0, floor.point.y);
+      if (floor) return b.speed > 1.5 ? new Slide(this.foot) : new Down(0, floor.point.y);
     }
     if (this.launched && !this.aim && b.tick % 6 === 0) this.foresee(b);
     if (b.p.y < -200) b.dead = true;

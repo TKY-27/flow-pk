@@ -9,18 +9,21 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 | R-3 | S2 | render | Open-roof shade reads slightly hard and blue: lit to shade 7.1 against 3.3-6.5, b* shift -14 against -5 to -12 in finished photographs. | `tools/reference/compare.py` on random seed 21, frame 08 | render | open |
 | R-4 | S3 | render | Reflected edges in the curtain wall show fine serration where screen-space hits meet the probe. | `--scene render-block --views glass` | render | open |
 | R-5 | S3 | render | Coated glass and shadows switch LOD without a dissolve. | move along a facade past an LOD distance | render | open |
-| M1 | S2 | movement | pressing jump late at a sprint takes off up to 1 m before the edge | `node tests/sim/trace.mjs gap --why`, move the press later | movement | open |
-| M2 | S3 | movement | head pan and roll are slightly calmer than raw footage (11.7 and 12.5 deg/s against 12 and 17) | docs/movement.md, Head | movement | open |
-| M3 | S2 | movement | no underbar, no pipe climbing, no lowering into a hang from an edge | docs/movement.md, Known weak spots | movement | open |
-| MV-2 | S2 | movement | A runner who comes to rest against a thin pole (3 cm, a laundry post) can end up with the pole inside the hull and then does not get away in any direction by walking. | `node tests/pursuit/run.mjs --difficulty easy --skill average --from 5 --limit 60 --log --body`: from 24 s the body stands at 105.7, 15.9, 53.8. Pursuers and bots now hop aside; a player cannot know to. | movement | open |
-| MV-3 | S1 | movement | A roll that runs into a low wall leaves the body lying on the ground in mode `air`, verb `stumble`, for ever: no foothold is found, input only drifts it at 0.8 m/s² along the roof and in the end over the edge. | `node src/sim/nav/bake.mjs --yard 1` once, then `node tests/pursuit/cross.mjs --from 93.25,17.7,42.25 --to 97.25,15.9,42.25 --kind jump --run 6 --t 6 --every 12`: rolls at 2.4 s, clips the wall at 3.2 s, never stands up | movement | open |
 | AU-1 | S2 | audio | Steps on hard ground (concrete, tile, sheet metal) can read as claps or stomps rather than shoes. Gravel is right. | `pipeline/audio/listen.sh concrete wood metal`; docs/audio.md, Evidence | audio | open |
 | AU-2 | S2 | audio | Nobody has listened on headphones. Every judgement so far is measurement. | play `?scene=audio`, take `run` | producer | open |
 | AU-3 | S3 | audio | Cloth, drone and tram bell measure further from recordings than recordings do from each other. | `cd pipeline && uv run python -m audio.check_world cloth drone tram` | audio | open |
 | AU-4 | S3 | audio | No recordings were fetched for setfoam, flags or the score's instruments, so those rest on the physical models alone. | docs/audio.md, Evidence | audio | open |
+| CI-1 | S2 | city | The first deck of the scaffold on the unfinished house hangs only about 1.2 m over the floor of the lane, from x 475 to 522 at z -263. A runner has to go bent double for 47 m. A real first lift is near 2 m. | `python3 -I tests/sim/freeze.py`, then `node tests/sim/section.mjs 500,7,-263.1 1.57`; seen in the worst of 90 lines, seed 9 | city | open |
+| MV-4 | S3 | movement | A tap two steps before the edge (0.5 s at a sprint) takes off from the step before when that clears the gap, up to 3.4 m early. | `node tests/sim/measure.mjs`, takeOffs, 500 ms | movement | open |
+| MV-5 | S3 | movement | Palms stay down only 90 ms after a deep drop at a run; footage shows 130 to 200 ms. | docs/movement.md, Measured envelope | movement | open |
 
 ## Closed
 
 | id | area | fixed in | evidence |
 |----|------|----------|----------|
 | MV-1 | movement | e80a953 | bodies stop on narrow tops; nav build accepts the crossings again |
+| M1 | movement | e80a953 | taps 400 to 30 ms before the edge: median take-off 5 to 9 cm from it, 90 % within 0.3 m, worst 0.42 m, no visible change of speed; `tops.test.ts` |
+| M2 | movement | 03afa07 | tracked from video: pan 14 to 16, roll 18 to 20 deg/s, sway 5.7 to 6.6 cm; docs/movement.md, Head |
+| M3 | movement | 03afa07 | gym lanes underbar, lower, pipe, level-pipe, back-fall in `player.test.ts` |
+| MV-2 | movement | 3649b45 | `details.test.ts`, never stuck |
+| MV-3 | movement | 3649b45 | `details.test.ts`; the original `cross.mjs` repro now gets up and arrives |
