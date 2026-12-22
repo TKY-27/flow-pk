@@ -1,10 +1,12 @@
 /**
  * Things of the hunt as meshes: drones, foam, pots, washing, birds, glass, dropped guns, rounds in flight, the helicopter.
- * `kestrel` and `helicopter` are plain stand-ins until docs/props.md has the real models. A replacement keeps the same
- * origin and axes: the nose along −Z, the origin at the bottom, and children called `rotor`, `main` and `tail`.
+ * `kestrel` is a plain stand-in until docs/props.md has the real model: nose along −Z, children called `rotor` turn.
  */
 import * as THREE from 'three/webgpu';
 import { prop } from '../../character/props';
+import { Gaivota } from '../../props/gaivota';
+import { HeroLoader } from '../../props/hero';
+import type { FlowRenderer } from '../../render/renderer';
 import type { GameEvent, HuntSnapshot } from '../../sim/pursuit/contract';
 import type { V3 } from '../../sim/vec';
 import type { HelicopterSnapshot } from '../helicopter';
@@ -45,75 +47,6 @@ function kestrel(): THREE.Group {
   return g;
 }
 
-/** A medium rescue twin, 10 m long, sized for a roof that was tested for four tonnes. */
-export function helicopter(): THREE.Group {
-  const g = new THREE.Group();
-  const white = paint(0xd6d9da, 0.35);
-  const blue = paint(0x1f3f66, 0.35);
-  const dark = paint(0x0c1014, 0.08);
-  const steel = paint(0x8a9096, 0.4, 0.8);
-  const loft = (stations: readonly (readonly [number, number, number, number])[], from: number, to: number, material: THREE.Material): THREE.Mesh => {
-    // Superellipse sections: z, middle height, half width, half height.
-    const ring = 28;
-    const position: number[] = [];
-    const index: number[] = [];
-    for (const [z, y, w, h] of stations) for (let i = 0; i <= ring; i++) {
-      const a = from + ((to - from) * i) / ring;
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      position.push(w * Math.sign(c) * Math.abs(c) ** 0.72, y + h * Math.sign(s) * Math.abs(s) ** 0.72, z);
-    }
-    for (let k = 0; k + 1 < stations.length; k++) for (let i = 0; i < ring; i++) {
-      const a = k * (ring + 1) + i;
-      index.push(a, a + 1, a + ring + 1, a + 1, a + ring + 2, a + ring + 1);
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((position.length / 3) * 2), 2));
-    geometry.setIndex(index);
-    geometry.computeVertexNormals();
-    return part(geometry, material);
-  };
-  const cabin = [[-3.05, 1.18, 0.12, 0.12], [-2.8, 1.2, 0.46, 0.36], [-2.3, 1.3, 0.72, 0.62], [-1.5, 1.45, 0.88, 0.86], [-0.4, 1.5, 0.92, 0.92], [1, 1.52, 0.9, 0.9], [1.9, 1.65, 0.62, 0.68], [2.7, 1.85, 0.32, 0.36], [6.1, 2.1, 0.13, 0.16]] as const;
-  g.add(loft(cabin, 0, 2 * Math.PI, white));
-  // Glass stands a finger's width proud of the shell, over the upper half of the nose and along the doors.
-  const proud = cabin.map(([z, y, w, h]) => [z, y, w + 0.012, h + 0.012] as const);
-  g.add(loft(proud.slice(1, 4), 0.18, Math.PI - 0.18, dark));
-  for (const [a, b] of [[0.1, 0.72], [Math.PI - 0.72, Math.PI - 0.1]] as const) g.add(loft([[-1.32, 1.46, 0.9, 0.88], [-0.5, 1.5, 0.932, 0.93]], a, b, dark), loft([[-0.32, 1.5, 0.932, 0.932], [0.82, 1.52, 0.915, 0.915]], a, b, dark));
-  g.add(loft(proud.slice(4), -0.35, -0.12, blue), loft(proud.slice(4), Math.PI + 0.12, Math.PI + 0.35, blue));
-  g.add(part(box(0.9, 0.42, 2.1), white, 0, 2.52, 0.5), part(new THREE.CylinderGeometry(0.09, 0.12, 0.5, 12), steel, 0, 2.95, 0.1));
-  for (const x of [-0.42, 0.42]) g.add(part(new THREE.CylinderGeometry(0.12, 0.14, 0.4, 14).rotateX(Math.PI / 2), paint(0x3a3432, 0.6, 0.5), x, 2.55, 1.65));
-  g.add(part(box(0.07, 1.5, 0.7), blue, 0, 2.75, 6), part(box(2.1, 0.05, 0.42), white, 0, 2.15, 5));
-  for (const x of [-1.05, 1.05]) {
-    g.add(part(new THREE.CylinderGeometry(0.045, 0.045, 3.9, 10).rotateX(Math.PI / 2), steel, x, 0.045, -0.2));
-    for (const z of [-1.2, 0.9]) {
-      const leg = part(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 8), steel, x * 0.78, 0.36, z);
-      leg.rotation.z = -Math.sign(x) * 0.72;
-      g.add(leg);
-    }
-  }
-  const main = new THREE.Group();
-  main.name = 'main';
-  main.position.set(0, 3.2, 0.1);
-  for (let i = 0; i < 4; i++) {
-    const blade = part(box(5.2, 0.03, 0.28), paint(0x2b2e31, 0.7), 2.75, 0, 0);
-    const arm = new THREE.Group();
-    arm.rotation.y = (i * Math.PI) / 2;
-    arm.add(blade);
-    main.add(arm);
-  }
-  const tail = new THREE.Group();
-  tail.name = 'tail';
-  tail.position.set(0.14, 2.75, 6.1);
-  for (let i = 0; i < 2; i++) {
-    const blade = part(box(0.02, 1.7, 0.12), paint(0x2b2e31, 0.7));
-    blade.rotation.x = (i * Math.PI) / 2;
-    tail.add(blade);
-  }
-  g.add(main, tail, part(new THREE.SphereGeometry(0.06, 10, 8), paint(0xe4002b, 0.3, 0, 1.5), 0, 0.55, 0.2));
-  return g;
-}
-
 const up = new THREE.Vector3(0, 1, 0);
 const a = new THREE.Vector3();
 const b = new THREE.Vector3();
@@ -121,14 +54,16 @@ const vec = (p: V3): THREE.Vector3 => new THREE.Vector3(p.x, p.y, p.z);
 
 export class Props {
   readonly group = new THREE.Group();
-  readonly craft = helicopter();
+  private craft: Gaivota | null = null;
   private readonly pool = new Map<string, THREE.Object3D>();
   private used = new Set<string>();
   private readonly rounds: { mesh: THREE.Mesh; path: V3[]; along: number; length: number; speed: number }[] = [];
   private clock = 0;
 
-  constructor() {
-    this.group.add(this.craft);
+  /** The helicopter is far off when a run begins, so nobody waits for it. */
+  async load(flow: FlowRenderer): Promise<void> {
+    this.craft = await Gaivota.load(new HeroLoader(flow), flow);
+    this.group.add(this.craft.group);
   }
 
   private take(name: string, make: () => THREE.Object3D): THREE.Object3D {
@@ -166,7 +101,8 @@ export class Props {
     this.rounds.push({ mesh, path, along: 0, length, speed: e.weapon === 'rifle' ? 700 : 340 });
   }
 
-  update(h: HuntSnapshot, heli: HelicopterSnapshot, dt: number, eye: THREE.Vector3): void {
+  update(h: HuntSnapshot, heli: HelicopterSnapshot, dt: number, camera: THREE.PerspectiveCamera): void {
+    const eye = camera.position;
     this.clock += dt;
     this.used = new Set();
     for (const u of h.units) {
@@ -224,11 +160,24 @@ export class Props {
     this.fly(dt);
     for (const [name, m] of this.pool) if (!this.used.has(name)) m.visible = false;
 
-    this.craft.position.set(heli.position.x, heli.position.y, heli.position.z);
-    this.craft.rotation.set(heli.pitch, heli.yaw, -heli.roll, 'YXZ');
-    this.craft.getObjectByName('main')!.rotation.y = heli.rotor;
-    this.craft.getObjectByName('tail')!.rotation.x = heli.rotor * 5.7;
+    this.aircraft(heli, dt, camera);
   }
+
+  private aircraft(h: HelicopterSnapshot, dt: number, camera: THREE.PerspectiveCamera): void {
+    const { craft } = this;
+    if (!craft) return;
+    craft.group.position.set(h.position.x, h.position.y, h.position.z);
+    craft.group.rotation.set(h.pitch, h.yaw, -h.roll, 'YXZ');
+    craft.update(dt, { speed: 1, load: h.load, weight: h.phase === 'waiting' ? 1 : 0 });
+    // The door is slid back on the approach, by somebody who has done it a hundred times.
+    const open = h.phase === 'landing' || h.phase === 'waiting' || h.phase === 'lifting' ? 1 : 0;
+    this.door += Math.max(-dt * 0.7, Math.min(dt * 0.7, open - this.door));
+    craft.door('l', this.door);
+    craft.door('r', this.door);
+    craft.prop.update(camera);
+    craft.lights(this.clock);
+  }
+  private door = 0;
 
   /** Rounds are too fast to follow and just slow enough to leave a line. */
   private fly(dt: number): void {

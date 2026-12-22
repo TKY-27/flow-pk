@@ -187,6 +187,7 @@ export class Game implements UiHost {
     mark('sound');
     this.toTitle();
     ui.event({ type: 'ready' });
+    this.props.load(this.flow).then(() => mark('helicopter'), (error: unknown) => console.warn('No helicopter model.', error));
     void this.flow.textures.finish().then(() => mark('textures'), (error: unknown) => console.warn('The small textures stay.', error));
   }
 
@@ -583,7 +584,7 @@ export class Game implements UiHost {
     this.people.update(run, snapshot, alpha, dt, camera.position, staged === 'own');
     if (!staged) this.eyes(run, real);
     if (this.state !== 'paused') this.caption(real);
-    this.props.update(snapshot.hunt, snapshot.helicopter, dt, camera.position);
+    this.props.update(snapshot.hunt, snapshot.helicopter, dt, camera);
     camera.updateMatrixWorld();
     this.app.loop.timeScale = this.state === 'paused' ? 0 : snapshot.hunt.timeScale * (this.state === 'run' ? this.tutorial.timeScale : 1);
     this.tutorial.real(real);
