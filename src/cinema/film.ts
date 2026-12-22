@@ -1,0 +1,174 @@
+/**
+ * The sequencer. A film is a list of shots, what moves in them, and moments. Everything is a function of the time since
+ * the shot began, so a film can be stopped, scrubbed and played again with the same picture.
+ */
+import * as THREE from 'three/webgpu';
+import type { Sequence, Set, Shown } from '../game/stage';
+import type { FlowRenderer, Optics } from '../render/renderer';
+import type { V3 } from '../sim/vec';
+import { type Brief, fieldOf, type Frame, Take } from './operator';
+
+/** Something that moves during a shot: a person, a door, a line of washing. */
+export interface Act {
+  /** Puts it to the first moment of the shot, already in motion if the shot says so. */
+  reset(): void;
+  /** `t` is the time in the shot. `eye` is the camera, brought closer by the length of the lens, for levels of detail. */
+  update(t: number, dt: number, eye: V3): void;
+  /** Shown only while one of its shots is on. */
+  readonly object?: THREE.Object3D | undefined;
+}
+
+export interface Shot {
+  name: string;
+  /** Seconds from the start of the film. A shot ends where the next one begins. */
+  at: number;
+  /** A camera of its own. Left out: the runner's eyes. */
+  take?: Omit<Brief, 'seconds'>;
+  acts?: readonly Act[];
+  optics?: Partial<Optics>;
+  /** The simulation of the run goes on underneath. */
+  live?: boolean;
+  /** The runner's body plays a part in this shot, so the game leaves it alone. */
+  own?: boolean;
+}
+
+/** Something that happens once when its time comes, and not at all when the film is scrubbed past it. */
+export interface Moment {
+  at: number;
+  run(): void;
+}
+
+/** A film camera in good light: a real lens, 1/100 s, grain that belongs to it. Exposure is pulled by hand on top. */
+export const FILM_CAMERA: Partial<Optics> = { distortion: 0.008, shutter: 1 / 100, glare: 0.035, noise: 0.34, sharpen: 0.3, vignette: 0.1, fringe: 0.35 };
+
+export interface Script {
+  shots: readonly Shot[];
+  moments?: readonly Moment[];
+  /** Called when the picture ends or is skipped; leaves the world as the next part needs it. */
+  finish?(skipped: boolean): void;
+  /** Called for `! events` of the dialogue scene. */
+  cue?(name: string): void;
+}
+
+const STEP = 1 / 60;
+const PLAY_LENS = Math.tan((37 * Math.PI) / 180);
+
+export class Film implements Sequence {
+  readonly seconds = null;
+  live = false;
+  private script: Script | null = null;
+  private takes: (Take | null)[] = [];
+  private current = -1;
+  private done = 0;
+  private optics: Optics | null = null;
+  private set: Set | null = null;
+  private readonly eye = new THREE.Vector3();
+
+  /** `make` loads what the film needs. The film begins when everything is there. */
+  constructor(readonly name: string, private readonly make: (set: Set) => Promise<Script>) {}
+
+  get shots(): readonly Shot[] {
+    return this.script?.shots ?? [];
+  }
+  /** The shot on the screen. */
+  get shot(): Shot | null {
+    return this.script?.shots[this.current] ?? null;
+  }
+
+  async start(set: Set): Promise<void> {
+    this.set = set;
+    this.optics = { ...set.flow.optics };
+    const script = await this.make(set);
+    script.shots.forEach((s, i) => {
+      if (i > 0 && s.at <= script.shots[i - 1]!.at) throw new Error(`${this.name}: shot ${s.name} does not come after ${script.shots[i - 1]!.name}`);
+      for (const { object } of s.acts ?? []) {
+        if (!object) continue;
+        set.add(object);
+        object.visible = false;
+      }
+    });
+    this.takes = script.shots.map((s, i) => {
+      const end = script.shots[i + 1]?.at ?? s.at + 30;
+      return s.take ? new Take({ ...s.take, seconds: end - s.at }) : null;
+    });
+    this.script = script;
+  }
+
+  frame(t: number, dt: number): Shown {
+    const { script, set } = this;
+    if (!script || !set) return false;
+    let index = this.current;
+    while (index + 1 < script.shots.length && script.shots[index + 1]!.at <= t) index++;
+    if (index !== this.current) this.cut(index);
+    for (const m of script.moments ?? []) if (m.at > this.done && m.at <= t) m.run();
+    this.done = Math.max(this.done, t);
+    return this.show(t, dt);
+  }
+
+  cue(name: string): void {
+    this.script?.cue?.(name);
+  }
+
+  finish(_set: Set, skipped: boolean): void {
+    if (this.set && this.optics) this.set.flow.optics = this.optics;
+    this.script?.finish?.(skipped);
+    this.set?.flow.resetHistory();
+  }
+
+  /** Puts the film to any time without sound, exactly as playing it would have. */
+  seek(t: number): void {
+    const { script } = this;
+    if (!script) return;
+    const index = script.shots.findLastIndex((s) => s.at <= t);
+    this.current = -1;
+    this.done = t;
+    this.cut(Math.max(0, index));
+    const { at } = script.shots[this.current]!;
+    for (let s = at; s < t; s += STEP) this.show(Math.min(t, s + STEP), Math.min(STEP, t - s));
+  }
+
+  private cut(index: number): void {
+    const { script, set } = this;
+    const before = new globalThis.Set(script!.shots[this.current]?.acts ?? []);
+    const shot = script!.shots[index]!;
+    this.current = index;
+    for (const a of before) if (a.object && !shot.acts?.includes(a)) a.object.visible = false;
+    for (const a of shot.acts ?? []) {
+      if (a.object) a.object.visible = true;
+      // What was already moving in the last shot goes on.
+      if (!before.has(a)) a.reset();
+    }
+    this.live = shot.live ?? false;
+    if (set) {
+      set.flow.optics = { ...this.optics!, ...(shot.take ? FILM_CAMERA : {}), ...shot.optics };
+      const last = script!.shots[index - 1];
+      // From eyes to the same eyes there is no cut.
+      if (shot.take || !last || last.take) set.flow.resetHistory();
+    }
+  }
+
+  private show(t: number, dt: number): Shown {
+    const { set } = this;
+    const shot = this.shot!;
+    const own = t - shot.at;
+    const take = this.takes[this.current];
+    const camera = set!.camera;
+    if (take) this.look(take.at(own), camera, set!.flow);
+    const near = take ? Math.tan((camera.fov * Math.PI) / 360) / PLAY_LENS : 1;
+    for (const a of shot.acts ?? []) {
+      this.eye.copy(camera.position);
+      const o = a.object;
+      if (o && near !== 1) this.eye.lerp(o.position, 1 - near);
+      a.update(own, dt, this.eye);
+    }
+    return shot.own ? 'own' : take !== null;
+  }
+
+  private look(f: Frame, camera: THREE.PerspectiveCamera, flow: FlowRenderer): void {
+    camera.position.set(f.position.x, f.position.y, f.position.z);
+    camera.rotation.set(f.pitch, f.yaw, f.roll, 'YXZ');
+    camera.fov = fieldOf(f.lens, camera.aspect);
+    camera.updateMatrixWorld();
+    flow.optics.exposureBias = f.exposure;
+  }
+}
