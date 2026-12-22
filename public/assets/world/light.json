@@ -1,0 +1,51 @@
+{
+ "lightmaps": {
+  "lm0": {
+   "scaleSize": 128
+  },
+  "lm1": {
+   "scaleSize": 128
+  },
+  "lm2": {
+   "scaleSize": 128
+  },
+  "lm3": {
+   "scaleSize": 128
+  },
+  "lm4": {
+   "scaleSize": 128
+  },
+  "lm5": {
+   "scaleSize": 128
+  },
+  "lm6": {
+   "scaleSize": 128
+  },
+  "lm7": {
+   "scaleSize": 128
+  }
+ },
+ "probeVolumes": {
+  "slice": {
+   "dims": [
+    65,
+    18,
+    71
+   ]
+  }
+ },
+ "reflectionProbes": {
+  "q16_1_floor4": {
+   "size": 512
+  },
+  "lane": {
+   "size": 512
+  },
+  "avenue": {
+   "size": 512
+  },
+  "roof": {
+   "size": 512
+  }
+ }
+}
