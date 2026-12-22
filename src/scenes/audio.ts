@@ -3,6 +3,10 @@ import { AudioEngine, type AudioSettings, type Aircraft, type Cue, type MixName 
 import type { AcousticWorld } from '../audio';
 import type { AppScene } from '../core/app';
 import type { Contact, Mode, PlayerSnapshot, SimEvent, Verb } from '../sim/contract';
+import { CollisionWorld } from '../sim/collision';
+import { buildGym } from '../sim/gym';
+import { Player } from '../sim/player';
+import { CuePlayer } from '../sim/replay';
 import { SURFACE_CLASSES } from '../sim/surfaces';
 import type { V3 } from '../sim/vec';
 
@@ -214,6 +218,55 @@ class Stage {
   }
 }
 
+/** The real thing: the movement simulation running the hand-built gym, one situation after another. */
+class SimStage {
+  readonly log: unknown[] = [];
+  readonly events: Record<string, number> = {};
+  private readonly gym = buildGym();
+  private readonly world = new CollisionWorld();
+  private index = -1;
+  private t = 0;
+  private total = 0;
+  private player: Player | null = null;
+  private cues: CuePlayer | null = null;
+
+  constructor(readonly engine: AudioEngine) {
+    this.world.addChunk('gym', this.gym.mesh, this.gym.rods);
+    engine.setWorld(this.world);
+    engine.setMix(null);
+  }
+  /** Longest time spent on one situation, seconds. */
+  private static readonly EACH = 2.6;
+  static get seconds(): number {
+    return buildGym().situations.reduce((sum, s) => sum + Math.min(s.seconds, SimStage.EACH), 0);
+  }
+  get zone(): string {
+    return this.gym.situations[this.index]?.name ?? '';
+  }
+
+  frame(dt: number): boolean {
+    let s = this.gym.situations[this.index];
+    this.t += dt;
+    this.total += dt;
+    if (!s || !this.player || !this.cues || this.t > Math.min(s.seconds, SimStage.EACH)) {
+      s = this.gym.situations[++this.index];
+      if (!s) return false;
+      this.t = 0;
+      this.player = new Player(this.world, { at: s.spawn, ...(s.yaw !== undefined && { yaw: s.yaw }) });
+      this.cues = new CuePlayer(s);
+    }
+    for (let i = 0; i < Math.round(dt * 120); i++) this.player.step(this.cues.frame(this.player.position));
+    for (const e of this.player.drain()) {
+      this.events[e.type] = (this.events[e.type] ?? 0) + 1;
+      this.engine.event(e);
+    }
+    this.engine.update({ dt, player: this.player.snapshot(), timeScale: 1 });
+    // Four entries a second: passing thousands of objects out of the page takes longer than the render.
+    if (this.total * 4 >= this.log.length) this.log.push({ t: Math.round(this.total * 100) / 100, zone: s.name, ...this.engine.state() });
+    return true;
+  }
+}
+
 // --- Takes -------------------------------------------------------------------------------------------------------
 
 const act = (name: 'act1' | 'act2' | 'act3') => (s: Stage) => s.engine.score.setAct(name);
@@ -333,14 +386,14 @@ const TAKES: Record<string, Step[]> = {
 /** Renders a take faster than real time. Returns interleaved 16-bit PCM and the engine's own log. */
 async function render(take: string, settings: Partial<AudioSettings> = {}, codec?: 'opus' | 'aac'): Promise<{ pcm: Int16Array; log: unknown[]; loadMs: number; renderMs: number; seconds: number }> {
   const steps = TAKES[take];
-  if (!steps) throw new Error(`Unknown take "${take}". Available: ${Object.keys(TAKES).join(', ')}`);
+  if (!steps && take !== 'sim') throw new Error(`Unknown take "${take}". Available: ${Object.keys(TAKES).join(', ')}`);
   const rate = 48000;
-  const seconds = steps.reduce((sum, s) => sum + s.seconds, 0) + 0.5;
+  const seconds = (steps ? steps.reduce((sum, s) => sum + s.seconds, 0) : SimStage.seconds) + 0.5;
   const context = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
   const t0 = performance.now();
   const engine = await AudioEngine.create({ context, settings, ...(codec && { codec }) });
   await engine.complete;
-  const stage = new Stage(engine, steps);
+  const stage = steps ? new Stage(engine, steps) : new SimStage(engine);
   const frame = 1 / 60;
   // An exception in a suspended frame would leave the render waiting for ever, so it has to win the race.
   let fail: (error: unknown) => void = () => undefined;
@@ -366,6 +419,7 @@ async function render(take: string, settings: Partial<AudioSettings> = {}, codec
     pcm[2 * i] = Math.max(-1, Math.min(1, l[i]!)) * 32767;
     pcm[2 * i + 1] = Math.max(-1, Math.min(1, r[i]!)) * 32767;
   }
+  if (stage instanceof SimStage) console.info('simulation events', JSON.stringify(stage.events));
   return { pcm, log: stage.log, loadMs: t1 - t0, renderMs: performance.now() - t1, seconds };
 }
 

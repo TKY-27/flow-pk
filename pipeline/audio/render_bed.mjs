@@ -15,6 +15,7 @@ const settings = Object.fromEntries((args.set ?? '').split(',').filter(Boolean).
 const game = await openGame({ port: args.port && Number(args.port), scene: 'audio', width: 320, height: 180 });
 try {
   const { page } = game;
+  page.on('console', (m) => m.type() === 'info' && console.log(m.text()));
   await page.evaluate(() => window.__flow.advance(0, 1)); // stop the live loop: only the audio matters here
   const all = await page.evaluate(() => window.__audio.takes);
   for (const take of args.takes ? args.takes.split(',') : all) {

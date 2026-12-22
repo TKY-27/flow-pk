@@ -61,7 +61,7 @@ def main() -> None:
         spread = np.mean([np.abs(np.mean([band_profile(x) for x in g], axis=0) - target).mean() for g in groups])
         ir = rirs.render(ROOM.get(name, "street"))[:, 0]
         base = foley.SURFACES[name]
-        start = np.log([max(getattr(base, f), 0.01) for f in FIELDS])
+        start = np.log([max(getattr(base, f), 0.0008 if f == "slap_tc" else 0.01) for f in FIELDS])
 
         def score(g, seeds=(1, 2), base=base, ir=ir, real=real, target=target, spread=spread, right=right, wrong=wrong):
             s = replace(base, squeak=0.0, **dict(zip(FIELDS, np.exp(g).tolist(), strict=True)))
