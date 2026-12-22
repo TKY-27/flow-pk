@@ -1,6 +1,6 @@
 """Turns raw bakes into shipped light: repairs hidden texels, denoises, derives the light direction, encodes.
 
-usage: uv run --project pipeline python pipeline/bake/finish.py <world dir> <raw bake dir> [--no-lightmaps]
+usage: uv run --project pipeline python pipeline/bake/finish.py <world dir> <raw bake dir> [--no-lightmaps] [--partial]
 
 Per lightmap: <id>.light.avif   RGB = sqrt(irradiance / pi / scale), with scale from the next file
               <id>.scale.bin    r16float, 128 x 128, filtered: the local peak, so dark walls use all 8 bits as bright roofs do
@@ -154,6 +154,10 @@ def octahedral(n):
 def main():
     world_dir, raw = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
     world = json.loads((world_dir / "world.json").read_text())
+    needed = [f"{n}-irradiance.npy" for n in world["lightmaps"]] + [f"probes-{v['id']}-irradiance.npy" for v in world["probeVolumes"]] + [f"reflection-{p['id']}.npy" for p in world["reflectionProbes"]]
+    missing = [n for n in needed if not (raw / n).exists()]
+    if missing and "--partial" not in sys.argv:
+        sys.exit(f"{len(missing)} raw bakes are missing from {raw}, first {missing[0]}. The runtime needs all of them; pass --partial to finish the rest anyway.")
     denoise = Denoiser()
     path = world_dir / "light.json"
     meta = json.loads(path.read_text()) if path.exists() else dict(lightmaps={}, probeVolumes={}, reflectionProbes={})

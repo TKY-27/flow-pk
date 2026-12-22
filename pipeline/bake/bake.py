@@ -1,6 +1,6 @@
 """Path-traced light for one world folder. Runs inside Blender:
 
-blender -b --factory-startup -P pipeline/bake/bake.py -- <world dir> <out dir> [--quality draft|final] [--only lightmaps,probes,reflections] [--pages lm0,lm1]
+blender -b --factory-startup --python-exit-code 1 -P pipeline/bake/bake.py -- <world dir> <out dir> [--quality draft|final] [--only lightmaps,probes,reflections | none] [--pages lm0,lm1]
 
 Writes linear float32 .npy files that finish.py denoises, repairs and encodes. Irradiance is stored divided by pi, so it is
 the radiance of a white Lambertian surface. The sun reaches a texel only after at least one bounce; its direct light is a
@@ -15,6 +15,8 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
+# Blender brings its own numpy; only the meshopt decoder comes from the project environment, so that goes last.
+sys.path += [str(p) for p in pathlib.Path(__file__).resolve().parents[1].glob(f".venv/lib/python{sys.version_info.major}.{sys.version_info.minor}/site-packages")]
 from matlib import ROOT, lightmap_frame, table
 from meshkit import read_glb
 
