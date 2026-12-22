@@ -59,7 +59,6 @@ All agents stopped on the account's five-hour usage limit at about 20:00. Nine a
 | Integration | first playable complete: title to score on a 360 m stand-in course, 40 of 63 bot runs finish. Ranked list of twenty in `docs/DEFECTS.md` steers the next wave. Budget overruns: 81 of 60 MB first load, 229 of 220 MB total. | `docs/game.md`, `docs/evidence/game/` |
 | Animation | first full pass done; sprint cycle strong, first-person vaults too empty. Merged with movement under one body engineer (port 5172). | `docs/animation.md`, `docs/evidence/animation/` |
 | Cloth, skin, eyes, hair | assigned (port 5175) | `docs/characters.md` |
-| Waiting for the user | One-line change to `Body.plan` in `src/sim/body.ts` (keep a limb's earliest announced contact). Auto mode refused it to the animation lead. Do not make it by another route. | animation report, 2026-12-22 |
 | Interface | built over a mock, direction "Levels" approved. Not connected to a game. Open: title over the real city, native review of Japanese and Chinese. | `docs/interface.md`, `docs/evidence/interface/` |
 | Scaffold and harness | working; `tools/perf.mjs` reads GPU timestamps; captures use private Vite caches | smoke test, 2026-12-22 |
 
