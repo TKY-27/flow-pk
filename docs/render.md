@@ -62,7 +62,7 @@ uv run --project pipeline python pipeline/bake/finish.py <world dir> <raw dir>
 
 What a chunk needs, beyond the contract in ARCHITECTURE.md:
 
-- **Lightmap charts.** Put chart edges on texel centres and leave at least 2 texels between charts. The test block uses 12 texels per metre close to the player and 0.6 for the backdrop.
+- **Lightmap charts.** Put chart edges 0.02 texels outside texel centres, never exactly on them, and leave at least 2 texels between charts. A row that lies exactly on an edge is not rasterised, and a two-texel chart then has no light of its own and borrows it from a neighbour (glowing window sills). The test block uses 12 texels per metre close to the player and 0.6 for the backdrop.
 - **No lightmap.** A vertex with `TEXCOORD_1` exactly (0, 0) is lit by the probe volume. Use it for pipes, rails, cables and other thin parts.
 - **Triangle order.** Runs of 128 triangles in the index buffer become clusters. Sort by facing inside small cells (`meshkit.coherent`), or culling loses most of its value.
 - **Coated glass** (`glass_facade`): `TEXCOORD_0.v` is 0 at a floor line. `COLOR_0` means storey height / 8 m, room width / 16 m, random id, occlusion. Red 1.0 marks an opaque panel between floors. Panes are assumed 1.5 m wide.

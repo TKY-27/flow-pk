@@ -26,7 +26,7 @@ export interface WorldFile {
 }
 
 export interface LightFile {
-  lightmaps: Record<string, { scale: number }>;
+  lightmaps: Record<string, { scaleSize: number }>;
   probeVolumes: Record<string, { dims: Triple }>;
   reflectionProbes: Record<string, { size: number }>;
 }

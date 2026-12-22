@@ -7,7 +7,8 @@ import { openGame, parseArgs } from './browser.mjs';
 const args = parseArgs(process.argv.slice(2));
 if (args.help) {
   console.log(`tools/gpu-lock.sh node tools/perf.mjs [--scene NAME] [--port N] [--param k=v] [--size WxH]
-  [--seconds N per view, default 3] [--views a,b | --random N --seed S | all named views]
+  [--seconds N per view, default 3] [--views a,b | --random N --seed S | --live | all named views]
+  --live leaves the camera to the scene, for example with --param run=1, and reports the worst frames as well
   [--passes] every pass, averaged over the views   [--out FILE.json] raw results
   [--prove] plant a known load and check that the numbers follow it
 
@@ -27,6 +28,7 @@ async function measure(game, view, time = seconds) {
   return game.page.evaluate((t) => window.__flow.measure(t), time);
 }
 const pickViews = async (game) => {
+  if (args.live) return [null];
   if (args.random) return game.page.evaluate(([n, s]) => window.__flow.randomViews(n, s), [Number(args.random), Number(args.seed ?? 1)]);
   const all = await game.page.evaluate(() => window.__flow.views());
   return args.views ? all.filter((v) => args.views.split(',').includes(v.name)) : all;
@@ -62,7 +64,7 @@ try {
     const s = await measure(game, view);
     raw.push({ view, ...s });
     rows.push({
-      view: view.name ?? `random ${i}`, 'gpu p50': s.gpu ? f(s.gpu.p50) : 'n/a', 'gpu p95': s.gpu ? f(s.gpu.p95) : 'n/a', 'cpu p50': f(s.cpu.p50), 'cpu p95': f(s.cpu.p95),
+      view: view ? (view.name ?? `random ${i}`) : 'live', 'gpu p50': s.gpu ? f(s.gpu.p50) : 'n/a', 'gpu p95': s.gpu ? f(s.gpu.p95) : 'n/a', ...(args.live && s.gpu ? { 'gpu p99': f(s.gpu.p99), 'gpu worst': f(s.gpu.worst) } : {}), 'cpu p50': f(s.cpu.p50), 'cpu p95': f(s.cpu.p95),
       'interval p95': f(s.interval.p95), 'Mtris drawn': f(s.triangles / 1e6), frames: s.frames,
     });
   }

@@ -190,8 +190,9 @@ class Mesh:
         whd = np.array(self.charts)
         t = cuv[has] / whd[ch, :2]
         t = np.where(turn[ch][:, None], t[:, ::-1], t)
-        inner = box[ch] - 2 * pad - 1  # chart edges land on texel centres, so bilinear lookups never leave the chart
-        uv1[has] = (pos[ch] + pad + .5 + np.clip(t, 0, 1) * inner) / size
+        # Edges land a hair outside texel centres: bilinear lookups stay in the chart, and the bake still covers the outer rows.
+        inner = box[ch] - 2 * pad - 1 + .04
+        uv1[has] = (pos[ch] + pad + .48 + np.clip(t, 0, 1) * inner) / size
         used = (box.prod(1)).sum() / size ** 2
         print(f"{len(tri)} triangles, {len(p)} vertices, {len(self.charts)} charts, atlas {size}: {used:.0%} used, density scale {scale:.2f}")
         return dict(position=p.astype("<f4"), normal=(n / np.linalg.norm(n, axis=1)[:, None]).astype("<f4"), uv0=uv.astype("<f4"), uv1=uv1.astype("<f4"),

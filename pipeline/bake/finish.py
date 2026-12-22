@@ -2,11 +2,12 @@
 
 usage: uv run --project pipeline python pipeline/bake/finish.py <world dir> <raw bake dir> [--no-lightmaps]
 
-Per lightmap: <id>.light.avif   RGB = sqrt(irradiance / pi / scale)
+Per lightmap: <id>.light.avif   RGB = sqrt(irradiance / pi / scale), with scale from the next file
+              <id>.scale.bin    r16float, 128 x 128, filtered: the local peak, so dark walls use all 8 bits as bright roofs do
               <id>.dir.avif     RG = dominant direction in lightmapFrame() / 3 + 0.5, B = sun visibility
 Per probe volume: <id>.probes.bin    rgba16f, six slabs along z (+X -X +Y -Y +Z -Z); alpha = sun visibility
 Per reflection probe: <id>.reflection.bin   rgb9e5 octahedral, 512 x 512
-Scales and sizes go to light.json. The runtime compresses the images to BC7 on the GPU.
+Sizes go to light.json. The runtime compresses the images to BC7 on the GPU.
 """
 import ctypes
 import json
@@ -75,6 +76,26 @@ def fill(a, good):
     return a[tuple(idx)]
 
 
+SCALE = 128  # cells of the scale map along one side
+
+
+def local_peak(light):
+    """Brightest channel around each cell. Covering the neighbours too keeps the filtered map above every texel it scales."""
+    k = light.shape[0] // SCALE
+    cells = light.max(-1).reshape(SCALE, k, SCALE, k).max((1, 3))
+    peak = ndimage.maximum_filter(cells, 3, mode="nearest")
+    return np.maximum(peak * 1.002, 2e-3).astype("<f2").astype("f4")
+
+
+def expand(cells, size):
+    """What a clamped bilinear sampler returns at every texel centre."""
+    t = np.clip((np.arange(size) + .5) / size * SCALE - .5, 0, SCALE - 1)
+    i = np.minimum(t.astype(int), SCALE - 2)
+    f = (t - i).astype("f4")
+    rows = cells[i] * (1 - f)[:, None] + cells[i + 1] * f[:, None]
+    return rows[:, i] * (1 - f) + rows[:, i + 1] * f
+
+
 def avif(path, rgb, quality):
     Image.fromarray((np.clip(rgb, 0, 1) * 255 + .5).astype("u1")).save(path, quality=quality, subsampling="4:4:4", speed=6)
     return path.stat().st_size
@@ -90,8 +111,11 @@ def lightmap(raw, out, name, denoise):
     clean = np.maximum(denoise(fill(e, good)), 0)
     clean = fill(clean, good)
     noise = np.abs((e - clean) @ LUMA)[good].mean() / (clean @ LUMA)[good].mean()
-    scale = float(np.quantile(clean[good], .9999))
-    sizes = [avif(out / f"{name}.light.avif", np.sqrt(np.clip(clean / scale, 0, 1)), 88)]
+    scale = local_peak(clean)
+    peak = expand(scale, clean.shape[0])[..., None]
+    assert (peak * 1.0001 >= np.minimum(clean, scale.max())).all(), "the scale map must never fall below the light it scales"
+    scale.astype("<f2").tofile(out / f"{name}.scale.bin")
+    sizes = [avif(out / f"{name}.light.avif", np.sqrt(np.clip(clean / peak, 0, 1)), 90)]
     sun = fill(np.clip(load("sun"), 0, 1), good)
     d = np.zeros((*sun.shape, 2), "f4")
     if (raw / f"{name}-tilt0.npy").exists():
@@ -103,9 +127,8 @@ def lightmap(raw, out, name, denoise):
         print(f"  directionality |g|: median {np.median(np.linalg.norm(d[good], axis=-1)):.2f}, p95 {np.quantile(np.linalg.norm(d[good], axis=-1), .95):.2f}")
     sizes.append(avif(out / f"{name}.dir.avif", np.concatenate([d / 3 + .5, sun[..., None]], -1), 85))
     back = np.asarray(Image.open(out / f"{name}.light.avif"), "f4") / 255
-    err = np.abs(back ** 2 * scale - clean)[good].mean() / clean[good].mean()
-    print(f"  noise removed {noise:.1%}, scale {scale:.2f}, mean irradiance/pi {clean[good].mean(0).round(3)}, codec error {err:.2%}, {sizes[0] / 1e6:.2f} + {sizes[1] / 1e6:.2f} MB")
-    return scale
+    rel = np.abs(back ** 2 * peak - clean)[good] / np.maximum(clean[good], 1e-4)
+    print(f"  noise removed {noise:.1%}, peaks {scale.min():.4f}-{scale.max():.2f}, mean irradiance/pi {clean[good].mean(0).round(3)}, codec error per texel: median {np.median(rel):.2%}, p95 {np.quantile(rel, .95):.2%}, {sizes[0] / 1e6:.2f} + {sizes[1] / 1e6:.2f} MB")
 
 
 def rgb9e5(c):
@@ -136,7 +159,8 @@ def main():
     meta = json.loads(path.read_text()) if path.exists() else dict(lightmaps={}, probeVolumes={}, reflectionProbes={})
     for name in world["lightmaps"]:
         if "--no-lightmaps" not in sys.argv and (raw / f"{name}-irradiance.npy").exists():
-            meta["lightmaps"][name] = dict(scale=lightmap(raw, world_dir, name, denoise))
+            lightmap(raw, world_dir, name, denoise)
+            meta["lightmaps"][name] = dict(scaleSize=SCALE)
     for v in world["probeVolumes"]:
         src = raw / f"probes-{v['id']}-irradiance.npy"
         if not src.exists():

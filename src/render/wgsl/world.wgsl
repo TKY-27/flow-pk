@@ -37,6 +37,7 @@ struct Material {
 @group(0) @binding(20) var decalSurface: texture_2d_array<f32>;
 @group(0) @binding(21) var<storage, read> decals: array<Decal>;
 @group(0) @binding(22) var<storage, read> tints: array<vec4f>;
+@group(0) @binding(23) var lightPeak: texture_2d_array<f32>;
 struct Decal { pos: vec4f, right: vec4f, up: vec4f, rect: vec4f }  // w: width, height, opacity, brightness
 
 struct VIn {
@@ -176,7 +177,7 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
   }
   let l = textureSampleLevel(lightmaps, smooth_, uv1, layer, 0.).rgb;
   let d = textureSampleLevel(lightDirs, smooth_, uv1, layer, 0.).rgb;
-  return Baked(l * l * lightScale[4 + layer].x, (d.xy - .5) * 3., d.z);
+  return Baked(l * l * textureSampleLevel(lightPeak, smooth_, uv1, layer, 0.).x, (d.xy - .5) * 3., d.z);
 }
 
 @fragment fn fs(v: VOut, @builtin(front_facing) front: bool) -> GBuffer {
@@ -254,6 +255,8 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
   let tb = lightmapFrame(N);
   let shape = clamp(dot(N, n) + dot(b.dir, vec2f(dot(tb[0], n), dot(tb[1], n))), .08, 2.2);
   var light = b.e * shape;
+  // The target keeps five to six bits of mantissa. A step of noise hides that, and temporal accumulation averages it away.
+  light *= 1. + (vec3f(ign(v.clip.xy, F.index), ign(v.clip.yx + 17., F.index), ign(v.clip.xy + 41., F.index)) - .5) * vec3f(.016, .016, .032);
   // Debug views that separate the terms of indirect light, so a blotch can be traced to one of them.
   let view = u32(F.flags.w);
   if (view == 8u) { light = b.e; } else if (view == 9u) { light = vec3f(shape * .5); } else if (view == 10u) { light = albedo / max(t.albedo, vec3f(.01)) * .7; }

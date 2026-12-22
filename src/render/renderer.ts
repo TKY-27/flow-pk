@@ -209,7 +209,7 @@ export class FlowRenderer {
     this.dynamicPass = new DynamicPass(this.app.renderer, gpu, this.dynamic, MOVING_SIZE);
     this.skySampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat' });
     // Stand-ins until a world is loaded.
-    this.setLight({ lightmaps: {}, probeVolumes: {}, reflectionProbes: {} }, null, null);
+    this.setLight({ lightmaps: {}, probeVolumes: {}, reflectionProbes: {} }, null);
   }
 
   /** Loads a world folder: world.json, chunk meshes, lightmaps, probes. Replaces the current one. */
@@ -232,6 +232,13 @@ export class FlowRenderer {
     ]);
     this.assets.lightmaps = lights;
     this.assets.lightDirs = dirs;
+    const cells = light.lightmaps[ids[0]!]!.scaleSize;
+    this.assets.lightPeak = this.gpu.device.createTexture({ label: 'light peak', size: [cells, cells, ids.length], format: 'r16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    await Promise.all(ids.map(async (id, layer) => {
+      const r = await fetch(`${base}/${id}.scale.bin`);
+      if (!r.ok) throw new Error(`${base}/${id}.scale.bin: HTTP ${r.status}`);
+      this.gpu.device.queue.writeTexture({ texture: this.assets.lightPeak!, origin: [0, 0, layer] }, await r.arrayBuffer(), { bytesPerRow: cells * 2 }, [cells, cells]);
+    }));
     const volume = file.probeVolumes[0];
     if (volume) {
       const d = light.probeVolumes[volume.id]!.dims;
@@ -244,22 +251,22 @@ export class FlowRenderer {
       const raw = await Promise.all(file.reflectionProbes.map(async (p) => (await fetch(`${base}/${p.id}.reflection.bin`)).arrayBuffer()));
       this.assets.reflections = this.prefilter(raw, light.reflectionProbes[file.reflectionProbes[0]!.id]!.size);
     }
-    this.setLight(light, file, ids);
+    this.setLight(light, file);
     this.shadows.invalidate();
     this.cut = true;
   }
 
-  private setLight(light: LightFile, file: WorldFile | null, ids: string[] | null): void {
+  private setLight(light: LightFile, file: WorldFile | null): void {
     const { device } = this.gpu;
     const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
     this.assets.lightmaps ??= device.createTexture({ size: [4, 4, 1], format: 'rgba8unorm', usage });
     this.assets.lightDirs ??= device.createTexture({ size: [4, 4, 1], format: 'rgba8unorm', usage });
+    this.assets.lightPeak ??= device.createTexture({ size: [1, 1, 1], format: 'r16float', usage });
     this.assets.probes ??= device.createTexture({ size: [1, 1, 6], dimension: '3d', format: 'rgba16float', usage });
     this.assets.reflections ??= device.createTexture({ size: [4, 4, 1], format: 'rgba16float', usage });
-    const scale = new Float32Array(4 * (4 + (ids?.length ?? 1)));
+    const scale = new Float32Array(16);
     scale.set(this.sky.skyIrradiance.map((v) => v / Math.PI), 4);
     scale.set(this.sky.groundRadiance, 8);
-    ids?.forEach((id, i) => scale.set([light.lightmaps[id]!.scale, 0, 0, 0], 16 + i * 4));
     this.lightScale = this.gpu.upload('light scale', scale, GPUBufferUsage.STORAGE);
     const v = file?.probeVolumes[0];
     const dims = v ? light.probeVolumes[v.id]!.dims : [1, 1, 1];
@@ -371,7 +378,7 @@ export class FlowRenderer {
       { tex: v(a.noise!) }, { tex: v(a.lightmaps!, { dimension: '2d-array' }), ...arr }, { tex: v(a.lightDirs!, { dimension: '2d-array' }), ...arr },
       { read: this.lightScale }, { uniform: this.zone }, { tex: v(a.probes!), dim: '3d' },
       ...[...this.materials.details, this.materials.reliefs, ...this.materials.decals].map((x) => ({ tex: v(x, { dimension: '2d-array' }), ...arr })),
-      { read: this.decals!.buffer }, { read: this.materials.tints },
+      { read: this.decals!.buffer }, { read: this.materials.tints }, { tex: v(a.lightPeak!, { dimension: '2d-array' }), ...arr },
     ], GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT);
     g.lightCommon = gpu.bind('light common', [
       { uniform: this.frame }, { sampler: gpu.linear }, { sampler: this.skySampler }, { tex: v(a.sky!) }, { tex: v(a.air!), dim: '3d' }, { tex: v(a.noise!) },
