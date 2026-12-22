@@ -44,7 +44,7 @@ cn 如看到屋顶上有人 / 请不要呼喊 | 以免其失足
 tw 如看到屋頂上有人 / 請不要呼喊 | 以免對方失足
 - b  To the runner, in front of everyone.
 en To our colleague on the roofs. | Your post is still open. / Nobody has filled in the form.
-ja 屋根の上の同僚へ | 席はまだ空いております / 書類は誰も出しておりません
+ja 屋根の上の同僚へ | 席はまだ残してございます / 退職届は 誰も書いておりません
 cn 致屋顶上的那位同事 | 您的职位还保留着 / 离职表还没有人填
 tw 致屋頂上的那位同仁 | 您的職位還保留著 / 離職表還沒有人填
 - c  Building-safety notice.
@@ -66,8 +66,8 @@ tw 午安 / 希望沒有打擾到您 | 在檔案科十一年 / 一天病假也�
 - a  Reasonable.
 en You have a film we have not finished with. | That is all this is.
 ja 処理の済んでいない / フィルムをお持ちです | ただ それだけのことなのです
-cn 您手上有一卷我们还没用完的胶片 | 事情不过如此
-tw 您手上有一捲我們還沒用完的膠片 | 事情不過如此
+cn 您手上有一卷胶片 / 我们还没处理完 | 不过就是这么一件事
+tw 您手上有一捲膠片 / 我們還沒處理完 | 不過就是這麼一件事
 - b  Leafing through a drawer. Admiration.
 en You typed some of those names yourself. | I have the drawer here. / You were very neat.
 ja 名前の一部は / あなたが打ったものです | 引き出しは 今ここに / 実に丁寧なお仕事だ

@@ -10,6 +10,7 @@ measure(path, text) returns a flat dict:
   en_range   dB between 10th and 95th percentile of voiced energy
   clicks     sample jumps far above the local level
   clip       fraction of samples at full scale
+  hnr        harmonics-to-noise ratio, dB
   hf         share of energy above 8 kHz, dB relative to the rest
   emb        speaker embedding (ECAPA, 192 values), not serialised by default
 """
@@ -81,7 +82,7 @@ def embed(audio16: np.ndarray) -> np.ndarray:
     import torch
 
     with torch.no_grad():
-        e = _spk().encode_batch(torch.tensor(audio16, dtype=torch.float32)[None]).squeeze().numpy()
+        e = _spk().encode_batch(torch.tensor(audio16, dtype=torch.float32)[None]).squeeze().cpu().numpy()
     return e / np.linalg.norm(e)
 
 
@@ -93,8 +94,22 @@ def predict_mos(audio16: np.ndarray) -> float:
 
 
 def pitch(audio16: np.ndarray):
-    f0, voiced, _ = librosa.pyin(audio16, fmin=60, fmax=520, sr=16000, frame_length=1024, hop_length=160)
-    return f0, voiced
+    """Praat autocorrelation pitch at 10 ms steps: (f0 with nan where unvoiced, voiced mask)."""
+    import parselmouth
+
+    snd = parselmouth.Sound(audio16.astype(np.float64), 16000)
+    f0 = snd.to_pitch_ac(time_step=0.01, pitch_floor=60, pitch_ceiling=560).selected_array["frequency"]
+    voiced = f0 > 0
+    return np.where(voiced, f0, np.nan), voiced
+
+
+def harmonicity(audio16: np.ndarray) -> float:
+    """Median harmonics-to-noise ratio of voiced frames, dB. Buzzy or metallic synthesis sits high and flat."""
+    import parselmouth
+
+    v = parselmouth.Sound(audio16.astype(np.float64), 16000).to_harmonicity(minimum_pitch=70).values
+    v = v[v > -100]
+    return float(np.median(v)) if len(v) else 0.0
 
 
 def measure(path: str, text: str, with_mos: bool = True) -> dict:
@@ -140,6 +155,7 @@ def measure(path: str, text: str, with_mos: bool = True) -> dict:
             "f0_final": round(float(np.mean(st[-8:]) - np.mean(st[-24:-8])) if len(st) > 24 else 0.0, 1),
         }
     vdb = db[active]
+    out["hnr"] = round(harmonicity(a16), 1)
     out["en_range"] = round(float(np.percentile(vdb, 95) - np.percentile(vdb, 10)), 1)
 
     d = np.abs(np.diff(audio))

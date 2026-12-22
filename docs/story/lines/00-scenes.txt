@@ -19,7 +19,7 @@ tw 環狀道路上停了84輛遊覽車 / 每輛49個座位
 ~ 1.5
 - 03 handler  Plain sequence of facts. The last one is an instruction.
 en The other copy went in the boiler at noon. | Nothing can be sent. / You'll have to carry it.
-ja もう一部は 正午に / ボイラーで焼かれた | 送信はできない / 運んでもらう
+ja もう１つの写しは 正午に / ボイラーで焼かれた | 送信はできない / 運んでもらう
 cn 另一份中午进了锅炉 | 什么都发不出去 / 只能靠你带走
 tw 另一份中午進了鍋爐 | 什麼都傳不出去 / 只能靠你帶走
 ~ 1.0
@@ -32,8 +32,8 @@ tw 4112個名字 | 別弄濕
 - 05 handler  Procedure. Slightly quicker.
 en Don't speak on this. They keep voices. | Two clicks for yes.
 ja この回線では喋るな 声を採られる | 了解なら２回鳴らせ
-cn 别在频道里说话 他们会留声纹 | 听到就按两下
-tw 別在頻道裡說話，他們會留聲紋 | 聽到就按兩下
+cn 别在频道里说话 他们会留声纹 | 明白就按两下
+tw 別在頻道裡說話，他們會留聲紋 | 明白就按兩下
 ~ 0.7
 ! clicks.runner
 ~ 1.0
@@ -64,7 +64,7 @@ tw 一個，好
 ~ 1.2
 - 10 controller treat=tannoy  In the building, over the stairwell speaker. He is asking a favour of a colleague. Genuinely kind.
 en Would the colleague in Records / please come down? | You have left a drawer open.
-ja 記録課の方 恐れ入りますが / 下までお越しください | 引き出しが 開いたままでした
+ja 記録課の方 恐れ入りますが / 下までお越しください | 引き出しを お閉め忘れです
 cn 档案科的那位同事 / 能请您下来一趟吗？ | 您有个抽屉忘了关
 tw 檔案科的那位同仁 / 能請您下來一趟嗎？ | 您有個抽屜忘了關
 ~ 0.6
@@ -170,9 +170,9 @@ tw 我不能再說話了 | 往南，然後是防波堤 / 你那裡看得到
 ~ 0.8
 - 01 pilot treat=cabin  Over his shoulder, hauling. Relief he does not mention.
 en Got you. Sit. Sit down.
-ja よし 座れ いいから座れ
-cn 抓到你了 坐 坐下
-tw 抓到你了，坐，坐下
+ja つかんだ 座れ 座ってろ
+cn 接到你了 坐 坐下
+tw 接到你了，坐，坐下
 ~ 3.2
 - 02 pilot treat=cabin  Several seconds later, in level flight. Lightly, because he is worried.
 en Try your friend.

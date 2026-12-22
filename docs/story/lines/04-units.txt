@@ -276,7 +276,7 @@ tw 太遠，我繞過去
 en That was a clerk?
 ja 今のが 事務員？
 cn 这是个文员？
-tw 這是個文書？
+tw 這個是檔案科的？
 
 # flank treat=near prio=60 cd=14
 @ An interceptor leaves the direct line to cut the player off. A second one keeps the pressure on.
@@ -401,8 +401,8 @@ tw 安靜，聽腳步聲
 - i1a speaker=i1  Low.
 en Check behind the plant.
 ja 機械の裏を調べろ
-cn 查一下机组后面
-tw 查一下機組後面
+cn 查一下设备后面
+tw 查一下設備後面
 - i2a speaker=i2  Low.
 en They're resting. Find where.
 ja どこかで休んでる 探して
@@ -436,7 +436,7 @@ tw 跟丟了，重新來
 @ A unit nearby is down. This warden stops chasing and goes to help.
 - w1a speaker=w1  Forgets the runner entirely.
 en I'm here, I'm here. Don't move.
-ja ここにいる 大丈夫だ 動くな
+ja ここにいる ここにいるぞ 動くな
 cn 我在 我在 你别动
 tw 我在，我在，你別動
 - w2a speaker=w2  To the radio.
@@ -496,8 +496,8 @@ tw 鎖定了，穩住
 - blocked needs=mk:blocked  A technical remark.
 en No shot. They're behind the plant.
 ja 撃てない 機械の陰だ
-cn 打不了 人在机组后面
-tw 打不到，人在機組後面
+cn 打不了 人在设备后面
+tw 打不到，人在設備後面
 - glass needs=mk:glass  A technical remark.
 en No shot. Reflections.
 ja 撃てない 反射がひどい
@@ -534,8 +534,8 @@ tw 它追著自己的倒影跑 / 跟丟了
 - tether needs=kp:tether  Warning colleagues. The tether fires 1.5 s later.
 en Closing for the tether. Stay clear.
 ja テザーを撃つ 離れてろ
-cn 靠近放电缆 都别靠近
-tw 靠近放電纜，都別靠近
+cn 准备放电击索 都让开
+tw 準備放電擊索，都讓開
 - down needs=kp:down  Already filling in the form.
 en Kestrel's gone. / I'll need five minutes.
 ja ケストレル喪失 / ５分くれ

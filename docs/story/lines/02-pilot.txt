@@ -6,8 +6,8 @@
 - a  Making company.
 en Still coming, passenger. | I'm down low, so you won't see me yet.
 ja 向かってるぞ お客さん | 低く飛んでるから まだ見えないさ
-cn 在路上了 乘客 | 我飞得低 你还看不见我
-tw 在路上了，乘客 | 我飛得低，你還看不到我
+cn 在路上了 这位乘客 | 我飞得低 你还看不见我
+tw 在路上了，這位乘客 | 我飛得低，你還看不到我
 - b  Weather, as conversation.
 en Over the railway now. | Wind's westerly, fifteen. No trouble.
 ja 今 線路の上だ | 西風15ノット どうってことない
@@ -73,8 +73,8 @@ tw 我降落了，九十秒
 - b needs=visible  Smiling, for once.
 en There you are. Keep coming.
 ja いたな そのまま来い
-cn 看到你了 继续
-tw 看到你了，繼續
+cn 看到你了 别停
+tw 看到你了，別停
 - c  Level.
 en Sixty.
 ja 60秒
@@ -83,11 +83,11 @@ tw 六十秒
 - d  Level, closer to the microphone.
 en Thirty, passenger.
 ja 30秒だ お客さん
-cn 三十秒 乘客
-tw 三十秒，乘客
+cn 三十秒 这位乘客
+tw 三十秒，這位乘客
 - e  He does not want to say it.
 en Ten. I have to mean it.
-ja 10秒 本当に出るぞ
+ja 10秒だ 悪いが 本当に出る
 cn 十秒 我真得走了
 tw 十秒，我真的得走了
 

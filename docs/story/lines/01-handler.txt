@@ -23,19 +23,19 @@ tw 第一個，保持速度 / 一半靠它
 @ The first time any pursuer acquires the player.
 - a  Matter of fact, half a tone quicker.
 en They've seen you. They'll want stairs. | Don't give them any.
-ja 見つかった 連中は階段で来る | 階段から離れろ
-cn 被看见了 他们要走楼梯 | 别给他们楼梯
-tw 被看到了，他們要走樓梯 | 別給他們樓梯
+ja 見つかった 連中は階段で来る | 階段を使わせるな
+cn 被看见了 他们要走楼梯 | 别让他们用上楼梯
+tw 被看到了，他們要走樓梯 | 別讓他們用上樓梯
 - b  Calm.
 en That's you seen. Wardens don't jump. | Put a gap behind you.
 ja 見られたな 巡視官は跳ばない | 間に隙間を１つ挟め
-cn 被发现了 巡查员不会跳 | 跳过一道缝就行
-tw 被發現了，巡查員不會跳 | 跳過一道間隙就行
+cn 被发现了 巡查员不会跳 | 身后隔一道空当就行
+tw 被發現了，巡查員不會跳 | 身後隔一道空隙就行
 - c  Calm, precise.
 en Seen. Change your height. / They lose people upwards.
 ja 見つかった 高さを変えろ / 上に逃げれば見失う
 cn 暴露了 换个高度 / 往上他们就跟丢
-tw 曝光了，換個高度 / 往上他們就跟丟
+tw 他們看到了，換個高度 / 往上他們就跟丟
 
 # shot_at speaker=handler prio=80 cd=25
 @ Shots land within 3 m of the player.
@@ -69,7 +69,7 @@ cn 什么声音？ | 按两下
 tw 什麼聲音？ | 按兩下
 - b  Dry, brisk.
 en Can you stand? | Stand somewhere else.
-ja 立てるか？ | なら そこを離れろ
+ja 立てるか？ | なら 別の場所で立て
 cn 站得起来吗？ | 那就换个地方站
 tw 站得起來嗎？ | 那就換個地方站
 - c needs=fall>6  Stated as a load limit.
@@ -341,14 +341,14 @@ tw 只有防波堤這一條路 | 兩百六十公尺 / 沒地方躲
 @ The helicopter's remaining time is short and the player is still far from it.
 - a  Pressure, as arithmetic.
 en He's burning fuel / he'll need to get home.
-ja 奴は帰りの燃料を / 使い始めてる
+ja パイロットは 帰りの燃料を / 使い始めてる
 cn 他在烧回程的油了
 tw 他在燒回程的油了
 - b needs=time<240  Exact.
 en Four minutes. / The straightest way you can see.
 ja あと４分 / 見える中で一番まっすぐ行け
-cn 四分钟 / 挑看得见最直的路
-tw 四分鐘 / 挑看得到最直的路
+cn 四分钟 / 走你看得见的最直的路
+tw 四分鐘 / 走你看得到最直的路
 - c needs=time<120  Exact.
 en Two minutes.
 ja あと２分
@@ -383,7 +383,7 @@ tw 你一定找過我的名字 | 別告訴我
 @ Directly after the controller's first call on the runner's channel ("on_channel.a").
 - a  Unimpressed. Also a fact worth having.
 en He's found the channel. / He hasn't found you.
-ja 回線は見つかった / 居場所はまだだ
+ja 見つかったのは回線だ / お前じゃない
 cn 他找到的是频道 / 不是你
 tw 他找到的是頻道 / 不是你
 

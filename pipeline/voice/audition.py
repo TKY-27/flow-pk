@@ -93,9 +93,15 @@ def score(phase: str) -> None:
     rows, embs = {}, {}
     files = sorted((OUT / phase).glob("*.wav"))
     for f in files:
-        m = measure(str(f), f.with_suffix(".txt").read_text())
+        cache = f.with_suffix(".json")
+        if cache.exists() and cache.stat().st_mtime > f.stat().st_mtime:
+            m = json.loads(cache.read_text())
+        else:
+            m = measure(str(f), f.with_suffix(".txt").read_text())
+            m = {k: v.tolist() if hasattr(v, "tolist") else v for k, v in m.items()}
+            cache.write_text(json.dumps(m))
         if "emb" in m:
-            embs[f.stem] = m.pop("emb")
+            embs[f.stem] = np.array(m.pop("emb"))
         rows[f.stem] = m
     if phase == "clone":
         refs = json.loads((OUT / "refs.json").read_text())
@@ -103,7 +109,7 @@ def score(phase: str) -> None:
         for k, e in embs.items():
             rows[k]["sim"] = round(float(e @ ref_emb[k.split(".")[1]]), 3)
     (OUT / f"{phase}.json").write_text(json.dumps(rows, indent=1))
-    keys = ["mos", "wer", "sps", "f0_med", "f0_range", "f0_move", "en_range", "hf", "clicks", "tail", "sim"]
+    keys = ["mos", "wer", "sps", "f0_med", "f0_range", "f0_move", "en_range", "hnr", "hf", "clicks", "tail", "sim"]
     print("take".ljust(30), *[k.rjust(8) for k in keys])
     for k, m in rows.items():
         print(k.ljust(30), *[str(m.get(x, "-")).rjust(8) for x in keys], "" if m.get("wer", 1) == 0 else m.get("asr", "EMPTY"))
