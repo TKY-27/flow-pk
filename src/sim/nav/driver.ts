@@ -11,6 +11,8 @@ export interface Stage {
   narrow?: boolean;
   /** The way here passes close to a rim: no sprinting. */
   tight?: boolean;
+  /** An edge is within a metre and a half: arrive with speed that can still be turned. */
+  rim?: boolean;
   cross: { kind: LinkKind; off: V3; gap: number; rise: number; index: number } | null;
 }
 
@@ -125,6 +127,11 @@ export class Driver {
       if (!this.advance()) return this.rest(player, null);
     }
     const stage = this.stages[this.index] as Stage;
+    // A stair is a door to walk up to. Whoever owns the body takes it from there.
+    if (stage.cross?.kind === 'stair') {
+      this.t = 0;
+      return this.walk(player, { at: stage.cross.off, cross: null, narrow: true }, pace);
+    }
     return stage.cross ? this.over(player, stage, stage.cross, pace) : this.walk(player, stage, pace);
   }
 
@@ -152,12 +159,16 @@ export class Driver {
       const target = after.cross ? after.cross.off : after.at;
       const turn = dot(norm(to), norm(v3(target.x - stage.at.x, 0, target.z - stage.at.z), norm(to)));
       exit = pace * clamp(0.35 + 0.65 * turn, 0.3, 1) * (after.cross && turn < 0.9 ? 0.5 : 1);
+      if (stage.rim && turn < 0.97) exit = Math.min(exit, 2.4);
     }
     const limit = Math.sqrt(exit * exit + 2 * 4.5 * Math.max(0, far - 0.3));
     let want = Math.min(pace, stage.tight ? 3.4 : pace, Math.max(stage.narrow ? 0.5 : 1.2, limit));
     // Turning on the spot beats running in a circle.
     const yaw = yawOf(to);
-    if (v > 1.5) want *= clamp(0.58 + 0.65 * dot(norm(v3(player.velocity.x, 0, player.velocity.z)), norm(to)), 0.3, 1);
+    const same = v > 1.5 ? dot(norm(v3(player.velocity.x, 0, player.velocity.z)), norm(to)) : 1;
+    // Speed in the wrong direction is what carries people over edges: lose it first, on careful feet.
+    if (same < 0.8 && v > 2.5) want = Math.min(want, 1.6);
+    else want *= clamp(0.58 + 0.65 * same, 0.3, 1);
     this.turn(yaw, 9);
     const off = wrapAngle(yaw - this.yaw);
     player.assist = SAFE;

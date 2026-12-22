@@ -1,0 +1,296 @@
+import { FITNESS } from '../nav/driver';
+import type { Flood, NavMap } from '../nav/graph';
+import { RUNNER } from '../nav/links';
+import { clamp, distH, dot, lenH, mad, norm, v3, type V3 } from '../vec';
+import type { Alarm, HuntEvent } from './contract';
+import type { Rules } from './rules';
+import type { Track } from './senses';
+import type { Speech } from './speech';
+import type { Order, Unit } from './unit';
+
+/** Where a runner could be and is likely to be going, worked out from the last report and the map alone. */
+export interface Forecast {
+  /** Runner's travel time from the last report to every tile. */
+  flood: Flood;
+  made: number;
+  basis: Track;
+  heading: V3;
+}
+
+/** Names of places for the dispatcher: the keys of the `last_seen` pool. */
+export type District = (p: V3) => string | null;
+
+const compass = (h: V3): string => (Math.abs(h.x) > Math.abs(h.z) ? (h.x > 0 ? 'east' : 'west') : h.z > 0 ? 'south' : 'north');
+
+/**
+ * The radio and the dispatcher behind it. It knows only what units report, some seconds late, and turns that into
+ * orders: who presses, who goes ahead, who holds a stair, who looks behind which chimney.
+ */
+export class Net {
+  alarm: Alarm = 'quiet';
+  track: Track | null = null;
+  forecast: Forecast | null = null;
+  /** When the net last heard of a sighting. */
+  heardAt = -1e9;
+  private readonly mail: { due: number; track: Track; from: Unit | null }[] = [];
+  private trail: Track[] = [];
+  heading: V3 | null = null;
+  private spokenHeading = '';
+  private spokenPlace = '';
+  private readonly cleared = new Map<number, number>();
+  private readonly floods = new Map<number, { tick: number; flood: Flood }>();
+  private turn = 0;
+  /** People who may press at once. The director turns this down to let the runner breathe. */
+  pressers = 2;
+
+  constructor(
+    private readonly map: NavMap,
+    private readonly rules: Rules,
+    private readonly speech: Speech,
+    private readonly events: () => HuntEvent[],
+    private readonly district: District,
+  ) {}
+
+  /** Somebody keys the radio. It takes a moment to say and a moment to sink in. */
+  report(tick: number, track: Track, from: Unit | null): void {
+    this.mail.push({ due: tick + Math.round(this.rules.radio * 120), track, from });
+  }
+
+  step(tick: number, units: readonly Unit[]): void {
+    for (let i = 0; i < this.mail.length; i++) {
+      const m = this.mail[i]!;
+      if (m.due > tick) continue;
+      this.mail.splice(i--, 1);
+      if (!this.track || m.track.tick > this.track.tick) this.learn(tick, m.track, units);
+    }
+    if (tick % 30 === 0) this.mood(tick, units);
+    if (this.alarm === 'quiet' || !this.track) return;
+    // One piece of thinking per slot, so the cost is even.
+    if (tick % 12 === 3) this.refreshFlood(tick, units);
+    if (tick % 60 === 9) this.foresee(tick);
+    if (tick % 120 === 21) this.assign(tick, units);
+  }
+
+  private learn(tick: number, track: Track, units: readonly Unit[]): void {
+    this.track = track;
+    if (track.source !== 'sight') return;
+    this.heardAt = tick;
+    this.trail.push(track);
+    this.trail = this.trail.filter((t) => track.tick - t.tick < 14 * 120);
+    const old = this.trail[0]!;
+    const gone = v3(track.at.x - old.at.x, 0, track.at.z - old.at.z);
+    if (lenH(gone) > 9) {
+      this.heading = norm(gone);
+      const c = compass(this.heading);
+      if (c !== this.spokenHeading && this.speech.say(tick, 'heading', 'net', [c], () => this.heading !== null && compass(this.heading) === c)) this.spokenHeading = c;
+    }
+    const place = this.district(track.at);
+    if (place && place !== this.spokenPlace && units.some((u) => u.able) && this.speech.say(tick, 'last_seen', 'net', [place], () => this.track !== null && this.district(this.track.at) === place)) this.spokenPlace = place;
+  }
+
+  private set(tick: number, alarm: Alarm): void {
+    if (alarm === this.alarm) return;
+    this.events().push({ type: 'alarm', tick, alarm, from: this.alarm });
+    this.alarm = alarm;
+    const still = (): boolean => this.alarm === alarm;
+    if (alarm === 'contact') this.speech.say(tick, 'net_state', 'net', ['contact'], still);
+    if (alarm === 'search') this.speech.say(tick, 'net_state', 'net', ['lost'], still);
+    if (alarm === 'widen') this.speech.say(tick, 'net_state', 'net', ['widen'], still);
+  }
+
+  private mood(tick: number, units: readonly Unit[]): void {
+    const age = (tick - this.heardAt) / 120;
+    const seen = units.some((u) => u.sees);
+    if (this.heardAt < 0) return;
+    if (seen && age < 6) this.set(tick, 'contact');
+    // Losing sight for a moment is not losing the runner.
+    else if (age < 3.5 && this.alarm === 'contact') return;
+    else if (age < 9) this.set(tick, this.alarm === 'quiet' ? 'contact' : 'pursuit');
+    else if (age < 9 + this.rules.patience) this.set(tick, 'search');
+    else if (age < 120) this.set(tick, 'widen');
+    else if (this.alarm !== 'quiet') {
+      this.set(tick, 'quiet');
+      this.speech.say(tick, 'net_state', 'net', ['standdown'], () => this.alarm === 'quiet');
+      this.track = null;
+      this.forecast = null;
+      this.heading = null;
+      this.trail = [];
+      this.spokenHeading = this.spokenPlace = '';
+      this.cleared.clear();
+    }
+  }
+
+  /** The same thought a person has: they were there, going that way, so now they can be here or here. */
+  private foresee(tick: number): void {
+    const t = this.track as Track;
+    if (this.forecast && this.forecast.basis === t) return;
+    const lead = this.rules.predicts ? 0.6 : 0;
+    const cell = this.map.locate(mad(t.at, t.velocity, lead));
+    if (cell < 0) return;
+    const now = lenH(t.velocity) > 2 ? norm(v3(t.velocity.x, 0, t.velocity.z)) : null;
+    const heading = now && this.heading ? norm(v3(now.x + this.heading.x * 1.2, 0, now.z + this.heading.z * 1.2)) : (now ?? this.heading ?? v3());
+    this.forecast = { flood: this.map.flood(cell, RUNNER, 24), made: tick, basis: t, heading };
+  }
+
+  private refreshFlood(tick: number, units: readonly Unit[]): void {
+    const active = units.filter((u) => u.able && u.kind !== 'marksman');
+    const u = active[this.turn++ % Math.max(1, active.length)];
+    if (!u) return;
+    const cell = this.map.locate(u.player.position);
+    if (cell >= 0) this.floods.set(u.id, { tick, flood: this.map.flood(cell, u.mover, 32, u.dread) });
+  }
+
+  /** Seconds that a unit needs to a tile, by its last estimate. */
+  private reach(u: Unit, tile: number): number {
+    return (this.floods.get(u.id)?.flood.time[tile] ?? Infinity) * (FITNESS[u.mover].pace / u.pace);
+  }
+
+  /** How much a tile lies on the way that the runner seems to be going, −1..1. */
+  private along(f: Forecast, tile: number): number {
+    const d = v3(this.map.centre[tile]!.x - f.basis.at.x, 0, this.map.centre[tile]!.z - f.basis.at.z);
+    const l = lenH(d);
+    return l < 1 || lenH(f.heading) < 0.1 ? 0 : dot(d, f.heading) / l;
+  }
+
+  clear(tile: number, tick: number): void {
+    this.cleared.set(tile, tick);
+    for (const n of this.map.beside[tile]!) this.cleared.set(n, tick);
+  }
+  private isClear(tile: number, tick: number): boolean {
+    const at = this.cleared.get(tile);
+    return at !== undefined && tick - at < 25 * 120;
+  }
+
+  private order(u: Unit, kind: Order['kind'], cell: number, tick: number, seconds: number): void {
+    const same = u.order?.kind === kind && distH(this.map.grid.at(u.order.cell), this.map.grid.at(cell)) < 6;
+    u.order = { kind, cell: same ? (u.order as Order).cell : cell, until: tick + seconds * 120, since: same ? (u.order as Order).since : tick };
+  }
+
+  private assign(tick: number, units: readonly Unit[]): void {
+    const t = this.track as Track;
+    const f = this.forecast;
+    const hands = units.filter((u) => u.able && u.kind !== 'marksman' && u.resting <= 0 && !u.helping && (u.order?.kind !== 'perch'));
+    if (hands.length === 0 || !f) return;
+    const here = this.map.locate(t.at);
+    if (here < 0) return;
+    const tile = this.map.of[here]!;
+    const since = (tick - t.tick) / 120;
+    const near = [...hands].sort((a, b) => (b.sees ? 1 : 0) - (a.sees ? 1 : 0) || this.reach(a, tile) - this.reach(b, tile) || a.id - b.id);
+
+    if (this.alarm === 'widen') {
+      for (const u of near) if (!u.sees && u.order?.kind !== 'post') u.order = { kind: 'post', cell: u.home, until: tick + 60 * 120, since: tick };
+      return;
+    }
+    if (this.alarm === 'search') {
+      this.search(tick, near, f, here, since);
+      return;
+    }
+    let press = 0;
+    let cut = 0;
+    const taken: V3[] = [];
+    for (const u of near) {
+      const mine = this.reach(u, tile);
+      // Somebody on the runner's heels stays there; the next one thinks about getting ahead.
+      if (press < this.pressers && (u.sees || mine < 25)) {
+        this.order(u, 'press', here, tick, 3);
+        press++;
+        continue;
+      }
+      if (this.rules.predicts && cut < this.rules.cutters && press > 0) {
+        const cell = this.intercept(u, f, since, taken);
+        if (cell >= 0) {
+          this.order(u, 'cut', cell, tick, 4);
+          taken.push(this.map.grid.at(cell));
+          cut++;
+          continue;
+        }
+      }
+      const door = this.exit(u, f, taken);
+      if (door >= 0) {
+        this.order(u, 'cover', door, tick, 6);
+        taken.push(this.map.grid.at(door));
+      } else if (u.order && u.order.until < tick) u.order = null;
+    }
+  }
+
+  /** A place on the runner's likely way that this unit reaches first. −1 when there is none. */
+  private intercept(u: Unit, f: Forecast, since: number, taken: readonly V3[]): number {
+    let best = -1;
+    let value = 0.25;
+    for (const k of f.flood.order) {
+      const theirs = f.flood.time[k]! - since;
+      if (theirs < 3.5 || theirs > 19) continue;
+      const mine = this.reach(u, k);
+      if (mine > theirs - 1.2) continue;
+      const along = this.along(f, k);
+      const v = along - Math.abs(theirs - 8) * 0.03 + Math.min(3, theirs - mine) * 0.05 + Math.min(1, this.map.size[k]! / 120) * 0.2;
+      if (v <= value || taken.some((p) => distH(p, this.map.centre[k]!) < 14)) continue;
+      value = v;
+      best = k;
+    }
+    return best < 0 ? -1 : this.map.rep[best]!;
+  }
+
+  /** A way off the roofs that somebody should stand on: a stair door or a bridge near the likely way. */
+  private exit(u: Unit, f: Forecast, taken: readonly V3[]): number {
+    let best = -1;
+    let value = -Infinity;
+    for (const k of f.flood.order) {
+      const theirs = f.flood.time[k]!;
+      if (theirs < 4 || theirs > 22) continue;
+      const doors = this.map.out[k]!.filter((i) => this.map.links[i]!.kind === 'stair');
+      if (doors.length === 0) continue;
+      const mine = this.reach(u, k);
+      if (mine > 30) continue;
+      const v = this.along(f, k) * 2 - mine * 0.05;
+      if (v <= value || taken.some((p) => distH(p, this.map.centre[k]!) < 18)) continue;
+      value = v;
+      best = this.map.links[doors[0]!]!.from;
+    }
+    return best;
+  }
+
+  /** The trail is cold: one goes where the runner was last, the rest take the ways out, then the places not yet seen. */
+  private search(tick: number, near: readonly Unit[], f: Forecast, here: number, since: number): void {
+    const taken: V3[] = [];
+    const hidden = lenH(f.basis.velocity) < 2.5;
+    near.forEach((u, i) => {
+      if (u.order?.kind === 'search' && u.order.until > tick && !u.arrived) {
+        taken.push(this.map.grid.at(u.order.cell));
+        return;
+      }
+      if (i === 0 && !this.isClear(this.map.of[here]!, tick)) {
+        this.order(u, 'search', here, tick, 14);
+        return;
+      }
+      if (this.rules.flushes && hidden && since < 22 && i <= 2) {
+        const way = this.exit(u, f, taken);
+        if (way >= 0) {
+          this.order(u, 'cover', way, tick, 8);
+          taken.push(this.map.grid.at(way));
+          return;
+        }
+      }
+      let best = -1;
+      let value = -Infinity;
+      for (const k of f.flood.order) {
+        const theirs = f.flood.time[k]!;
+        if (theirs > since + 3 || this.map.size[k]! < 24 || this.isClear(k, tick)) continue;
+        const mine = this.reach(u, k);
+        if (mine > 28) continue;
+        const v = this.along(f, k) * 1.2 + clamp(theirs / (since + 1), 0, 1) - mine * 0.06;
+        if (v <= value || taken.some((p) => distH(p, this.map.centre[k]!) < 11)) continue;
+        value = v;
+        best = k;
+      }
+      if (best >= 0) {
+        this.order(u, 'search', this.map.rep[best]!, tick, 14);
+        taken.push(this.map.centre[best]!);
+      } else if (u.order && u.order.until < tick) u.order = null;
+    });
+  }
+
+  forget(u: Unit): void {
+    this.floods.delete(u.id);
+  }
+}

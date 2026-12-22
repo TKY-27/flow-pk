@@ -39,5 +39,19 @@ export async function place(load) {
   const world = new CollisionWorld();
   world.addChunk('quarter', quarter.mesh, quarter.rods);
   const b = await readFile(`${root}build/yard-${n}.nav.bin`);
-  return { ...quarter, world, map: loadNav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)).map };
+  const { map } = loadNav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  return { ...quarter, world, map, sites: reachable(map, quarter) };
+}
+
+/** The roof nearest to each planned landing site that a runner can get to from the place before. */
+function reachable(map, quarter) {
+  const { grid } = map;
+  let from = grid.near(quarter.spawn, 3, 2, 3);
+  return quarter.sites.map(({ id, at }) => {
+    const { time, order } = map.flood(from, 0, Infinity);
+    const back = (k) => map.flood(map.rep[k], 0, 40).order.length > 60;
+    const [k] = order.filter((k) => map.size[k] > 100 && map.centre[k].y > 7 && time[k] < Infinity).sort((a, b) => Math.hypot(map.centre[a].x - at.x, map.centre[a].z - at.z) - Math.hypot(map.centre[b].x - at.x, map.centre[b].z - at.z)).slice(0, 12).filter(back);
+    from = map.rep[k];
+    return { id, at: grid.at(from), seconds: time[k] };
+  });
 }

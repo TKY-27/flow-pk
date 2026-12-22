@@ -71,6 +71,9 @@ export interface Flood {
 export type Dread = (link: number) => number;
 const NO_DREAD: Dread = () => 0;
 
+/** Tiles walked before the way is looked at again. */
+const LONG_WALK = 9;
+
 /** Seconds that one failed try in `risk` costs somebody who plans sensibly. */
 const RISK_COST = 9;
 
@@ -290,8 +293,9 @@ export class NavMap {
       let j = Math.min(cells.length - 1, i + 48);
       while (j > i + 1 && !grid.straight(cells[i]!, cells[j]!, Math.min(1, grid.room[cells[i]!]!, grid.room[cells[j]!]!))) j -= Math.max(1, (j - i) >> 3);
       let room = 7;
-      for (let k = i; k <= j; k++) room = Math.min(room, grid.room[cells[k]!]!);
-      out.push({ at: grid.at(cells[j]!), cross: null, tight: room === 0, narrow: grid.narrow(cells[j]!) });
+      // The ends may touch a rim; running along one is another matter.
+      for (let k = i + 3; k <= j - 3; k++) room = Math.min(room, grid.room[cells[k]!]!);
+      out.push({ at: grid.at(cells[j]!), cross: null, tight: room === 0, narrow: grid.narrow(cells[j]!), rim: grid.room[cells[j]!]! < 3 });
       i = j;
     }
     return out;
@@ -308,7 +312,7 @@ export class NavMap {
     const want = Math.min(l.run, wantedRun(l.gap, l.rise));
     for (let m = 0; m < want - 0.1; m += grid.size * (d & 1 ? Math.SQRT2 : 1)) {
       const n = grid.next(c, (d + 4) & 7);
-      if (n < 0) break;
+      if (n < 0 || grid.next(n, (d + 2) & 7) < 0 || grid.next(n, (d + 6) & 7) < 0) break;
       c = n;
     }
     return c;
@@ -329,17 +333,20 @@ export class NavMap {
       const tiles = new Set<number>([this.of[at]!]);
       let j = i;
       while (j < route.length && (j === i || route[j]!.link < 0)) tiles.add(route[j++]!.cluster);
-      const link = j < route.length ? links[route[j]!.link]! : null;
-      const target = link ? (link.kind === 'stair' ? link.from : this.runUp(link)) : to;
+      // Nobody plans a long street metre by metre: go to the next corner but five and look again.
+      const long = j - i > LONG_WALK;
+      if (long) j = i + LONG_WALK;
+      const link = !long && j < route.length ? links[route[j]!.link]! : null;
+      const target = long ? this.rep[route[j - 1]!.cluster]! : link ? (link.kind === 'stair' ? link.from : this.runUp(link)) : to;
       if (at !== target) {
         const cells = this.walk(at, target, (k) => tiles.has(k)) ?? this.walk(at, target, () => true);
-        if (!cells) return { stages, done: false };
+        if (!cells) return { stages, done: stages.length === 0 };
         for (const s of this.pull(cells)) {
           far += distH(stages[stages.length - 1]?.at ?? grid.at(at), s.at);
           stages.push(s);
         }
       }
-      if (!link) return { stages, done: true };
+      if (!link) return { stages, done: !long };
       stages.push({ at: grid.at(link.to), narrow: grid.narrow(link.to), cross: { kind: link.kind, off: grid.at(link.from), gap: link.gap, rise: link.rise, index: route[j]!.link } });
       at = link.to;
       far += link.gap + 2;

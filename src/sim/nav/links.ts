@@ -76,12 +76,15 @@ export function clusters(g: NavGrid, tile = 16): { of: Int32Array; count: number
   return { of, count };
 }
 
-/** Straight walkable metres behind a cell, against direction d. */
+/** Elbow room to both sides of a line in direction d. */
+const abreast = (g: NavGrid, c: number, d: number): boolean => g.next(c, (d + 2) & 7) >= 0 && g.next(c, (d + 6) & 7) >= 0;
+
+/** Straight walkable metres behind a cell, against direction d, never along a rim. */
 function runUp(g: NavGrid, c: number, d: number, max = 14): number {
   let n = 0;
   for (let now = c; n < max; n++) {
     now = g.next(now, (d + 4) & 7);
-    if (now < 0) break;
+    if (now < 0 || !abreast(g, now, d)) break;
   }
   return n * g.size * (d & 1 ? Math.SQRT2 : 1);
 }
@@ -125,6 +128,7 @@ export function candidates(world: CollisionWorld, g: NavGrid, of: Int32Array): C
 function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a: V3, d: number, found: Candidate[]): void {
   const [dx, dz] = DIRS[d] as readonly [number, number];
   const pace = g.size * (d & 1 ? Math.SQRT2 : 1);
+  if (!abreast(g, c, d)) return;
   const run = runUp(g, c, d);
   let peak = a.y;
   let taken = 0;
@@ -136,7 +140,7 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
     // From high to low, the first surface that can be reached hides those below it.
     let best = -1;
     for (let n = g.start[col]!; n < g.start[col + 1]! && best < 0; n++) if (plausible(gap, g.y[n]! - a.y)) best = n;
-    if (best < 0 || (!PERCHES && g.narrow(best))) continue;
+    if (best < 0 || (!PERCHES && (g.narrow(best) || !abreast(g, best, d)))) continue;
     const b = g.at(best);
     const rise = b.y - a.y;
     if (of[best] === last) {

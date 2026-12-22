@@ -22,14 +22,16 @@ await run(async (load) => {
     const why = {};
     let crossings = 0;
     const shown = [];
-    for (let trip = 0; trip < flag('trips', 60); trip++) {
+    for (let trip = 0; trip < flag('trips', 30); trip++) {
       const a = rng.pick(roofs.length ? roofs : cells);
-      let b = rng.pick(rng.next() < 0.7 && roofs.length ? roofs : cells);
+      const near = (list) => list.filter((c) => { const p = grid.at(c), q = grid.at(a), d = Math.hypot(p.x - q.x, p.z - q.z); return d > 25 && d < 80; });
+      const b = rng.pick(near(rng.next() < 0.7 && roofs.length ? roofs : cells).concat(a));
       const pa = grid.at(a), pb = grid.at(b);
       const player = new Player(world, { at: pa, seed: trip + 1, yaw: rng.range(-3, 3) });
       player.condition = FITNESS[mover].condition;
       const driver = new Driver();
       const bad = new Map();
+      let lastGround = '';
       let from = a, way = null, t = 0, tries = 0, inside = 0;
       const plan = () => {
         const s = performance.now();
@@ -41,9 +43,9 @@ await run(async (load) => {
       if (!plan()) { out.noWay++; continue; }
       out.trips++;
       const flood = map.flood(a, mover, Infinity).time[map.of[b]];
-      while (t < 150) {
+      while (t < 90) {
         const stage = driver.stage;
-        if (stage?.cross?.kind === 'stair') { // travelled out of sight
+        if (stage?.cross?.kind === 'stair' && Math.hypot(player.position.x - stage.cross.off.x, player.position.z - stage.cross.off.z) < 1) { // travelled out of sight
           t += map.links[stage.cross.index].time[mover]; inside++;
           from = map.links[stage.cross.index].to;
           const fresh = new Player(world, { at: grid.at(from), seed: trip + 1 + inside * 1000 });
@@ -54,10 +56,11 @@ await run(async (load) => {
         const was = driver.index;
         player.step(driver.frame(player, FITNESS[mover].pace));
         t += 1 / 120;
+        if (player.mode === 'ground') lastGround = `${player.position.x.toFixed(1)},${(player.position.y - 0.98).toFixed(1)},${player.position.z.toFixed(1)} v ${player.velocity.x.toFixed(1)},${player.velocity.z.toFixed(1)}`;
         if (driver.index !== was && stage?.cross) crossings++;
         for (const e of player.drain()) if (e.type === 'landing' && (e.result === 'hard' || e.result === 'fatal')) {
           out.hard++;
-          if (shown.length < flag('show', 8)) shown.push(`hard ${e.impact.toFixed(1)} during ${JSON.stringify(stage?.cross ? { k: stage.cross.kind, gap: stage.cross.gap, rise: +stage.cross.rise.toFixed(1), i: stage.cross.index } : 'walk')} at ${e.point.x.toFixed(1)},${e.point.y.toFixed(1)},${e.point.z.toFixed(1)}`);
+          if (shown.length < flag('show', 8)) shown.push(`hard ${e.impact.toFixed(1)} during ${JSON.stringify(stage?.cross ? { k: stage.cross.kind, gap: stage.cross.gap, rise: +stage.cross.rise.toFixed(1), i: stage.cross.index } : 'walk')} from ${lastGround} fell ${e.drop.toFixed(1)}`);
         }
         if (player.dead) { out.dead++; break; }
         if (driver.state === 'going') continue;

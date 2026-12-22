@@ -1,0 +1,199 @@
+import { Rng } from '../../src/core/rng';
+import { NO_INPUT, type InputFrame } from '../../src/sim/contract';
+import { Driver, NO_SLIP } from '../../src/sim/nav/driver';
+import { RUNNER } from '../../src/sim/nav/links';
+import { type ActionFrame, NO_ACTION } from '../../src/sim/pursuit/contract';
+import type { Hunt } from '../../src/sim/pursuit/hunt';
+import type { Unit } from '../../src/sim/pursuit/unit';
+import { clamp, dist, distH, dot, lenH, mad, norm, sub, v3, wrapAngle, yawDir, yawOf, type V3 } from '../../src/sim/vec';
+
+/** What separates players: legs, timing, eyes, nerve. */
+export interface Skill {
+  name: string;
+  /** Share of full pace held on open ground. */
+  pace: number;
+  /** Spread of take-off timing, metres, and of aim, radians. */
+  timing: number;
+  aim: number;
+  /** Seconds of looking before a jump that needs courage. */
+  pause: number;
+  /** Seconds between noticing something and doing something. */
+  react: number;
+  /** How far the choice of way bends around people, seconds per person. */
+  wary: number;
+  /** Chance to answer a body in the way with a strike instead of running into it. */
+  fight: number;
+  /** Struggles per second when held. */
+  fury: number;
+}
+export const SKILLS: Record<'novice' | 'average' | 'expert', Skill> = {
+  novice: { name: 'novice', pace: 0.68, timing: 0.42, aim: 0.05, pause: 0.9, react: 0.7, wary: 2, fight: 0.2, fury: 1.6 },
+  average: { name: 'average', pace: 0.86, timing: 0.2, aim: 0.02, pause: 0.25, react: 0.4, wary: 7, fight: 0.55, fury: 3 },
+  expert: { name: 'expert', pace: 1, timing: 0.06, aim: 0.006, pause: 0, react: 0.22, wary: 14, fight: 0.9, fury: 5 },
+};
+
+/** Plays the hunt from what a player could see and hear. Never reads minds, only bodies. */
+export class RunnerBot {
+  readonly driver = new Driver();
+  private readonly rng: Rng;
+  private planned = -1e9;
+  private judged = -1;
+  private wait = 0;
+  private tap = 0;
+  private readonly avoid = new Map<number, number>();
+  private wiggle = 0;
+  private duck = 0;
+  fails = 0;
+
+  constructor(
+    private readonly h: Hunt,
+    readonly skill: Skill,
+    seed: number,
+  ) {
+    this.rng = new Rng(seed * 31 + 5);
+  }
+
+  /** People the player is aware of: in view, or close enough to be heard. */
+  private known(): Unit[] {
+    const eye = this.h.player.eye;
+    return this.h.units.filter((u) => u.present && !u.out && (dist(u.com, eye) < 14 || (dist(u.com, eye) < 70 && this.h.world.clear(eye, u.com))));
+  }
+
+  private plan(): void {
+    const { h } = this;
+    this.planned = h.tick;
+    const from = h.map.locate(h.player.position);
+    const to = h.map.grid.near(h.goal.position, 3, 2, 2);
+    const people = this.known().map((u) => mad(u.com, u.velocity, 0.8));
+    const { grid, links } = h.map;
+    const way = h.map.way(from, to, RUNNER, (i) => {
+      const at = grid.at(links[i]!.from);
+      let cost = (this.avoid.get(i) ?? 0) + Math.max(0, links[i]!.gap - 3) * (1 - this.skill.pace) * 6;
+      for (const p of people) {
+        const d = dist(p, at);
+        if (d < 14) cost += this.skill.wary * (1 - d / 14);
+      }
+      if (h.things.foamed(at) || h.things.foamed(grid.at(links[i]!.to))) cost += 30;
+      return cost;
+    });
+    this.judged = -1;
+    if (!way || way.stages.length === 0) {
+      this.fails++;
+      this.avoid.clear();
+      return;
+    }
+    this.driver.follow(way.stages);
+  }
+
+  frame(): { input: InputFrame; action: ActionFrame } {
+    const { h, driver: d, skill } = this;
+    const p = h.player;
+    const at = p.position;
+    this.tap = (this.tap + 1) % Math.max(8, Math.round(120 / skill.fury));
+    const action: ActionFrame = { ...NO_ACTION };
+
+    const holds = h.holds;
+    if (holds.length > 0) return { input: this.tear(holds[0]!.by), action: { ...action, strike: this.tap < 4 } };
+
+    const every = (d.state === 'going' ? 2.2 : 0.3) * 120;
+    if (!d.crossing && (d.state !== 'going' || h.tick - this.planned > every)) {
+      const s = d.way[d.index];
+      if (d.state === 'lost' && s?.cross) this.avoid.set(s.cross.index, (this.avoid.get(s.cross.index) ?? 0) + 25);
+      if (h.tick - this.planned > 30) this.plan();
+    }
+    const near = this.near();
+    if (near && !d.crossing) {
+      const answer = this.meet(near, action);
+      if (answer) return { input: answer, action };
+    }
+    // A door or a window of courage: weaker players stop and look first.
+    const cross = d.next?.cross ?? d.stage?.cross;
+    if (cross && this.judged !== cross.index && distH(at, cross.off) < 9) {
+      this.judged = cross.index;
+      const g = (): number => this.rng.next() + this.rng.next() - 1;
+      d.slip = skill.timing > 0 ? { late: g() * skill.timing, aim: g() * skill.aim } : NO_SLIP;
+      if (cross.gap > 2 && !d.crossing) this.wait = this.rng.next() * skill.pause;
+    }
+    if (this.wait > 0 && !d.crossing) {
+      this.wait -= 1 / 120;
+      return { input: d.rest(p, h.goal.position), action };
+    }
+    if (h.things.itemNear(at, 1.2)) action.use = this.tap < 4;
+    // Pace drops when hurt people nurse themselves out of sight.
+    const pace = 7.9 * skill.pace;
+    return { input: d.frame(p, pace), action };
+  }
+
+  /** Somebody close enough to matter, in front or on the heels. */
+  private near(): Unit | null {
+    const { h } = this;
+    const p = h.player.position;
+    let best: Unit | null = null;
+    let close = 5.5;
+    for (const u of h.units) {
+      if (!u.able && !(u.present && u.state === 'up' && !u.out)) continue;
+      const d = dist(u.com, p);
+      if (d < close) {
+        close = d;
+        best = u;
+      }
+    }
+    return best;
+  }
+
+  private meet(u: Unit, action: ActionFrame): InputFrame | null {
+    const { h, driver, skill } = this;
+    const p = h.player;
+    const to = v3(u.com.x - p.position.x, 0, u.com.z - p.position.z);
+    const d = lenH(to);
+    const dir = norm(to);
+    const v = p.velocity;
+    const speed = lenH(v);
+    const ahead = speed > 1 ? dot(norm(v3(v.x, 0, v.z)), dir) : 0.5;
+    if (this.duck > 0) {
+      this.duck -= 1 / 120;
+      return { ...NO_INPUT, yaw: yawOf(dir), moveY: 1, sprint: true, crouch: true };
+    }
+    // The dice are thrown once per meeting, not once per tick.
+    const brave = ((u.id * 7919 + Math.floor(h.tick / 240)) % 97) / 97 < skill.fight;
+    if (ahead > 0.75 && brave) {
+      if (speed > 4.6 && d < 3.4 && d > 1.7 && p.mode === 'ground') {
+        this.duck = 0.5;
+        return { ...NO_INPUT, yaw: yawOf(dir), moveY: 1, sprint: true, crouch: true };
+      }
+      if (d < 1.35) {
+        action.strike = this.tap < 4;
+        return { ...NO_INPUT, yaw: yawOf(dir), moveY: 1, sprint: true };
+      }
+    }
+    if (ahead > 0.6 && d < 4 && !brave) {
+      // Steps aside: past the shoulder that is nearer to the way.
+      const s = driver.stage;
+      const goal = s ? sub(s.at, p.position) : yawDir(p.yaw);
+      const side = Math.sign(wrapAngle(yawOf(goal) - yawOf(dir))) || 1;
+      this.wiggle = side;
+      const yaw = yawOf(dir) + side * clamp(1.3 - d * 0.15, 0.6, 1.2);
+      const ahead2 = mad(p.position, yawDir(yaw), 2);
+      if (h.map.grid.near({ ...ahead2, y: ahead2.y - 0.98 }, 0.6) >= 0) return { ...NO_INPUT, yaw, moveY: 1, sprint: skill.pace > 0.8 };
+    }
+    return null;
+  }
+
+  /** Pulls away, twists and jumps, as hard as this player can. */
+  private tear(by: number): InputFrame {
+    const { h } = this;
+    const p = h.player;
+    const holder: V3 | undefined = h.units.find((u) => u.id === by)?.com ?? h.kestrels.find((k) => k.id === by)?.position;
+    const away = holder ? norm(v3(p.position.x - holder.x, 0, p.position.z - holder.z), yawDir(p.yaw)) : yawDir(p.yaw);
+    const swing = Math.sin(h.tick * 0.05 * this.skill.fury * 0.5) * 0.8;
+    // Not over the edge.
+    let yaw = yawOf(away) + swing;
+    for (const turn of [0, 0.8, -0.8, 1.6, -1.6]) {
+      const to = mad(p.position, yawDir(yaw + turn), 1.6);
+      if (h.map.grid.near({ ...to, y: to.y - 0.98 }, 0.5) < 0) continue;
+      yaw += turn;
+      break;
+    }
+    return { ...NO_INPUT, yaw, moveY: 1, sprint: true, jump: this.skill.fury > 2.5 && this.tap < 3 };
+  }
+}
