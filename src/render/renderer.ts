@@ -56,13 +56,15 @@ export interface Optics {
   /** Stops added to the meter's choice. */
   exposureBias: number;
   autoExposure: boolean;
+  /** Local tone mapping: how far regions much darker or brighter than the metered level are pulled towards it. */
+  local: number;
 }
 
-export const ACTION_CAMERA: Optics = { distortion: 0.055, shutter: 1 / 160, glare: 0.03, noise: 0.55, sharpen: 0.32, vignette: 0.16, fringe: 0.7, exposureBias: 0, autoExposure: true };
-export const PLAIN_CAMERA: Optics = { distortion: 0, shutter: 0, glare: 0, noise: 0, sharpen: 0, vignette: 0, fringe: 0, exposureBias: 0, autoExposure: true };
+export const ACTION_CAMERA: Optics = { distortion: 0.055, shutter: 1 / 160, glare: 0.03, noise: 0.28, sharpen: 0.5, vignette: 0.16, fringe: 0.7, exposureBias: 0, autoExposure: true, local: 0.34 };
+export const PLAIN_CAMERA: Optics = { distortion: 0, shutter: 0, glare: 0, noise: 0, sharpen: 0, vignette: 0, fringe: 0, exposureBias: 0, autoExposure: true, local: 0 };
 
-export type DebugView = 'none' | 'albedo' | 'normal' | 'irradiance' | 'occlusion' | 'roughness' | 'reflection' | 'bakedSun';
-const DEBUG: DebugView[] = ['none', 'albedo', 'normal', 'irradiance', 'occlusion', 'roughness', 'reflection', 'bakedSun'];
+export type DebugView = 'none' | 'albedo' | 'normal' | 'irradiance' | 'occlusion' | 'roughness' | 'reflection' | 'bakedSun' | 'lightmap' | 'direction' | 'weathering';
+const DEBUG: DebugView[] = ['none', 'albedo', 'normal', 'irradiance', 'occlusion', 'roughness', 'reflection', 'bakedSun', 'lightmap', 'direction', 'weathering'];
 
 const FRAME_BYTES = 5 * 64 + 4 * 16 + 3 * 16 + 4 * 16;
 const NEAR = 0.04;
@@ -100,6 +102,7 @@ interface Targets {
   blurred: GPUTexture;
   bloomDown: GPUTexture[];
   bloomUp: GPUTexture[];
+  grid: [GPUTexture, GPUTexture];
 }
 
 export class FlowRenderer {
@@ -126,6 +129,7 @@ export class FlowRenderer {
   private readonly frame: GPUBuffer;
   private readonly cameraBuffer: GPUBuffer;
   private readonly meter: GPUBuffer;
+  private readonly gridBins: GPUBuffer;
   private readonly context: GPUCanvasContext;
   private readonly canvasFormat: GPUTextureFormat;
   private sky!: SkyFile;
@@ -161,8 +165,9 @@ export class FlowRenderer {
     this.quality = quality;
     this.scale = quality.scale;
     this.frame = this.gpu.buffer('frame', FRAME_BYTES, GPUBufferUsage.UNIFORM);
-    this.cameraBuffer = this.gpu.buffer('camera', 64, GPUBufferUsage.UNIFORM);
+    this.cameraBuffer = this.gpu.buffer('camera', 80, GPUBufferUsage.UNIFORM);
     this.meter = this.gpu.buffer('meter', 16, GPUBufferUsage.STORAGE);
+    this.gridBins = this.gpu.buffer('tone grid bins', 56 * 32 * 24 * 8, GPUBufferUsage.STORAGE);
     this.canvasFormat = navigator.gpu.getPreferredCanvasFormat();
     const context = app.renderer.domElement.getContext('webgpu') as GPUCanvasContext | null;
     if (!context) throw new Error('The canvas has no WebGPU context');
@@ -343,6 +348,7 @@ export class FlowRenderer {
       blurred: gpu.target('blurred', outWidth, outHeight, hdr, { storage: true }),
       bloomDown: Array.from({ length: 6 }, (_, i) => gpu.target(`glare ${i}`, half(outWidth, i + 1), half(outHeight, i + 1), hdr, { storage: true })),
       bloomUp: Array.from({ length: 5 }, (_, i) => gpu.target(`glare up ${i}`, half(outWidth, i + 1), half(outHeight, i + 1), hdr, { storage: true })),
+      grid: [0, 1].map(() => gpu.device.createTexture({ label: 'tone grid', size: [56, 32, 24], dimension: '3d', format: hdr, usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING })) as [GPUTexture, GPUTexture],
     };
     this.targets = t;
     this.cut = true;
@@ -408,7 +414,10 @@ export class FlowRenderer {
     for (let i = 1; i < 6; i++) g[`down${i}`] = gpu.bind('camera pass', [{ tex: v(t.bloomDown[i - 1]!) }, { tex: v(t.velocity) }, { write: this.meter }, { store: v(t.bloomDown[i]!), format: 'rgba16float' }], compute);
     for (let i = 4; i >= 0; i--) g[`up${i}`] = gpu.bind('camera pass', [{ tex: v(t.bloomDown[i]!) }, { tex: v(i === 4 ? t.bloomDown[5]! : t.bloomUp[i + 1]!) }, { write: this.meter }, { store: v(t.bloomUp[i]!), format: 'rgba16float' }], compute);
     g.velocity = gpu.bind('velocity', [{ tex: v(t.velocity) }], compute);
-    g.metered = gpu.bind('metered', [{ read: this.meter }], GPUShaderStage.FRAGMENT);
+    g.metered = gpu.bind('metered', [{ read: this.meter }, { tex: v(t.grid[1]), dim: '3d' }], GPUShaderStage.FRAGMENT);
+    for (const i of [0, 1] as const) {
+      g[`grid${i}`] = gpu.bind('tone grid', [{ write: this.gridBins }, { store: v(t.grid[i]), format: 'rgba16float', dim: '3d' }, { tex: v(t.grid[1 - i]!), dim: '3d' }], compute);
+    }
     for (let m = 0; m < t.pyramid.mipLevelCount; m++) {
       const src: GPUTextureView = m === 0 ? v(t.depth) : v(t.pyramid, { baseMipLevel: m - 1, mipLevelCount: 1 });
       g[`pyramid${m}`] = gpu.bind('pyramid', [{ tex: src, type: m === 0 ? 'depth' : 'unfilterable-float' }, { store: v(t.pyramid, { baseMipLevel: m, mipLevelCount: 1 }), format: 'r32float' }], compute);
@@ -428,6 +437,7 @@ export class FlowRenderer {
       pyramidFirst: gpu.compute('pyramid first', pyramidModule, 'first', [g.pyramid0!]),
       pyramid: gpu.compute('pyramid', pyramidModule, 'reduce', [g.pyramid1!]),
       ...Object.fromEntries(['expose', 'tiles', 'spread', 'blur', 'shrink', 'grow'].map((e) => [e, camPipe(e)])),
+      ...Object.fromEntries(['splat', 'gather', 'soften'].map((e) => [e, gpu.compute(e, cameraModule, e, [g.camera!, g.down1!, g.grid0!])])),
     };
     const worldModule = gpu.shader('world', worldCode);
     const layout = gpu.device.createPipelineLayout({ bindGroupLayouts: [g.world.layout] });
@@ -538,9 +548,10 @@ export class FlowRenderer {
     const [darkest, brightest] = o.autoExposure ? [0.6, 10] : [1.05, 1.05];
     device.queue.writeBuffer(this.cameraBuffer, 0, new Float32Array([
       dt > 0 ? Math.min(o.shutter / Math.max(dt, 1e-3), 1) : 0, o.glare, o.noise, o.sharpen,
-      0.86, 1, 1.24, o.exposureBias,
+      0.905, 1, 1.15, o.exposureBias,
       darkest, brightest, 1.6, 3.4,
       o.vignette, o.fringe, this.cut ? 1 : 0, this.debugView === 'none' ? 0 : 1,
+      o.local, 0, 0, 0,
     ]));
 
     // --- Scene --------------------------------------------------------------------------------
@@ -627,13 +638,27 @@ export class FlowRenderer {
       run('blur spread', 'spread', ['camera', `spread${flip}`], over(outWidth, 128), over(outHeight, 128));
       run('motion blur', 'blur', ['camera', `blur${flip}`, 'velocity'], over(outWidth), over(outHeight));
     }
-    if (o.glare > 0) {
+    if (o.glare > 0 || o.local > 0) {
       gpu.computePass(encoder, 'glare', (pass) => {
         pass.setBindGroup(0, g.camera!.group);
         pass.setPipeline(this.pipes.shrink!);
         t.bloomDown.forEach((d, i) => { pass.setBindGroup(1, g[i === 0 ? `glare${flip}` : `down${i}`]!.group); pass.dispatchWorkgroups(over(d.width), over(d.height)); });
         pass.setPipeline(this.pipes.grow!);
         for (let i = 4; i >= 0; i--) { pass.setBindGroup(1, g[`up${i}`]!.group); pass.dispatchWorkgroups(over(t.bloomUp[i]!.width), over(t.bloomUp[i]!.height)); }
+      });
+    }
+    if (o.local > 0) {
+      gpu.computePass(encoder, 'local tone', (pass) => {
+        pass.setBindGroup(0, g.camera!.group);
+        pass.setBindGroup(1, g.down1!.group); // reads the half-size glare level
+        pass.setBindGroup(2, g.grid0!.group);
+        pass.setPipeline(this.pipes.splat!);
+        pass.dispatchWorkgroups(over(t.bloomDown[0]!.width), over(t.bloomDown[0]!.height));
+        pass.setPipeline(this.pipes.gather!);
+        pass.dispatchWorkgroups(14, 8, 6);
+        pass.setBindGroup(2, g.grid1!.group);
+        pass.setPipeline(this.pipes.soften!);
+        pass.dispatchWorkgroups(14, 8, 6);
       });
     }
     gpu.renderPass(encoder, 'present', { colorAttachments: [{ view: this.context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }] }, (pass) => {

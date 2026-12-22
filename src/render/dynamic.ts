@@ -32,7 +32,7 @@ export class DynamicPass {
       albedo: vec4(diffuseColor.rgb.saturate().sqrt(), metalness),
       normal: vec4(oct.mul(0.5).add(0.5), roughness, CLASS_DYNAMIC / 3),
       light: vec4(emissive, 1),
-      extra: vec4(1, 1, 1, 1),
+      extra: vec4(1, 1, 1, 0),
       motion: vec4((velocity as unknown as ReturnType<typeof vec2>).mul(vec2(0.5, -0.5)), 0, 0),
     });
     this.target = new THREE.RenderTarget(1, 1, { count: NAMES.length, depthBuffer: true, generateMipmaps: false });

@@ -14,6 +14,9 @@ export interface WorldFile {
   version: number;
   chunks: { id: string; lightmap: string; lods: { file: string; distance: number }[]; min: Triple; max: Triple; offset?: Triple }[];
   lightmaps: Record<string, { size: number }>;
+  /** Meshes placed many times by `instances`. Lit by the probe volume. */
+  props?: Record<string, { lods: { file: string; distance: number }[] }>;
+  instances?: { prop: string; pos: Triple; yaw?: number; tilt?: [number, number]; scale?: number; rand?: number }[];
   probeVolumes: { id: string; min: Triple; max: Triple; spacing: number }[];
   reflectionProbes: { id: string; pos: Triple; min: Triple; max: Triple }[];
   /** Stains and repairs from build/textures/decals, laid 2.5 mm over a flat surface. `pos` is the centre; size defaults to the decal's own. */
@@ -172,6 +175,40 @@ function pack(
   return { vertices, indices, clusters };
 }
 
+/** A placed copy of a packed prop: moves positions, normals, culling bounds and the LOD anchor. */
+function place(p: Packed, m: Matrix4, rand: number | undefined, vertexShift: number, indexBase: number): Packed {
+  const e = m.elements;
+  const scale = Math.hypot(e[0]!, e[1]!, e[2]!);
+  const point = (x: number, y: number, z: number): [number, number, number] => [e[0]! * x + e[4]! * y + e[8]! * z + e[12]!, e[1]! * x + e[5]! * y + e[9]! * z + e[13]!, e[2]! * x + e[6]! * y + e[10]! * z + e[14]!];
+  const direction = (x: number, y: number, z: number): [number, number, number] => [(e[0]! * x + e[4]! * y + e[8]! * z) / scale, (e[1]! * x + e[5]! * y + e[9]! * z) / scale, (e[2]! * x + e[6]! * y + e[10]! * z) / scale];
+  const vertices = p.vertices.slice(0);
+  const f32 = new Float32Array(vertices);
+  const i16 = new Int16Array(vertices);
+  const u8 = new Uint8Array(vertices);
+  for (let w = 0; w < f32.length; w += VERTEX_BYTES / 4) {
+    f32.set(point(f32[w]!, f32[w + 1]!, f32[w + 2]!), w);
+    const u = i16[w * 2 + 6]! / 32767;
+    const v = i16[w * 2 + 7]! / 32767;
+    const z = 1 - Math.abs(u) - Math.abs(v);
+    const t = Math.max(-z, 0);
+    const o = octahedral(...direction(u + (u >= 0 ? -t : t), v + (v >= 0 ? -t : t), z));
+    i16[w * 2 + 6] = Math.round(o[0] * 32767);
+    i16[w * 2 + 7] = Math.round(o[1] * 32767);
+    if (rand !== undefined) u8[w * 4 + 30] = Math.round(rand * 255);
+  }
+  const clusters = p.clusters.slice(0);
+  const cf = new Float32Array(clusters);
+  const cu = new Uint32Array(clusters);
+  for (let o = 0; o < cf.length; o += CLUSTER_WORDS) {
+    cf.set(point(cf[o]!, cf[o + 1]!, cf[o + 2]!), o);
+    cf[o + 3]! *= scale;
+    cf.set(direction(cf[o + 4]!, cf[o + 5]!, cf[o + 6]!), o + 4);
+    cf.set([e[12]!, e[13]!, e[14]!], o + 8);
+    cu[o + 12]! += indexBase;
+  }
+  return { vertices, indices: p.indices.map((i) => i + vertexShift), clusters };
+}
+
 export class World {
   file: WorldFile | null = null;
   vertices: GPUBuffer | null = null;
@@ -219,26 +256,51 @@ export class World {
     let vertexBase = 0;
     let indexBase = 0;
     let done = 0;
-    const total = file.chunks.reduce((s, c) => s + c.lods.length, 0);
+    const total = file.chunks.reduce((s, c) => s + c.lods.length, 0) + [...new Set(file.instances?.map((i) => i.prop))].reduce((s, p) => s + (file.props?.[p]?.lods.length ?? 0), 0);
+    const read = async (name: string): Promise<{ geometry: import('three').BufferGeometry; matrix: Matrix4 }[]> => {
+      const response = await fetch(`${base}/${name}`);
+      if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+      const gltf = await loader.parseAsync(await response.arrayBuffer(), '');
+      gltf.scene.updateMatrixWorld(true);
+      const meshes: { geometry: import('three').BufferGeometry; matrix: Matrix4 }[] = [];
+      gltf.scene.traverse((o) => {
+        if ('isMesh' in o) meshes.push({ geometry: (o as import('three').Mesh).geometry, matrix: o.matrixWorld });
+      });
+      onProgress?.(++done, total);
+      return meshes;
+    };
+    const push = (p: Packed): void => {
+      parts.push(p);
+      vertexBase += p.vertices.byteLength / VERTEX_BYTES;
+      indexBase += p.indices.length;
+    };
     for (const chunk of file.chunks) {
       const anchor = new Vector3().fromArray(chunk.min).add(new Vector3().fromArray(chunk.max)).multiplyScalar(0.5);
       const move = new Matrix4().makeTranslation(...(chunk.offset ?? [0, 0, 0]));
       anchor.applyMatrix4(move);
-      for (const [i, lod] of chunk.lods.entries()) {
-        const response = await fetch(`${base}/${lod.file}`);
-        if (!response.ok) throw new Error(`${lod.file}: HTTP ${response.status}`);
-        const gltf = await loader.parseAsync(await response.arrayBuffer(), '');
-        gltf.scene.updateMatrixWorld(true);
-        gltf.scene.traverse((o) => {
-          if (!('isMesh' in o)) return;
-          const mesh = o as import('three').Mesh;
-          const p = pack(mesh.geometry, mesh.matrixWorld.clone().premultiply(move), lightmapIds.indexOf(chunk.lightmap), vertexBase, indexBase, anchor, i === 0 ? 0 : lod.distance, chunk.lods[i + 1]?.distance ?? 65535);
-          parts.push(p);
-          vertexBase += p.vertices.byteLength / VERTEX_BYTES;
-          indexBase += p.indices.length;
-          mesh.geometry.dispose();
-        });
-        onProgress?.(++done, total);
+      const meshes = await Promise.all(chunk.lods.map((lod) => read(lod.file)));
+      chunk.lods.forEach((lod, i) => {
+        for (const { geometry, matrix } of meshes[i]!) {
+          push(pack(geometry, matrix.clone().premultiply(move), lightmapIds.indexOf(chunk.lightmap), vertexBase, indexBase, anchor, i === 0 ? 0 : lod.distance, chunk.lods[i + 1]?.distance ?? 65535));
+          geometry.dispose();
+        }
+      });
+    }
+    const placed = Map.groupBy(file.instances ?? [], (i) => i.prop);
+    for (const [name, instances] of placed) {
+      const lods = file.props?.[name]?.lods;
+      if (!lods) throw new Error(`world.json places unknown prop "${name}"`);
+      for (const [i, lod] of lods.entries()) {
+        for (const { geometry, matrix } of await read(lod.file)) {
+          const local = pack(geometry, matrix, 0, 0, 0, new Vector3(), i === 0 ? 0 : lod.distance, lods[i + 1]?.distance ?? 65535);
+          for (const it of instances) {
+            const [pitch, roll] = it.tilt ?? [0, 0];
+            const s = it.scale ?? 1;
+            const m = new Matrix4().makeTranslation(...it.pos).multiply(new Matrix4().makeRotationY(it.yaw ?? 0)).multiply(new Matrix4().makeRotationZ(-roll)).multiply(new Matrix4().makeRotationX(pitch)).multiply(new Matrix4().makeScale(s, s, s));
+            push(place(local, m, it.rand, vertexBase, indexBase));
+          }
+          geometry.dispose();
+        }
       }
     }
     const join = (label: string, buffers: (ArrayBuffer | Uint32Array)[], usage: GPUBufferUsageFlags): GPUBuffer => {

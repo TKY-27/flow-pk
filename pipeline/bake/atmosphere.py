@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 W = tomllib.loads((ROOT / "pipeline/world.toml").read_text())
 RG, RT = 6360e3, 6420e3
 OBSERVER = W["site"]["altitude_m"] + 10.0
-AOD_550, ANGSTROM, MIE_H, MIE_G, GROUND = 0.075, 1.2, 1200.0, 0.78, 0.18  # dry air two days after rain
+AOD_550, ANGSTROM, MIE_H, MIE_G, GROUND = 0.038, 1.3, 1200.0, 0.78, 0.16  # dry air two days after rain; matches docs/reference/visual-standard.md section 1
 
 # Bruneton 2017 tables, 360-830 nm in 10 nm steps.
 _NM = np.arange(360, 840, 10.0)

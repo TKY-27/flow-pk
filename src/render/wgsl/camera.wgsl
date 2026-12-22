@@ -14,6 +14,8 @@ struct Camera {
   fringe: f32,       // lateral colour at the corners, output pixels
   reset: f32,
   raw: f32,          // 1: skip the tone curve (debug views)
+  local: f32,        // local tone mapping: 0 none, 1 flattens large light differences completely
+  pad0: f32, pad1: f32, pad2: f32,
 }
 struct Meter { exposure: f32, average: f32 }
 
@@ -48,7 +50,7 @@ var<workgroup> sums: array<vec2f, 256>;
     // A meter pulls only part of the way to middle grey: a white city should look white.
     // Shade is opened further than sun is held back, which is how these cameras behave.
     let pull = select(.5, .66, average < .30);
-    let target_ev = clamp(pow(average / .30, -pull), C.minExposure, C.maxExposure) * exp2(C.bias);
+    let target_ev = clamp(1.22 * pow(average / .30, -pull), C.minExposure, C.maxExposure) * exp2(C.bias);
     let was = meter.exposure;
     let rate = select(C.adaptUp, C.adaptDown, target_ev < was);
     let next = was * pow(target_ev / max(was, 1e-4), 1. - exp(-F.mist.z * rate));
@@ -142,18 +144,68 @@ var<workgroup> sums: array<vec2f, 256>;
   textureStore(target_, id.xy, vec4f(mix(textureSampleLevel(image, smp, uv, 0.).rgb, c, .62), 1.));
 }
 
+// --- Local tone mapping: a bilateral grid holds the average log luminance of each region at each brightness level ------
+// Screen cells of 1/32 height, 24 levels over 14 stops. Because regions are separated by brightness as well as position,
+// lifting a dark lane does not draw a halo around the sunlit wall at its end.
+const GRID = vec3i(56, 32, 24);
+fn level(l: f32) -> f32 { return saturate((l + 8.) / 14.) * 23.; }
+@group(2) @binding(0) var<storage, read_write> bins: array<atomic<u32>>;   // per cell: sum of log luminance, count
+@group(2) @binding(1) var gridOut: texture_storage_3d<rgba16float, write>;
+@group(2) @binding(2) var gridIn: texture_3d<f32>;
+
+@compute @workgroup_size(8, 8) fn splat(@builtin(global_invocation_id) id: vec3u) {
+  let dims = textureDimensions(image);  // the half-size glare level
+  if (any(id.xy >= dims)) { return; }
+  let l = log2(max(luma(textureLoad(image, id.xy, 0).rgb), 1e-5));
+  let cell = vec2i((vec2f(id.xy) + .5) / vec2f(dims) * vec2f(GRID.xy));
+  let z = i32(level(l) + .5);
+  let k = u32(((z * GRID.y + cell.y) * GRID.x + cell.x) * 2);
+  atomicAdd(&bins[k], u32((l + 20.) * 256.));
+  atomicAdd(&bins[k + 1u], 1u);
+}
+@compute @workgroup_size(4, 4, 4) fn gather(@builtin(global_invocation_id) id: vec3u) {
+  let c = vec3i(id);
+  if (any(c >= GRID)) { return; }
+  let k = u32(((c.z * GRID.y + c.y) * GRID.x + c.x) * 2);
+  let sum = f32(atomicExchange(&bins[k], 0u)) / 256.;
+  let n = f32(atomicExchange(&bins[k + 1u], 0u));
+  textureStore(gridOut, c, vec4f(sum - n * 20., n, 0., 0.));
+}
+@compute @workgroup_size(4, 4, 4) fn soften(@builtin(global_invocation_id) id: vec3u) {
+  let c = vec3i(id);
+  if (any(c >= GRID)) { return; }
+  var sum = vec2f(0.);
+  for (var z = -2; z <= 2; z++) { for (var y = -2; y <= 2; y++) { for (var x = -2; x <= 2; x++) {
+    let w = exp(-.35 * f32(x * x + y * y) - .45 * f32(z * z));
+    sum += textureLoad(gridIn, clamp(c + vec3i(x, y, z), vec3i(0), GRID - 1), 0).xy * w;
+  } } }
+  textureStore(gridOut, c, vec4f(sum, 0., 0.));
+}
+
 // --- Output -------------------------------------------------------------------------------------------------------
 @group(2) @binding(0) var<storage, read> metered: Meter;
+@group(2) @binding(1) var grid: texture_3d<f32>;
+
+fn localGain(c: vec3f, uv: vec2f) -> f32 {
+  if (C.local <= 0.) { return 1.; }
+  let l = log2(max(luma(c), 1e-5));
+  let g = textureSampleLevel(grid, smp, vec3f(uv, (level(l) + .5) / 24.), 0.).xy;
+  let base = select(g.x / max(g.y, 1e-3), l, g.y < .02);
+  let stops = base + log2(metered.exposure) - log2(.42);  // distance of this region from a comfortable mid level
+  // Highlights give way first; deep shade is opened, but never to the brightness of the sun.
+  // Ordinary sun and shade, about two and a half stops, keep their full contrast.
+  return exp2(-C.local * (clamp(stops + 1.7, -5., 0.) + clamp(stops - .75, 0., 4.) * 1.15));
+}
 
 @vertex fn screen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i & 1u) * 4. - 1., f32(i >> 1u) * 4. - 1., 0., 1.); }
 
 // Straight through the mid tones, a soft toe and an exponential shoulder (after Uchimura 2017).
 fn toneCurve(x: vec3f) -> vec3f {
-  let m = .20;
-  let straight = .30;
+  let m = .22;
+  let straight = .34;
   let start = m + straight;
   let k = 1. / (1. - start);
-  let toe = m * pow(max(x, vec3f(1e-5)) / m, vec3f(1.16));
+  let toe = m * pow(max(x, vec3f(1e-5)) / m, vec3f(1.27));
   let shoulder = 1. - (1. - start) * exp(-k * (x - start));
   let w0 = 1. - smoothstep(vec3f(0.), vec3f(m), x);
   let w2 = step(vec3f(start), x);
@@ -163,7 +215,7 @@ fn develop(c: vec3f) -> vec3f {
   var x = c * metered.exposure * C.balance;
   // Sensor channels overlap: strong light of any colour drifts towards white instead of clipping one channel at a time.
   let l = luma(x);
-  x = mix(x, vec3f(l), .06 + .35 * smoothstep(.9, 6., l));
+  x = mix(vec3f(l), x, 1.06 - .40 * smoothstep(.9, 6., l));
   return toneCurve(x);
 }
 fn toSrgb(c: vec3f) -> vec3f { return select(1.055 * pow(max(c, vec3f(1e-6)), vec3f(1. / 2.4)) - .055, c * 12.92, c <= vec3f(.0031308)); }
@@ -182,13 +234,14 @@ fn toSrgb(c: vec3f) -> vec3f { return select(1.055 * pow(max(c, vec3f(1e-6)), ve
   }
   let veil = textureSampleLevel(second, smp, uv, 0.).rgb;
   let fall = 1. - C.vignette * r2;
-  var out = develop(mix(c, veil, C.glare) * fall);
+  let gain = localGain(c, uv) * fall;
+  var out = develop(mix(c, veil, C.glare) * gain);
   if (C.sharpen > 0.) {
     // In-camera sharpening acts on the finished picture. Limited by local contrast, so edges do not ring.
     var lo = out; var hi = out; var around = vec3f(0.);
     for (var i = 0; i < 4; i++) {
       let o = vec2i(select(0, (i & 1) * 2 - 1, i < 2), select((i & 1) * 2 - 1, 0, i < 2));
-      let s = develop(mix(textureLoad(image, clamp(px + o, vec2i(0), vec2i(F.outSize) - 1), 0).rgb, veil, C.glare) * fall);
+      let s = develop(mix(textureLoad(image, clamp(px + o, vec2i(0), vec2i(F.outSize) - 1), 0).rgb, veil, C.glare) * gain);
       lo = min(lo, s); hi = max(hi, s); around += s * .25;
     }
     let room = sqrt(saturate(min(lo, 1. - hi) / max(hi, vec3f(1e-3))));

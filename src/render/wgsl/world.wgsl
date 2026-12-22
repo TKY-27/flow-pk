@@ -3,7 +3,7 @@ struct Material {
   tile: f32,       // repeats per metre
   layer: f32,      // index inside its array
   family: f32,     // 0: 2048 array, 1: 1024 array
-  flags: f32,      // 1 stochastic tiling, 2 metal mask in alpha, 4 tinted
+  flags: f32,      // 1 stochastic tiling, 2 metal mask in alpha, 4 tinted, 8 thin: light passes through
   metal: f32,
   streak: f32,     // how strongly dirt shows
   detail: f32,     // layer of the close-range array, -1 none
@@ -60,7 +60,7 @@ struct GBuffer {
   @location(0) albedo: vec4f,    // sqrt(albedo or F0), a: metalness
   @location(1) normal: vec4f,    // octahedral normal, roughness, class (0 lightmapped, 1 emissive glass, 2 dynamic, 3 dynamic skin or cloth)
   @location(2) light: vec4f,     // irradiance / pi, or emitted radiance for glass
-  @location(3) extra: vec4f,     // baked sun visibility, micro occlusion, micro sun visibility inside relief, unused
+  @location(3) extra: vec4f,     // baked sun visibility, micro occlusion, micro sun visibility inside relief, light passed through thin sheets
 }
 
 @vertex fn vs(v: VIn) -> VOut {
@@ -156,12 +156,12 @@ fn filterRoughness(rough: f32, n: vec3f, dnx: vec3f, dny: vec3f) -> f32 {
   return sqrt(sqrt(saturate(a * a + min(2. * variance, .18))));
 }
 
-fn encode(albedo: vec3f, metal: f32, n: vec3f, rough: f32, class_: f32, light: vec3f, sun: f32, ao: f32, micro: f32) -> GBuffer {
+fn encode(albedo: vec3f, metal: f32, n: vec3f, rough: f32, class_: f32, light: vec3f, sun: f32, ao: f32, micro: f32, thin: f32) -> GBuffer {
   var g: GBuffer;
   g.albedo = vec4f(sqrt(saturate(albedo)), metal);
   g.normal = vec4f(octEncode(n) * .5 + .5, rough, class_ / 3.);
   g.light = vec4f(light, 1.);
-  g.extra = vec4f(sun, ao, micro, 1.);
+  g.extra = vec4f(sun, ao, micro, thin);
   return g;
 }
 
@@ -253,7 +253,11 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
   let b = baked(v.pos, N, v.uv1, v.ids.y);
   let tb = lightmapFrame(N);
   let shape = clamp(dot(N, n) + dot(b.dir, vec2f(dot(tb[0], n), dot(tb[1], n))), .08, 2.2);
-  return encode(albedo, metal, n, rough, 0., b.e * shape, b.sun, micro, t.sun);
+  var light = b.e * shape;
+  // Debug views that separate the terms of indirect light, so a blotch can be traced to one of them.
+  let view = u32(F.flags.w);
+  if (view == 8u) { light = b.e; } else if (view == 9u) { light = vec3f(shape * .5); } else if (view == 10u) { light = albedo / max(t.albedo, vec3f(.01)) * .7; }
+  return encode(albedo, metal, n, rough, 0., light, b.sun, micro, t.sun, select(0., .45, (flags & 8u) != 0u));
 }
 
 // --- Coated curtain-wall and window glass --------------------------------------------------------
@@ -352,7 +356,7 @@ fn interior(uv: vec2f, V: vec3f, T: vec3f, B: vec3f, N: vec3f, storey: f32, widt
     inside = interior(v.uv, V, T, B, N, storey, width, v.color.b, b.e, b.sun, px) * trans;
   }
   inside += (b.e + F.sunE / PI * b.sun * saturate(dot(N, F.sunDir))) * .02 * dirt;  // film of dust
-  return encode(vec3f(.11, .17, .235), 1., n, rough, 1., inside, b.sun, 1., 1.);
+  return encode(vec3f(.11, .17, .235), 1., n, rough, 1., inside, b.sun, 1., 1., 0.);
 }
 
 // --- Decals: stains, repairs and leaks painted over the surface below, which keeps its own light --------------------

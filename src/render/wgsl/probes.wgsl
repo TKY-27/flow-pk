@@ -10,7 +10,7 @@ fn probeLight(p: vec3f, r: vec3f, rough: f32) -> vec3f {
   for (var i = 0; i < i32(P.count.x); i++) {
     let b = P.list[i];
     let inset = min(p - b.lo.xyz, b.hi.xyz - p);
-    let w = saturate(min(inset.x, min(inset.y, inset.z)) / 1.5) * left;
+    let w = saturate(1. + min(inset.x, min(inset.y, inset.z)) / .8) * left;  // full inside the box, gone 0.8 m outside it
     if (w <= 0.) { continue; }
     let t = max((b.lo.xyz - p) / r, (b.hi.xyz - p) / r);
     let hit = p + r * min(t.x, min(t.y, t.z)) - b.pos.xyz;

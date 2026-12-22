@@ -154,6 +154,13 @@ fn background(d: vec3f) -> vec3f {
     }
   }
 
+  // Cloth and leaves lit from behind. The sheet itself sits in the shadow map, so step out on the sunny side first.
+  let behind = -dot(n, F.sunDir);
+  if (g3.a > .05 && behind > 0.) {
+    let lit = sunLight(p + F.sunDir * .07, -n, bakedSun, turnNoise * 2. * PI, fract(turnNoise * 7.13));
+    direct += albedo * albedo * g3.a / PI * behind * F.sunE * lit;
+  }
+
   // Multiple bounces inside a crevice brighten and tint its occlusion (Jimenez 2016).
   let visible = ao * g3.g;
   let ka = 2.0404 * albedo - .3324;
@@ -170,7 +177,7 @@ fn background(d: vec3f) -> vec3f {
   let fog = aerial(&F, air, smp, -V, dist * F.mist.x);
   c = c * fog.a + fog.rgb;
   let view = u32(F.flags.w);
-  if (view == 1u) { c = base; } else if (view == 2u) { c = n * .5 + .5; } else if (view == 3u) { c = irradiance; } else if (view == 4u) { c = vec3f(visible); }
+  if (view == 1u) { c = base; } else if (view == 2u) { c = n * .5 + .5; } else if (view == 3u || view >= 8u) { c = irradiance; } else if (view == 4u) { c = vec3f(visible); }
   else if (view == 5u) { c = vec3f(rough); } else if (view == 6u) { c = textureLoad(reflection, px, 0).rgb; } else if (view == 7u) { c = vec3f(bakedSun); }
   textureStore(output, px, vec4f(max(c, vec3f(0.)), dist));
 }

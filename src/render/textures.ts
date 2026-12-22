@@ -16,6 +16,7 @@ interface MaterialRow {
   heightRange: number;
   detail: string | null;
   streak: number;
+  surface: string;
   tint: boolean;
 }
 
@@ -151,7 +152,7 @@ export class TextureLoader {
       arrays.push(...set);
       rows.forEach((m, layer) => {
         const tint = (m.tint && index.tint[m.name]) || [];
-        const flags = (m.stochastic ? 1 : 0) | (m.metalMask ? 2 : 0) | (m.tint ? 4 : 0);
+        const flags = (m.stochastic ? 1 : 0) | (m.metalMask ? 2 : 0) | (m.tint ? 4 : 0) | (m.surface === 'fabric' || m.surface === 'foliage' ? 8 : 0);
         table.set([1 / m.tile, layer, family, flags, m.metal, m.streak, m.detail ? details.indexOf(m.detail) : -1, relief.indexOf(m), m.heightRange, 1 / (index.detailTiles[m.detail ?? ''] ?? 0.5), hues.length / 4, tint.length], m.id * 12);
         for (const c of tint) hues.push(...c, 1);
         add([[`${m.name}.color.avif`, 'mipColor'], [`${m.name}.surface.avif`, 'mipSurface']], size, jobs(set), layer);

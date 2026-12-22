@@ -172,8 +172,8 @@ def set_normals(ob, n):
     ob.data.update_tag()
 
 
-def bake(ob, w, h, samples, label):
-    """Bakes white diffuse radiance of one object. Untouched texels stay at -1."""
+def bake(obs, w, h, samples, label):
+    """Bakes white diffuse radiance of some objects into one image. Untouched texels stay at -1."""
     t0 = time.time()
     img = bpy.data.images.new("bake", w, h, alpha=True, float_buffer=True, is_data=True)
     img.pixels.foreach_set(np.full(w * h * 4, -1, "f4"))
@@ -181,8 +181,8 @@ def bake(ob, w, h, samples, label):
         m.node_tree.nodes["target"].image = img
         m.node_tree.nodes.active = m.node_tree.nodes["target"]
     for o in scene.objects:
-        o.select_set(o is ob)
-    bpy.context.view_layer.objects.active = ob
+        o.select_set(o in obs)
+    bpy.context.view_layer.objects.active = obs[0]
     cy.samples = samples
     bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=0, use_clear=False, uv_layer="lm")
     px = np.empty(w * h * 4, "f4")
@@ -198,42 +198,69 @@ def set_look(real):
         t.links.new(t.nodes[m["real"] if real else "leakmix"].outputs[0], next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL").inputs[0])
 
 
-chunks = {c["id"]: read_glb(WORLD / c["lods"][0]["file"]) for c in world["chunks"]}
+def prop_matrix(i):
+    """Placement of a prop instance in Blender axes, from the runtime convention in docs/city/export-format.md."""
+    from mathutils import Euler, Matrix
+    to = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # runtime to Blender
+    pitch, roll = i.get("tilt", (0, 0))
+    m = Matrix.Translation(i["pos"]) @ Matrix.Rotation(i.get("yaw", 0), 4, "Y") @ Matrix.Rotation(-roll, 4, "Z") @ Matrix.Rotation(pitch, 4, "X") @ Matrix.Scale(i.get("scale", 1), 4)
+    return to @ m @ to.inverted()
+
+
 t0 = time.time()
+chunks = {c["id"]: read_glb(WORLD / c["lods"][0]["file"]) for c in world["chunks"]}
 objects = {k: build(k, g) for k, g in chunks.items()}
-print(f"scene built in {time.time() - t0:.1f} s", flush=True)
+props = {k: build(f"prop {k}", read_glb(WORLD / v["lods"][0]["file"])) for k, v in world.get("props", {}).items()}
+for i in world.get("instances", []):
+    o = bpy.data.objects.new(i["prop"], props[i["prop"]].data)
+    o.matrix_world = prop_matrix(i)
+    scene.collection.objects.link(o)
+for o in props.values():
+    bpy.data.objects.remove(o)
+print(f"scene built in {time.time() - t0:.1f} s: {len(objects)} chunks, {len(world.get('instances', []))} prop instances", flush=True)
 TILT = np.radians(40)
 
 if "lightmaps" in ONLY:
-    for c in (c for c in world["chunks"] if c["lightmap"] == c["id"] and (not CHUNKS or c["id"] in CHUNKS)):
-        name, near = c["id"], c["lightmap"] == c["id"] and c["id"] != "backdrop"
-        g, ob, size = chunks[name], objects[name], world["lightmaps"][c["lightmap"]]["size"]
-        spp = (64 if DRAFT else 512) if near else (32 if DRAFT else 128)
-        n = g["normal"]
-        res = {"irradiance": bake(ob, size, size, spp, f"{name} irradiance")}
+    for page, info in world["lightmaps"].items():
+        # Chunks without a single chart (props, clear glass) are lit by the probe volume.
+        ids = [c["id"] for c in world["chunks"] if c["lightmap"] == page and chunks[c["id"]]["uv1"].any()]
+        if not ids or (CHUNKS and not set(ids) & set(CHUNKS)):
+            continue
+        near = any(c.get("kind") != "backdrop" for c in world["chunks"] if c["id"] in ids)
+        obs, size = [objects[i] for i in ids], info["size"]
+        normals = {i: chunks[i]["normal"] for i in ids}
+
+        def aim(f):
+            for i in ids:
+                set_normals(objects[i], f(normals[i]))
+        spp = (64 if DRAFT else 1024) if near else (32 if DRAFT else 128)
+        res = {"irradiance": bake(obs, size, size, spp, f"{page} irradiance")}
         if near:
-            T, B = (to_bl(v) for v in lightmap_frame(to_rt(n)))
             for k in range(3):
                 a = k * 2 * np.pi / 3
-                set_normals(ob, n * np.cos(TILT) + (T * np.cos(a) + B * np.sin(a)) * np.sin(TILT))
-                res[f"tilt{k}"] = bake(ob, size, size, spp // 2, f"{name} tilt {k}").mean(-1)
+
+                def tilted(n):
+                    T, B = (to_bl(v) for v in lightmap_frame(to_rt(n)))
+                    return n * np.cos(TILT) + (T * np.cos(a) + B * np.sin(a)) * np.sin(TILT)
+                aim(tilted)
+                res[f"tilt{k}"] = bake(obs, size, size, spp // 4, f"{page} tilt {k}").mean(-1)
         # Visibility of the sun disc: the receiver's shading normal points at the sun, everything else is off.
         t = lamp.node_tree
         t.links.remove(next(l for l in t.links if l.to_socket == em.inputs["Strength"]))
         em.inputs["Color"].default_value, em.inputs["Strength"].default_value = (1, 1, 1, 1), np.pi
         bg.inputs["Strength"].default_value, cy.max_bounces = 0, 0
-        set_normals(ob, np.tile(SUN, (len(n), 1)))
-        res["sun"] = bake(ob, size, size, 64, f"{name} sun visibility").mean(-1)
+        aim(lambda n: np.tile(SUN, (len(n), 1)))
+        res["sun"] = bake(obs, size, size, 64, f"{page} sun visibility").mean(-1)
         lamp.energy, cy.max_bounces = 0, 1
-        set_normals(ob, n)
+        aim(lambda n: n)
         set_look(False)
-        res["inside"] = bake(ob, size, size, 24, f"{name} leak test").mean(-1)
+        res["inside"] = bake(obs, size, size, 24, f"{page} leak test").mean(-1)
         set_look(True)
         cy.max_bounces, lamp.energy, bg.inputs["Strength"].default_value = 8, 1, 1
         em.inputs["Color"].default_value = (e[0] / max(e), e[1] / max(e), e[2] / max(e), 1)
         t.links.new(gain.outputs[0], em.inputs["Strength"])
         for k, v in res.items():
-            np.save(OUT / f"{name}-{k}.npy", v.astype("f4"))
+            np.save(OUT / f"{page}-{k}.npy", v.astype("f4"))
 
 if "probes" in ONLY:
     # Each probe is six millimetre-sized quads, invisible to rays, whose texels receive light along the six axes.
@@ -260,17 +287,17 @@ if "probes" in ONLY:
         ob = build("probes", dict(position=to_bl(P).astype("f4"), normal=to_bl(N).astype("f4"), uv1=UV.astype("f4"), mat=np.zeros(len(P), "u1"), index=idx))
         for f in ("diffuse", "glossy", "transmission", "volume_scatter", "shadow"):
             setattr(ob, f"visible_{f}", False)
-        out = {"irradiance": bake(ob, W_, H_, 128 if DRAFT else 1024, f"probe volume {v['id']} {dims.tolist()}")}
+        out = {"irradiance": bake([ob], W_, H_, 128 if DRAFT else 1024, f"probe volume {v['id']} {dims.tolist()}")}
         t = lamp.node_tree
         t.links.remove(next(l for l in t.links if l.to_socket == em.inputs["Strength"]))
         em.inputs["Color"].default_value, em.inputs["Strength"].default_value = (1, 1, 1, 1), np.pi
         bg.inputs["Strength"].default_value, cy.max_bounces = 0, 0
         set_normals(ob, np.tile(SUN, (len(P), 1)))
-        out["sun"] = bake(ob, W_, H_, 64, "probe sun visibility").mean(-1)
+        out["sun"] = bake([ob], W_, H_, 64, "probe sun visibility").mean(-1)
         lamp.energy, cy.max_bounces = 0, 1
         set_normals(ob, to_bl(N))
         set_look(False)
-        out["inside"] = bake(ob, W_, H_, 64, "probe leak test").mean(-1)
+        out["inside"] = bake([ob], W_, H_, 64, "probe leak test").mean(-1)
         set_look(True)
         cy.max_bounces, lamp.energy, bg.inputs["Strength"].default_value = 8, 1, 1
         em.inputs["Color"].default_value = (e[0] / max(e), e[1] / max(e), e[2] / max(e), 1)

@@ -319,7 +319,7 @@ def build_block():
     b_s = {(f, b) for f in range(1, 6) for b in (1, 4, 6)}
     facade((400, 250, 0), X, 26, H, RENDER, 6, storey, 8, balcony=b_s)
     facade((400, 276, 0), -Y, 26, H, RENDER, 6, storey, 8, dirt=.7, balcony={(f, b) for f in range(1, 6) for b in (2, 5)})
-    facade((426, 276, 0), -X, 26, H, WARM, 6, storey, 8, dirt=.8, balcony={(f, b) for f in range(1, 6) for b in (0, 3, 7)})
+    facade((426, 276, 0), -X, 26, H, RENDER, 6, storey, 8, dirt=.8, balcony={(f, b) for f in range(1, 6) for b in (0, 3, 7)})
     parapet(400, 250, 426, 276, Z_A)
     m.plane((400.24, 250.24, Z_A), X, Y, 25.52, 25.52, GRAVEL, [(17.76, 14.76, 23.76, 18.76)], step=1.6, col=(0, .3, None, 1))
     for i in range(26):  # paver walkway from the stair door to the edge
@@ -610,7 +610,7 @@ if name in ("all", "near"):  # the two chunks are independent, so build them sid
     chunks = []
     for name in ("block", "glass", "backdrop"):
         lo, hi = np.load(BUILD / f"{name}-bounds.npy")
-        chunks.append(dict(id=name, lightmap="block" if name == "glass" else name, lods=[dict(file=f"{name}.glb", distance=0)], min=[float(lo[0]), float(lo[2]), float(-hi[1])], max=[float(hi[0]), float(hi[2]), float(-lo[1])]))
+        chunks.append(dict(id=name, kind="backdrop" if name == "backdrop" else "building", lightmap="block" if name == "glass" else name, lods=[dict(file=f"{name}.glb", distance=0)], min=[float(lo[0]), float(lo[2]), float(-hi[1])], max=[float(hi[0]), float(hi[2]), float(-lo[1])]))
     world = dict(version=1, decals=json.loads((BUILD / "decals.json").read_text()), chunks=chunks, lightmaps=dict(block=dict(size=2048), backdrop=dict(size=2048)),
                  probeVolumes=[dict(id="block", min=[394, 0, -300], max=[446, 28, -236], spacing=2.0)],
                  reflectionProbes=[dict(id="roof", pos=[413, 20.4, -263], min=[370, 0, -312], max=[446, 60, -236]), dict(id="lane", pos=[412, 5, -278], min=[392, 0, -281], max=[448, 22, -275]),
