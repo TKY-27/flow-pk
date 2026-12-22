@@ -136,13 +136,17 @@ def render(name: str, seed: int = 5) -> Array:
     grid = _trace(size, np.array(s.faces), s.scatter, src, ear, radius, rays, s.seconds, bins, seed)
     energy = grid / rays * 4 / radius**2 * 2  # relative to the direct energy at 1 m: rays per steradian over the disc
     n = int(s.seconds * SR)
+    # Ground bounce belongs to the source and the nearest walls to the engine. The room begins once the nearest closed
+    # side wall has answered; anything earlier is rays skimming the floor.
+    walls = [d for d, f in zip((ear[0], size[0] - ear[0], ear[1], size[1] - ear[1]), s.faces[:4], strict=True) if f[3] < 0.95]
+    first = float(np.clip(2 * min(walls) / C, 0.010, 0.080))
     rng = np.random.default_rng(seed)
     t = (np.arange(n) / SR) / s.seconds * bins - 0.5
     out = np.zeros((n, 2))
     for ch in range(2):
         for k, f in enumerate(CENTRES):
             env = np.interp(t, np.arange(bins), energy[ch, k])
-            env *= np.interp(np.arange(n) / SR, [0.004, 0.012], [0, 1])  # the first arrivals belong to the engine
+            env *= np.interp(np.arange(n) / SR, [first * 0.7, first], [0, 1])
             # Sparse at first, dense later: echo density grows with time squared.
             sparse = rng.standard_normal(n)
             carrier = signal.sosfilt(signal.butter(3, [f / 2**0.5, min(f * 2**0.5, SR * 0.48)] if k else [40, f * 2**0.5], "band", fs=SR, output="sos"), rng.standard_normal(n))

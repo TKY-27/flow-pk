@@ -232,8 +232,9 @@ export class Friction implements Kernel<FrictionParam> {
     const target = v < 0.05 ? 0 : p.load * Math.min(1.6, Math.pow(v / 4, 0.8));
     const chance = Math.min(0.5, (p.grain * v) / this.rate);
     const width = (p.width / 1000 / Math.pow(Math.max(v, 0.5), 0.35)) * this.rate;
-    const texture = 0.65 + 0.5 * this.rough.step(24 + 10 * v, dt);
     const grab = this.grab.step(9, dt);
+    // The surface catches and lets go, so the drag comes in surges, not as a steady hiss.
+    const texture = Math.exp(1.3 * this.rough.step(24 + 10 * v, dt) + 1.1 * grab - 0.4);
     this.rubA.set(p.centre * (0.7 + 0.075 * v), 0.7, this.rate);
     this.rubB.set(p.centre * (1.9 + 0.12 * v), 0.8, this.rate);
     const ratios = [1, 1.59, 2.31, 3.62];
@@ -269,7 +270,7 @@ export class Friction implements Kernel<FrictionParam> {
       this.squeal += squealHz / this.rate;
       if (this.squeal >= 1) this.squeal -= 1;
       this.gain += dg;
-      left[i] = this.gain * (0.11 * p.grit * grains + p.rub * texture * (0.55 * this.rubA.band + 0.35 * this.rubB.band + 0.5 * this.rubA.low * 0.6) + 0.7 * p.ring * ring + 0.12 * squealing * (this.squeal * 2 - 1));
+      left[i] = this.gain * (0.11 * p.grit * (0.5 + 0.5 * texture) * grains + p.rub * texture * (0.55 * this.rubA.band + 0.35 * this.rubB.band + 0.5 * this.rubA.low * 0.6) + 0.7 * p.ring * ring + 0.12 * squealing * (this.squeal * 2 - 1));
     }
     right.set(left);
   }
@@ -307,10 +308,10 @@ export class Cloth implements Kernel<ClothParam> {
       const v = Math.max(0, (s === 0 ? p.left : p.right) + 0.5 * p.torso);
       const fold = side.fold.step(13, dt);
       const crease = side.crease.step(46 + 8 * v, dt);
-      side.a.set(260 + 60 * v + 70 * fold, 0.7, this.rate);
+      side.a.set(420 + 80 * v + 110 * fold, 0.7, this.rate);
       side.b.set(1500 + 260 * v + 400 * crease, 0.7, this.rate);
       // Folds catch and let go: most of the sound sits in a few creases per swing.
-      const target = 0.05 * Math.pow(v / 3, 2) * Math.exp(1.5 * fold + 1.1 * crease - 0.5);
+      const target = 0.05 * Math.pow(v / 3, 2) * Math.exp(1.3 * fold + 1.6 * crease - 0.6);
       const dg = (target - side.gain) / n;
       const out = s === 0 ? left : right;
       for (let i = 0; i < n; i++) {
@@ -318,7 +319,7 @@ export class Cloth implements Kernel<ClothParam> {
         side.a.run(w);
         side.b.run(w);
         side.gain += dg;
-        out[i] = side.gain * (3.4 * side.a.band + 0.8 * side.b.band);
+        out[i] = side.gain * (2.6 * side.a.band + 0.8 * side.b.band);
       }
     }
     // Hem flutter: travelling waves reach the edge at a Strouhal-like rate and slap.

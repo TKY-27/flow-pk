@@ -34,6 +34,7 @@ def spread(freqs: Array, decay_at_1k: float, slope: float, rng: Rng, detune: flo
     f = np.asarray(freqs, dtype=float) * (1 + detune * rng.standard_normal(len(freqs)))
     d = decay_at_1k * (np.maximum(f, 40) / 1000) ** -slope
     g = np.abs(np.sin(rng.uniform(0.15, 0.85) * np.pi * np.arange(1, len(f) + 1))) * rng.uniform(0.5, 1.0, len(f))
+    g *= np.minimum(1.6, f / 420)  # a radiator smaller than the wavelength moves air sideways instead of away
     return f, d, g
 
 
@@ -70,11 +71,11 @@ class Surface:
 
 SURFACES: dict[str, Surface] = {
     # Render over masonry: dead, dusty, a chalky top.
-    "plaster": Surface(slap=0.95, slap_tc=0.0026, tread=1.35, grit=0.75, grit_rate=1600, grit_tc=(0.00008, 0.0003), rub=0.45,
+    "plaster": Surface(slap=1.3, slap_tc=0.0020, tread=0.8, grit=0.55, grit_rate=900, grit_tc=(0.00008, 0.0003), rub=0.45,
                        rub_band=(1200, 6000), ring=0.1, modes=struct([210, 340, 520, 830], 0.012), thump=0.24),
-    "concrete": Surface(slap=1.3, tread=1.15, grit=0.5, grit_rate=1100, rub=0.34, thump=0.23, thump_hz=80),
-    "asphalt": Surface(slap=0.95, slap_tc=0.0026, tread=1.7, grit=1.0, grit_rate=2200, grit_tc=(0.00007, 0.00028), rub=0.42, thump=0.22, thump_hz=75),
-    "stone": Surface(slap=1.25, slap_tc=0.0019, tread=1.4, grit=0.42, grit_rate=700, grit_tc=(0.00005, 0.00016), rub=0.28, ring=0.12,
+    "concrete": Surface(slap=1.7, slap_tc=0.0014, tread=0.6, grit=0.32, grit_rate=420, rub=0.34, thump=0.23, thump_hz=80),
+    "asphalt": Surface(slap=1.4, slap_tc=0.0017, tread=0.9, grit=0.6, grit_rate=1100, grit_tc=(0.00007, 0.00028), rub=0.42, thump=0.22, thump_hz=75),
+    "stone": Surface(slap=1.7, slap_tc=0.0013, tread=0.55, grit=0.28, grit_rate=350, grit_tc=(0.00005, 0.00016), rub=0.28, ring=0.12,
                      modes=struct([620, 1180, 2050, 3300], 0.006), thump=0.2),
     "brick": Surface(slap=0.95, tread=1.5, grit=0.85, grit_rate=1500, grit_tc=(0.00006, 0.00024), rub=0.5, rub_band=(1000, 6500), thump=0.2),
     # 16-32 mm ballast: pebbles clack (acceleration noise), layers shear, very little sole.
@@ -87,12 +88,12 @@ SURFACES: dict[str, Surface] = {
                        rub_band=(1200, 6500), thump=0.45, thump_hz=98, thump_decay=0.024, cutoff=14000),
     "tile": Surface(slap=1.0, slap_tc=0.0014, slap_hz=1.15, tread=0.38, grit=0.08, grit_rate=300, grit_tc=(0.00005, 0.00012), rub=0.12, ring=0.7,
                     modes=struct([1450, 2300, 3150, 4600, 6100], 0.004, 0.5), thump=0.16, squeak=0.22),
-    "sheet_metal": Surface(slap=1.3, slap_tc=0.0020, tread=0.7, grit=0.6, grit_rate=500, grit_tc=(0.00005, 0.00015), rub=0.3, ring=1.5,
-                           modes=sheet(0.9, 0.55, 0.0012, 330, 0.14), thump=0.6, thump_hz=70, thump_decay=0.05),
+    "sheet_metal": Surface(slap=1.3, slap_tc=0.0020, tread=0.7, grit=0.6, grit_rate=500, grit_tc=(0.00005, 0.00015), rub=0.3, ring=6.0,
+                           modes=sheet(0.9, 0.55, 0.0012, 330, 0.16), thump=0.5, thump_hz=70, thump_decay=0.05),
     "steel": Surface(slap=1.1, slap_tc=0.0016, tread=0.8, grit=0.3, grit_rate=400, grit_tc=(0.00004, 0.00012), rub=0.24, ring=0.75,
                      modes=sheet(1.1, 0.6, 0.006, 34, 0.11, slope=0.6), thump=0.4, thump_hz=85, thump_decay=0.03),
-    "wood": Surface(slap=1.6, slap_tc=0.0026, tread=0.34, grit=0.1, grit_rate=500, rub=0.18, ring=0.42,
-                    modes=struct([112, 178, 265, 392, 560, 815, 1160, 1650], 0.022, 0.75), thump=0.3, thump_hz=105, thump_decay=0.03),
+    "wood": Surface(slap=1.5, slap_tc=0.0021, tread=0.22, grit=0.06, grit_rate=300, rub=0.14, ring=1.15,
+                    modes=struct([112, 178, 265, 392, 560, 815, 1160, 1650, 2350], 0.017, 0.62), thump=0.3, thump_hz=105, thump_decay=0.03),
     "carpet": Surface(slap=0.72, slap_tc=0.0055, slap_hz=0.65, tread=1.6, tread_tc=(0.0005, 0.0018), grit=0.0, rub=1.0, rub_band=(500, 3200),
                       thump=0.6, thump_hz=88, thump_decay=0.026, cutoff=9500),
     "rubber": Surface(slap=1.0, slap_tc=0.0040, slap_hz=0.8, tread=1.2, tread_tc=(0.0004, 0.0014), grit=0.05, grit_rate=200, rub=0.5,
@@ -145,7 +146,7 @@ def sole_contact(s: Surface, rng: Rng, force: float, dur: float, spread_ms: floa
     for at in sweep:
         add(drive, pulse, at, rng.uniform(0.3, 1.0) / np.sqrt(lugs))
     f = SOLE_HZ * s.slap_hz * rng.uniform(0.9, 1.1, len(SOLE_HZ))
-    g = np.array([0.9, 1.25, 1.0, 0.62, 0.4, 0.22]) * rng.uniform(0.7, 1.2, len(SOLE_HZ)) * (0.75 + 0.5 * force) ** np.arange(len(SOLE_HZ)) ** 0.5
+    g = np.array([0.42, 0.85, 1.15, 0.95, 0.62, 0.34]) * rng.uniform(0.7, 1.2, len(SOLE_HZ)) * (0.75 + 0.5 * force) ** np.arange(len(SOLE_HZ)) ** 0.5
     out += 0.35 * s.slap * flat * modal(drive, dur, f, SOLE_DECAY, g)
 
     tread = ramp([(0, 0.2), (spread_ms / 3000, 1), (spread_ms / 1000, 0.45), (spread_ms / 1000 + 0.02, 0)], dur)
@@ -161,9 +162,10 @@ def sole_contact(s: Surface, rng: Rng, force: float, dur: float, spread_ms: floa
         e = env([(0, 0), (0.01, 1), (0.03, 0.5), (0.075, 0.12), (0.12, 0)], n)
         noise = bp(rng.standard_normal(n), *s.rub_band) * (0.6 + 0.4 * np.abs(slow(rng, n, 90)))
         out += 0.10 * s.rub * noise * e * (0.6 + 0.7 * force)
+    out = hp(out, 120)  # contact sound is radiated acceleration, so it has no weight below the size of a shoe
     if s.thump:
         th = hertz_pulse(0.010 - 0.003 * force, 0.35)
-        out += 0.36 * s.thump * (0.4 + force) * modal(th, dur, [s.thump_hz * rng.uniform(0.92, 1.08), s.thump_hz * 1.7], [s.thump_decay, s.thump_decay * 0.6], [1, 0.45])
+        out += 0.13 * s.thump * (0.4 + force) * modal(th, dur, [s.thump_hz * rng.uniform(0.92, 1.08), s.thump_hz * 1.7], [s.thump_decay, s.thump_decay * 0.6], [1, 0.45])
     if s.squeak and rng.random() < s.squeak * force:
         add(out, squeak(rng, rng.uniform(0.03, 0.07), rng.uniform(1100, 2300)), rng.uniform(0.01, 0.03), 0.10)
     if s.cutoff < 15000:
@@ -209,7 +211,7 @@ def land(name: str, rng: Rng, force: float) -> Array:
         add(out, sole_contact(s, rng, 0.6, dur, 14, 0.6), at + rng.uniform(0.02, 0.045), 0.6)
     mass = hertz_pulse(0.016, 0.3)
     body = modal(mass, dur, [62 * rng.uniform(0.95, 1.05), s.thump_hz * 0.9, s.thump_hz * 1.6], [0.05, max(0.04, s.thump_decay * 1.4), 0.02], [1.0, 0.8, 0.35])
-    out += 0.7 * (0.5 + 0.8 * s.thump) * (0.6 + force) * body
+    out += 0.4 * (0.5 + 0.8 * s.thump) * (0.6 + force) * body
     if s.ring:
         out += 0.5 * s.ring * modal(hertz_pulse(0.003), dur, *s.modes(rng)) * (0.7 + force)
     if s.grit > 0.3:
@@ -241,7 +243,7 @@ def slap(name: str, rng: Rng, force: float) -> Array:
     if s.grit:
         out += 0.05 * s.grit * grains(rng, dur, ramp([(0, 1), (0.03, 0.4), (0.08 + s.grit_tail, 0)], dur) * s.grit_rate * 0.6, s.grit_tc, 1.7)
     out += 0.05 * s.rub * bp(rng.standard_normal(n), 900, 6000) * env([(0, 0), (0.02, 1), (0.09, 0)], n)
-    out += 0.3 * s.thump * modal(hertz_pulse(0.007), dur, [130], [0.02], [1])
+    out += 0.12 * s.thump * modal(hertz_pulse(0.007), dur, [130], [0.02], [1])
     return trim(lp(out, s.cutoff))
 
 
