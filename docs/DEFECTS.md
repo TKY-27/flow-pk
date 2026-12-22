@@ -26,4 +26,4 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 | M2 | movement | 03afa07 | tracked from video: pan 14 to 16, roll 18 to 20 deg/s, sway 5.7 to 6.6 cm; docs/movement.md, Head |
 | M3 | movement | 03afa07 | gym lanes underbar, lower, pipe, level-pipe, back-fall in `player.test.ts` |
 | MV-2 | movement | 3649b45 | `details.test.ts`, never stuck |
-| MV-3 | movement | 3649b45 | `details.test.ts`; the original `cross.mjs` repro now gets up and arrives |
+| MV-3 | movement | 4248f71 | `details.test.ts`; the original `cross.mjs` repro now gets up and arrives |
