@@ -1,6 +1,6 @@
 """Wrap parts of the MHR surface onto other meshes, so their shape and colour arrive on one shared topology.
 
-uv run --project pipeline --with torch python -I pipeline/characters/wrap.py hand|makehuman|angelica
+uv run --project pipeline --with torch python -I pipeline/characters/wrap.py hand|makehuman
 Reads build/characters/views/NAME (landmarks) and the mesh recorded there. Writes build/characters/wraps/NAME.npz:
     idx      LOD0 vertex ids covered by the wrap
     posed    their positions on the target, centimetres, MHR axes
@@ -241,35 +241,9 @@ def wrap_makehuman(name):
     print("wrote", out)
 
 
-def wrap_head(name, mesh_filter):
-    """Head and neck onto another head. The result keeps the MHR rest frame, so it drops into any body."""
-    d = BUILD / "views" / name
-    lm = np.array(json.loads((d / "landmarks.json").read_text())["face"])
-    tv, tf, tuv = load_parts(json.loads((d / "cams.json").read_text())["mesh"], mesh_filter)
-    m = Mhr(0, dtype=torch.float64)
-    fi, ok = face_vertices(m)
-    ok &= lm[:, 3] > 0.3
-    base = m.base.numpy()
-    s, R, t = similarity(blender_to_file(lm[ok, :3]), base[fi[ok]], np.ones(ok.sum()))
-    tv, target = tv @ (s * R).T + t, blender_to_file(lm[:, :3]) @ (s * R).T + t
-    tn = vertex_normals(tv, tf)
-    idx = np.where((regions(m)["head"] > 0.02) | ((base[:, 1] > 143) & (np.abs(base[:, 0]) < 9)))[0]
-    lut = {int(g): k for k, g in enumerate(idx)}
-    use = np.array([k for k in np.where(ok)[0] if int(fi[k]) in lut])
-    x = nonrigid(base[idx], region_faces(m, idx), tv, tn, [(80, 1), (20, 1), (5, 0.6), (1, 0.2), (0.3, 0.05)],
-                 np.array([lut[int(fi[k])] for k in use]), target[use], reach=2.0)
-    dist = cKDTree(tv).query(x)[0]
-    print(f"{name} wrap: scale {s:.4f}, median {np.median(dist) * 10:.2f} mm, 95% {np.quantile(dist, .95) * 10:.1f} mm")
-    out = BUILD / "wraps" / f"{name}.npz"
-    np.savez_compressed(out, idx=idx, posed=x, rest=x, fitted=base[idx], target_v=tv, target_n=tn, target_uv=tuv, scale=s, R=R, t=t)
-    print("wrote", out)
-
-
 if __name__ == "__main__":
     kind = sys.argv[1]
     if kind == "hand":
         wrap_hand("hand800")
     elif kind == "makehuman":
         wrap_makehuman("makehuman")
-    elif kind == "angelica":
-        wrap_head("angelica", lambda q: q.material == "Head")

@@ -80,6 +80,13 @@ class Body:
         uv = px.reshape(-1, 2)[first] / [atlas.W, atlas.H]
         c = np.stack([self.thin()[at], np.ones(len(at)), np.ones(len(at)), np.ones(len(at))], 1)
         shapes = self.face_shapes(at) if name == "head" else {}
+        if shapes:
+            # MHR has no mouth cavity: opening the jaw stretches a few tiny triangles between the lips. Blue marks them dark.
+            tri = inv.reshape(-1, 3)
+            size = lambda x: np.linalg.norm(np.cross(x[tri[:, 1]] - x[tri[:, 0]], x[tri[:, 2]] - x[tri[:, 0]]), axis=1)  # noqa: E731
+            v0 = self.v[at]
+            grown = size(v0 + shapes["jawOpen"]) / np.maximum(size(v0), 1e-9)
+            c[np.unique(tri[grown > 7]), 2] = 0
         return glb.Mesh(name, "skin", self.v[at], self.n[at], inv.reshape(-1, 3), uv, self.w[at], t, c, shapes)
 
     def face_shapes(self, mesh_at):
@@ -276,6 +283,8 @@ def garments(b, spec):
         if piece.get("cinch"):
             v = wardrobe.cinch(v, raw.f, skin, piece["cinch"])
         v, lift = wardrobe.clear(v, skin, piece.get("gap", 0.35 + 0.55 * depth))
+        used, inv = np.unique(wardrobe.trim(v, raw.f, raw.v), return_inverse=True)
+        v, w, raw.f = v[used], w[used], inv.reshape(-1, 3)
         print(f"  {piece['cut']}: {len(raw.f)} triangles, settled by {np.round(moved, 1)}, largest lift {lift:.1f} cm")
         for k, (inner, vi, fi, wi) in enumerate(done):
             vi = wardrobe.press((vi, fi), v, skin)
@@ -328,7 +337,7 @@ def build(name):
     for q in (skin, head):
         q.c[:, 1] = ambient(q.v, q.n, solid_v, solid_f)
 
-    lod0 = [glb.simplify(skin, 46000), glb.simplify(head, 16000)]
+    lod0 = [glb.simplify(skin, 34000), glb.simplify(head, 14000)]
     budget = spec.get("triangles", {})
     cloth = []
     for i, ((piece, cm, f, w), (v, _)) in enumerate(zip(worn, pieces)):
@@ -339,7 +348,7 @@ def build(name):
         c = np.stack([ambient(v, n, np.concatenate([q for q, _ in above]), np.concatenate([g + o for (_, g), o in zip(above, at)])),
                       np.full(len(v), i / 15), ridges(v, n), np.ones(len(v))], 1)
         g = glb.Mesh("cloth", "cloth", v, n, f, np.zeros((len(v), 2)), w, None, c)
-        cloth.append(glb.simplify(g, budget.get(piece["cut"], 26000 if piece["cut"] == "gloves" else 14000)))
+        cloth.append(glb.simplify(g, budget.get(piece["cut"], 26000 if piece["cut"] == "gloves" else 12000)))
     if (visible_sock := grow_mask(sock & ~covered, b.m.faces, 4) & (sock | shoe_line) & (b.v[:, 1] > (lift + 4) * 0.01 * b.grow)).any():
         keep = b.m.faces[visible_sock[b.m.faces].all(1)]
         v = b.v + b.n * 0.0025
@@ -367,7 +376,7 @@ def build(name):
         for (cm, f, uv, w), (v, _) in zip(feet, pieces[len(worn):]):
             n = vertex_normals(v, wardrobe.weld_map(v)[f])[wardrobe.weld_map(v)]
             c = np.stack([ambient(v, n, solid_v, solid_f), np.ones(len(v)), np.ones(len(v)), np.ones(len(v))], 1)
-            parts.append(glb.simplify(glb.Mesh("shoes", "shoes", v, n, f, uv, w, None, c), 6000, 0.3))
+            parts.append(glb.simplify(glb.Mesh("shoes", "shoes", v, n, f, uv, w, None, c), 5000, 0.3))
         lod0.append(glb.merge(parts))
     if spec.get("hair"):
         cm, f, uv = hair(b, spec)
@@ -384,7 +393,7 @@ def build(name):
         lod0.append(glb.Mesh("hair", "hair", v, n, f, uv, w, None, c))
 
     lods = [lod0]
-    for share in (0.30, 0.085, 0.022):
+    for share in (0.20, 0.065, 0.017):
         lods.append([glb.simplify(q, max(60, int(len(q.f) * share))) for q in lod0])
     textures = {"skin": f"skin-{spec['skin']}.ktx2"} | ({"shoes": f"{spec['shoes']}-{spec['shoe_colour']}.ktx2"} if feet and textured else {})
     if spec.get("hair"):

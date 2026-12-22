@@ -204,7 +204,7 @@ def detail(tx):
     fine = noise3(tx.P, 0.045, 5)
     face = tx.reg["head"]
     pores = smooth(0.012, 0.0, cells(tx.P, 0.11, 9)[0]) * face
-    h = -0.028 * furrow * (1 - 0.75 * palm) * (1 - 0.6 * face) + 0.008 * fine - 0.05 * pores
+    h = -0.036 * furrow * (1 - 0.75 * palm) * (1 - 0.6 * face) + 0.008 * fine - 0.05 * pores
     # Forearm and wrist: broad soft unevenness over tendons and muscle.
     h += 0.05 * noise3(tx.P, 0.9, 6) * (1 - face)
     h *= 1 - nail
@@ -216,9 +216,9 @@ def detail(tx):
     n = np.dstack([tx.image(s), np.ones((atlas.H, atlas.W), np.float32)])
     n /= np.linalg.norm(n, axis=2, keepdims=True)
     crease = np.clip(-(height - tx.blur(height, 14)) * 5, 0, 1)
-    rough = 0.47 + 0.06 * palm + 0.07 * furrow * (1 - palm) + 0.1 * crease + 0.03 * noise3(tx.P, 0.5, 8)
-    rough = np.where(face > 0.5, 0.45 + 0.05 * noise3(tx.P, 0.6, 12) + 0.05 * furrow, rough)
-    rough = rough * (1 - nail) + 0.27 * nail
+    rough = 0.60 + 0.03 * palm + 0.07 * furrow * (1 - palm) + 0.08 * crease + 0.035 * noise3(tx.P, 0.5, 8) + 0.03 * noise3(tx.P, 0.12, 18)
+    rough = np.where(face > 0.5, 0.54 + 0.05 * noise3(tx.P, 0.6, 12) + 0.04 * noise3(tx.P, 0.14, 19) + 0.05 * furrow, rough)
+    rough = rough * (1 - nail) + 0.33 * nail
     rough = rough * (1 - wet) + 0.09 * wet
     out = np.dstack([n[..., 0] * 0.5 + 0.5, n[..., 1] * 0.5 + 0.5, tx.image(rough, 0.5)])
     out = atlas.fill((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), tx.ids)
@@ -303,6 +303,9 @@ def tone(tx, spec):
     rgb = rgb * np.array(spec.get("gain", [1, 1, 1]))
     lum = rgb.mean(1, keepdims=True)
     dark = smooth(0.35, 0.08, lum)
+    # In footage of runners the hands are redder and darker than the forearms, most of all at the fingers and knuckles.
+    flush = (0.55 * smooth(0.15, 0.95, hand) + 0.45 * smooth(0.1, 0.9, finger_weight(tx)))[:, None]
+    rgb = rgb * (1 - flush * np.array([0.05, 0.24, 0.25]) * (1 - 0.6 * dark))
 
     _, height = tx.hand_maps()
     nail, along = tx.nails()

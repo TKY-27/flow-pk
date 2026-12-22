@@ -408,6 +408,22 @@ def unline(raw, donor, depth=2.2, rounds=3):
     return raw
 
 
+def trim(v, f, before):
+    """Drop slivers that fitting has stretched between a collar and what is left of its lining, then loose crumbs.
+    `before`: the vertices on the donor. Judged by stretch, because a large flat triangle is legitimate cloth."""
+    def longest(x):
+        return np.linalg.norm(x[f] - x[f[:, [1, 2, 0]]], axis=2).max(1)
+
+    now = longest(v)
+    f = f[(now < 1.5) | (now < 2.8 * longest(before))]
+    for _ in range(4):  # whiskers: triangles hanging on by a single edge
+        u, inv, count = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0, return_inverse=True, return_counts=True)
+        open_edges = (count[inv.reshape(-1)] == 1).reshape(3, -1).sum(0)
+        f = f[open_edges < 2]
+    lab = components(len(v), f)
+    return f[np.bincount(lab)[lab] > 600]
+
+
 class Skin:
     """Distances above a smooth body surface."""
 

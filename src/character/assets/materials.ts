@@ -58,9 +58,10 @@ async function skin(look: Look, load: TextureSource): Promise<THREE.Material> {
   // Light leaves thin flesh and shaded folds redder than it entered.
   const open = vertexColour.y;
   const tint = vec3(1, open.mul(0.35).add(0.65), open.mul(0.45).add(0.55));
-  m.colorNode = texture(colour, uv()).rgb.mul(tint).mul(open.mul(0.35).add(0.65));
+  const mouth = vertexColour.z.mul(0.96).add(0.04);
+  m.colorNode = texture(colour, uv()).rgb.mul(tint).mul(open.mul(0.35).add(0.65)).mul(mouth);
   m.normalNode = unpackNormal(detail, 1);
-  m.roughnessNode = texture(detail, uv()).z;
+  m.roughnessNode = texture(detail, uv()).z.max(vertexColour.z.oneMinus());
   return m;
 }
 
