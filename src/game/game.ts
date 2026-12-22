@@ -523,8 +523,8 @@ export class Game implements UiHost {
     const { run } = this;
     if (this.pilot && !this.driven) return this.pilot.frame();
     if (this.scripted) {
-      const { fire = false, aim = false, strike = false, use = false, reload = false, ...input } = this.scripted;
-      return { input: { ...this.last, ...input }, action: { fire, aim, strike, use, reload } };
+      const { fire = false, aim = false, strike = false, use = false, reload = false, drop = false, ...input } = this.scripted;
+      return { input: { ...this.last, ...input }, action: { fire, aim, strike, use, reload, drop } };
     }
     const gun = run!.hunt.gun;
     const own = this.controls.frame(DT, gun.held, gun.rounds === 0);

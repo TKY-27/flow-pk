@@ -9,10 +9,23 @@ const VAULTS: ReadonlySet<Verb> = new Set(['speed-vault', 'kong', 'dash-vault', 
 /** Impulse in kg m/s that takes most people off their feet, and one after which they stay down. */
 const TOPPLE = 150;
 const FELL = 330;
+/** Metres between the middles of two people: chests touch, faces do not share one place. */
+const ROOM = 0.64;
+/** The same for somebody who holds on: an arm's length. */
+const ARM = 0.8;
+/** Distance at which running into somebody is a collision. */
+const TOUCH = 0.72;
 
 /** What happens when people touch. Strikes are not moves of their own: they are parkour that meets a person. */
 export function bodies(h: Hunt, strike: boolean): void {
-  for (const u of h.units) if (u.present && !u.out && u.state === 'up') meet(h, u, strike);
+  for (const u of h.units) {
+    if (!u.present) continue;
+    if (u.state === 'up' && !u.out) meet(h, u, strike);
+    else if (u.state !== 'limp') {
+      const to = v3(u.player.position.x - h.player.position.x, 0, u.player.position.z - h.player.position.z);
+      part(h, u, norm(to, yawDir(h.player.yaw)), lenH(to), ROOM);
+    } else if (distH(u.com, h.player.position) < 0.95 && Math.abs(u.com.y - h.player.position.y) < 1.6) u.pin();
+  }
   if (h.tick % 2 === 0) jostle(h);
 }
 
@@ -38,6 +51,7 @@ function meet(h: Hunt, u: Unit, strike: boolean): void {
   }
   if (h.holderOf(u.id)) {
     if (strike) disarmOrShove(h, u, dir, d);
+    part(h, u, dir, d, ARM);
     return;
   }
   // The body that is lower has the legs of the other.
@@ -63,17 +77,30 @@ function meet(h: Hunt, u: Unit, strike: boolean): void {
     return;
   }
   if (strike && level && disarmOrShove(h, u, dir, d)) return;
-  if (d > 0.52 || !level) return;
-  // Two bodies in one place: they part, and a fast one takes the other along.
-  const push = clamp((0.52 - d) * 9, 0, 2);
-  u.player.push(mul(dir, push * 0.3));
-  r.push(mul(dir, -push * 0.3));
-  if (into < 3.2 || h.tick - u.fireAt < 0) return;
-  if (h.tick - h.bumpedAt < 60) return;
+  if (into < 3.2 || !level || h.tick - h.bumpedAt < 60) {
+    part(h, u, dir, d, ROOM);
+    return;
+  }
+  // A fast body takes the other along.
+  if (d > TOUCH) return;
   h.bumpedAt = h.tick;
   const impulse = 72 * into * 0.42;
   hit(h, u, 'shoulder', mul(dir, impulse), 'chest', 1.8);
   r.push(mul(dir, -into * 0.42));
+}
+
+/** Two bodies do not share one place, on stairs neither: nobody comes closer than `room`, whoever moves. */
+function part(h: Hunt, u: Unit, dir: V3, d: number, room: number): void {
+  const r = h.player;
+  if (d > room + 0.25 || Math.abs(u.player.position.y - r.position.y) > 1.55) return;
+  const most = (d - room) * 14;
+  const over = dot(sub(r.velocity, u.player.velocity), dir) - most;
+  if (over <= 0) return;
+  // Somebody in the middle of a vault cannot give way.
+  const mine = r.mode === 'ground' || r.mode === 'air' || r.mode === 'slide' ? 0.5 : 0;
+  const dv = Math.min(over, 6);
+  r.push(mul(dir, -dv * mine));
+  u.player.push(mul(dir, dv * (1 - mine)));
 }
 
 /** Hands on somebody in front: take the gun that points at you, or push. */
@@ -82,7 +109,7 @@ function disarmOrShove(h: Hunt, u: Unit, dir: V3, d: number): boolean {
   if (d > 1.3 || facing < 0.55 || h.tick < h.handsReady) return false;
   h.handsReady = h.tick + 54;
   const hold = h.holderOf(u.id);
-  if (hold) hold.grip -= 0.3 * (0.5 + 0.5 * h.player.condition);
+  if (hold) hold.blow(0.24 * (0.5 + 0.5 * h.player.condition));
   const armed = u.weapon === 'handgun' && (u.gesture === 'aim' || u.gesture === 'fire' || u.gesture === 'reload' || h.landedAt > h.tick - 60);
   const impulse = mul(dir, 105 + 72 * Math.max(0, dot(h.player.velocity, dir)) * 0.4);
   if (armed) {

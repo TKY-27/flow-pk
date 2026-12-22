@@ -40,8 +40,11 @@ export class Net {
   private readonly cleared = new Map<number, number>();
   private readonly floods = new Map<number, { tick: number; flood: Flood }>();
   private turn = 0;
-  /** People who may press at once. The director turns this down to let the runner breathe. */
+  /** People who may press at once, and people who may run alongside. The director turns this down to let the runner breathe. */
   pressers = 2;
+  flankers = 1;
+  /** Everybody who is not already at arm's length stays back and gets into place. */
+  hold = false;
 
   constructor(
     private readonly map: NavMap,
@@ -49,6 +52,8 @@ export class Net {
     private readonly speech: Speech,
     private readonly events: () => HuntEvent[],
     private readonly district: District,
+    /** Whether one place can be seen from another, by the shape of the city alone. */
+    private readonly open: (a: V3, b: V3) => boolean,
   ) {}
 
   /** Somebody keys the radio. It takes a moment to say and a moment to sink in. */
@@ -145,6 +150,13 @@ export class Net {
     return (this.floods.get(u.id)?.flood.time[tile] ?? Infinity) * (FITNESS[u.mover].pace / u.pace);
   }
 
+  /** Seconds that a unit needs to a place on its own feet. A guess for somebody who has just arrived. */
+  time(u: Unit, p: V3): number {
+    const cell = this.map.locate(p);
+    if (!this.floods.has(u.id) || cell < 0) return distH(u.com, p) < 15 && Math.abs(u.com.y - p.y) < 1.5 ? 3 : 0;
+    return this.reach(u, this.map.of[cell]!);
+  }
+
   /** How much a tile lies on the way that the runner seems to be going, −1..1. */
   private along(f: Forecast, tile: number): number {
     const d = v3(this.map.centre[tile]!.x - f.basis.at.x, 0, this.map.centre[tile]!.z - f.basis.at.z);
@@ -187,9 +199,13 @@ export class Net {
     }
     let press = 0;
     let cut = 0;
+    let beside = 0;
     const taken: V3[] = [];
+    // Where the runner is by now, going on as last seen.
+    const now = mad(t.at, t.velocity, Math.min(since, 1.5));
     for (const u of near) {
       const mine = this.reach(u, tile);
+      const warden = u.kind === 'warden';
       // Somebody on the way to a place stays on the way to it while it still makes sense. Half of cutting off is not dithering.
       const o = u.order;
       if (o && (o.kind === 'cut' || o.kind === 'cover') && !u.sees && tick - o.since < 14 * 120) {
@@ -202,13 +218,32 @@ export class Net {
           continue;
         }
       }
+      if (o?.kind === 'watch' && tick - o.since < 9 * 120) {
+        const at = this.map.grid.at(o.cell);
+        const d = distH(at, now);
+        if (d > 7 && d < 55) {
+          o.until = tick + 4 * 120;
+          taken.push(at);
+          continue;
+        }
+      }
+      // While pressure builds, runners go alongside before anybody goes straight in.
+      if (!this.hold && !warden && beside < this.flankers && mine > 1.5) {
+        const cell = this.beside(u, f, now, taken);
+        if (cell >= 0) {
+          this.order(u, 'flank', cell, tick, 3);
+          taken.push(this.map.grid.at(cell));
+          beside++;
+          continue;
+        }
+      }
       // Somebody on the runner's heels stays there; the next one thinks about getting ahead.
-      if (press < this.pressers && (u.sees || mine < 25)) {
+      if (press < this.pressers && (this.hold ? u.sees && mine < 2.5 : mine < (warden ? 10 : 22))) {
         this.order(u, 'press', here, tick, 3);
         press++;
         continue;
       }
-      if (this.rules.predicts && cut < this.rules.cutters && press > 0) {
+      if (this.rules.predicts && cut < this.rules.cutters && (press > 0 || this.hold)) {
         const cell = this.intercept(u, f, since, taken);
         if (cell >= 0) {
           this.order(u, 'cut', cell, tick, 4);
@@ -221,8 +256,68 @@ export class Net {
       if (door >= 0) {
         this.order(u, 'cover', door, tick, 6);
         taken.push(this.map.grid.at(door));
-      } else if (u.order && u.order.until < tick) u.order = null;
+        continue;
+      }
+      const spot = this.watch(u, f, now, taken);
+      if (spot >= 0) {
+        this.order(u, 'watch', spot, tick, 6);
+        taken.push(this.map.grid.at(spot));
+        continue;
+      }
+      if (u.order && u.order.until >= tick) continue;
+      // Nothing to do here. Nobody walks home in the middle of a hunt: follow at a distance, or stay and listen.
+      if (!this.hold && !warden && mine < 40) this.order(u, 'press', here, tick, 3);
+      else {
+        const cell = this.map.locate(u.com);
+        if (cell >= 0) u.home = cell;
+        u.order = null;
+      }
     }
+  }
+
+  /** The best of many tiles by a cheap value, tried against a dear test in that order. −1 when none passes. */
+  private pick(tiles: readonly number[], value: (k: number) => number, test: (k: number) => boolean): number {
+    const good: { k: number; v: number }[] = [];
+    for (const k of tiles) {
+      const v = value(k);
+      if (v > 0) good.push({ k, v });
+    }
+    good.sort((a, b) => b.v - a.v || a.k - b.k);
+    for (const { k } of good.slice(0, 6)) if (test(k)) return this.map.rep[k]!;
+    return -1;
+  }
+
+  /** A place across a lane, a little ahead and in the open, to which this unit can run while the runner runs here. */
+  private beside(u: Unit, f: Forecast, now: V3, taken: readonly V3[]): number {
+    const mine = this.floods.get(u.id)?.flood;
+    const h = f.heading;
+    if (!mine || lenH(h) < 0.1) return -1;
+    return this.pick(mine.order, (k) => {
+      const c = this.map.centre[k]!;
+      const x = c.x - now.x;
+      const z = c.z - now.z;
+      const ahead = x * h.x + z * h.z;
+      const side = Math.abs(x * h.z - z * h.x);
+      const rise = c.y - now.y;
+      if (ahead < 3 || ahead > 42 || side < 7 || side > 30 || rise < -5 || rise > 9 || this.map.size[k]! < 12) return 0;
+      const spare = ahead / 4.5 - this.reach(u, k);
+      if (spare < -3 || taken.some((p) => distH(p, c) < 9)) return 0;
+      return 1.5 - Math.abs(ahead - 16) * 0.025 - Math.abs(side - 14) * 0.03 + Math.min(1.5, spare) * 0.15 + (rise > -1.5 ? 0.25 : 0);
+    }, (k) => this.open({ ...this.map.centre[k]!, y: this.map.centre[k]!.y + 1.5 }, mad({ ...now, y: now.y + 0.5 }, h, 6)));
+  }
+
+  /** A place from which somebody who cannot follow sees the way that the runner is going to take. */
+  private watch(u: Unit, f: Forecast, now: V3, taken: readonly V3[]): number {
+    const mine = this.floods.get(u.id)?.flood;
+    if (!mine) return -1;
+    const next = mad({ ...now, y: now.y + 0.5 }, f.heading, 16);
+    return this.pick(mine.order, (k) => {
+      const c = this.map.centre[k]!;
+      const d = distH(c, next);
+      const time = this.reach(u, k);
+      if (d < 7 || d > 45 || time > 14 || this.map.size[k]! < 12 || taken.some((p) => distH(p, c) < 14)) return 0;
+      return 2 - time * 0.06 - Math.abs(d - 18) * 0.02 + Math.min(0.5, Math.max(-0.5, (c.y - now.y) * 0.1));
+    }, (k) => this.open({ ...this.map.centre[k]!, y: this.map.centre[k]!.y + 1.5 }, next));
   }
 
   /** A place on the runner's likely way that this unit reaches first. −1 when there is none. */
@@ -231,7 +326,7 @@ export class Net {
     let value = 0.25;
     for (const k of f.flood.order) {
       const theirs = f.flood.time[k]! - since;
-      if (theirs < 3.5 || theirs > 19) continue;
+      if (theirs < (this.hold ? 8 : 3.5) || theirs > 19) continue;
       const mine = this.reach(u, k);
       if (mine > theirs - 1.2) continue;
       const along = this.along(f, k);

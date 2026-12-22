@@ -110,7 +110,8 @@ const loud = (surface: number): number => LOUD[surfaceProps(surface).class] ?? 1
 export function noiseOf(e: SimEvent): Noise | null {
   switch (e.type) {
     case 'footfall': {
-      const range = 3.4 * loud(e.surface) * clamp(e.force - 0.6, 0.2, 3) * (0.35 + e.speed / 9);
+      // The network is down and the streets are empty: running feet carry over a roof.
+      const range = 5.5 * loud(e.surface) * clamp(e.force - 0.6, 0.2, 3) * (0.35 + e.speed / 9);
       return range > 2 ? { at: e.point, range, tick: e.tick, plain: false } : null;
     }
     case 'landing':

@@ -129,7 +129,7 @@ export class Things {
 
   /** The gun within reach of a hand, if any. */
   itemNear(com: V3, reach: number): ItemSnapshot | null {
-    return this.items.find((i) => distH(i.position, com) < reach && Math.abs(i.position.y - com.y) < 1.5) ?? null;
+    return this.items.find((i) => i.rounds > 0 && distH(i.position, com) < reach && Math.abs(i.position.y - com.y) < 1.5) ?? null;
   }
   remove(item: ItemSnapshot): void {
     this.items.splice(this.items.indexOf(item), 1);

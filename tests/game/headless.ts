@@ -44,6 +44,8 @@ export interface Report {
   peak: number;
   shots: number;
   hits: number;
+  /** Health lost over the whole run, 1 being a full life. */
+  damage: number;
   helicopterTop: number;
   /** Largest distance the helicopter moved in one tick, metres. */
   helicopterStep: number;
@@ -118,7 +120,7 @@ export function playRun(city: City, script: Script, seed: number, difficulty: Di
   const out: Report = {
     seed, difficulty, skill, outcome: run.outcome ?? 'time', at: [p.x, p.y, p.z], seconds: run.seconds, act: run.hunt.act, left: Math.hypot(p.x - h.goal.position.x, p.z - h.goal.position.z), verb: run.after.player.verb,
     distance: h.score.distance, health: h.runner.health, topSpeed: h.stats.topSpeed, meanSpeed: h.stats.meanSpeed, seen: h.stats.secondsSeen / Math.max(1, run.seconds),
-    inView: inView / Math.max(1, run.seconds), close: close / Math.max(1, run.seconds), quiet: quiet / Math.max(1, run.seconds), breather, peak: peak / Math.max(1, run.seconds), shots: h.stats.shotsAtRunner, hits: h.stats.hitsOnRunner,
+    inView: inView / Math.max(1, run.seconds), close: close / Math.max(1, run.seconds), quiet: quiet / Math.max(1, run.seconds), breather, peak: peak / Math.max(1, run.seconds), shots: h.stats.shotsAtRunner, hits: h.stats.hitsOnRunner, damage: h.stats.damageTaken,
     helicopterTop, helicopterStep, lines: spoken.map((s) => s.line.id), speech: dialogue.state().share, scenes, prompts, events, msPerTick: spent / Math.max(1, run.hunt.tick), worstMs: cost[Math.floor(cost.length * 0.999)] ?? 0, hash, inputHash,
   };
   run.dispose();

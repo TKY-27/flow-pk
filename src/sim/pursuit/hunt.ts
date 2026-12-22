@@ -88,6 +88,8 @@ export class Hunt {
   private struck = false;
   private readonly subject: Subject;
   private readonly swings: { unit: Unit; due: number }[] = [];
+  /** Arms on their way to the runner. */
+  private readonly reaches: { unit: Unit; due: number }[] = [];
   private nextId = 1;
   private seenBefore = false;
   private unseenFor = 0;
@@ -118,7 +120,7 @@ export class Hunt {
     this.things = new Things(o.world, o.map, this.rng.fork(), o.layout ?? {});
     const now = (): HuntEvent[] => this.events;
     this.speech = new Speech(now);
-    this.net = new Net(o.map, this.rules, this.speech, now, o.district ?? (() => null));
+    this.net = new Net(o.map, this.rules, this.speech, now, o.district ?? (() => null), (a, b) => o.world.clear(a, b));
     this.director = new Director(this);
     const lowest = o.map.grid.bounds.min.y;
     this.streetY = o.streetY ?? (() => lowest + 0.5);
@@ -160,6 +162,7 @@ export class Hunt {
     this.speech.step(this.tick);
     this.move();
     bodies(this, strike);
+    this.close();
     this.struggle(input);
     this.swing_();
     this.arms(action, input);
@@ -181,13 +184,33 @@ export class Hunt {
 
   /** Being held changes what legs can do. The hands of others are real: they are dragged along. */
   private held(input: InputFrame): InputFrame {
+    // Nobody sprints behind a raised gun.
+    if (this.gun.raised > 0.4 && input.sprint) input = { ...input, sprint: false };
     if (this.holds.length === 0) return input;
     const grip = Math.max(...this.holds.map((h) => h.grip));
     const hands = this.holds.filter((h) => h.kind === 'grab').length;
     if (hands === 0) return input;
     const v = this.player.velocity;
     this.player.push(mul(v3(v.x, 0, v.z), -Math.min(0.5, (2.2 + hands * 2.2) * grip * DT)));
-    return { ...input, sprint: input.sprint && grip < 0.45, moveX: input.moveX * (1 - grip * 0.35), moveY: input.moveY * (1 - grip * 0.35) };
+    // Nobody wants the clerk dead: whoever holds on leans back from a rim, and a leap off it does not happen.
+    this.brace(v);
+    if (input.jump && !this.heldJump) this.jerk += 0.12;
+    this.heldJump = input.jump;
+    return { ...input, jump: false, sprint: input.sprint && grip < 0.45, moveX: input.moveX * (1 - grip * 0.35), moveY: input.moveY * (1 - grip * 0.35) };
+  }
+  private heldJump = false;
+
+  /** Takes out the part of a movement that leads over a drop. */
+  private brace(v: V3): void {
+    const { player: p } = this;
+    if (p.mode !== 'ground' && p.mode !== 'down') return;
+    const speed = lenH(v);
+    if (speed > 0.05 && this.rim(p.position, mul(v3(v.x, 0, v.z), 1 / speed))) p.push(v3(-v.x, 0, -v.z));
+  }
+  /** A drop deeper than two metres within a step in this direction. */
+  private rim(at: V3, dir: V3): boolean {
+    const step = mad(at, dir, 0.95);
+    return !this.world.raycast({ ...step, y: at.y - BODY.stand + 0.75 }, v3(0, -1, 0), 2.75);
   }
 
   private felt(e: SimEvent, noises: Noise[]): void {
@@ -284,9 +307,12 @@ export class Hunt {
   private noticed(u: Unit, eye: V3): void {
     const { tick } = this;
     const first = !u.own || tick - u.seenTick > secs(6);
-    u.readyAt = tick + secs(this.rules.reaction * (this.net.alarm === 'quiet' ? 1.8 : 1) * u.rng.range(0.8, 1.3));
+    // Somebody who has just turned round to running steps does not wonder what this is.
+    const calm = this.net.alarm === 'quiet' && tick > u.startled + secs(2);
+    u.readyAt = tick + secs(this.rules.reaction * (calm ? 1.8 : dist(eye, this.subject.com) < 8 ? 0.6 : 1) * u.rng.range(0.8, 1.3));
     if (!first) return;
-    u.act('point', 0.6);
+    // Somebody who is far away has time to lift an arm, and that is how the runner learns of it.
+    u.act('point', dist(eye, this.subject.com) < 14 ? 0.6 : u.kind === 'warden' ? 1.9 : 0.9);
     this.events.push({ type: 'notice', tick, unit: u.id, how: 'sight', at: { ...eye } });
     this.score.seen();
     if (!this.seenBefore) {
@@ -330,8 +356,10 @@ export class Hunt {
         if (!u.able || u.sees || Math.abs(u.com.x - n.at.x) > n.range || Math.abs(u.com.z - n.at.z) > n.range) continue;
         const h = hearing(this.world, u.eye, n);
         if (!h || h.level < 0.12) continue;
-        // Footsteps on a roof are ordinary until somebody is looking for footsteps.
-        if (!n.plain && this.net.alarm === 'quiet' && h.level < 0.55) continue;
+        // Footsteps on a roof are ordinary until somebody is looking for footsteps, or they come running up from behind.
+        const close = dist(u.eye, n.at) < 8;
+        if (!n.plain && this.net.alarm === 'quiet' && h.level < 0.55 && !close) continue;
+        if (close && n.range > 5) u.startle(tick, n.at);
         const e = h.error;
         const at = { x: n.at.x + u.rng.range(-e, e), y: n.at.y + 0.98, z: n.at.z + u.rng.range(-e, e) };
         this.hears(u, { at, velocity: v3(), tick, error: e, source: 'sound' }, 'sound', h.level);
@@ -380,12 +408,32 @@ export class Hunt {
     return this.holds.find((h) => h.by === id && h.kind === 'grab');
   }
 
-  /** Hands reach for the runner. They miss somebody who is fast, low or upside down. */
+  /** Hands go out for the runner. A quarter of a second later they close, on cloth or on air. */
   grab(u: Unit): boolean {
-    const p = this.player;
     if (this.outcome || this.holds.filter((h) => h.kind === 'grab').length >= 2) return false;
-    u.busy = 0.85;
-    u.act('reach', 0.45);
+    u.busy = 1.1;
+    u.act('reach', 0.55);
+    this.reaches.push({ unit: u, due: this.tick + 32 });
+    return true;
+  }
+  private close(): void {
+    for (let i = this.reaches.length - 1; i >= 0; i--) {
+      const r = this.reaches[i]!;
+      if (r.due > this.tick) continue;
+      this.reaches.splice(i, 1);
+      const { unit: u } = r;
+      if (!u.able || u.stagger > 0 || this.seize(u) || this.outcome) continue;
+      // The hand closes on air and the body goes after it.
+      const p = this.player;
+      const d = dist(u.com, p.position);
+      if (d < 3 && lenH(p.velocity) > 3.5) u.shake(mul(norm(sub(p.position, u.com)), 1.3), 0.5, null, this.tick, this.events);
+    }
+  }
+  /** They miss somebody who is fast, low, upside down or no longer there. */
+  private seize(u: Unit): boolean {
+    const p = this.player;
+    if (this.outcome || this.holds.filter((h) => h.kind === 'grab').length >= 2 || this.holderOf(u.id)) return false;
+    if (dist(u.com, p.position) > 1.35) return false;
     const rel = len(sub(p.velocity, u.velocity));
     const slippery = p.mode === 'slide' || p.verb === 'roll' ? 0.85 : p.mode === 'air' || p.mode === 'path' ? 0.5 : 0;
     const chance = clamp(1.05 - rel * 0.13 - slippery, 0.04, 0.95) * (0.7 + 0.3 * u.breath);
@@ -393,6 +441,10 @@ export class Hunt {
     const at = mad(p.position, v3(0, 1, 0), 0.3);
     this.holds.push(new Hold(u.id, 'grab', at, (u.kind === 'interceptor' ? 1 : 0.8) * (0.6 + 0.4 * u.breath)));
     this.events.push({ type: 'hold', tick: this.tick, kind: 'grab', by: u.id, phase: 'start', at });
+    // The jerk turns the head a little towards whoever has hold: that is how one knows where they are.
+    const turn = M.sin(yawOf(sub(u.com, p.position)) - this.view.yaw);
+    this.gun.kick.yaw += 0.09 * turn;
+    this.gun.kick.pitch -= 0.03;
     this.director.add(0.2);
     return true;
   }
@@ -415,7 +467,7 @@ export class Hunt {
         this.holds.splice(i, 1);
         this.events.push({ type: 'hold', tick: this.tick, kind: h.kind, by: h.by, phase, at: { ...h.at } });
       };
-      if (!u || !u.able || u.stagger > 0 || dist(u.com, p.position) > 1.7) {
+      if (!u || !u.able || u.stagger > 0 || dist(u.com, p.position) > 1.8) {
         drop('slip');
         if (u && !u.out) this.score.escaped();
         continue;
@@ -496,6 +548,7 @@ export class Hunt {
         this.takeGun(item.rounds);
       }
     }
+    if (action.drop && this.gun.held) this.toss(input);
     const busy = (p.mode !== 'ground' && p.mode !== 'air' && p.mode !== 'slide') || this.holds.some((h) => h.kind === 'grab' && h.grip > 0.6);
     const shot = this.gun.step(p, { yaw: input.yaw, pitch: input.pitch }, action, this.suppression, busy, this.tick, this.events);
     if (!shot) return;
@@ -503,6 +556,7 @@ export class Hunt {
     const dir = v3(-M.sin(shot.yaw) * M.cos(shot.pitch), M.sin(shot.pitch), -M.cos(shot.yaw) * M.cos(shot.pitch));
     const flight = shoot(this.world, this.targets(null), shot.muzzle, dir, this.rng);
     this.landed(flight, 'runner', 'handgun');
+    this.director.add(0.12);
     // Everybody within earshot now knows where the runner is.
     this.listen([{ at: { ...p.position }, range: 170, tick: this.tick, plain: true }], []);
     for (const u of this.units) {
@@ -518,6 +572,21 @@ export class Hunt {
         if (u.kind === 'warden' && dist(u.com, p.position) < 9 && u.rng.next() < 0.5 - u.nerve) this.surrender(u);
       }
     }
+  }
+
+  /** Throws the gun away, if possible at somebody. Eight hundred grams of steel make anybody look up. */
+  private toss(input: InputFrame): void {
+    const p = this.player;
+    const rounds = this.gun.release();
+    const dir = v3(-M.sin(input.yaw) * M.cos(input.pitch), M.sin(input.pitch), -M.cos(input.yaw) * M.cos(input.pitch));
+    const u = this.units.find((x) => x.able && dist(x.com, p.eye) < 7 && dot(norm(sub(x.com, p.eye)), dir) > 0.95 && this.world.clear(p.eye, x.com));
+    const wall = this.world.raycast(p.eye, dir, 3);
+    const at = u ? u.com : mad(p.position, yawDir(input.yaw), Math.min(2.6, Math.max(0, (wall?.dist ?? 9) - 0.4)));
+    this.things.drop(at, rounds, input.yaw, this.events, this.tick);
+    this.handsReady = this.tick + 40;
+    if (!u) return;
+    this.events.push({ type: 'strike', tick: this.tick, kind: 'shove', by: 'runner', on: u.id, at: { ...u.com }, impulse: mul(dir, 12) });
+    u.shake(mul(norm(v3(dir.x, 0, dir.z)), 1.1), 0.9, 'chest', this.tick, this.events);
   }
 
   private surrender(u: Unit): void {
@@ -694,7 +763,9 @@ export class Hunt {
         free('break');
         continue;
       }
-      p.push(pull);
+      // The machine lets out cable rather than pull somebody off a roof.
+      const drag = lenH(pull);
+      if (p.mode !== 'ground' || drag < 1e-6 || !this.rim(p.position, mul(v3(pull.x, 0, pull.z), 1 / drag))) p.push(pull);
       hold.at = { ...p.position };
       hold.grip = Math.min(hold.grip, 1 - (k.tether?.strain ?? 0));
       if (k.tether && k.tether.charge >= 1) {
@@ -750,6 +821,28 @@ export class Hunt {
     return hit !== null && surfaceProps(hit.surface).class === 'glass' && Math.abs(hit.face.y) < 0.4;
   }
 
+  /** A cell a few steps from here, on the same ground, from which `p` can be seen best. −1 to stay. */
+  vantage(u: Unit, p: V3): number {
+    const { grid } = this.map;
+    const from = this.map.locate(u.com);
+    if (from < 0) return -1;
+    let best = -1;
+    let value = this.world.clear(u.eye, p) ? distH(u.com, p) - 2 : 1e9;
+    for (let i = 0; i < 8; i++) {
+      const way = yawDir((i * Math.PI) / 4);
+      for (const far of [4, 9]) {
+        const c = grid.near(mad(grid.at(from), way, far), 0.6, 0.5, 0.5);
+        if (c < 0 || grid.room[c]! < 1 || !grid.straight(from, c)) break;
+        const at = grid.at(c);
+        const d = distH(at, p);
+        if (d >= value || d < 7 || !this.world.clear({ ...at, y: at.y + 1.6 }, p)) continue;
+        value = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
   /** A high place with a long view over the way ahead of where the runner is believed to be. */
   perchNear(u: Unit): number {
     const { grid } = this.map;
@@ -792,11 +885,11 @@ export class Hunt {
 
   // People come and go -----------------------------------------------------------------------------------------------
 
-  join(kind: HumanKind, cell: number, how: 'stair' | 'van' | 'post', foam: number): Unit {
+  join(kind: HumanKind, cell: number, how: 'stair' | 'van' | 'post', foam: number, yaw?: number): Unit {
     const list = this.voices[kind];
     const voice = list[this.units.filter((u) => u.kind === kind).length % list.length]!;
     const at = this.map.grid.at(cell);
-    const u = new Unit(this.nextId++, kind, voice, this.world, this.map, this.rng.fork(), cell, how === 'post' ? this.rng.range(-3, 3) : yawOf(sub(this.player.position, at)));
+    const u = new Unit(this.nextId++, kind, voice, this.world, this.map, this.rng.fork(), cell, yaw ?? (how === 'post' ? this.rng.range(-3, 3) : yawOf(sub(this.player.position, at))));
     u.foam = foam;
     u.createdAt = this.tick;
     this.units.push(u);

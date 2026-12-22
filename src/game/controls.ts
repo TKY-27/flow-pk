@@ -13,7 +13,7 @@ export function keyMap({ desk, pad }: Bindings): KeyMap {
   const on = (a: keyof Bindings['desk']): string[] => [desk[a], pad[a] === null ? null : `Pad${pad[a]}`].filter((k): k is string => k !== null);
   return {
     forward: on('forward'), back: on('back'), left: on('left'), right: on('right'), jump: on('up'), crouch: on('down'), sprint: on('sprint'), walk: ['AltLeft'],
-    attack: on('fire'), strike: on('strike'), interact: ['KeyE'], focus: on('aim'), lookBack: on('lookBack'), restart: on('restart'), pause: on('pause'),
+    attack: on('fire'), strike: on('strike'), interact: ['KeyE'], focus: on('aim'), lookBack: on('lookBack'), drop: on('drop'), restart: on('restart'), pause: on('pause'),
   };
 }
 
@@ -78,7 +78,7 @@ export class Controls {
     return {
       input,
       // A hand that has nothing to fire hits. An empty gun is loaded by the next pull of the trigger.
-      action: { ...NO_ACTION, fire: armed && pull, aim, strike: strike || (!armed && pull), use: strike || state.held('interact'), reload: armed && ((empty && pull) || state.held('interact')) },
+      action: { ...NO_ACTION, fire: armed && pull, aim, strike: strike || (!armed && pull), use: strike || state.held('interact'), reload: armed && ((empty && pull) || state.held('interact')), drop: armed && state.held('drop') },
     };
   }
 

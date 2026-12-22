@@ -5,7 +5,7 @@
 export type Action =
   | 'forward' | 'back' | 'left' | 'right'
   | 'jump' | 'crouch' | 'sprint' | 'walk'
-  | 'attack' | 'strike' | 'interact' | 'focus' | 'lookBack' | 'restart' | 'pause';
+  | 'attack' | 'strike' | 'interact' | 'focus' | 'lookBack' | 'drop' | 'restart' | 'pause';
 
 export interface ControlFrame {
   moveX: number;
@@ -36,6 +36,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   interact: ['KeyE', 'Pad3'],
   focus: ['KeyQ', 'Mouse2', 'Pad4'],
   lookBack: ['KeyV', 'Mouse1', 'Pad11'],
+  drop: ['KeyG', 'Pad13'],
   restart: ['KeyR', 'Pad8'],
   pause: ['Escape', 'Pad9'],
 };

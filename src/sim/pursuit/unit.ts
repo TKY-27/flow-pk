@@ -14,7 +14,7 @@ import type { Track } from './senses';
 
 /** What an order means until the next one. Decided by the squad, carried out by the mind. */
 export interface Order {
-  kind: 'press' | 'cut' | 'cover' | 'search' | 'perch' | 'post' | 'leave';
+  kind: 'press' | 'flank' | 'cut' | 'cover' | 'watch' | 'search' | 'perch' | 'post' | 'leave';
   cell: number;
   /** Tick after which the order is stale. */
   until: number;
@@ -96,6 +96,12 @@ export class Unit {
   warnedAt = -1e9;
   fireAt = 0;
   duck = 0;
+  /** Seconds left of stepping back from somebody who comes running. */
+  recoil = 0;
+  /** When running steps close by last made this one jump. */
+  startled = -1e9;
+  /** Next time the hands may say something. */
+  signAt = 0;
   /** Laser, for marksmen. */
   laser: { from: V3; to: V3; lock: number } | null = null;
   glint = 0;
@@ -189,6 +195,13 @@ export class Unit {
       return;
     }
     if (!this.driver.crossing) this.driver.follow([{ at: p, cross: null }]);
+  }
+  /** Running steps close by: head and shoulders come round before anybody has thought. */
+  startle(tick: number, at: V3): void {
+    if (tick - this.startled < 360 || !this.able || this.sees || this.stagger > 0) return;
+    this.startled = tick;
+    this.lookAt = { ...at, y: at.y + 1.3 };
+    if (!this.driver.crossing) this.halt();
   }
   halt(): void {
     this.goal = -1;
@@ -337,6 +350,11 @@ export class Unit {
     }
   }
 
+  /** Nobody gets up under somebody else's feet. */
+  pin(): void {
+    if (this.ragdoll) this.limpFor = Math.max(this.limpFor, this.ragdoll.time + 0.15);
+  }
+
   private lie(tick: number, events: HuntEvent[]): void {
     const doll = this.ragdoll as RagdollBody;
     doll.step(this.world);
@@ -402,8 +420,9 @@ export class Unit {
     if (this.rng.next() < clamp(doubt - this.nerve * 0.22, 0, 0.85)) {
       this.fear(cross.index, 45);
       d.follow([]);
-      this.act('refuse', 0.7);
-      this.busy = 0.6;
+      // Long enough for somebody who looks back to see it.
+      this.act('refuse', 1.5);
+      this.busy = 1.3;
       this.refused = tick;
       if (this.goal >= 0) this.wantsWay = true;
       events.push({ type: 'reaction', tick, unit: this.id, kind: 'refuse', at: { ...cross.off }, impulse: v3(), part: null });
@@ -450,7 +469,7 @@ export class Unit {
       to = yawDir(p.yaw + swing * wide);
       to.y = -0.06;
     }
-    const k = 1 - M.exp(-7 * DT * 6);
+    const k = 1 - M.exp(-(tick - this.startled < 100 ? 18 : 7) * DT * 6);
     this.gaze = norm(mad(this.gaze, sub(to, this.gaze), k), this.gaze);
   }
 

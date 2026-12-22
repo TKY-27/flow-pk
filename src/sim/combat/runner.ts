@@ -58,6 +58,10 @@ export class RunnerGun {
   private cooldown = 0;
   private reloading = 0;
   private trigger = false;
+  /** Seconds for which a pulled trigger still waits for the gun to come up. */
+  private pending = 0;
+  /** Seconds for which the arms stay up after a shot. */
+  private steady = 0;
   private readonly recoil = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
   private readonly sway = { yaw: 0, pitch: 0 };
   private t: number;
@@ -74,6 +78,14 @@ export class RunnerGun {
       this.rounds = Math.min(CAPACITY, rounds);
       this.spare += Math.max(0, rounds - CAPACITY);
     } else this.spare += rounds;
+  }
+
+  /** Lets go of it. Returns the rounds that go with it. */
+  release(): number {
+    const n = this.rounds + this.spare;
+    this.held = false;
+    this.rounds = this.spare = this.raised = this.reloading = this.pending = 0;
+    return n;
   }
 
   get aimOffset(): { yaw: number; pitch: number } {
@@ -96,7 +108,7 @@ export class RunnerGun {
       kick[pos] *= 1 - 7 * DT;
     }
     if (!this.held) return null;
-    this.raised = clamp01(this.raised + (act.aim && !busy && this.reloading <= 0 ? 6 : -7) * DT);
+    this.raised = clamp01(this.raised + ((act.aim || this.pending > 0 || this.steady > 0) && !busy && this.reloading <= 0 ? 4 : -6) * DT);
 
     // Breath moves the barrel slowly, a running body moves it fast, wounds and fear add tremor.
     const breath = 0.25 + 1.3 * player.exertion;
@@ -109,6 +121,7 @@ export class RunnerGun {
     sway.yaw = hold * (0.007 * breath * M.sin(this.t * rate * 0.53 + 1) + 0.022 * move * M.sin(this.t * 4.65 + 0.6) + 0.006 * tremor * M.sin(this.t * 27.1 + 2));
 
     this.cooldown = Math.max(0, this.cooldown - DT);
+    this.steady = Math.max(0, this.steady - DT);
     if (this.reloading > 0) {
       // Hands that are needed elsewhere keep the magazine where it was.
       if (!busy) this.reloading -= DT * lerp(0.7, 1, player.condition);
@@ -127,9 +140,13 @@ export class RunnerGun {
       events.push({ type: 'reload', tick, by: 'runner', phase: 'start' });
       return null;
     }
-    const pulled = act.fire && !this.trigger;
+    if (act.fire && !this.trigger) this.pending = 0.6;
     this.trigger = act.fire;
-    if (!pulled || busy || this.cooldown > 0) return null;
+    this.pending = busy ? 0 : Math.max(0, this.pending - DT);
+    // It does not go off at the hip: it comes up, and then it is loud.
+    if (this.pending <= 0 || this.raised < 0.55 || this.cooldown > 0) return null;
+    this.pending = 0;
+    this.steady = 0.5;
     if (this.rounds === 0) {
       events.push({ type: 'dry-fire', tick, by: 'runner' });
       return null;
@@ -150,12 +167,17 @@ export class RunnerGun {
   }
 }
 
+/** Seconds that the best struggle takes to break a fresh grip: long enough to be felt and read. */
+const TEAR = 0.8;
+
 /** Somebody's hands or a cable on the runner. Broken by the body, not by a meter that fills from button presses alone. */
 export class Hold {
   grip = 1;
   secured = 0;
   private lastYaw = 0;
   private lastSpeed = 0;
+  /** Grip that blows have knocked loose and that is still slipping. */
+  private owed = 0;
 
   constructor(
     readonly by: number,
@@ -163,6 +185,11 @@ export class Hold {
     public at: V3,
     private readonly strength: number,
   ) {}
+
+  /** An elbow, a shove. The fingers slip over the next moments, not at once. */
+  blow(amount: number): void {
+    this.owed += amount;
+  }
 
   /**
    * One tick of struggling. `pull` is the runner's effort away from the holder, −1..1; turns, jumps and strikes jerk
@@ -176,7 +203,10 @@ export class Hold {
     this.lastYaw = viewYaw;
     this.lastSpeed = speed;
     const power = rules.struggle * lerp(0.45, 1, player.condition);
-    this.grip -= ((Math.max(0, pull) * 0.4 + surge * 5) * DT + twist * 0.045 + jerk * 0.85) * (power / (this.strength * (1 + helpers * 0.8)));
+    this.owed += ((Math.max(0, pull) * 0.4 + surge * 5) * DT + twist * 0.045 + jerk * 0.85) * (power / (this.strength * (1 + helpers * 0.8)));
+    const slip = Math.min(this.owed, DT / TEAR);
+    this.owed = Math.min(this.owed - slip, 0.35);
+    this.grip -= slip;
     // Fresh hands find a better hold when nobody fights them.
     this.grip = Math.min(1, this.grip + 0.12 * DT);
     if (this.grip <= 0) return 'break';

@@ -20,6 +20,8 @@ export interface Rules {
   predicts: boolean;
   /** Units that may leave the direct line to get ahead. */
   cutters: number;
+  /** Units that run along with the runner on the next roofs, in full view, before anybody closes in. */
+  flankers: number;
   /** One goes in while the others wait at the ways out. */
   flushes: boolean;
   /** Units do not shout while they are unseen. */
@@ -70,8 +72,8 @@ export interface Rules {
 export const RULES: Readonly<Record<Difficulty, Rules>> = {
   /** They want this over quietly. They chase what they see, shout a lot, and mostly lose you. */
   easy: {
-    strength: [4, 6, 8],
-    interceptors: [0, 2, 3],
+    strength: [5, 7, 8],
+    interceptors: [1, 2, 3],
     marksmen: [0, 0, 1],
     kestrels: [0, 1, 1],
     foam: [false, false, false],
@@ -79,6 +81,7 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     radio: 3.2,
     predicts: false,
     cutters: 0,
+    flankers: 1,
     flushes: false,
     quiet: false,
     patience: 22,
@@ -91,14 +94,14 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     found: [4, 7],
     regenDelay: 3.5,
     regenRate: 0.16,
-    secure: 3.4,
+    secure: 3.6,
     struggle: 1.5,
-    director: { rest: [35, 60], peak: 35, cadence: [9, 18], ahead: false, merciless: false, combine: false },
+    director: { rest: [24, 40], peak: 24, cadence: [8, 15], ahead: false, merciless: false, combine: false },
   },
   /** A competent service on an ordinary bad day. They talk to each other and get in front of you. */
   normal: {
-    strength: [5, 9, 12],
-    interceptors: [1, 3, 5],
+    strength: [7, 10, 12],
+    interceptors: [2, 4, 5],
     marksmen: [0, 1, 2],
     kestrels: [0, 1, 1],
     foam: [false, true, true],
@@ -106,6 +109,7 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     radio: 1.8,
     predicts: true,
     cutters: 1,
+    flankers: 2,
     flushes: true,
     quiet: false,
     patience: 38,
@@ -118,21 +122,22 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     found: [2, 5],
     regenDelay: 5,
     regenRate: 0.11,
-    secure: 2.3,
+    secure: 2.4,
     struggle: 1.15,
-    director: { rest: [22, 45], peak: 55, cadence: [6, 13], ahead: true, merciless: false, combine: true },
+    director: { rest: [17, 28], peak: 34, cadence: [5, 10], ahead: true, merciless: false, combine: true },
   },
   /** People who have done this before. Quiet until they have you, patient when they do not. */
   hard: {
-    strength: [6, 11, 14],
-    interceptors: [2, 5, 7],
+    strength: [8, 12, 14],
+    interceptors: [3, 5, 7],
     marksmen: [1, 2, 2],
     kestrels: [1, 1, 2],
     foam: [true, true, true],
     reaction: 0.26,
     radio: 1.1,
     predicts: true,
-    cutters: 3,
+    cutters: 2,
+    flankers: 2,
     flushes: true,
     quiet: true,
     patience: 60,
@@ -147,6 +152,6 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     regenRate: 0.075,
     secure: 1.6,
     struggle: 0.95,
-    director: { rest: [14, 30], peak: 80, cadence: [4, 9], ahead: true, merciless: true, combine: true },
+    director: { rest: [11, 19], peak: 44, cadence: [4, 8], ahead: true, merciless: true, combine: true },
   },
 };

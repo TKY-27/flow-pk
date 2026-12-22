@@ -18,8 +18,10 @@ export interface ActionFrame {
   /** Take the item at your feet. Also happens by itself when a slide or a roll passes over a gun. */
   use: boolean;
   reload: boolean;
+  /** Get rid of the gun: at somebody in front, or just away. */
+  drop: boolean;
 }
-export const NO_ACTION: Readonly<ActionFrame> = Object.freeze({ fire: false, aim: false, strike: false, use: false, reload: false });
+export const NO_ACTION: Readonly<ActionFrame> = Object.freeze({ fire: false, aim: false, strike: false, use: false, reload: false, drop: false });
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -309,6 +311,8 @@ export type HuntEvent =
   | { type: 'unit-body'; tick: number; unit: number; event: SimEvent }
   /** People come from somewhere. `from` is a stair door, a vehicle or a post, never thin air. */
   | { type: 'arrive'; tick: number; unit: number; kind: UnitKind; how: 'stair' | 'van' | 'post' | 'launch'; at: V3 }
+  /** A door that somebody has just come through, heard before anybody is seen. */
+  | { type: 'door'; tick: number; at: V3 }
   | { type: 'leave'; tick: number; unit: number; at: V3 }
   | { type: 'notice'; tick: number; unit: number; how: 'sight' | 'sound' | 'radio' | 'birds'; at: V3 }
   | { type: 'reaction'; tick: number; unit: number; kind: 'stagger' | 'fall' | 'edge' | 'down' | 'rise' | 'surrender' | 'collide' | 'refuse' | 'winded' | 'flinch'; at: V3; impulse: V3; part: BodyPart | null }

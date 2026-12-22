@@ -89,7 +89,9 @@ export class Senses {
         if (e.kind === 'fall' || e.kind === 'down') city?.bodyFall(e.at);
         break;
       case 'arrive':
-        if (e.how === 'stair') city?.door(e.at, true);
+        break;
+      case 'door':
+        city?.door(e.at, true);
         break;
       case 'hurt':
         if (e.amount > 0.15) this.stunned = 0.5 + 2 * e.amount;

@@ -26,6 +26,9 @@ export function think(h: Hunt, u: Unit): void {
   if (!u.able || u.stagger > 0 || u.diving > 0) return;
   u.lookAt = null;
   const t = knowledge(h, u);
+  // Arms that go out go somewhere.
+  if (u.gesture === 'reach' && t) u.target = mad(t.at, { x: 0, y: 1, z: 0 }, 0.25);
+  else if (u.kind === 'interceptor') u.target = null;
   if (h.holderOf(u.id)) {
     u.intent = 'grapple';
     return;
@@ -39,6 +42,13 @@ export function think(h: Hunt, u: Unit): void {
   if (u.kind === 'warden' && help(h, u)) return;
   if (u.kind === 'marksman') {
     marksman(h, u, t);
+    return;
+  }
+  // Steps behind: first the head, then the thought.
+  if (!u.sees && h.tick - u.startled < secs(0.8) && u.own) {
+    u.intent = 'look';
+    u.lookAt = u.own.at;
+    if (!u.driver.crossing) u.halt();
     return;
   }
   if (u.sees && u.own && h.tick >= u.readyAt) {
@@ -80,7 +90,8 @@ function lead(u: Unit, t: Track): V3 {
 }
 
 function chase(h: Hunt, u: Unit, t: Track): void {
-  u.intent = u.order?.kind === 'cut' && !u.arrived ? 'cut' : 'chase';
+  // Whoever runs alongside goes on doing so until the runner comes within a few steps.
+  u.intent = (u.order?.kind === 'cut' || u.order?.kind === 'flank') && !u.arrived ? 'cut' : 'chase';
   u.lookAt = mad(t.at, { x: 0, y: 1, z: 0 }, 0.4);
   const p = u.com;
   const d = distH(p, t.at);
@@ -121,8 +132,10 @@ function hunter(h: Hunt, u: Unit, t: Track): void {
   const d = distH(p, t.at);
   const rise = t.at.y - p.y;
   const grounded = u.player.mode === 'ground';
-  if (d < REACH && Math.abs(rise) < 0.9 && grounded && u.busy <= 0) {
-    if (h.grab(u)) return;
+  if (within(u, t) < REACH && Math.abs(rise) < 0.9 && grounded && u.busy <= 0 && h.grab(u)) u.target = mad(t.at, { x: 0, y: 1, z: 0 }, 0.25);
+  if (far(h, u, t, d, 30)) {
+    stand(h, u, t);
+    return;
   }
   // A dive covers two and a half metres and costs two seconds on the ground: only when closing in on a straight line.
   const closing = dot(sub(u.velocity, t.velocity), norm(sub(t.at, p)));
@@ -143,13 +156,54 @@ function hunter(h: Hunt, u: Unit, t: Track): void {
   chase(h, u, t);
 }
 
+/** Distance to the runner at the moment when an arm that starts now would close, by what the eyes say of both. */
+function within(u: Unit, t: Track): number {
+  return distH(mad(u.com, u.velocity, 0.27), mad(t.at, t.velocity, 0.27));
+}
+
+/** Not now: no way there in `seconds`, or the dispatcher holds everybody back who is not already at arm's length. */
+function far(h: Hunt, u: Unit, t: Track, d: number, seconds: number): boolean {
+  if (u.driver.crossing || d < 6) return false;
+  if (u.order?.kind === 'cut' || u.order?.kind === 'flank' || u.order?.kind === 'cover') return false;
+  return (h.net.hold && d > 12) || h.net.time(u, t.at) > seconds;
+}
+
+/** Stays in view of the runner, along the edge if there is one: points, reports, waits for the runner to make a mistake. */
+function stand(h: Hunt, u: Unit, t: Track): void {
+  u.intent = 'cover';
+  u.lookAt = mad(t.at, { x: 0, y: 1, z: 0 }, 0.4);
+  u.target = null;
+  if (h.tick - u.plannedAt > secs(1.6)) {
+    const cell = h.vantage(u, mad(t.at, t.velocity, 1.2));
+    if (cell >= 0) u.goTo(cell);
+    else if (u.goal < 0) u.halt();
+    u.plannedAt = h.tick;
+  }
+  if (u.gesture !== 'none' || h.tick < u.signAt) return;
+  u.signAt = h.tick + secs(u.rng.range(2.2, 5));
+  u.act(u.rng.next() < 0.6 ? 'point' : 'radio', 1.5);
+}
+
 // Wardens ----------------------------------------------------------------------------------------------------------
 
 /** Wardens: call out, take a stand, fire when allowed, otherwise go after them the way they can. */
 function officer(h: Hunt, u: Unit, t: Track): void {
   const p = u.com;
   const d = dist(p, t.at);
-  if (d < REACH + 0.1 && Math.abs(t.at.y - p.y) < 0.9 && u.player.mode === 'ground' && u.busy <= 0 && h.grab(u)) return;
+  const free = u.player.mode === 'ground' && u.busy <= 0 && Math.abs(t.at.y - p.y) < 0.9;
+  if (free && d < 3.4 && dot(sub(t.velocity, u.velocity), norm(sub(p, t.at))) > 3.5 && u.rng.next() < 0.7 - u.nerve) {
+    // A clerk at full tilt is not what they signed up for.
+    u.busy = 1.4;
+    u.recoil = 0.5;
+    u.act('duck', 0.6);
+    u.halt();
+    return;
+  }
+  // An arm also goes out for somebody who is just too far away.
+  if (free && d < 2.6 && within(u, t) < 1.7 && h.grab(u)) {
+    u.lookAt = u.target = mad(t.at, { x: 0, y: 1, z: 0 }, 0.25);
+    return;
+  }
   if (u.reloading > 0) {
     u.intent = 'cover';
     u.lookAt = t.at;
@@ -177,6 +231,10 @@ function officer(h: Hunt, u: Unit, t: Track): void {
   }
   u.target = null;
   u.aimT = 0;
+  if (far(h, u, t, d, 9)) {
+    stand(h, u, t);
+    return;
+  }
   const stair = u.driver.way.slice(u.driver.index, u.driver.index + 2).some((s) => s.cross?.kind === 'stair');
   if (stair) h.speech.say(h.tick, 'stairs', u, [`${u.voice}a`], () => u.driver.way.some((s) => s.cross?.kind === 'stair') || u.inside !== null);
   const lines = u.voice === 'w1' ? ['w1a'] : u.voice === 'w3' && d < 22 ? ['w3a'] : u.voice === 'w2' && h.stairNear(t.at, 14) ? ['w2a'] : [];
@@ -257,6 +315,19 @@ function obey(h: Hunt, u: Unit, t: Track | null): void {
       u.intent = 'chase';
       if (t && !same && h.tick - u.plannedAt > secs(1)) u.goTo(o.cell);
       break;
+    case 'flank':
+      u.intent = u.arrived ? 'cover' : 'cut';
+      if (!same && !u.arrived) u.goTo(o.cell);
+      if (t) u.lookAt = t.at;
+      break;
+    case 'watch':
+      u.intent = u.arrived ? 'cover' : 'cut';
+      if (!same && !u.arrived) u.goTo(o.cell);
+      if (u.arrived && t) {
+        u.lookAt = t.at;
+        fidget(h, u, o.cell);
+      }
+      break;
     case 'cut':
       u.intent = 'cut';
       if (!same && !u.arrived) {
@@ -275,7 +346,10 @@ function obey(h: Hunt, u: Unit, t: Track | null): void {
     case 'cover':
       if (!same && !u.arrived) u.goTo(o.cell);
       u.intent = u.arrived ? 'cover' : 'cut';
-      if (u.arrived && t) u.lookAt = M.sin(h.tick * 0.006 + u.id) > 0.2 ? t.at : null;
+      if (u.arrived && t) {
+        u.lookAt = M.sin(h.tick * 0.006 + u.id) > 0.2 ? t.at : null;
+        fidget(h, u, o.cell);
+      }
       break;
     case 'search': {
       if (!same && !u.arrived) u.goTo(o.cell);
@@ -316,12 +390,31 @@ function ordinary(h: Hunt, u: Unit): void {
     }
     return;
   }
-  if (u.driver.state === 'arrived' && u.rng.next() < 0.012) {
-    const near = h.map.grid.at(u.home);
-    const to = h.map.grid.near({ x: near.x + u.rng.range(-6, 6), y: near.y, z: near.z + u.rng.range(-6, 6) }, 1, 0.5, 0.5);
-    if (to >= 0 && h.map.grid.room[to]! >= 2) u.goTo(to);
+  if (u.driver.state === 'arrived') {
+    if (u.rng.next() < 0.02) stroll(h, u, u.home, 6);
+    else if (u.gesture === 'none' && u.rng.next() < 0.02) u.act('radio', u.rng.range(1.5, 3));
   }
   h.ambient(u);
+}
+
+/** A few steps around a place. */
+function stroll(h: Hunt, u: Unit, cell: number, far: number): void {
+  const near = h.map.grid.at(cell);
+  const to = h.map.grid.near({ x: near.x + u.rng.range(-far, far), y: near.y, z: near.z + u.rng.range(-far, far) }, 1, 0.5, 0.5);
+  if (to >= 0 && h.map.grid.room[to]! >= 2) u.goTo(to);
+}
+
+/** Nobody stands like a post while a hunt is on: a step to the side, a look over the edge, a word into the radio. */
+function fidget(h: Hunt, u: Unit, cell: number): void {
+  if (h.tick < u.signAt || u.driver.state !== 'arrived') return;
+  u.signAt = h.tick + secs(u.rng.range(2.5, 6));
+  if (u.rng.next() < 0.6) {
+    const keep = u.goal;
+    stroll(h, u, cell, 2.2);
+    if (u.goal === keep) return;
+    // Still at the post, as far as the order goes.
+    u.arrived = true;
+  } else u.act(u.rng.next() < 0.5 ? 'radio' : 'listen', 1.4);
 }
 
 /** A colleague on the ground matters more than a clerk. */
@@ -424,6 +517,13 @@ export function control(h: Hunt, u: Unit): InputFrame | null {
     u.target = hold.at;
     return towards(u, hold.at, 0.62);
   }
+  if (u.recoil > 0) {
+    u.recoil -= DT;
+    return { ...d.rest(u.player, u.lookAt, 8), moveY: -0.7 };
+  }
+  if (h.tick - u.startled < secs(0.8) && !u.sees && !d.crossing) return d.rest(u.player, u.lookAt, 8.5);
+  // A figure far away that lifts an arm and does not move: that is what being seen looks like.
+  if (u.gesture === 'point' && u.own && !d.crossing && dist(u.com, u.own.at) > 14) return d.rest(u.player, u.lookAt ?? u.own.at, 5);
   if (u.duck > 0 && !d.crossing) return { ...d.rest(u.player, u.lookAt), crouch: true };
   if (u.kind === 'marksman' && u.settled) {
     scope(h, u);

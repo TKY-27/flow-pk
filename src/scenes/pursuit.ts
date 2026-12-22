@@ -166,7 +166,7 @@ class PursuitScene implements AppScene {
       const d = (this.devices as InputDevices).state;
       input = d.frame(Loop.STEP);
       const armed = this.hunt.gun.held && d.held('focus');
-      action = { fire: armed && d.held('attack'), aim: d.held('focus'), strike: !armed && d.held('attack'), use: d.held('interact'), reload: d.held('interact') };
+      action = { ...NO_ACTION, fire: armed && d.held('attack'), aim: d.held('focus'), strike: !armed && d.held('attack'), use: d.held('interact'), reload: d.held('interact'), drop: d.held('drop') };
     }
     this.hunt.step(input, action);
     this.before = this.after;
