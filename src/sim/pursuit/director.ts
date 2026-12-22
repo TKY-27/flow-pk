@@ -135,7 +135,8 @@ export class Director {
         this.order('marksman', 0, true);
       }
     }
-    if (heli.state === 'waved-off' && h.tick - this.turnAt > secs(14)) {
+    // The marker moves when the handler says where: "The pilot station."
+    if (heli.state === 'waved-off' && h.tick - this.turnAt > secs(10.3)) {
       heli.state = 'holding';
       heli.site = second.id;
       heli.remaining = 540;
