@@ -37,9 +37,9 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 
 Direction changed by the user: fewer agents, brisk work without cut corners, realistic and fun, no review loops (`CLAUDE.md`, `docs/FUN.md`, `docs/QUALITY.md`).
 
-1. Running: body engineer (presses and hangs in c42fd1e, finishing), integration engineer (release, whole runs), city lead (looks at 20 views and the lines, changes no geometry).
+1. Running: body engineer (finishing; `src/sim/follow.ts` open, so `pnpm release` stops at the type check until then), city lead (lod1 is 104 MB against 113 MB for lod0: simplify it, about 70 MB to gain).
 2. Running without an agent, started 03:12: light of the whole city (`pipeline/bake/world.sh`, log build/lightbake.log, about a minute per block), navigation map (`bake.mjs --city --jobs 6`, log build/navbake.log). Both restart at will; the light continues where it stopped.
-3. Then: `node tools/play/course.mjs` for the real course, bots over whole runs on all difficulties, fix what breaks, final frame times, production build. World is about 190 MB compressed against 120, so the total needs a look.
+3. Then, integration engineer again: `node tools/play/course.mjs` for the real course, bots over whole runs on all difficulties, fix what breaks, final frame times, production build. World is about 190 MB compressed against 120, so the total needs a look.
 4. The usage limit resets every five hours; loose work must be committed often.
 
 ## Status
@@ -59,6 +59,8 @@ Direction changed by the user: fewer agents, brisk work without cut corners, rea
 | Story and voice | complete: 234 lines in the game, four subtitle languages, 3.4 MB. Never heard by a person; Portuguese names, Japanese and Chinese unchecked by natives. G-12 to re-measure on the full course. | `docs/story/voice.md`, `docs/evidence/voice/` |
 | City props | rebuilt: 124 props, 20 MB. Vehicles, plants, roof machines, laundry, site. Placement of chute, netting, pipe curbs is with the city lead. | `docs/city/props.md`, `docs/evidence/city-props/` |
 | Hero props | done: 24 models, 24.8 MB. Film can, cabin and handgun hold close-ups. Not yet in play. Open: HP-1 rotor shadow, HP-2 cabin lining, HP-3 pane sorting. | `docs/props.md`, `docs/evidence/props/` |
+| Release | builds and runs under `wrangler dev`; 271 MB in total, title after 7.6 s, ready after 12.8 s at 100 Mbit/s. Chrome and WebKit play. Not deployed. Needs from the user: production address, Cloudflare login. | `docs/release.md` |
+| Balance | Hard is too hard: no bot escaped, few quiet spells. Tune on the real course. | `docs/pursuit.md` |
 | Integration | first playable complete: title to score on a 360 m stand-in course, 40 of 63 bot runs finish. Ranked list of twenty in `docs/DEFECTS.md` steers the next wave. Budget overruns: 81 of 60 MB first load, 229 of 220 MB total. | `docs/game.md`, `docs/evidence/game/` |
 | People | closed. Seventeen characters with moving clothes, new skin, eyes and hair. Cost of skin and hair unmeasured; measure in the final run. | `docs/characters.md` |
 | Interface | built over a mock, direction "Levels" approved. Not connected to a game. Open: title over the real city, native review of Japanese and Chinese. | `docs/interface.md`, `docs/evidence/interface/` |
