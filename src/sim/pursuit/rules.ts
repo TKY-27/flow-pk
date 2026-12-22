@@ -49,6 +49,8 @@ export interface Rules {
   regenRate: number;
   /** Seconds two hands need to end the run. */
   secure: number;
+  /** Seconds after tearing loose in which nobody reaches again: the head start that a won struggle is worth. */
+  grace: number;
   /** Pull that a healthy runner can break per second of struggling. */
   struggle: number;
 
@@ -95,6 +97,7 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     regenDelay: 3.5,
     regenRate: 0.16,
     secure: 3.6,
+    grace: 3,
     struggle: 1.5,
     director: { rest: [24, 40], peak: 24, cadence: [8, 15], ahead: false, merciless: false, combine: false },
   },
@@ -123,6 +126,7 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     regenDelay: 5,
     regenRate: 0.11,
     secure: 2.1,
+    grace: 1.8,
     struggle: 1.15,
     director: { rest: [17, 28], peak: 34, cadence: [5, 10], ahead: true, merciless: false, combine: true },
   },
@@ -151,6 +155,7 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     regenDelay: 7,
     regenRate: 0.075,
     secure: 1.6,
+    grace: 1.4,
     struggle: 0.95,
     director: { rest: [11, 19], peak: 44, cadence: [4, 8], ahead: true, merciless: true, combine: true },
   },

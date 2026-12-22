@@ -53,6 +53,8 @@ export interface PresenceReport {
   /** First time anybody was in the picture and first time within 15 m, seconds. */
   first: number;
   firstNear: number;
+  /** Seconds of the director's rests by what kept them from being quiet. */
+  rests: Record<string, number>;
   /** Nearest pursuer, once per second, metres; −1 for nobody within 99. */
   line: number[];
 }
@@ -75,6 +77,7 @@ export class Presence {
   private firstNear = -1;
   private readonly line: number[] = [];
   private shot = false;
+  private readonly rests: Record<string, number> = {};
   private touched = false;
 
   events(h: Hunt, events: readonly GameEvent[]): void {
@@ -178,10 +181,14 @@ export class Presence {
     }
     this.touched = false;
 
-    const watched = h.units.some((u) => u.laser !== null || (u.sees && dist(u.com, eye) < 45)) || h.kestrels.some((k) => k.sees);
+    const watched = h.units.some((u) => u.laser !== null) || h.kestrels.some((k) => k.sees);
     if (h.units.some((u) => u.sees)) this.started = true;
-    // What a runner can tell: nobody to read in the picture, no steps, no rounds, nobody near who looks this way.
+    // What a runner can tell: nobody to read in the picture, no steps, no rounds, no laser, no drone overhead.
     const peace = !watched && !flag.read && !near_ && threat > 6 && !this.shot;
+    if (h.director.phase === 'rest' && this.started) {
+      const why = peace ? 'calm' : this.shot ? 'shot' : flag.read ? 'picture' : near_ ? 'steps' : watched ? 'eyes' : 'near';
+      this.rests[why] = (this.rests[why] ?? 0) + DT;
+    }
     this.shot = false;
     if (peace && this.started) this.calm += DT;
     else this.rest();
@@ -203,6 +210,6 @@ export class Presence {
     this.rest();
     const t = Math.max(1, this.t);
     const share = Object.fromEntries(Object.entries(this.sum).map(([k, x]) => [k, x / t])) as Record<keyof typeof this.sum, number>;
-    return { ...share, escapes: this.escapes, grabs: this.grabs, perMinute: (this.escapes * 60) / t, quiet: this.quiet, warned: this.dangers ? this.warned / this.dangers : 1, dangers: this.dangers, unwarned: this.unwarned, first: this.first, firstNear: this.firstNear, line: this.line };
+    return { ...share, escapes: this.escapes, grabs: this.grabs, perMinute: (this.escapes * 60) / t, quiet: this.quiet, warned: this.dangers ? this.warned / this.dangers : 1, dangers: this.dangers, unwarned: this.unwarned, first: this.first, firstNear: this.firstNear, rests: this.rests, line: this.line };
   }
 }

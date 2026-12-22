@@ -236,8 +236,9 @@ export class Net {
         press++;
         continue;
       }
-      if (this.hold && !(u.sees && mine < 1.5 && press < 1)) {
-        const keep = o?.kind === 'hide' && distH(this.map.grid.at(o.cell), now) > 11;
+      if (this.hold && !(this.rules.director.merciless && u.sees && mine < 1.5 && press < 1)) {
+        // A place where the runner can still be seen is no hiding place.
+        const keep = o?.kind === 'hide' && distH(this.map.grid.at(o.cell), now) > 11 && !(u.sees && tick - o.since > 2 * 120);
         const cell = keep ? o.cell : this.hide(u, f, now, taken);
         // Nowhere to go means staying where one is.
         this.order(u, 'hide', cell >= 0 ? cell : Math.max(0, this.map.locate(u.com)), tick, 6);
@@ -293,14 +294,14 @@ export class Net {
   }
 
   /** The best of many tiles by a cheap value, tried against a dear test in that order. −1 when none passes. */
-  private pick(tiles: readonly number[], value: (k: number) => number, test: (k: number) => boolean): number {
+  private pick(tiles: readonly number[], value: (k: number) => number, test: (k: number) => boolean, tries = 6): number {
     const good: { k: number; v: number }[] = [];
     for (const k of tiles) {
       const v = value(k);
       if (v > 0) good.push({ k, v });
     }
     good.sort((a, b) => b.v - a.v || a.k - b.k);
-    for (const { k } of good.slice(0, 6)) if (test(k)) return this.map.rep[k]!;
+    for (const { k } of good.slice(0, tries)) if (test(k)) return this.map.rep[k]!;
     return -1;
   }
 
@@ -328,17 +329,23 @@ export class Net {
     const mine = this.floods.get(u.id)?.flood;
     if (!mine) return -1;
     const eye = { ...now, y: now.y + 0.6 };
-    const next = mad(eye, f.heading, 14);
-    return this.pick(mine.order, (k) => {
+    // Not only from here: they are going to run on.
+    const next = [mad(eye, f.heading, 14), mad(eye, f.heading, 30)];
+    const head = (k: number): V3 => ({ ...this.map.centre[k]!, y: this.map.centre[k]!.y + 1.5 });
+    const out = this.pick(mine.order, (k) => {
       const c = this.map.centre[k]!;
       const d = distH(c, now);
       const time = this.reach(u, k);
       if (d < 13 || d > 55 || time > 11 || this.map.size[k]! < 6 || taken.some((p) => distH(p, c) < 5)) return 0;
-      return 2 - time * 0.09 + this.along(f, k) * 0.7;
-    }, (k) => {
-      const at = { ...this.map.centre[k]!, y: this.map.centre[k]!.y + 1.5 };
-      return !this.open(at, eye) && !this.open(at, next);
-    });
+      return 2 - time * 0.09 - Math.abs(this.along(f, k)) * 0.4;
+    }, (k) => !this.open(head(k), eye) && next.every((p) => !this.open(head(k), p)), 20);
+    if (out >= 0) return out;
+    // An open roof has no corner to go behind. Then away, and lower if there is a lower place.
+    return this.pick(mine.order, (k) => {
+      const c = this.map.centre[k]!;
+      const d = distH(c, now);
+      return d < 20 || this.reach(u, k) > 9 ? 0 : 1 + d * 0.02 - this.along(f, k) + Math.max(0, now.y - c.y) * 0.1;
+    }, () => true);
   }
 
   /** A place from which somebody who cannot follow sees the way that the runner is going to take. */

@@ -1,6 +1,6 @@
 import * as M from '../../core/exact';
 import { Rng } from '../../core/rng';
-import { NO_INPUT, type InputFrame } from '../contract';
+import { ASSIST, NO_INPUT, type InputFrame } from '../contract';
 import { Driver, NO_SLIP } from '../nav/driver';
 import { RUNNER } from '../nav/links';
 import { type ActionFrame, NO_ACTION } from './contract';
@@ -35,6 +35,8 @@ export const SKILLS: Record<'novice' | 'average' | 'expert', Skill> = {
   average: { name: 'average', pace: 0.86, timing: 0.2, aim: 0.02, pause: 0.25, react: 0.4, wary: 7, fight: 0.55, fury: 3, heal: 0.35 },
   expert: { name: 'expert', pace: 1, timing: 0.06, aim: 0.006, pause: 0, react: 0.22, wary: 14, fight: 0.9, fury: 5, heal: 0.6 },
 };
+
+const CAREFUL = { ...ASSIST.light, edges: true, auto: false };
 
 /** Plays the hunt from what a player could see and hear. Never reads minds, only bodies. */
 export class RunnerBot {
@@ -115,6 +117,8 @@ export class RunnerBot {
       if (d.state === 'lost' && s?.cross) this.avoid.set(s.cross.index, (this.avoid.get(s.cross.index) ?? 0) + 25);
       if (h.tick - this.planned > 30 && p.mode === 'ground' && !d.caught) this.plan();
     }
+    // Steps round people are taken with an eye on the rim.
+    p.assist = CAREFUL;
     const dodge = this.dodge();
     if (dodge) return { input: dodge, action };
     const near = this.near();

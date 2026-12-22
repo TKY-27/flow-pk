@@ -151,7 +151,8 @@ export class Driver {
       if (this.hung < 5) return { ...input, moveX: this.shuffles % 2 ? 1 : -1, jump: this.hung > 4.5 && this.tap(), moveY: this.hung > 4 ? 1 : 0 };
       return { ...input, crouch: this.tap() };
     }
-    this.hung = 0;
+    // A failed pull-up is still the same wall.
+    if (player.mode === 'ground') this.hung = 0;
     if (player.mode === 'cable' || player.mode === 'swing') return { ...input, crouch: this.tap() };
     if (player.mode === 'ladder') return { ...input, moveY: 1 };
     if (this.shuffle > 0) {
@@ -381,7 +382,9 @@ export class Driver {
     if (stage.narrow && mode === 'air' && beyond < 2.4) return { ...input, moveX: 0, moveY: 0, sprint: false };
     // From a standstill a held button is not a wish to jump: press again.
     if (perch) return along > -0.4 ? { ...input, sprint: false, jump: this.committed && (!this.flown || feet < stage.at.y - 0.35) && this.tap() } : input;
-    const again = speed > 1.5 || mode !== 'ground' || this.tap();
+    // A press that has not become a jump by the time the rim is there is pressed again, as anybody would.
+    const spent = mode === 'ground' && this.committed && link.gap > 1.2 && along > -0.9;
+    const again = spent ? this.tap() : speed > 1.5 || mode !== 'ground' || this.tap();
     const aimed = mode !== 'ground' || Math.abs(wrapAngle(yawOf(v3(stage.at.x - p.x, 0, stage.at.z - p.z)) - this.yaw)) < 0.5;
     return { ...input, jump: again && aimed && this.committed && !(mode === 'air' && v.y < 0 && link.gap < 0.8) };
   }

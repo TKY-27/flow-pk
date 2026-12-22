@@ -86,6 +86,8 @@ export class Director {
       this.phaseT = 0;
       if (phase !== 'rest') return;
       this.waves++;
+      // Whoever has not come yet is told to turn round.
+      this.arrivals.length = Math.min(this.arrivals.length, 1);
       this.restFor = h.rng.range(d.rest[0], d.rest[1]) * (h.act === 3 ? 0.55 : 1);
       // A new wave has to earn its peak again.
       this.stress = Math.min(this.stress, 0.35);
@@ -98,7 +100,7 @@ export class Director {
     else if (this.phase === 'peak' && h.holds.length === 0 && (this.phaseT > d.peak * long || weak || (this.stress < 0.15 && this.phaseT > 12))) turn('rest');
     // First they run along, then they close in, then they let go and get into place for the next time.
     h.net.hold = this.phase === 'rest' && h.net.heardAt >= 0;
-    h.net.pressers = this.phase === 'peak' ? h.rules.guns : 1;
+    h.net.pressers = this.phase === 'peak' ? Math.min(2, h.rules.guns) : 1;
     h.net.flankers = this.phase === 'peak' ? 1 : h.rules.flankers;
   }
 
@@ -253,7 +255,7 @@ export class Director {
     const next = way.filter((x) => x.t > 3 && x.t < 28).map((x) => h.map.centre[x.k]!);
     const ahead = h.units.filter((u) => !u.out && u.kind !== 'marksman' && next.some((c) => distH(c, u.com) < 38));
     const runners = ahead.filter((u) => u.kind === 'interceptor').length;
-    const wanted = Math.round(h.rules.strength[act] * 0.55);
+    const wanted = Math.round(h.rules.strength[act] * 0.3);
     if (ahead.length >= wanted) return;
     const kind = runners < Math.ceil(h.rules.interceptors[act] * 0.6) ? 'interceptor' : 'warden';
     const { map } = h;
@@ -342,7 +344,7 @@ export class Director {
     if (h.net.heardAt < 0 && h.seconds < 75) return;
     const total = h.units.filter((u) => this.counts(u)).length + this.arrivals.length;
     // Bodies cost time and memory wherever they stand.
-    if (h.units.length + this.arrivals.length >= 17) return;
+    if (h.units.length + this.arrivals.length >= 17 || this.arrivals.length >= 3) return;
     const missing = rules.strength[act] - total;
     const equipment = (this.count('kestrel') > 0 ? 1 : 0) + (this.count('marksman') > 0 ? 1 : 0);
     const room = rules.director.combine || equipment === 0;

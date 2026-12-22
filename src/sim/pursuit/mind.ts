@@ -183,8 +183,8 @@ function stand(h: Hunt, u: Unit, t: Track): void {
   u.intent = 'cover';
   u.lookAt = mad(t.at, { x: 0, y: 1, z: 0 }, 0.4);
   u.target = null;
-  if (h.tick - u.plannedAt > secs(1.6)) {
-    const cell = h.vantage(u, mad(t.at, t.velocity, 1.2));
+  if (h.tick - u.plannedAt > secs(3.5)) {
+    const cell = h.vantage(u, mad(t.at, t.velocity, 1.8));
     if (cell >= 0) u.goTo(cell);
     else if (u.goal < 0) u.halt();
     u.plannedAt = h.tick;
@@ -423,10 +423,10 @@ function stroll(h: Hunt, u: Unit, cell: number, far: number): void {
 /** Nobody stands like a post while a hunt is on: a step to the side, a look over the edge, a word into the radio. */
 function fidget(h: Hunt, u: Unit, cell: number): void {
   if (h.tick < u.signAt || u.driver.state !== 'arrived') return;
-  u.signAt = h.tick + secs(u.rng.range(2.5, 6));
+  u.signAt = h.tick + secs(u.rng.range(5, 11));
   if (u.rng.next() < 0.6) {
     const keep = u.goal;
-    stroll(h, u, cell, 2.2);
+    stroll(h, u, cell, 1.3);
     if (u.goal === keep) return;
     // Still at the post, as far as the order goes.
     u.arrived = true;
@@ -604,6 +604,12 @@ function handgun(h: Hunt, u: Unit, t: Track): void {
 function scope(h: Hunt, u: Unit): void {
   const t = u.own;
   const from = mad(u.eye, u.gaze, 0.5);
+  if (!h.director.allows('gun') && u.aimT < h.rules.laser) {
+    // Told to hold: the dot goes away, and that is a relief of its own.
+    u.laser = null;
+    u.aimT = 0;
+    return;
+  }
   if (!u.sees || !t || h.tick < u.readyAt) {
     if (u.laser && h.tick - u.seenTick > 40) {
       u.laser = null;

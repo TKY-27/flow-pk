@@ -97,7 +97,8 @@ function part(h: Hunt, u: Unit, dir: V3, d: number, room: number): void {
   const over = dot(sub(r.velocity, u.player.velocity), dir) - most;
   if (over <= 0) return;
   // Somebody in the middle of a vault cannot give way.
-  const mine = r.mode === 'ground' || r.mode === 'air' || r.mode === 'slide' ? 0.5 : 0;
+  // Nor does anybody push a runner over a rim by standing there.
+  const mine = (r.mode === 'ground' || r.mode === 'air' || r.mode === 'slide') && !h.rim(r.position, mul(dir, -1)) ? 0.5 : 0;
   const dv = Math.min(over, 6);
   r.push(mul(dir, -dv * mine));
   u.player.push(mul(dir, dv * (1 - mine)));

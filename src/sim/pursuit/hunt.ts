@@ -214,7 +214,7 @@ export class Hunt {
     if (speed > 0.05 && this.rim(p.position, mul(v3(v.x, 0, v.z), 1 / speed))) p.push(v3(-v.x, 0, -v.z));
   }
   /** A drop deeper than two metres within a step in this direction. */
-  private rim(at: V3, dir: V3): boolean {
+  rim(at: V3, dir: V3): boolean {
     const step = mad(at, dir, 0.95);
     return !this.world.raycast({ ...step, y: at.y - BODY.stand + 0.75 }, v3(0, -1, 0), 2.75);
   }
@@ -417,6 +417,7 @@ export class Hunt {
   /** Hands go out for the runner. A quarter of a second later they close, on cloth or on air. */
   grab(u: Unit): boolean {
     if (this.outcome || this.holds.filter((h) => h.kind === 'grab').length >= 2) return false;
+    if (this.freed && this.holds.length === 0 && this.tick - this.freed.tick < secs(this.rules.grace)) return false;
     u.busy = 0.9;
     u.act('reach', 0.55);
     this.reaches.push({ unit: u, due: this.tick + 32 });
@@ -487,8 +488,13 @@ export class Hunt {
       if (end === 'break') {
         drop('break');
         this.score.escaped();
-        u.shake(mad(mul(away, -1.6), v3(0, 1, 0), 0.3), 0.9, null, this.tick, this.events);
+        u.shake(mad(mul(away, -1.9), v3(0, 1, 0), 0.3), 1.1, null, this.tick, this.events);
         u.busy = 1.6;
+        // They go into whoever stands behind them.
+        for (const o of this.units) {
+          if (o === u || !o.able || o.stagger > 0 || this.holderOf(o.id) || dist(o.com, u.com) > 1.9) continue;
+          o.shake(mul(norm(v3(o.com.x - p.position.x, 0, o.com.z - p.position.z)), 1.2), 0.7, null, this.tick, this.events);
+        }
       } else if (end === 'secured') {
         this.events.push({ type: 'hold', tick: this.tick, kind: h.kind, by: h.by, phase: 'secured', at: { ...h.at } });
         this.finish('caught');
@@ -837,7 +843,7 @@ export class Hunt {
     const from = this.map.locate(u.com);
     if (from < 0) return -1;
     let best = -1;
-    let value = this.world.clear(u.eye, p) ? distH(u.com, p) - 2 : 1e9;
+    let value = this.world.clear(u.eye, p) ? distH(u.com, p) - 4 : 1e9;
     for (let i = 0; i < 8; i++) {
       const way = yawDir((i * Math.PI) / 4);
       for (const far of [4, 9]) {
