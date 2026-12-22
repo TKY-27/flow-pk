@@ -2,7 +2,6 @@
  * Where the films are shot. `places` in world.json wins, so that the city can move them; until a place is exported, a
  * stand-in from the finished slice is used. Runtime space, yaw in radians: 0 looks north, positive turns left.
  */
-import { fetchAsset } from '../core/fetch';
 import type { V3 } from '../sim/vec';
 
 export interface Place {
@@ -26,17 +25,18 @@ export const PLACES = {
   /** Shot 4. The deck of the metro over the avenue, and the head of the line of coaches. `yaw` looks along them. */
   coaches_view: p(757.2, 16.6, -345, 0),
   coaches: p(756.4, 9.4, -372, 0),
+  /** Shot 5. In front of the archive window; `yaw` looks out of it. */
+  annex_drawer: p(89, 28.48, -400.95, Math.PI),
+  boiler_flue: p(90.4, 33.2, -380),
+  /** Shots 6 to 8. */
+  annex_stair_foot: p(87.3, 28.48, -406.2, 0),
+  annex_landing: p(88.7, 32.52, -406.5, 0),
+  /** Shot 9. The threshold, looking out. */
+  annex_roof_door: p(91.62, 34.61, -411.25, EAST),
 } as const satisfies Record<string, Place>;
 export type PlaceName = keyof typeof PLACES;
 
 export type Places = Readonly<Record<PlaceName, Place>>;
-
-export async function loadPlaces(url = '/assets/world/world.json'): Promise<Places> {
-  const file = (await (await fetchAsset(url)).json()) as { places?: Record<string, { pos: [number, number, number]; yaw: number }> };
-  const out: Record<string, Place> = { ...PLACES };
-  for (const [name, { pos, yaw }] of Object.entries(file.places ?? {})) out[name] = { pos: { x: pos[0], y: pos[1], z: pos[2] }, yaw };
-  return out as Places;
-}
 
 /** A point given from a place: metres to its right, up, and forward. */
 export function from(place: Place, right: number, up: number, forward: number): V3 {

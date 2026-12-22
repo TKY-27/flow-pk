@@ -54,7 +54,7 @@ export function moment(r: Recording, t: number): PlayerSnapshot {
 export interface Look {
   t: number;
   for: number;
-  at: V3 | ((eye: V3) => V3);
+  at: V3 | ((eye: V3, yaw: number) => V3);
 }
 
 export interface Way {
@@ -62,6 +62,8 @@ export interface Way {
   /** Stick, 0..1, over the time of the recording. */
   pace: Keys;
   looks?: readonly Look[];
+  /** Height over the ground ahead at which the eyes rest. */
+  gaze?: number;
   /** Look here at the end of the way. */
   end?: V3;
 }
@@ -96,7 +98,7 @@ export function follow(way: Way): (t: number, player: Player) => InputFrame {
       far -= d;
     }
     const look = way.looks?.find((l) => t >= l.t && t < l.t + l.for);
-    const at = look ? (typeof look.at === 'function' ? look.at(eye) : look.at) : last && left < 1.2 && way.end ? way.end : { ...ahead, y: ahead.y + 1.25 };
+    const at = look ? (typeof look.at === 'function' ? look.at(eye, player.yaw) : look.at) : last && left < 1.2 && way.end ? way.end : { ...ahead, y: ahead.y + (way.gaze ?? 1.25) };
     const d = sub(at, eye);
     const flat = Math.hypot(d.x, d.z);
     yaw ??= player.yaw;
@@ -254,6 +256,8 @@ export interface Part {
   says?: { t: number; words: readonly Word[] };
   /** The runner's own body, seen from inside. */
   show?: boolean;
+  /** Play moves the body; only the hands act. */
+  borrowed?: boolean;
   /** The camera looks out of this body's eyes. */
   eyes?: THREE.PerspectiveCamera;
   /** Things that follow the body, called after the pose. */
@@ -289,6 +293,7 @@ export class Person implements Act {
       const keys = part[side];
       if (keys && actor.shown) hand(keys, this.time, motion.rig.arms[side], actor.shown, shoulder, task);
     };
+    if (part.borrowed) return;
     actor.shown = null;
     actor.hush();
     this.spoken = false;
@@ -302,6 +307,7 @@ export class Person implements Act {
   private pose(t: number, dt: number, eye: V3 | null): void {
     const { actor, part } = this;
     this.time = t;
+    if (part.borrowed) return;
     const s = this.body(t);
     const { bias } = actor.motion;
     bias.lean = part.lean ? along(part.lean, t) : 0;
@@ -317,6 +323,11 @@ export class Person implements Act {
       if (part.eyes) actor.camera(part.eyes);
     } else actor.bystander(s, dt, eye ?? s.eye, part.gaze?.(t) ?? null);
     part.with?.(t, this);
+  }
+
+  /** Takes the hands back to what play does with them. */
+  leave(): void {
+    this.actor.motion.work = this.rest;
   }
 
   /** Puts something into a hand. `at` and `turn` are in the space of the hand joint of a body of full size. */
@@ -338,6 +349,9 @@ export function held(arm: ArmRig, x: Axis, y: Axis): THREE.Quaternion {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, ay, new THREE.Vector3().crossVectors(ax, ay)));
 }
 type Axis = 'fingers' | '-fingers' | 'palm' | '-palm' | 'thumb' | '-thumb';
+
+/** The middle of a flat can lies this much further out of the palm than the grip was solved for, or finger tips come through it. */
+export const inPalm = (arm: ArmRig, at: V3, out = 0.009): V3 => ({ x: at.x + arm.palm.x * out, y: at.y + arm.palm.y * out, z: at.z + arm.palm.z * out });
 
 /** Hangs a thing on a hand joint, at its real size whatever the build of the body. */
 export function hang(actor: Actor, side: Side, object: THREE.Object3D, at: V3, turn = new THREE.Quaternion()): void {

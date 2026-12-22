@@ -53,6 +53,11 @@ export interface Sequence {
    * set, `'own'` the camera and the runner's body `me` as well, which the game then leaves alone.
    */
   frame?(t: number, dt: number, set: Set): Shown;
+  /**
+   * The player holds the skip control. Returns the time of the sequence at which it goes on, or null to end it. A sequence
+   * without this ends.
+   */
+  skip?(set: Set): number | null;
   /** An event from the dialogue scene, such as `clicks.runner` or `control`. */
   cue?(name: string, set: Set): void;
   /** Always called, also after a skip: leaves the world as the next part needs it. */
@@ -146,6 +151,14 @@ export class Stage {
       return false;
     }
     return p.sequence.frame?.(p.time, dt, this.set) ?? false;
+  }
+
+  /** The player does not want to see this. */
+  skip(): void {
+    const { playing, set } = this;
+    const to = playing?.ready && set ? (playing.sequence.skip?.(set) ?? null) : null;
+    if (playing && to !== null) playing.time = to;
+    else this.stop(true);
   }
 
   /** Ends what is playing. */

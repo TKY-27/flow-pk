@@ -104,9 +104,21 @@ export class Shirt implements Act {
     mesh.frustumCulled = false;
     this.object.add(mesh, ...this.hardware());
 
-    this.time = -100;
-    for (let i = 0; i < 500; i++) this.step();
     this.calm = this.at.slice();
+  }
+
+  /** Lets the cloth hang before anybody looks. Four milliseconds a frame, so that whatever is on the screen goes on. */
+  async settle(): Promise<void> {
+    this.time = -100;
+    for (let i = 0; i < 170; ) {
+      const until = performance.now() + 4;
+      while (i < 170 && performance.now() < until) {
+        this.step(5, 0.975);
+        i++;
+      }
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    this.calm.set(this.at);
     this.reset();
   }
 
@@ -169,7 +181,7 @@ export class Shirt implements Act {
     this.geometry.attributes.position!.needsUpdate = true;
   }
 
-  private step(): void {
+  private step(passes = PASSES, keep = 0.994): void {
     const { at, was, rest, pinned, threads, lengths, triangles, time, peg, out, wall } = this;
     const speed = time < 0 ? 0.4 : along(this.gust, time);
     const n = at.length / 3;
@@ -207,11 +219,11 @@ export class Shirt implements Act {
       for (let k = 0; k < 3; k++) {
         const j = i * 3 + k;
         const now = at[j]!;
-        at[j] = now + (now - was[j]!) * 0.994 + (push[j]! + (k === 1 ? -9.81 : 0)) * DT * DT;
+        at[j] = now + (now - was[j]!) * keep + (push[j]! + (k === 1 ? -9.81 : 0)) * DT * DT;
         was[j] = now;
       }
     }
-    for (let pass = 0; pass < PASSES; pass++) for (let i = 0, k = 0; i < threads.length; i += 2, k++) {
+    for (let pass = 0; pass < passes; pass++) for (let i = 0, k = 0; i < threads.length; i += 2, k++) {
       const a = threads[i]! * 3;
       const b = threads[i + 1]! * 3;
       const dx = at[b]! - at[a]!;

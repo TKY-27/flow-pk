@@ -14,10 +14,10 @@ import { CollisionWorld } from '../sim/collision';
 import type { PlayerSnapshot } from '../sim/contract';
 import type { V3 } from '../sim/vec';
 import { type Act, Film, type Moment, type Script } from './film';
+import { loadLines } from './files';
 import { Flight } from './flight';
-import { loadLines } from './lines';
 import { along, alongPath, type Path } from './operator';
-import { hang, type HandKey, held, type Hold, Person, seated, standing, tip } from './people';
+import { hang, type HandKey, held, type Hold, inPalm, Person, seated, standing, tip } from './people';
 
 const v = (x: number, y: number, z: number): V3 => ({ x, y, z });
 const FLOOR = 0.665;
@@ -299,7 +299,7 @@ async function make(set: Set): Promise<Script> {
   const own = new Actor(set.me.character, floor(), { firstPerson: true });
   const me = new Person(own, { body: (t) => cabin!.body(t), left: LEFT, right: RIGHT, show: true });
   const { left, right } = own.motion.rig.arms;
-  hang(own, 'left', can.group, v(-0.066, -0.102, -0.069), held(left, 'fingers', 'palm'));
+  hang(own, 'left', can.group, inPalm(left, v(-0.066, -0.102, -0.069)), held(left, 'fingers', 'palm'));
   const label = can.group.quaternion.clone();
   // The key under the thumb, the back of the case in the palm.
   const turn = held(right, 'fingers', 'thumb');

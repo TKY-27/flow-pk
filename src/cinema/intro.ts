@@ -1,20 +1,26 @@
 /** The introduction: ten shots, cut to the voices. docs/story/script.md says what each has to tell, docs/cinema.md how. */
 import type { Set } from '../game/stage';
+import { HeroLoader } from '../props/hero';
+import { beatsOf } from './annex';
 import { Clock } from './clock';
+import { Door } from './door';
 import { Film, type Script, type Shot } from './film';
-import { from, loadPlaces } from './places';
-import { loadLines } from './lines';
+import { loadLines, loadPlaces } from './files';
+import { from } from './places';
+import { records } from './records';
 import { Shirt } from './shirt';
 
 async function make(set: Set): Promise<Script> {
-  const [places, lines] = await Promise.all([loadPlaces(), loadLines()]);
+  const [{ places, doors }, lines] = await Promise.all([loadPlaces(), loadLines()]);
   const clock = new Clock(lines, 'intro');
   const notice = clock.at('intro.01');
 
   // 1. The wall. The sun rakes over it from the right; a gust comes round the house once.
   const { wall } = places;
   const line = from(wall, 0, 0, 0.36);
-  const shirt = new Shirt(line, { x: 0, y: 0, z: -1 }, { x: -1, y: 0, z: 0 }, 0.36, { x: 0.35, y: 0, z: -0.94 }, [[0, 1], [1.3, 1.2], [1.9, 6.5], [2.5, 7], [3.2, 2.2], [4, 1.4]]);
+  const shirt = new Shirt(line, { x: 0, y: 0, z: -1 }, { x: -1, y: 0, z: 0 }, 0.36, { x: 0.35, y: 0, z: -0.94 }, [[0, 1], [1.3, 1.2], [1.9, 3.6], [2.4, 3.9], [3.2, 1.6], [4, 1.2]]);
+
+  await shirt.settle();
 
   const shots: Shot[] = [
     {
@@ -46,13 +52,27 @@ async function make(set: Set): Promise<Script> {
       take: { rig: 'sticks', lens: 135, seed: 44, place: from(places.coaches_view, 0, 1.55, 0), subject: from(places.coaches, 0, 1.4, 60), frame: { x: 0.1, y: -0.1 } },
     },
   ];
+  // 5 to 10. The runner.
+  const roof = doors.find((d) => d.kind === 'roof');
+  if (!roof || !set.run) throw new Error('No roof door to go through');
+  const beats = beatsOf(clock);
+  const door = await Door.load(roof);
+  // The leaf stays where the runner leaves it, for the rest of the run.
+  set.flow.dynamic.add(door.object);
+  const last = await records(set, new HeroLoader(set.flow), places, beats, door, {
+    begin: clock.at('intro.03') - 0.9, boiler: clock.word('intro.03', 'boiler', 0.3), names: clock.at('intro.04'), dry: clock.word('intro.04', 'keep', 0.72),
+  });
+  shots.push(...last.shots);
+
   return {
     shots,
-    moments: [{ at: 0, run: () => set.dialogue('intro') }],
-    cue: (name) => {
-      if (name === 'control') set.end();
+    moments: [{ at: 0, run: () => set.dialogue('intro') }, ...last.moments, { at: beats.go, run: () => set.end() }],
+    skip: { to: beats.push, run: () => set.dialogue('intro', 'intro.11') },
+    finish: () => {
+      last.takeOverOnce();
+      last.release();
     },
   };
 }
 
-export const intro = (): Film => new Film('intro', make);
+export const intro = (): Film => new Film('intro', make, true);

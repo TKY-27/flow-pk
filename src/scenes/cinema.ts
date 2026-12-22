@@ -156,6 +156,14 @@ const scene: AppScene = {
     if (c.seek !== undefined) {
       held = c.seek;
       film.seek(c.seek);
+      // Play goes on under the last shots, so it has to be brought along.
+      const live = film.shots.find((s) => s.live)?.at ?? Infinity;
+      if (c.seek > live) {
+        film.seek(live);
+        for (let t = live; t < c.seek; t += DT) run.step(driven?.() ?? NO_INPUT);
+        film.seek(c.seek, false);
+        for (let i = 0; i < 90; i++) me.update(run.before.player, run.after.player, 1, DT);
+      }
       flow.resetHistory();
     }
     if (c.play) {

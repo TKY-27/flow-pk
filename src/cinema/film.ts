@@ -79,12 +79,16 @@ export const FILM_CAMERA: Partial<Optics> = { distortion: 0.008, shutter: 1 / 10
 export interface Script {
   shots: readonly Shot[];
   moments?: readonly Moment[];
+  /** Where a skip lands, and what it has to say there. Skipping again after that ends the film. */
+  skip?: { to: number; run(): void };
   /** Called when the picture ends or is skipped; leaves the world as the next part needs it. */
   finish?(skipped: boolean): void;
   /** Called for `! events` of the dialogue scene. */
   cue?(name: string): void;
 }
 
+/** An f-number, or everything sharp. */
+const flowStop = (flow: FlowRenderer, stop: number | undefined): void => void (flow.optics.aperture = stop ?? null);
 const STEP = 1 / 60;
 const PLAY_LENS = Math.tan((37 * Math.PI) / 180);
 
@@ -100,7 +104,7 @@ export class Film implements Sequence {
   private readonly eye = new THREE.Vector3();
 
   /** `make` loads what the film needs. The film begins when everything is there. */
-  constructor(readonly name: string, private readonly make: (set: Set) => Promise<Script>) {}
+  constructor(readonly name: string, private readonly make: (set: Set) => Promise<Script>, private readonly black = false) {}
 
   get shots(): readonly Shot[] {
     return this.script?.shots ?? [];
@@ -117,8 +121,18 @@ export class Film implements Sequence {
   }
 
   async start(set: Set): Promise<void> {
-    await this.prepare(set);
     this.optics = { ...set.flow.optics };
+    if (this.black) set.flow.optics.fade = 1;
+    await this.prepare(set);
+  }
+
+  /** The time at which the film goes on after a skip, or null when it has to end. */
+  skip(): number | null {
+    const to = this.script?.skip;
+    if (!to || this.done >= to.to) return null;
+    this.seek(to.to);
+    to.run();
+    return to.to;
   }
 
   private async load(set: Set): Promise<void> {
@@ -161,12 +175,12 @@ export class Film implements Sequence {
     this.set?.flow.resetHistory();
   }
 
-  /** Puts the film to any time without sound, exactly as playing it would have. */
-  seek(t: number): void {
+  /** Puts the film to any time without sound, exactly as playing it would have. `fresh` false keeps what is going on. */
+  seek(t: number, fresh = true): void {
     const { script } = this;
     if (!script) return;
     const index = script.shots.findLastIndex((s) => s.at <= t);
-    this.current = -1;
+    if (fresh) this.current = -1;
     this.done = t;
     this.cut(Math.max(0, index));
     const { at } = script.shots[this.current]!;
@@ -187,6 +201,7 @@ export class Film implements Sequence {
     this.live = shot.live ?? false;
     if (set) {
       set.flow.optics = { ...this.optics!, ...(shot.take ? FILM_CAMERA : {}), ...shot.optics };
+      flowStop(set.flow, shot.take?.stop);
       const last = script!.shots[index - 1];
       // From eyes to the same eyes there is no cut.
       if (shot.take || !last || last.take) set.flow.resetHistory();
@@ -216,5 +231,6 @@ export class Film implements Sequence {
     camera.fov = fieldOf(f.lens, camera.aspect);
     camera.updateMatrixWorld();
     flow.optics.exposureBias = f.exposure;
+    flow.optics.focus = f.focus;
   }
 }

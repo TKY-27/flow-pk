@@ -129,6 +129,11 @@ export class Player {
     return twin;
   }
 
+  /** Goes on as another body in the same world: position, speed, stride, breath and gaze. For a scene that hands over to play. */
+  become(other: Player): void {
+    Object.assign(this, other.clone());
+  }
+
   step(input: InputFrame): void {
     const b = this.b;
     b.tick++;
