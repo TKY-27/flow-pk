@@ -90,6 +90,8 @@ Tile sizes were checked in the renderer for gravel_roof, brick_common, render_wh
 - **Slow hue variation in concrete and white paint.** Anything above about 1 % reads as pink and blue clouds. Vary value, not hue.
 - **Screed coloured by smooth noise.** It looked like fur from afar. Worn concrete is a thin skin with crisp holes in it, so threshold a skin field and darken what shows.
 - **Cracks in stochastically tiled surfaces.** The renderer tiles rows without `pattern` in patches, so a crack ends at a patch border like a stray hair. Long unique marks are decals.
+- **White rust and wet stain inside the zinc tile.** It read as confetti on ducts. The tile is even, matt zinc, and `white_rust_*` decals go under seams.
+- **Full albedo range in gravel.** Self-shadow already supplies the contrast. `even=0.6` compresses the stones towards their mean.
 - **Smooth albedo in 8 bits without dither.** A near-uniform white splits into pink and green contours one step apart. `to_srgb8` dithers.
 - **Fractal shorelines for puddles.** Drying water has a smooth edge. Use a steep spectrum.
 

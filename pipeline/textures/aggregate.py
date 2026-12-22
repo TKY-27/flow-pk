@@ -119,13 +119,13 @@ def asphalt(tile, name):
 
     rock, _ = rock_colour(tile, pile, ROAD, 71, spread=0.2)
     aged = tile.noise("aged", 80, 2500, 1.9)
-    binder = rgb("4b4946") * np.exp(0.12 * aged + 0.10 * tile.noise("film", 2, 9, 0.6))[..., None]
+    binder = rgb("4a4a49") * np.exp(0.12 * aged + 0.10 * tile.noise("film", 2, 9, 0.6))[..., None]
     # traffic strips the film from the tops first
     worn = bare * smooth(-0.9, 0.1, stone + 0.18 * tile.noise("wear", 5, 120, 1.4))
     colour = mix(binder, rock, worn * 0.88)
     colour = mix(colour, rgb("1f1e1d"), np.clip(0.75 * void, 0, 0.9))
     grit = smooth(0.1, 1.4, tile.cavity(h, 5) + 0.35 * tile.noise("grit", 40, 1200, 1.8))
-    colour = mix(colour, rgb("8b8071"), 0.30 * grit * (1 - void))
+    colour = mix(colour, rgb("85827c"), 0.28 * grit * (1 - void))
     n = 16
     rng = tile.rng("oil")
     ox, oy = scatter(tile, rng, n)
