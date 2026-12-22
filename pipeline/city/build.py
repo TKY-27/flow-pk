@@ -338,7 +338,7 @@ def split(b: Builder) -> list[Builder]:
     neither holds a piece of the other's wall.
     """
     a = b.finest().arrays()
-    if not a or len(a[0]) <= BIGGEST or b.kind in ("backdrop", "water"):
+    if not a or len(a[0]) <= BIGGEST or b.kind == "water":
         return [b]
     c = a[1][a[0]].mean(1)[:, :2]
     axis = int(np.argmax(np.ptp(c, axis=0)))

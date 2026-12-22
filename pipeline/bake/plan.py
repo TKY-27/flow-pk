@@ -105,6 +105,8 @@ def zones_of(world):
         if any((a[[0, 2]] <= lo).all() and (b[[0, 2]] >= hi).all() for a, b in own):
             continue
         here = small[(small[:, 0] < hi[0]) & (small[:, 3] > lo[0]) & (small[:, 2] < hi[1]) & (small[:, 5] > lo[1])]
+        if not len(here):  # a chunk that ends exactly on the grid line only touches this zone
+            continue
         bottom, top = np.floor(here[:, 1].min() / SPACING) * SPACING, here[:, 4].max() + AIR
         n = int(np.ceil((top - bottom) / SPACING))
         for part in range(0, n, PROBES - 1):

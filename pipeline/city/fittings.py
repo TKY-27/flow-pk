@@ -155,6 +155,8 @@ def close_ends(b: Builder) -> dict[str, int]:
             out["unit"] += 1
             continue
         out["open"] += 1
+        if r < 0.03 and b.units:
+            continue  # thin tails of the town's machines: nobody gets close enough to follow one
         if r < 0.03:
             b.prop("junction_box", *(p + d * 0.02), yaw=float(np.degrees(np.arctan2(d[1], d[0]))) + 90 if abs(d[2]) < 0.9 else 0.0)
         else:  # blanked off, waiting for a unit that never came
