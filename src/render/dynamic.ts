@@ -3,7 +3,7 @@
  * three.js into the renderer's own G-buffer and shadow maps. Lights in the scene are ignored: lighting is deferred.
  */
 import * as THREE from 'three/webgpu';
-import { diffuseColor, emissive, metalness, mrt, normalWorld, roughness, vec2, vec4, velocity } from 'three/tsl';
+import { diffuseColor, emissive, metalness, mrt, normalWorld, property, roughness, vec2, vec4, velocity } from 'three/tsl';
 import type { Gpu } from './gpu';
 
 // three.js keeps last frame's bones and morphs only for an output called exactly 'velocity'.
@@ -33,7 +33,8 @@ export class DynamicPass {
       albedo: vec4(diffuseColor.rgb.saturate().sqrt(), metalness),
       normal: vec4(oct.mul(0.5).add(0.5), roughness, CLASS_DYNAMIC / 3),
       light: vec4(emissive, 1),
-      extra: vec4(1, 1, 1, 0),
+      // A material may write how shut in a point is, 0 open to 1 closed. Unwritten, it stays 0.
+      extra: vec4(1, property('float', 'flowShut').oneMinus(), 1, 0),
       velocity: vec4((velocity as unknown as ReturnType<typeof vec2>).mul(vec2(0.5, -0.5)), 0, 0),
     });
     this.target = new THREE.RenderTarget(1, 1, { count: NAMES.length, depthBuffer: true, generateMipmaps: false });

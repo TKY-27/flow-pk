@@ -186,6 +186,43 @@ export class TextureLoader {
     return { arrays, details: detail, reliefs, decals: [atlas[0], atlas[2]], decalKinds: index.decals, leaves, leafKinds: index.leaves, table: this.gpu.upload('materials', table, GPUBufferUsage.STORAGE), tints: this.gpu.upload('tints', Float32Array.from(hues.length ? hues : [1, 1, 1, 1]), GPUBufferUsage.STORAGE) };
   }
 
+  /**
+   * The two images of one moving object as plain textures with mips: colour (square root of albedo), normal (xy), and a
+   * mask whose red is roughness and whose green is the alpha of the colour image. Sources are square powers of two.
+   */
+  async object(base: string): Promise<{ color: GPUTexture; normal: GPUTexture; mask: GPUTexture }> {
+    const [c, s] = await Promise.all([image(`${base}.color.avif`), image(`${base}.surface.avif`)]);
+    const size = c.width;
+    const mips = Math.log2(size) + 1;
+    if (!Number.isInteger(mips) || c.height !== size || s.width !== size) throw new Error(`${base}: images must be square, equal and a power of two`);
+    const out = {
+      color: this.array(`${base} color`, size, 1, 'bc7-rgba-unorm', mips),
+      normal: this.array(`${base} normal`, size, 1, 'bc5-rg-unorm', mips),
+      mask: this.array(`${base} mask`, size, 1, 'bc5-rg-unorm', mips),
+    };
+    this.compress([{ texture: this.uploadBitmap(c, mips), mip: 'mipColor' }, { texture: this.uploadBitmap(s, mips), mip: 'mipSurface' }], size, [
+      { array: out.color, encoding: 'bc7', src: 0, kind: 0 }, { array: out.normal, encoding: 'bc5', src: 1, kind: 0 }, { array: out.mask, encoding: 'bc5', src: 1, kind: 1 }], 0);
+    c.close();
+    s.close();
+    return out;
+  }
+
+  /** One tiling image with mips, uncompressed. */
+  async plain(url: string): Promise<GPUTexture> {
+    const b = await image(url);
+    const mips = Math.log2(b.width) + 1;
+    const t = this.uploadBitmap(b, mips);
+    const encoder = this.gpu.device.createCommandEncoder();
+    const trash: GPUBuffer[] = [];
+    const blocks = this.gpu.buffer('unused', 16, GPUBufferUsage.STORAGE);
+    const view = (m: number): GPUTextureView => t.createView({ baseMipLevel: m, mipLevelCount: 1 });
+    for (let m = 1; m < mips; m++) this.run(encoder, 'mipColor', Math.max(1, b.width >> m), view(m - 1), view(m - 1), view(m), blocks, 0, trash);
+    this.gpu.device.queue.submit([encoder.finish()]);
+    void this.gpu.device.queue.onSubmittedWorkDone().then(() => [...trash, blocks].forEach((x) => x.destroy()));
+    b.close();
+    return t;
+  }
+
   /** Same-sized images without mips, one per layer. */
   async layers(label: string, urls: string[], size: number): Promise<GPUTexture> {
     const array = this.array(label, size, urls.length, 'bc7-rgba-unorm', 1);

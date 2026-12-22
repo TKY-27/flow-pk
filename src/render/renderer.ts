@@ -13,6 +13,7 @@ import { World, frustumPlanes, instanceMatrix, worldVertexLayout, type LightFile
 import aoCode from './wgsl/ao.wgsl?raw';
 import cameraCode from './wgsl/camera.wgsl?raw';
 import forwardCode from './wgsl/forward.wgsl?raw';
+import { ClearPass } from './clear';
 import lightingCode from './wgsl/lighting.wgsl?raw';
 import prefilterCode from './wgsl/prefilter.wgsl?raw';
 import probeCode from './wgsl/probes.wgsl?raw';
@@ -118,6 +119,8 @@ export class FlowRenderer {
   /** Add three.js meshes here: they get probe light, sun, shadows, reflections and motion vectors. */
   readonly dynamic = new THREE.Scene();
   readonly effects: Effects;
+  /** Panes, rotors and beams that belong to moving objects. */
+  clear!: ClearPass;
   readonly textures: TextureLoader;
   quality: Quality;
   optics: Optics = { ...ACTION_CAMERA };
@@ -217,6 +220,7 @@ export class FlowRenderer {
     this.sunDirection.set(...this.sky.sunDirection);
     this.shadows = new SunShadows(gpu, this.sunDirection, this.quality.shadowSize);
     this.dynamicPass = new DynamicPass(this.app.renderer, gpu, this.dynamic, MOVING_SIZE);
+    this.clear = new ClearPass(gpu, () => this.dynamicPass.shadowMap);
     this.skySampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat' });
     // Stand-ins until a world is loaded.
     this.setLight(null);
@@ -739,6 +743,8 @@ const fixed = o.exposure ?? (o.autoExposure ? null : 0);
         pass.setPipeline(this.forward!.glass);
         this.world.draw(pass, 2);
       }
+      this.clear.draw(pass, g.forward!, `${shadowCode}\n${probeCode}\n${forwardCode}`, position);
+      pass.setBindGroup(0, g.forward!.group);
       if (this.effects.count) {
         pass.setPipeline(this.forward!.particles);
         pass.draw(4, this.effects.count);
