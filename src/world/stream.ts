@@ -74,6 +74,8 @@ export class Streamer {
   /** Levels that came while the camera already stood where they were due. Each one could be seen to appear. */
   late = 0;
   private failed = false;
+  private grown = false;
+  private settled = 0;
   private eye: V3 = { x: 0, y: 0, z: 0 };
 
   constructor(private readonly onError: (message: string) => void) {}
@@ -141,6 +143,7 @@ export class Streamer {
       if (parts.length === 0) continue;
       bytes += parts.reduce((n, p) => n + p.vertices.byteLength + p.indices.byteLength, 0);
       const first = this.world.append(parts);
+      this.grown = true;
       stack.parts[level] = { first, count: parts.length };
       ranges(stack).forEach((r, i) => {
         const own = stack.parts[i];
@@ -151,10 +154,16 @@ export class Streamer {
     }
   }
 
-  /** Once per displayed frame. */
-  update(eye: V3, dt: number): void {
+  /** Once per displayed frame. True about once a second while the city is growing, when shadows need drawing again. */
+  update(eye: V3, dt: number): boolean {
     this.eye = eye;
     this.take(PER_FRAME);
+    this.settled += dt;
+    const grown = this.grown && this.settled > 1;
+    if (grown) {
+      this.grown = false;
+      this.settled = 0;
+    }
     this.clock -= dt;
     if (this.clock <= 0) {
       this.clock = 0.4;
@@ -173,6 +182,7 @@ export class Streamer {
       const { stack, level } = this.wanted.shift()!;
       if (!stack.asked[level]) void this.ask(stack, level);
     }
+    return grown;
   }
 
   state(): Record<string, number> {

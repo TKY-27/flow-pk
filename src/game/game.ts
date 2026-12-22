@@ -7,6 +7,7 @@ import { AudioEngine } from '../audio';
 import { Actor } from '../character/actor';
 import { CastLoader } from '../character/assets/cast';
 import type { App } from '../core/app';
+import { fetchAsset } from '../core/fetch';
 import { FlowRenderer } from '../render/renderer';
 import { DT, type InputFrame, NO_INPUT } from '../sim/contract';
 import { loadNav } from '../sim/nav/file';
@@ -143,11 +144,7 @@ export class Game implements UiHost {
     void device.lost.then((why) => why.reason !== 'destroyed' && ui.event({ type: 'failed', reason: 'device-lost', detail: why.message }));
     this.auto = pickQuality(device.adapterInfo, app.width * app.height * app.pixelRatio ** 2);
 
-    const get = async (path: string): Promise<ArrayBuffer> => {
-      const r = await fetch(`${DATA}/${path}`);
-      if (!r.ok) throw new Error(`fetch ${path}: ${r.status}`);
-      return r.arrayBuffer();
-    };
+    const get = async (path: string): Promise<ArrayBuffer> => (await fetchAsset(`${DATA}/${path}`)).arrayBuffer();
     const json = async <T>(path: string): Promise<T> => JSON.parse(new TextDecoder().decode(await get(path))) as T;
     const scripts = import.meta.glob<{ default: Script }>(['./story/lines.json', './lines-draft.json']);
     const body = Promise.all([loadWorld(get), get('nav.bin'), (scripts['./story/lines.json'] ?? scripts['./lines-draft.json'])!()]);
@@ -688,8 +685,9 @@ export class Game implements UiHost {
   }
 
   render(): void {
-    if (this.flow && this.state !== 'loading') this.streamer.update(this.app.camera.position, 1 / 60);
-    if (this.flow && this.state !== 'loading') this.flow.render(this.app.camera, this.dt);
+    if (!this.flow || this.state === 'loading') return;
+    if (this.streamer.update(this.app.camera.position, 1 / 60)) this.flow.refreshShadows();
+    this.flow.render(this.app.camera, this.dt);
   }
 
   /** What tests, bots and overlays want to know. */

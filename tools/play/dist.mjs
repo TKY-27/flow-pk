@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+// Production build with compressed data, and what a cold start costs over a slow line.
+//   node tools/play/dist.mjs --build                      dist/, without test worlds, .glb .bin .json as .gz
+//   node tools/play/dist.mjs --measure [--mbit 100] [--latency 20]    time and bytes to title and first playable frame
+import { spawnSync } from 'node:child_process';
+import { createReadStream } from 'node:fs';
+import { readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, join } from 'node:path';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
+import { chromium } from 'playwright';
+import { parseArgs } from '../browser.mjs';
+
+const args = parseArgs(process.argv.slice(2));
+const root = new URL('../../', import.meta.url).pathname;
+const dist = join(root, 'dist');
+const files = async () => (await readdir(dist, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
+
+if (args.build) {
+  const r = spawnSync('node_modules/.bin/vite', ['build', '--logLevel', 'warn'], { cwd: root, stdio: 'inherit' });
+  if (r.status) process.exit(r.status);
+  for (const test of ['block', 'world-stub']) await rm(join(dist, 'assets', test), { recursive: true, force: true });
+  const zip = promisify(gzip);
+  // Hashed files of the build itself are fetched by their own name; hosts compress scripts and styles.
+  const own = new Set(await readdir(join(root, 'public/assets')));
+  for (const f of await files()) {
+    const top = f.slice(join(dist, 'assets/').length).split('/')[0];
+    if (!f.startsWith(join(dist, 'assets/')) || !own.has(top) || !/\.(glb|bin|json)$/.test(f)) continue;
+    await writeFile(`${f}.gz`, await zip(await readFile(f), { level: 9 }));
+    await rm(f);
+  }
+  let total = 0;
+  const by = {};
+  for (const f of await files()) {
+    const { size } = await stat(f);
+    if (size > 25 * 1048576) console.log(`over the limit of 25 MiB: ${f}`);
+    total += size;
+    const k = f.slice(dist.length + 1).split('/').slice(0, 2).join('/').replace(/\/[^/]*\.\w+$/, '/build');
+    by[k] = (by[k] ?? 0) + size;
+  }
+  console.log(`dist ${(total / 1e6).toFixed(1)} MB:`, Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / 1e6).toFixed(1)}`).join(', '));
+}
+
+if (args.measure) {
+  const rate = (Number(args.mbit ?? 100) * 1e6) / 8;
+  const latency = Number(args.latency ?? 20);
+  const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.avif': 'image/avif', '.opus': 'audio/ogg', '.jpg': 'image/jpeg' };
+  let free = 0; // when the line is free again
+  let bytes = 0;
+  const log = [];
+  const zip = promisify(gzip);
+  const server = createServer(async (req, res) => {
+    const path = decodeURIComponent(req.url.split('?')[0]);
+    const file = join(dist, path === '/' ? 'index.html' : path);
+    const size = await stat(file).then((s) => s.size, () => -1);
+    await new Promise((r) => setTimeout(r, latency));
+    if (size < 0) return void res.writeHead(404).end();
+    const text = ['.html', '.js', '.css'].includes(extname(file));
+    const body = text ? await zip(await readFile(file)) : null;
+    res.writeHead(200, { 'content-type': type[extname(file)] ?? 'application/octet-stream', 'content-length': body ? body.length : size, ...(text && { 'content-encoding': 'gzip' }) });
+    log.push([path, body ? body.length : size]);
+    for await (const chunk of body ? [body] : createReadStream(file, { highWaterMark: 65536 })) {
+      const now = performance.now();
+      free = Math.max(free, now) + (chunk.length / rate) * 1000;
+      bytes += chunk.length;
+      if (free - now > 4) await new Promise((r) => setTimeout(r, free - now));
+      if (!res.write(chunk)) await new Promise((r) => res.once('drain', r));
+    }
+    res.end();
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    const began = performance.now();
+    const since = () => ((performance.now() - began) / 1000).toFixed(1);
+    await page.goto(`http://127.0.0.1:${server.address().port}/?auto=0&set=lang:en`);
+    await page.waitForFunction(() => document.querySelector('.ui[data-screen]') || document.documentElement.dataset.error, null, { timeout: 180000 });
+    const title = { s: since(), MB: (bytes / 1e6).toFixed(1) };
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.__game?.run?.hunt.tick > 0, null, { timeout: 30000 });
+    console.log(`at ${args.mbit ?? 100} Mbit/s and ${latency} ms, cold: title after ${title.s} s and ${title.MB} MB; simulation running after ${since()} s`);
+    console.log('stages, ms:', JSON.stringify(await page.evaluate(() => window.__flow.state().timing)));
+    const group = {};
+    for (const [p, n] of log) { const k = p.split('/').slice(1, 3).join('/').replace(/\/[^/]*\.\w+$/, '/build'); group[k] = (group[k] ?? 0) + n; }
+    console.log('requested by now:', Object.entries(group).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / 1e6).toFixed(1)}`).join(', '));
+    console.log(errors.length ? [...new Set(errors)].slice(0, 5) : 'no errors');
+  } finally {
+    await browser.close();
+    server.close();
+    server.closeAllConnections();
+  }
+}

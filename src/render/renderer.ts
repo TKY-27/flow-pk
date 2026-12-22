@@ -582,6 +582,11 @@ export class FlowRenderer {
     this.cut = true;
   }
 
+  /** Call when streamed geometry has arrived. */
+  refreshShadows(): void {
+    this.shadows.refresh();
+  }
+
   /** Changes the quality while running. Only `textureScale` waits for the next start. */
   setQuality(quality: Quality): void {
     const old = this.quality;

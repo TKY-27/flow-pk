@@ -41,6 +41,8 @@ interface Cascade {
   zMin: number;
   zRange: number;
   half: number;
+  /** Drawn before the last geometry arrived: still usable, redrawn when its turn comes. */
+  old: boolean;
 }
 
 export class SunShadows {
@@ -61,7 +63,7 @@ export class SunShadows {
     this.up.crossVectors(sun, this.right).normalize();
     this.staticMap = gpu.device.createTexture({ label: 'static shadow', size: [size, size, HALF.length], format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
     this.uniform = gpu.buffer('shadows', 32 + 7 * 32, GPUBufferUsage.UNIFORM);
-    const blank = (half: number): Cascade => ({ center: null, matrix: new Matrix4(), zMin: 0, zRange: 1, half });
+    const blank = (half: number): Cascade => ({ center: null, matrix: new Matrix4(), zMin: 0, zRange: 1, half, old: false });
     this.cascades = HALF.map(blank);
     this.moving = MOVING_HALF.map(blank);
     const layout = this.matrixLayout = gpu.device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: {} }] });
@@ -116,16 +118,23 @@ export class SunShadows {
     for (const c of this.cascades) c.center = null;
   }
 
+  /** New geometry has arrived: draws every cascade again, one per frame. */
+  refresh(): void {
+    for (const c of this.cascades) c.old = true;
+  }
+
   update(encoder: GPUCommandEncoder, world: World, camera: Vector3, all: boolean, lodScale: number): void {
     if (!world.vertices) return;
     const stale = this.cascades
       .map((c, i) => ({ c, i, drift: c.center ? Math.max(Math.abs(camera.clone().sub(c.center).dot(this.right)), Math.abs(camera.clone().sub(c.center).dot(this.up))) / (c.half * MARGIN) : Infinity }))
+      .map((e) => (e.c.old ? { ...e, drift: Math.max(1.2, e.drift) } : e))
       .filter((e) => e.drift > 1 || !Number.isFinite(e.drift))
       .sort((a, b) => b.drift - a.drift);
     // The first frame and teleports need everything at once; normal running never does.
     const urgent = stale.filter((e) => e.drift > 1.6);
     for (const { c, i } of all || urgent.length > 1 ? stale : stale.slice(0, 1)) {
       this.place(c, camera, this.size);
+      c.old = false;
       const m = this.matrices[i]!;
       this.gpu.device.queue.writeBuffer(m.buffer, 0, new Float32Array(c.matrix.elements));
       const planes = frustumPlanes(c.matrix);
