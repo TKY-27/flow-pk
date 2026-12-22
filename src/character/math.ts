@@ -164,6 +164,12 @@ export class Sway {
     private readonly omega: number,
     private readonly damping: number,
   ) {}
+  /** Adds speed at once, as a blow does. */
+  hit(x: number, y: number, z: number): void {
+    this.v.x += x;
+    this.v.y += y;
+    this.v.z += z;
+  }
   step(ax: number, ay: number, az: number, dt: number): Vector3 {
     // Implicit in the velocity, so large steps stay stable.
     const n = Math.max(1, Math.ceil(dt * 120));

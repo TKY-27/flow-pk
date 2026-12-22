@@ -8,6 +8,8 @@
  */
 import type { CollisionWorld } from '../sim/collision';
 import type { Contact, PlayerSnapshot, Verb } from '../sim/contract';
+import type { BodyPart } from '../sim/pursuit/contract';
+import type { V3 } from '../sim/vec';
 import { BODY, gait, RUN } from '../sim/tuning';
 import { aperture, applyShape, Grip, LOOSE, mixShape, newShape, OPEN, RUNNING, type Shape } from './hand';
 import { Carry, CarryTurn, clamp, clamp01, clampLength, DEG, ease, Follow1, frame, mix, Quaternion, ramp, reject, smooth, softLimit, Sway, Vector3, wrap, X, Y, Z } from './math';
@@ -100,6 +102,12 @@ const limb = (): LimbState => ({
   shown: new Vector3(), at: new Vector3(), v: new Vector3(), q: new Quaternion(), hinge: new Vector3(1, 0, 0), hingeTurn: new CarryTurn(), shownHinge: new Vector3(1, 0, 0), bend: new Vector3(1, 0, 0), from: new Vector3(), travel: 1, travelTime: 0.2, touching: false, held: new Vector3(), miss: 0, reach: 0, plan: null,
 });
 
+/** Lever of a blow from the middle of the chest: metres to the right and up. */
+const ARMS_OF: Readonly<Record<BodyPart, readonly [number, number]>> = {
+  head: [0, 0.34], chest: [0.05, 0.14], belly: [0.03, -0.16], leftArm: [-0.24, 0.08], rightArm: [0.24, 0.08], leftLeg: [-0.12, -0.5], rightLeg: [0.12, -0.5],
+};
+const marks = { neck: new Vector3(), eye: new Vector3() };
+
 const t1 = new Vector3();
 const t2 = new Vector3();
 const t3 = new Vector3();
@@ -124,6 +132,8 @@ function attitude(out: Quaternion, yaw: number, pitch: number, roll: number): Qu
 
 /** Verbs that go on for a moment after the hands have let go. */
 const HOLDS: ReadonlySet<Verb> = new Set<Verb>(['swing', 'zipline', 'underbar', 'hand-over-hand', 'ladder', 'pipe', 'hang', 'lower', 'slide']);
+/** Eyes of the simulated runner over the ground, standing. */
+export const RUNNER_EYE = 1.66;
 const CLIMB: ReadonlySet<Verb> = new Set<Verb>(['wall-climb', 'cat-leap', 'mantle', 'climb-up', 'hang', 'shimmy', 'corner', 'ladder', 'catch', 'mount', 'lower', 'pipe']);
 
 export class Motion {
@@ -149,6 +159,16 @@ export class Motion {
   private readonly right = new Vector3();
   private readonly trunk = new Quaternion();
   private readonly travel = new Vector3();
+  /** Lets gestures.ts and the like move a hand after the movement has had its say. */
+  work: ((side: Side, shoulder: Vector3, task: HandTask) => void) | null = null;
+  /** Posture on top of the simulation's: degrees of lean forward, to the right and of twist; metres lower; 0..1 on one knee. */
+  readonly bias = { lean: 0, side: 0, twist: 0, sink: 0, kneel: 0 };
+  private readonly biased = { lean: new Follow1(), side: new Follow1(), twist: new Follow1(), sink: new Follow1(), kneel: new Follow1() };
+  private readonly flinch = new Sway(15, 0.42);
+  private readonly kicking = { at: new Vector3(), t: 1, side: 'right' as Side };
+  /** Middle between the shoulder joints, from the chest joint. */
+  private readonly between: Vector3;
+  private readonly level = new Quaternion();
   private accel = new Vector3();
   private speed = 0;
   private landing = -1;
@@ -159,13 +179,15 @@ export class Motion {
   private landY = 0;
   /** Metres by which a running body is carried lower than the simulation's, so that the legs can reach out in front. */
   readonly sink = new Follow1();
+  private readonly tall = new Follow1();
 
-  constructor(readonly rig: Rig, private readonly world: CollisionWorld, readonly style: Style = PLAIN) {
+  constructor(readonly rig: Rig, private readonly world: CollisionWorld, readonly style: Style = PLAIN, private readonly firstPerson = false) {
     const legState = (side: Side): LegState => ({ ...limb(), free: newLeg(), rig: rig.legs[side], pin: new Vector3(), aim: new Vector3(), aimed: false, footing: null, yaw: 0, stance: 0, swing: 0, early: -1 });
     const armState = (side: Side): ArmState => ({
       ...limb(), free: newArm(), rig: rig.arms[side], grip: new Grip(rig.arms[side], rig.scale), gripped: false, shape: newShape(), swivel: new Follow1(),
       task: { weight: 0, wrist: new Vector3(), q: new Quaternion(), hinge: new Vector3(), shape: newShape() },
     });
+    this.between = rig.offsets[rig.arms.left.shoulder]!.clone().add(rig.offsets[rig.arms.left.upper]!).setX(0);
     this.legs = { left: legState('left'), right: legState('right') };
     this.arms = { left: armState('left'), right: armState('right') };
   }
@@ -232,7 +254,7 @@ export class Motion {
       l.relV.set(0, 0, 0);
       l.v.set(0, 0, 0);
     }
-    for (const f of [this.bend, ...this.assist, ...this.headTurn, this.pelvisTurn]) f.reset();
+    for (const f of [this.tall, ...Object.values(this.biased), this.bend, ...this.assist, ...this.headTurn, this.pelvisTurn]) f.reset();
   }
 
   /** The contact as announced, bridging the ticks in which the simulation keeps quiet about it. */
@@ -262,6 +284,42 @@ export class Motion {
   }
   private sameSpot(l: LimbState, c: Contact): boolean {
     return c.sliding || l.held.distanceTo(t1.set(c.point.x, c.point.y, c.point.z)) < 0.03;
+  }
+
+  // For acting.ts ------------------------------------------------------------------------------------------------
+
+  /** Places on the body, this frame. Valid inside `work`. */
+  landmarks(side: Side): { chest: Quaternion; neck: Vector3; eye: Vector3; thigh: Vector3; level: Quaternion } {
+    const { p, q } = this.pose;
+    const chest = q[J.chest]!;
+    marks.neck.copy(this.between).applyQuaternion(chest).add(p[J.chest]!);
+    marks.eye.copy(this.rig.eye).applyQuaternion(q[J.head]!).add(p[J.head]!);
+    return { chest, neck: marks.neck, eye: marks.eye, thigh: p[this.rig.legs[side].thigh]!, level: this.level };
+  }
+  elbowOf(side: Side): Vector3 {
+    return this.pose.p[this.rig.arms[side].fore]!;
+  }
+  kneeOf(side: Side): Vector3 {
+    return this.pose.p[this.rig.legs[side].calf]!;
+  }
+
+  /** Something hits one part of the body at `impulse` m/s: the trunk turns away about its middle and swings back. */
+  jolt(part: BodyPart | null, impulse: V3): void {
+    const [x, y] = part ? ARMS_OF[part] : [0, 0.1];
+    t1.copy(this.right).multiplyScalar(x).setY(y);
+    t2.set(impulse.x, impulse.y, impulse.z);
+    clampLength(t2, 5);
+    t1.cross(t2).multiplyScalar(16);
+    clampLength(t1, 11);
+    this.flinch.hit(t1.x, t1.y, t1.z);
+  }
+
+  /** Aims the free foot at a point for a moment. */
+  kick(at: V3): void {
+    const { kicking, legs } = this;
+    kicking.at.set(at.x, at.y, at.z);
+    kicking.t = 0;
+    kicking.side = legs.left.touching && !legs.right.touching ? 'right' : legs.right.touching && !legs.left.touching ? 'left' : this.lastFoot === 'left' ? 'right' : 'left';
   }
 
   // Trunk --------------------------------------------------------------------------------------------------------
@@ -309,20 +367,34 @@ export class Motion {
 
     const curl = this.bend.to(this.curl(s) * DEG, 16, dt);
     const breath = Math.sin(this.time * mix(1.6, 4.6, s.exertion)) * mix(0.6, 1.6, s.exertion) * DEG;
-    attitude(trunk, s.yaw, s.torsoPitch + style.lean * DEG * striding, s.torsoRoll);
+    const { bias, biased } = this;
+    const lean = biased.lean.to(bias.lean, 7, dt) * DEG;
+    const side = biased.side.to(bias.side, 9, dt) * DEG;
+    const twist = biased.twist.to(bias.twist, 9, dt) * DEG;
+    const hurt = this.flinch.step(0, 0, 0, dt);
+    attitude(trunk, s.yaw, s.torsoPitch + style.lean * DEG * striding + lean * 0.7, s.torsoRoll + side);
+    this.level.setFromAxisAngle(Y, s.yaw + twist);
     const pelvis = q[J.hips]!.copy(trunk).multiply(q1.setFromAxisAngle(X, curl * 0.55)).multiply(q1.setFromAxisAngle(Y, turn + hipTurn)).multiply(q1.setFromAxisAngle(Z, -drop));
-    const chest = q[J.chest]!.copy(trunk).multiply(q1.setFromAxisAngle(X, -curl * 0.45 + breath * 0.5)).multiply(q1.setFromAxisAngle(Y, chestTurn)).multiply(q1.setFromAxisAngle(Z, drop * 0.35));
+    const chest = q[J.chest]!.copy(trunk).multiply(q1.setFromAxisAngle(X, -curl * 0.45 + breath * 0.5 - lean * 0.3)).multiply(q1.setFromAxisAngle(Y, chestTurn + twist)).multiply(q1.setFromAxisAngle(Z, drop * 0.35));
     // The chest gives way towards what the hands cannot quite reach.
     const [ax, ay, az] = this.assist;
     t1.set(ax.to(this.wanted.x, 17, dt), ay.to(this.wanted.y, 17, dt), az.to(this.wanted.z, 17, dt));
     const angle = t1.length();
     if (angle > 1e-5) chest.premultiply(q1.setFromAxisAngle(t1.multiplyScalar(1 / angle), angle));
 
+    const blow = hurt.length();
+    if (blow > 1e-3) {
+      chest.premultiply(q1.setFromAxisAngle(t1.copy(hurt).multiplyScalar(1 / blow), blow));
+      pelvis.premultiply(q1.setFromAxisAngle(t1, blow * 0.25));
+    }
+
     // The head looks where the player looks, as far as a neck allows, and tucks in when the body goes over.
     const over = Math.sin(clamp(Math.abs(s.torsoPitch) - 1.2, 0, Math.PI * 1.6) / 1.6) * (Math.abs(s.torsoPitch) > 1.2 && s.verb === 'roll' ? 1 : 0);
     const look = this.headTurn[0].to(clamp(wrap(s.viewYaw - s.yaw), -1.25, 1.25), 26, dt);
     const nod = this.headTurn[1].to(clamp(s.viewPitch, -1.05, 1.05), 26, dt);
     const head = attitude(q[J.head]!, s.yaw + look, -nod, 0);
+    // It is thrown the other way first when the chest is struck.
+    if (blow > 1e-3) head.premultiply(q1.setFromAxisAngle(t1, -blow * 0.35));
     if (over > 0) head.slerp(q2.copy(trunk).multiply(q3.setFromAxisAngle(X, -0.75)), over);
     q[J.neck]!.slerpQuaternions(chest, head, 0.42);
     q[J.spine[0]]!.slerpQuaternions(pelvis, chest, 0.2);
@@ -338,7 +410,17 @@ export class Motion {
       eye.add(t2.copy(rig.offsets[from]!).applyQuaternion(q[parent]!));
       from = parent;
     }
-    p[J.hips]!.set(s.eye.x, s.eye.y - this.sink.to(mix(0.03, 0.05, run) * striding, 7, dt), s.eye.z).sub(eye);
+    const sink = this.sink.to(mix(0.03, 0.05, run) * striding, 7, dt) + biased.sink.to(bias.sink, 7, dt);
+    const at = p[J.hips]!.set(s.eye.x, s.eye.y, s.eye.z);
+    if (!this.firstPerson) {
+      // Seen from outside, a lean moves the head and a tall person is tall.
+      const com = t3.set(s.com.x, s.com.y, s.com.z);
+      at.sub(com).applyQuaternion(q1.setFromAxisAngle(t2.copy(this.right), -lean * 0.8)).applyQuaternion(q1.setFromAxisAngle(t2.copy(this.fwd), side)).add(com);
+      const hands = s.mode === 'hang' || s.mode === 'swing' || s.mode === 'cable' ? -0.6 : 1;
+      at.y += this.tall.to((this.rig.eyeHeight - RUNNER_EYE) * hands, 6, dt);
+    }
+    at.y -= sink;
+    at.sub(eye);
     p[J.root]!.copy(p[J.hips]!).sub(rig.offsets[J.hips]!);
     q[J.root]!.identity();
     for (const j of [...J.spine, J.chest, J.neck, J.head, J.jaw]) pose.place(rig, j);
@@ -514,10 +596,23 @@ export class Motion {
       l.aim.copy(point).add(l.pin);
       l.aimed = false;
     } else if (w === 0) l.aimed = false;
+    const kneel = this.biased.kneel.x;
+    if (kneel > 0.01 && side === 'right' && c.active) l.aim.addScaledVector(this.fwd, -0.4 * kneel);
     if (w > 0) this.plant(l, s, contact ? (down && l.footing) || contact.normal : this.ground, hip, down, dt);
     // A leg that has run out of length pushes off before the simulation says so. Better than dragging the toe.
     const far = bound.distanceTo(hip) > (r.thighLength + r.calfLength) * 1.01;
 
+    const { kicking } = this;
+    if (kicking.t < 1 && kicking.side === side && !down) {
+      kicking.t = Math.min(1, kicking.t + dt / 0.34);
+      const out = Math.min(ease(kicking.t / 0.38), smooth((1 - kicking.t) / 0.5));
+      // Heel first, sole towards what it meets.
+      t3.copy(kicking.at).sub(hip).normalize();
+      bound.copy(kicking.at).addScaledVector(t3, -0.09);
+      frame(boundQ, t5.copy(Y).addScaledVector(t3, 0.25).negate(), t3.negate()).multiply(FOOT_REST);
+      boundHinge.copy(this.right).negate();
+      w = Math.max(w, out);
+    }
     this.blend(l, w, down && !wasTouching, wasTouching && !down, dt, stride ? 18 : 13, stride ? 2.2 : 4, (r.thighLength + r.calfLength) * 0.9995, 0.3, hip);
 
     if (down && stride && wasTouching && l.travel >= 1 && t1.copy(l.aim).sub(hip).dot(this.fwd) < -0.05) {
@@ -867,6 +962,7 @@ export class Motion {
 
     // Hands with a job of their own.
     const { task } = a;
+    this.work?.(side, shoulder, task);
     if (task.weight > 0) {
       const k = task.weight;
       a.at.lerp(softLimit(t1.copy(task.wrist).sub(shoulder), length, 0.96).add(shoulder), k);
