@@ -1,7 +1,8 @@
 import { App, type AppScene } from './core/app';
 import { installAutomation } from './core/automation';
 
-const scenes = import.meta.glob<{ default: AppScene }>('./scenes/*.ts');
+// A release holds the game and none of the test beds.
+const scenes: Record<string, () => Promise<{ default: AppScene }>> = import.meta.env.PROD ? { './scenes/game.ts': () => import('./scenes/game') } : import.meta.glob<{ default: AppScene }>('./scenes/*.ts');
 
 // The loading screen shows for the game and for ?scene=ui. Other scenes start bare.
 const loading = document.getElementById('boot')?.hidden === false ? import('./ui/boot') : null;

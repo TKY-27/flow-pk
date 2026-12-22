@@ -1,3 +1,4 @@
+import { fetchAsset } from '../core/fetch';
 import type { V3 } from '../sim/vec';
 import type { RouteSample } from './contract';
 
@@ -51,8 +52,7 @@ export class RoofMap {
   }
 
   static async load(): Promise<RoofMap> {
-    const response = await fetch('/assets/ui/map.json');
-    if (!response.ok) throw new Error(`Roof map: ${response.status}`);
+    const response = await fetchAsset('/assets/ui/map.json');
     return new RoofMap((await response.json()) as MapData);
   }
 

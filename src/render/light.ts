@@ -180,19 +180,22 @@ export class CityLight {
   }
 
   /** Starts loading, nearest to `eyes` first. Resolves when everything within `radius` metres of them is there. */
-  async load(eyes: readonly Triple[] = [], radius = Infinity): Promise<void> {
+  async load(eyes: readonly Triple[] = [], radius = Infinity, seen: (box: Box) => boolean = () => true, rest?: Promise<unknown>): Promise<void> {
     const mine = this.opened;
     for (const q of this.queue) q.near = eyes.length ? Math.min(...eyes.map((e) => away(q.box, e))) : 0;
     this.queue.sort((a, b) => a.near - b.near);
-    let needed = this.queue.filter((q) => q.near <= radius).length;
+    const first = new Set(this.queue.filter((q) => q.near <= radius && (q.near < 20 || seen(q.box))));
+    this.queue.sort((a, b) => Number(first.has(b)) - Number(first.has(a)));
+    let needed = first.size;
     await new Promise<void>((resolve) => {
       if (needed === 0) resolve();
       const work = async (): Promise<void> => {
         for (let q = this.queue.shift(); q && mine === this.opened; q = this.queue.shift()) {
+          if (!first.has(q)) await rest;
           await q.load().catch((error: unknown) => console.warn(error instanceof Error ? error.message : String(error)));
           if (mine !== this.opened) return;
           this.waiting--;
-          if (q.near <= radius && --needed === 0) {
+          if (first.has(q) && --needed === 0) {
             this.update();
             resolve();
           }

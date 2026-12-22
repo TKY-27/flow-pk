@@ -1,11 +1,16 @@
+import { assetUrl } from '../core/fetch';
 import type { Packed, Triple, World, WorldFile } from '../render/world';
-import type { V3 } from '../sim/vec';
+import { dist, type V3 } from '../sim/vec';
 import type { Done, Job } from './pack.worker';
 
 /** Metres before the distance at which a level is needed that it is asked for. At a sprint, 60 m are eight seconds. */
 const AHEAD = 60;
 /** A finer level goes when the runner is this much further away than where it was asked for. */
 const BEHIND = 60;
+/** Metres from which something behind the first view still throws a shadow into it. */
+const SHADOW = 120;
+/** Houses further off than this that the first view does not show follow while the run begins. */
+const BACKDROP = 500;
 /** Props further off than this are left out until the first view stands. */
 const SMALL = 220;
 const WORKERS = 3;
@@ -20,6 +25,8 @@ export interface Stack {
   model: number;
   prop: boolean;
   boxes: Box[];
+  /** Where the renderer measures a chunk's distance from. Copies of a prop have one each, so their boxes have to do. */
+  centre: V3 | null;
   /** Finest first. */
   levels: { file: string; distance: number }[];
   asked: boolean[];
@@ -35,12 +42,19 @@ export function stacksOf(file: Pick<WorldFile, 'chunks' | 'instances' | 'props'>
     if (!box) boxes.set(chunk, { min: [...pos], max: [...pos] });
     else for (const k of [0, 1, 2] as const) [box.min[k], box.max[k]] = [Math.min(box.min[k], pos[k]), Math.max(box.max[k], pos[k])];
   }
-  const make = (model: number, prop: boolean, boxes: Box[], levels: Stack['levels']): Stack => ({ model, prop, boxes, levels, asked: levels.map(() => false) });
+  const make = (model: number, prop: boolean, boxes: Box[], levels: Stack['levels']): Stack => ({
+    model, prop, boxes, centre: prop ? null : middle(boxes[0]!), levels, asked: levels.map(() => false),
+  });
   return [
     ...file.chunks.map((c, i) => make(i, false, [c], c.lods)),
     ...Object.entries(file.props ?? {}).map(([name, p], i) => make(file.chunks.length + i, true, [...(groups.get(name)?.values() ?? [])], p.lods)),
   ];
 }
+
+const middle = ({ min, max }: Box): V3 => ({ x: (min[0] + max[0]) / 2, y: (min[1] + max[1]) / 2, z: (min[2] + max[2]) / 2 });
+
+/** The distance by which the renderer chooses a level. */
+export const reach = (s: Stack, p: V3): number => (s.centre ? dist(s.centre, p) : away(s.boxes, p));
 
 /** Metres from a point to the nearest side of the nearest box. */
 export function away(boxes: readonly Box[], p: V3): number {
@@ -80,13 +94,17 @@ export class Streamer {
   private grown = false;
   private settled = 0;
   private eye: V3 = { x: 0, y: 0, z: 0 };
+  private lens = 1;
 
   constructor(private readonly onError: (message: string) => void) {}
 
-  /** Everything has at least its coarsest level. Play waits for it. */
+  /** Everything has its coarsest level, and what stands around the start the level that is due there. Play waits for it. */
   coarse: Promise<unknown> = Promise.resolve();
 
-  /** The first load, in the shape of the renderer's `MeshLoader`. `eyes` are places to have complete around, `view` is the first picture. */
+  /**
+   * The first load, in the shape of the renderer's `MeshLoader`. It resolves with everything that `view`, the first picture, shows or takes a
+   * shadow from. `eyes` are places to have complete around, which `coarse` waits for.
+   */
   readonly first = (eyes: readonly V3[], view: { pos: Triple; yaw: number }) => async (world: World, base: string, file: WorldFile, onProgress?: (done: number, total: number) => void): Promise<void> => {
     this.world = world;
     this.base = base;
@@ -100,11 +118,15 @@ export class Streamer {
     let done = 0;
     for (const stack of this.stacks) {
       const near = Math.min(...eyes.map((e) => away(stack.boxes, e)));
-      const seen = near < 160 || stack.boxes.some((b) => inView(b, view));
+      const due = Math.min(...eyes.map((e) => reach(stack, e)));
+      const seen = near < 3 || stack.boxes.some((b) => inView(b, view));
       stack.levels.forEach((_, i) => {
         const until = stack.levels[i + 1]?.distance;
-        if (until === undefined ? stack.prop && near > SMALL : near > until + 25) return;
-        if (seen) now.push(this.ask(stack, i).then(() => onProgress?.(++done, now.length)));
+        if (until === undefined ? stack.prop && near > SMALL : due > until * 1.1 + 5) return;
+        const must = seen || (until === undefined && near < SHADOW);
+        // What stands behind the first view may be one level too coarse for the second it takes to turn round.
+        if (!must && (until === undefined ? near > BACKDROP : due > until * 0.6)) return;
+        if (must) now.push(this.ask(stack, i).then(() => onProgress?.(++done, now.length)));
         else behind.push({ stack, level: i, near });
       });
     }
@@ -127,7 +149,7 @@ export class Streamer {
     const id = this.next++;
     return new Promise((done) => {
       this.jobs.set(id, { stack, level, done });
-      this.workers[id % this.workers.length]!.postMessage({ id, url: `${this.base}/${stack.levels[level]!.file}`, anchor: this.world.anchorOf(stack.model) } satisfies Job);
+      this.workers[id % this.workers.length]!.postMessage({ id, url: assetUrl(`${this.base}/${stack.levels[level]!.file}`), anchor: this.world.anchorOf(stack.model) } satisfies Job);
     });
   }
 
@@ -153,13 +175,14 @@ export class Streamer {
       this.world.put(stack.model, level, packed);
       this.grown = true;
       const until = stack.levels[level + 1]?.distance;
-      if (until !== undefined && away(stack.boxes, this.eye) < until * 0.93) this.late++;
+      if (until !== undefined && reach(stack, this.eye) * this.lens < until * 0.93) this.late++;
     }
   }
 
-  /** Once per displayed frame. True about once a second while the city is growing, when shadows need drawing again. */
-  update(eye: V3, dt: number): boolean {
+  /** Once per displayed frame, with the scale of distances the renderer uses for this lens. True about once a second while the city is growing, when shadows need drawing again. */
+  update(eye: V3, dt: number, lens = 1): boolean {
     this.eye = eye;
+    this.lens = lens;
     this.take(PER_FRAME);
     this.settled += dt;
     const grown = this.grown && this.settled > 1;
@@ -172,7 +195,7 @@ export class Streamer {
       this.clock = 0.4;
       const list: { stack: Stack; level: number; urgency: number }[] = [];
       for (const stack of this.stacks) {
-        const d = away(stack.boxes, eye);
+        const d = reach(stack, eye) * lens;
         const { held } = this.world.models[stack.model]!;
         stack.levels.forEach((_, i) => {
           const until = stack.levels[i + 1]?.distance ?? Infinity;

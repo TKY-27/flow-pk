@@ -3,7 +3,7 @@
  * them from the run and answers the interface. The run itself (run.ts) knows nothing of any of this.
  */
 import * as THREE from 'three/webgpu';
-import { AudioEngine } from '../audio';
+import { AudioEngine, CHIME } from '../audio';
 import { Actor } from '../character/actor';
 import { CastLoader } from '../character/assets/cast';
 import type { App, View } from '../core/app';
@@ -24,7 +24,7 @@ import { explain } from '../ui/boot';
 import { FlowUi } from '../ui/index';
 import { prefersReducedMotion, type Settings } from '../ui/settings';
 import { districtOf, layoutOf, soundSources, streetLevel } from '../world/places';
-import { Streamer } from '../world/stream';
+import { inView, Streamer } from '../world/stream';
 import { Controls } from './controls';
 import type { Course } from './course';
 import { Dialogue, type Memory, type Script, type Spoken } from './dialogue';
@@ -32,7 +32,7 @@ import { audioOf, headOf, type Level, opticsOf, pickQuality, qualityOf, shakeOf,
 import './plain';
 import { Run } from './run';
 import { Senses } from './senses';
-import { HANDOVER, SEQUENCES, type SceneName, type Set as StageSet, Stage } from './stage';
+import { HANDOVER, type SceneName, type Set as StageSet, Stage } from './stage';
 import { Tutorial } from './tutorial';
 import { People } from './view/people';
 import { Props } from './view/props';
@@ -54,6 +54,8 @@ const facts = (d: Difficulty): DifficultyFacts => {
 const REMEMBERED = 4;
 const MEMORY = 'flowpk.memory';
 const DATA = '/assets/world';
+/** Notices of the Directorate that open with its two tones. */
+const CHIMED: readonly string[] = ['intro.01', 'failure.01'];
 
 /** Plays the run instead of a person. `src/sim/pursuit/bot.ts` fits. */
 export interface Pilot {
@@ -151,7 +153,10 @@ export class Game implements UiHost {
     const get = async (path: string): Promise<ArrayBuffer> => (await fetchAsset(`${DATA}/${path}`)).arrayBuffer();
     const json = async <T>(path: string): Promise<T> => JSON.parse(new TextDecoder().decode(await get(path))) as T;
     const scripts = import.meta.glob<{ default: Script }>(['./story/lines.json', './lines-draft.json']);
-    const sound = AudioEngine.create().catch((error: unknown) => {
+    let shown = (): void => {};
+    let playable = (): void => {};
+    const later = new Promise<void>((r) => (playable = r));
+    const sound = AudioEngine.create({ after: new Promise<void>((r) => (shown = r)), last: later }).catch((error: unknown) => {
       console.warn('No sound', error);
       return null;
     });
@@ -161,8 +166,10 @@ export class Game implements UiHost {
     this.course = await json<Course>('course.json');
     this.streamer = new Streamer((message) => console.warn(message));
     const { spawn } = this.course;
-    // Light further off than 250 m arrives behind the title.
-    await this.flow.loadWorld(options.world, progress('city'), 0, this.streamer.first([spawn], this.titleView()), [[spawn.x, spawn.y, spawn.z], this.titleView().pos]);
+    // Light further off than 250 m, or behind the first view, arrives when the run can begin.
+    await this.flow.loadWorld(options.world, progress('city'), 0, this.streamer.first([spawn], this.titleView()), {
+      eyes: [[spawn.x, spawn.y, spawn.z], this.titleView().pos], seen: (box) => inView(box, this.titleView()), rest: later,
+    });
     ui.event({ type: 'loading', stage: 'light', done: 1 });
     mark('city');
     this.audio = await sound;
@@ -173,7 +180,12 @@ export class Game implements UiHost {
     mark('title');
     this.toTitle();
     ui.event({ type: 'ready' });
+    shown();
 
+    const failed = (error: unknown): void => {
+      console.error(error);
+      ui.event({ type: 'failed', reason: explain(error) });
+    };
     // The title stands. Whoever presses Run now waits for this behind the wall.
     this.ready = (async () => {
       const [loaded, nav, script] = await Promise.all([loadWorld(get), get('nav.bin'), (scripts['./story/lines.json'] ?? scripts['./lines-draft.json'])!()]);
@@ -181,6 +193,12 @@ export class Game implements UiHost {
       this.index = loaded.index;
       this.map = loadNav(nav).map;
       this.script = script.default;
+      // The chime belongs to the line for everybody who counts its seconds: subtitles, lips, the films.
+      for (const line of this.script.lines) {
+        if (!CHIMED.includes(line.id)) continue;
+        line.duration += CHIME;
+        for (const c of line.cues) for (const k of [0, 1] as const) c[k] += CHIME;
+      }
       this.district = districtOf(this.index);
       this.street = streetLevel(this.map);
       this.audio?.setWorld(this.world, soundSources(this.index));
@@ -189,18 +207,20 @@ export class Game implements UiHost {
       this.cast = new CastLoader(app.renderer);
       this.people = new People(this.cast, this.world);
       await this.people.wear(this.memoryRunner());
-      await Promise.all([this.people.load(), this.streamer.coarse]);
+      // Pursuers need a while to arrive on foot; a person at the keys does not wait for their files.
+      const others = this.people.load().then(() => mark('people'));
+      await Promise.all([options.automatic && others, this.streamer.coarse]);
+      playable();
       this.props = new Props();
       this.people.group.visible = this.props.group.visible = false;
       this.flow.dynamic.add(this.people.group, this.props.group);
       mark('ready');
-      this.props.load(this.flow).then(() => mark('helicopter'), (error: unknown) => console.warn('No helicopter model.', error));
-      void this.flow.textures.finish().then(() => mark('textures'), (error: unknown) => console.warn('The small textures stay.', error));
+      if (!options.automatic) this.stage.prepare('intro');
+      // One after the other, in the order in which a run needs them.
+      others.then(() => this.props.load(this.flow)).then(() => mark('props'), failed)
+        .then(() => this.flow.finishTextures()).then(() => mark('textures'), (error: unknown) => console.warn('The small textures stay.', error));
     })();
-    this.ready.catch((error: unknown) => {
-      console.error(error);
-      ui.event({ type: 'failed', reason: explain(error) });
-    });
+    this.ready.catch(failed);
   }
   private ready!: Promise<void>;
 
@@ -231,7 +251,7 @@ export class Game implements UiHost {
         this.toTitle();
         break;
       case 'skip':
-        this.stage.stop(true);
+        this.stage.skip();
         break;
       case 'settings':
         this.apply(c.settings);
@@ -298,7 +318,7 @@ export class Game implements UiHost {
     if (this.pose) this.unpose();
     if (this.audio) this.audio.runnerBody = RUNNERS.find((r) => r.id === runner)?.body ?? 'woman';
     if (runner !== this.people.me.character.id) await this.people.wear(runner);
-    const intro = !again && !this.options.automatic ? SEQUENCES.intro : undefined;
+    const intro = !again && !this.options.automatic ? this.stage.sequence('intro') : undefined;
     const { restart } = this.course;
     const course = intro || !restart ? this.course : { ...this.course, spawn: restart.at, yaw: restart.yaw };
     const seed = this.options.seed ?? Math.floor(Math.random() * 2 ** 31);
@@ -321,7 +341,7 @@ export class Game implements UiHost {
     this.controls.active = !this.options.automatic;
     if (intro) {
       ui.event({ type: 'cinematic', playing: true });
-      const skipped = await this.stage.play(intro());
+      const skipped = await this.stage.play(intro);
       ui.event({ type: 'cinematic', playing: false });
       if (skipped) this.dialogue?.stop();
       this.memory.intro = true;
@@ -336,6 +356,7 @@ export class Game implements UiHost {
     this.dialogue = null;
     this.captions = [];
     if (!this.run) return;
+    this.stage.forget();
     this.run.dispose();
     this.run = null;
     this.pilot = null;
@@ -399,11 +420,11 @@ export class Game implements UiHost {
       if (result.outcome === 'extracted') this.audio?.setMix('menu');
     };
     const name: SceneName | null = result.outcome === 'extracted' ? 'extraction' : this.failed ? null : 'failure';
-    const scene = name ? SEQUENCES[name] : undefined;
+    const scene = name && !this.options.automatic ? this.stage.sequence(name) : undefined;
     if (result.outcome !== 'extracted') this.failed = true;
-    if (!scene || this.options.automatic) return show();
+    if (!scene) return show();
     ui.event({ type: 'cinematic', playing: true });
-    void this.stage.play(scene()).then(() => {
+    void this.stage.play(scene).then(() => {
       ui.event({ type: 'cinematic', playing: false });
       show();
     });
@@ -426,13 +447,15 @@ export class Game implements UiHost {
     const extras = new THREE.Group();
     this.flow.dynamic.add(extras);
     const { app } = this;
+    // A film may be prepared before there is a run, and before the runner is chosen.
+    const game = this;
     const set: StageSet = {
-      run: this.run,
+      get run() { return game.run; },
+      get me() { return game.people.me; },
+      get heli() { return game.props.craft; },
       camera: app.camera,
       playFov: verticalFov(this.ui.settings.fov, this.flow.optics.distortion),
-      me: this.people.me,
       flow: this.flow,
-      heli: this.props.craft,
       audio: this.audio,
       say: (id) => this.dialogue?.say(id) ?? 0,
       actor: async (id) => {
@@ -468,7 +491,7 @@ export class Game implements UiHost {
     if (line.audio && audio) {
       // Radio is recorded with its radio. Loudspeakers and people are recorded dry and get their place here.
       const from = at ?? (channel === 'loudspeaker' ? audio.horns() : null);
-      void audio.say(line.audio, { treatment: channel === 'loudspeaker' ? 'loudspeaker' : from ? 'world' : 'none', signal: cut.signal, ...(from && { at: from }) });
+      void audio.say(line.audio, { treatment: channel === 'loudspeaker' ? 'loudspeaker' : from ? 'world' : 'none', chime: CHIMED.includes(line.id), signal: cut.signal, ...(from && { at: from }) });
     }
     return () => {
       cut.abort();
@@ -585,6 +608,11 @@ export class Game implements UiHost {
       if (e.type === 'story' && e.beat === 'turn') void this.audio?.score.play('turn', true);
     }
     dialogue?.step(DT, run);
+    if (!this.options.automatic) {
+      // Films need a few seconds to load.
+      if (run.hunt.helicopter.state === 'landing') this.stage.prepare('extraction');
+      if (!this.failed && run.seconds > 15) this.stage.prepare('failure');
+    }
     if (this.state === 'run' && !this.stage.active) for (const p of this.tutorial.step(run, input, events)) this.ui.event(p);
     if (run.outcome) this.over();
   }
@@ -723,7 +751,7 @@ export class Game implements UiHost {
 
   render(): void {
     if (!this.flow || this.state === 'loading') return;
-    if (this.streamer.update(this.app.camera.position, 1 / 60)) this.flow.refreshShadows();
+    if (this.streamer.update(this.app.camera.position, 1 / 60, this.flow.lodScale)) this.flow.refreshShadows();
     this.flow.render(this.app.camera, this.dt);
   }
 

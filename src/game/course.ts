@@ -1,7 +1,8 @@
 import type { WorldIndex } from '../sim/load';
 import type { NavMap } from '../sim/nav/graph';
 import { RUNNER } from '../sim/nav/links';
-import { type V3, yawOf } from '../sim/vec';
+import * as M from '../core/exact';
+import { mad, type V3, yawOf } from '../sim/vec';
 import type { SiteId } from '../ui/contract';
 
 /** Where a run starts and where the helicopter can put down, in story order. Written to `course.json` by tools/play/course.mjs. */
@@ -17,7 +18,7 @@ export interface Course {
   legs: readonly number[];
 }
 
-export type CourseIndex = Pick<WorldIndex, 'spawn'> & { landingSites?: { id: string; pos: [number, number, number] }[] };
+export type CourseIndex = Pick<WorldIndex, 'spawn'> & { landingSites?: { id: string; pos: [number, number, number] }[]; places?: Record<string, { pos: [number, number, number]; yaw: number }> };
 
 const SITE: Readonly<Record<string, SiteId>> = { hospital: 'hospital', pilot_tower: 'pilots' };
 const at = (p: readonly [number, number, number]): V3 => ({ x: p[0], y: p[1], z: p[2] });
@@ -39,7 +40,12 @@ export function planCourse(index: CourseIndex, map: NavMap, street: (p: V3) => n
     if (Number.isFinite(time)) legs.push(time);
     from = cell;
   }
-  if (legs.length === 2) return { spawn: at(index.spawn.pos), yaw: (index.spawn.yaw * Math.PI) / 180, sites, planned: true, legs };
+  if (legs.length === 2) {
+    // Without the film a run begins where the film hands over: three strides out of the roof door of the Annex.
+    const door = index.places?.['annex_roof_door'];
+    const restart = door && { at: mad(at(door.pos), { x: -M.sin(door.yaw), y: 0, z: -M.cos(door.yaw) }, 3), yaw: door.yaw };
+    return { spawn: at(index.spawn.pos), yaw: (index.spawn.yaw * Math.PI) / 180, ...(restart && { restart }), sites, planned: true, legs };
+  }
 
   const roofs = Array.from({ length: map.count }, (_, k) => k).filter((k) => size[k]! > 80 && grid.sky[rep[k]!] && centre[k]!.y > street(centre[k]!) + 6);
   const times = roofs.map((k) => map.flood(rep[k]!, RUNNER, Infinity).time);

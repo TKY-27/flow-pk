@@ -10,6 +10,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { fetchAsset } from '../core/fetch';
 import type { ClearItem } from '../render/clear';
 import type { FlowRenderer } from '../render/renderer';
 import index from './hero.json';
@@ -137,7 +138,7 @@ export class HeroLoader {
   /** A new instance. Images are shared, geometry is not, because every instance has its own detail level. */
   async load(id: HeroId): Promise<HeroProp> {
     const info = index[id] as unknown as Entry;
-    const file = await this.gltf.loadAsync(`${BASE}/${id}.glb`);
+    const file = await this.gltf.parseAsync(await (await fetchAsset(`${BASE}/${id}.glb`)).arrayBuffer(), '');
     const root = file.scene.children[0];
     if (!root) throw new Error(`${id}.glb is empty`);
     const lamps = new Map<string, Lamp>();

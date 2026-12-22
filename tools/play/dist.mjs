@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Production build with compressed data, and what a cold start costs over a slow line.
-//   node tools/play/dist.mjs --build                      dist/, without test worlds, .glb .bin .json as .gz
-//   node tools/play/dist.mjs --measure [--mbit 100] [--latency 20]    time and bytes to title and first playable frame
+//   node tools/play/dist.mjs --build                      dist/ and what it weighs
+//   node tools/play/dist.mjs --measure [--mbit 100] [--latency 20] [--log FILE]    time and bytes to title and first playable
+//                                                         frame; --log writes when each file was asked for and had arrived
 import { spawnSync } from 'node:child_process';
 import { createReadStream } from 'node:fs';
-import { readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -18,21 +19,12 @@ const dist = join(root, 'dist');
 const files = async () => (await readdir(dist, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
 
 if (args.build) {
-  const r = spawnSync('node_modules/.bin/vite', ['build', '--logLevel', 'warn'], { cwd: root, stdio: 'inherit' });
+  const r = spawnSync('node_modules/.bin/vite', ['build', '--logLevel', 'error'], { cwd: root, stdio: 'inherit' });
   if (r.status) process.exit(r.status);
-  for (const test of ['block', 'world-stub']) await rm(join(dist, 'assets', test), { recursive: true, force: true });
-  const zip = promisify(gzip);
-  // The same rule as `fetchAsset` in src/core/fetch.ts.
-  for (const f of await files()) {
-    if (!/^assets\/(world|sky)\/.*\.(glb|bin|json)$/.test(f.slice(dist.length + 1))) continue;
-    await writeFile(`${f}.gz`, await zip(await readFile(f), { level: 9 }));
-    await rm(f);
-  }
   let total = 0;
   const by = {};
   for (const f of await files()) {
     const { size } = await stat(f);
-    if (size > 25 * 1048576) console.log(`over the limit of 25 MiB: ${f}`);
     total += size;
     const k = f.slice(dist.length + 1).split('/').slice(0, 2).join('/').replace(/\/[^/]*\.\w+$/, '/build');
     by[k] = (by[k] ?? 0) + size;
@@ -43,7 +35,7 @@ if (args.build) {
 if (args.measure) {
   const rate = (Number(args.mbit ?? 100) * 1e6) / 8;
   const latency = Number(args.latency ?? 20);
-  const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.avif': 'image/avif', '.opus': 'audio/ogg', '.jpg': 'image/jpeg' };
+  const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.avif': 'image/avif', '.opus': 'audio/ogg', '.jpg': 'image/jpeg', '.gz': 'application/gzip' };
   let free = 0; // when the line is free again
   let bytes = 0;
   const log = [];
@@ -57,7 +49,8 @@ if (args.measure) {
     const text = ['.html', '.js', '.css'].includes(extname(file));
     const body = text ? await zip(await readFile(file)) : null;
     res.writeHead(200, { 'content-type': type[extname(file)] ?? 'application/octet-stream', 'content-length': body ? body.length : size, ...(text && { 'content-encoding': 'gzip' }) });
-    log.push([path, body ? body.length : size]);
+    const entry = [path, body ? body.length : size, Math.round(performance.now() - began), 0];
+    log.push(entry);
     for await (const chunk of body ? [body] : createReadStream(file, { highWaterMark: 65536 })) {
       const now = performance.now();
       free = Math.max(free, now) + (chunk.length / rate) * 1000;
@@ -66,7 +59,9 @@ if (args.measure) {
       if (!res.write(chunk)) await new Promise((r) => res.once('drain', r));
     }
     res.end();
+    entry[3] = Math.round(performance.now() - began);
   });
+  let began = performance.now();
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
   try {
@@ -74,11 +69,12 @@ if (args.measure) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-    const began = performance.now();
+    began = performance.now();
     const since = () => ((performance.now() - began) / 1000).toFixed(1);
     await page.goto(`http://127.0.0.1:${server.address().port}/?auto=0&set=lang:en`);
     await page.waitForFunction(() => document.querySelector('.ui[data-screen]') || document.documentElement.dataset.error, null, { timeout: 180000 });
-    log.push(['/TITLE', 0]);
+    void page.waitForFunction(() => window.__game?.timing.ready, null, { timeout: 60000 }).then(() => log.push(['/READY', 0, Math.round(performance.now() - began), 0]));
+    log.push(['/TITLE', 0, Math.round(performance.now() - began), 0]);
     const title = { s: since(), MB: (bytes / 1e6).toFixed(1) };
     await page.keyboard.press('Enter');
     await page.waitForTimeout(150);
@@ -87,10 +83,12 @@ if (args.measure) {
     await page.keyboard.down('Space'); // skips the intro
     await page.waitForFunction(() => window.__game.run.hunt.tick > 0 && !window.__game.stage.active, null, { timeout: 30000 });
     await page.keyboard.up('Space');
-    console.log(`at ${args.mbit ?? 100} Mbit/s and ${latency} ms, cold: title after ${title.s} s and ${title.MB} MB; in control after ${since()} s`);
-    console.log('stages, ms:', JSON.stringify(await page.evaluate(() => window.__flow.state().timing)));
+    const control = await page.evaluate(() => window.__flow.state().timing);
+    console.log(`at ${args.mbit ?? 100} Mbit/s and ${latency} ms, cold: title after ${title.s} s and ${title.MB} MB; ready to play after ${(control.ready / 1000).toFixed(1)} s and ${(log.filter((e) => e[3] && e[3] <= log.find((r) => r[0] === '/READY')[2]).reduce((s, e) => s + e[1], 0) / 1e6).toFixed(1)} MB; in control after ${since()} s and ${(bytes / 1e6).toFixed(1)} MB`);
+    if (args.log) await writeFile(args.log, JSON.stringify(log.map(([p, n, a, b]) => ({ p, n, a, b }))));
+    console.log('stages, ms:', JSON.stringify(control));
     const group = {};
-    for (const [p, n] of log) { const k = /\/(chunks|props|textures\/low|collision)\//.exec(p) ? p.replace(/.*\/(chunks|props|low|collision)\/.*?(\.lod\d)?(\.\w+)*$/, '$1$2') : /world\/light/.test(p) ? 'light' : p.split('/').slice(1, 3).join('/').replace(/\/[^/]*\.\w+$/, '/build'); group[k] = (group[k] ?? 0) + n; }
+    for (const [p, n] of log) { const k = /\/(chunks|props|textures\/low|collision)\//.exec(p) ? p.replace(/.*\/(chunks|props|low|collision)\/.*?([._]lod\d)?(\.\w+)*$/, '$1$2') : /world\/light/.test(p) ? 'light' : p.split('/').slice(1, 3).join('/').replace(/\/[^/]*\.\w+$/, '/build'); group[k] = (group[k] ?? 0) + n; }
     console.log('requested by now:', Object.entries(group).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / 1e6).toFixed(1)}`).join(', '));
     console.log(errors.length ? [...new Set(errors)].slice(0, 5) : 'no errors');
   } finally {

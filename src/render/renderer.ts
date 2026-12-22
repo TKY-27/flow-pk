@@ -128,6 +128,13 @@ interface Targets {
 /** Fills the world with meshes. The default loads everything; src/world/stream.ts loads what the view needs. */
 export type MeshLoader = (world: World, base: string, file: WorldFile, onProgress?: (done: number, total: number) => void) => Promise<void>;
 
+/** Places to begin at, which light they need at once, and what the remaining light waits for. */
+export interface Beginning {
+  eyes: Triple[];
+  seen?: Parameters<CityLight['load']>[2];
+  rest?: Promise<unknown>;
+}
+
 export class FlowRenderer {
   readonly gpu: Gpu;
   readonly world: World;
@@ -143,6 +150,8 @@ export class FlowRenderer {
   /** Seconds since start as seen by water and wind; set by the game so slow motion slows them too. */
   time = 0;
   scale: number;
+  /** What distances were multiplied with in the last frame to choose detail levels: below 1 for a long lens. */
+  lodScale = 1;
   sunDirection = new THREE.Vector3();
   /** Millions of dependent multiply-adds added to every frame, to prove that the timings respond. */
   plantedLoad = 0;
@@ -204,7 +213,7 @@ export class FlowRenderer {
     context.configure({ device: backend.device, format: this.canvasFormat, alphaMode: 'opaque' });
   }
 
-  /** `quick` starts with small textures; call `textures.finish()` when there is time. */
+  /** `quick` starts with small textures; call `finishTextures()` when there is time. */
   static async create(app: App, quality: Quality = QUALITY.high, quick = false): Promise<FlowRenderer> {
     const r = new FlowRenderer(app, quality);
     await r.init(quick);
@@ -241,9 +250,9 @@ export class FlowRenderer {
 
   /**
    * Loads a world folder: world.json, chunk meshes, light. Replaces the current one. With `eyes` it waits only for the light within
-   * 250 m of them; the rest arrives while the world is shown.
+   * 250 m of them, and of that only what `seen` accepts; everything else is asked for after `rest`.
    */
-  async loadWorld(base: string, onProgress?: (done: number, total: number) => void, copies = 0, meshes: MeshLoader = (world, ...rest) => world.load(...rest), eyes: Triple[] = []): Promise<void> {
+  async loadWorld(base: string, onProgress?: (done: number, total: number) => void, copies = 0, meshes: MeshLoader = (world, ...rest) => world.load(...rest), { eyes, seen, rest }: Beginning = { eyes: [] }): Promise<void> {
     const file = (await (await fetchAsset(`${base}/world.json`)).json()) as WorldFile;
     const light = await fetchAsset(`${base}/light.json`).then(async (r) => (await r.json()) as LightFile, (error: unknown) => {
       console.warn(`${error instanceof Error ? error.message : String(error)}. Showing flat placeholder light; see "Bake" in docs/render.md.`);
@@ -256,7 +265,7 @@ export class FlowRenderer {
     if (light && !known) console.warn('light.json is from an older bake; run pipeline/bake/world.sh');
     const loading = meshes(this.world, base, file, onProgress);
     this.light.open(base, file, known);
-    await Promise.all([loading, this.light.load(eyes, eyes.length ? 250 : Infinity)]);
+    await Promise.all([loading, this.light.load(eyes, eyes.length ? 250 : Infinity, seen, rest)]);
     this.setLight(file);
     this.shadows.invalidate();
     this.cut = true;
@@ -495,6 +504,18 @@ export class FlowRenderer {
     this.shadows.refresh();
   }
 
+  /** Loads the full textures without holding up a frame, then shows them all at once. */
+  async finishTextures(): Promise<void> {
+    const old = this.materials;
+    this.materials = await this.textures.materials('/assets/textures', this.quality.textureScale, false, true);
+    if (this.cards) this.shadows.setCards(this.cards.buffer, this.cards.count, this.materials.leaves[2]);
+    if (this.targets) this.bindTargets(this.targets);
+    await this.gpu.device.queue.onSubmittedWorkDone();
+    for (const t of [...old.arrays, ...old.details, old.reliefs, ...old.decals, ...old.leaves]) t.destroy();
+    old.table.destroy();
+    old.tints.destroy();
+  }
+
   /** Changes the quality while running. Only `textureScale` waits for the next start. */
   setQuality(quality: Quality): void {
     const old = this.quality;
@@ -527,7 +548,7 @@ export class FlowRenderer {
     const center = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * (1 - k);
     const corner = center / (1 - k * (aspect * aspect + 1));
     const lens = [k, center, aspect, corner];
-    const lodScale = Math.min(1.15, center / Math.tan(THREE.MathUtils.degToRad(PLAY_FOV) / 2));
+    const lodScale = this.lodScale = Math.min(1.15, center / Math.tan(THREE.MathUtils.degToRad(PLAY_FOV) / 2));
     const phase = (this.index % 32) + 1;
     const halton = (i: number, b: number): number => { let f = 1, r = 0; for (let n = i; n > 0; n = Math.floor(n / b)) { f /= b; r += f * (n % b); } return r; };
     const jitter = [(halton(phase, 2) - 0.5) / width, (halton(phase, 3) - 0.5) / height] as const;

@@ -49,6 +49,11 @@ export interface MaterialSet {
 /** Blocks per row in a buffer that is copied to a texture: rows start at multiples of 256 bytes. */
 const rowOfBlocks = (width: number): number => Math.ceil(width / 64) * 16;
 
+/** Blocks compressed per frame while somebody watches. */
+const STRIP = 65536;
+/** Until the next frame, or a moment in a hidden tab, where there are none. */
+const pause = (): Promise<unknown> => new Promise((r) => (document.hidden ? setTimeout(r, 16) : requestAnimationFrame(r)));
+
 async function image(url: string): Promise<ImageBitmap> {
   const r = await fetchAsset(url);
   return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
@@ -60,15 +65,6 @@ export class TextureLoader {
 
   constructor(private readonly gpu: Gpu) {
     this.module = gpu.shader('compress', compressCode);
-  }
-
-  private readonly later: (() => Promise<void>)[] = [];
-  /** Replaces the first tier, one image at a time so that no frame waits for it. */
-  async finish(): Promise<void> {
-    for (let job = this.later.shift(); job; job = this.later.shift()) {
-      await job();
-      await new Promise((r) => setTimeout(r, 30));
-    }
   }
 
   private uploadBitmap(bitmap: ImageBitmap, mips: number): GPUTexture {
@@ -88,9 +84,10 @@ export class TextureLoader {
     return createImageBitmap(bitmap, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   }
 
-  private run(encoder: GPUCommandEncoder, entry: string, [width, height]: [number, number], src: GPUTextureView, other: GPUTextureView, dst: GPUTextureView, blocks: GPUBuffer, kind: number, trash: GPUBuffer[]): void {
+  /** `rows` limits block compression to some rows of blocks: the first and how many, in multiples of eight. */
+  private run(encoder: GPUCommandEncoder, entry: string, [width, height]: [number, number], src: GPUTextureView, other: GPUTextureView, dst: GPUTextureView, blocks: GPUBuffer, kind: number, trash: GPUBuffer[], rows: [number, number] = [0, Math.ceil(height / 4)]): void {
     const stride = rowOfBlocks(width);
-    const params = this.gpu.upload('compress', new Uint32Array([width, height, stride, kind]), GPUBufferUsage.UNIFORM);
+    const params = this.gpu.upload('compress', new Uint32Array([width, height, stride, kind, rows[0], 0, 0, 0]), GPUBufferUsage.UNIFORM);
     trash.push(params);
     const group: Bound = this.gpu.bind('compress', [{ uniform: params }, { tex: src }, { tex: other }, { store: dst, format: 'rgba8unorm' }, { write: blocks }]);
     let pipeline = this.pipelines.get(entry);
@@ -98,31 +95,40 @@ export class TextureLoader {
     const pass = encoder.beginComputePass({ label: entry });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group.group);
-    const texels = entry.startsWith('mip') ? 8 : 32;
-    pass.dispatchWorkgroups(Math.ceil(width / texels), Math.ceil(height / texels));
+    if (entry.startsWith('mip')) pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8));
+    else pass.dispatchWorkgroups(Math.ceil(width / 32), Math.ceil(rows[1] / 8));
     pass.end();
   }
 
-  /** Compresses one square image, with all its mips if `mipEntry` is given, into a layer of several arrays. */
-  private compress(sources: { texture: GPUTexture; mip: 'mipColor' | 'mipSurface' | null }[], size: number, jobs: { array: GPUTexture; encoding: Encoding; src: number; kind: number }[], layer: number): void {
+  /** Compresses one square image with all its mips into a layer of several arrays. `calm` spreads the work over frames that somebody watches. */
+  private async compress(sources: { texture: GPUTexture; mip: 'mipColor' | 'mipSurface' }[], size: number, jobs: { array: GPUTexture; encoding: Encoding; src: number; kind: number }[], layer: number, calm: boolean): Promise<void> {
     const { device } = this.gpu;
     const mips = sources[0]!.texture.mipLevelCount;
-    const encoder = device.createCommandEncoder();
+    let encoder = device.createCommandEncoder();
     const trash: (GPUBuffer | GPUTexture)[] = [];
     const view = (t: GPUTexture, level: number): GPUTextureView => t.createView({ baseMipLevel: level, mipLevelCount: 1 });
     const unused = this.gpu.target('unused', 1, 1, 'rgba8unorm', { storage: true });
     const tiny = this.gpu.buffer('unused', 16, GPUBufferUsage.STORAGE);
     trash.push(unused, tiny);
+    const rest = async (): Promise<void> => {
+      device.queue.submit([encoder.finish()]);
+      await pause();
+      encoder = device.createCommandEncoder();
+    };
     for (let level = 0; level < mips; level++) {
       const s = Math.max(1, size >> level);
-      if (level > 0) for (const src of sources) if (src.mip) this.run(encoder, src.mip, [s, s], view(src.texture, level - 1), view(src.texture, level - 1), view(src.texture, level), tiny, 0, trash as GPUBuffer[]);
+      if (level > 0) for (const src of sources) this.run(encoder, src.mip, [s, s], view(src.texture, level - 1), view(src.texture, level - 1), view(src.texture, level), tiny, 0, trash as GPUBuffer[]);
       const across = Math.ceil(s / 4);
       const stride = rowOfBlocks(s);
+      const strip = calm ? Math.max(8, Math.ceil((STRIP / across) / 8) * 8) : across;
       for (const job of jobs) {
         const blocks = this.gpu.buffer('blocks', stride * across * 16, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
         trash.push(blocks);
         const src = sources[job.src]!.texture;
-        this.run(encoder, job.encoding, [s, s], view(src, level), view(sources[0]!.texture, level), unused.createView(), blocks, job.kind, trash as GPUBuffer[]);
+        for (let row = 0; row < across; row += strip) {
+          this.run(encoder, job.encoding, [s, s], view(src, level), view(sources[0]!.texture, level), unused.createView(), blocks, job.kind, trash as GPUBuffer[], [row, Math.min(strip, across - row)]);
+          if (across >= 256 && calm) await rest();
+        }
         encoder.copyBufferToTexture({ buffer: blocks, bytesPerRow: stride * 16, rowsPerImage: across }, { texture: job.array, mipLevel: level, origin: [0, 0, layer] }, [across * 4, across * 4]);
       }
     }
@@ -137,10 +143,14 @@ export class TextureLoader {
     return this.gpu.device.createTexture({ label, size: [size, size, Math.max(1, layers)], format, mipLevelCount: mips, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   }
 
-  /** All material sets as two families of arrays (2048 and 1024 texels), plus the parameter table for world.wgsl. */
-  /** With `quick`, everything starts from a small first tier; `finish` brings the full images afterwards. */
-  async materials(base: string, scale = 1, quick = false): Promise<MaterialSet> {
-    const index = (await (await fetch(`${base}/materials.json`)).json()) as { materials: MaterialRow[]; details: string[]; detailTiles: Record<string, number>; tint: Record<string, [number, number, number][]>; decals: Record<string, DecalKind>; leaves: Record<string, DecalKind> };
+  /**
+   * All material sets as two families of arrays (2048 and 1024 texels), plus the parameter table for world.wgsl.
+   * `low` is the small first tier, a quarter of the size in both directions. Everything else is loaded calmly when a tier is shown already.
+   */
+  async materials(base: string, scale = 1, low = false, calm = false): Promise<MaterialSet> {
+    if (low) scale = 0.25;
+    const folder = low ? `${base}/low` : base;
+    const index = (await (await fetchAsset(`${base}/materials.json`)).json()) as { materials: MaterialRow[]; details: string[]; detailTiles: Record<string, number>; tint: Record<string, [number, number, number][]>; decals: Record<string, DecalKind>; leaves: Record<string, DecalKind> };
     const { materials, details } = index;
     const relief = materials.filter((m) => m.relief);
     const families = [materials.filter((m) => m.res > 1024), materials.filter((m) => m.res <= 1024)];
@@ -148,17 +158,21 @@ export class TextureLoader {
     const table = new Float32Array(materials.length * 12);
     const hues: number[] = [];
     const work: Promise<void>[] = [];
+    let queue = Promise.resolve();
     /** Loads images, compresses them into the given arrays. */
     const add = (urls: [string, 'mipColor' | 'mipSurface'][], size: number, jobs: Parameters<TextureLoader['compress']>[2], layer: number): void => {
-      const put = async (folder: string): Promise<void> => {
+      const put = async (): Promise<void> => {
         const mips = jobs[0]!.array.mipLevelCount;
         const bitmaps = await Promise.all(urls.map(async ([u]) => this.sized(await image(`${folder}/${u}`), size)));
-        const sources = bitmaps.map((b, i) => ({ texture: this.uploadBitmap(b, mips), mip: urls[i]![1] }));
-        for (const b of bitmaps) b.close();
-        this.compress(sources, size, jobs, layer);
+        const sources: Parameters<TextureLoader['compress']>[0] = [];
+        for (const [i, b] of bitmaps.entries()) {
+          sources.push({ texture: this.uploadBitmap(b, mips), mip: urls[i]![1] });
+          b.close();
+          if (calm) await pause();
+        }
+        await this.compress(sources, size, jobs, layer, calm);
       };
-      work.push(put(quick ? `${base}/low` : base));
-      if (quick) this.later.push(() => put(base));
+      work.push(calm ? (queue = queue.then(put)) : put());
     };
     const trio = (label: string, size: number, layers: number): [GPUTexture, GPUTexture, GPUTexture] => {
       const mips = Math.log2(size) + 1;
@@ -190,8 +204,7 @@ export class TextureLoader {
     const leaves = trio('leaves', 2048 * scale, 1);
     add([['leafcards.color.avif', 'mipColor'], ['leafcards.surface.avif', 'mipSurface']], 2048 * scale, jobs(leaves), 0);
     await Promise.all(work);
-    if (quick) this.later.push(async () => atlas[1].destroy());
-    else atlas[1].destroy();
+    atlas[1].destroy();
     return { arrays, details: detail, reliefs, decals: [atlas[0], atlas[2]], decalKinds: index.decals, leaves, leafKinds: index.leaves, table: this.gpu.upload('materials', table, GPUBufferUsage.STORAGE), tints: this.gpu.upload('tints', Float32Array.from(hues.length ? hues : [1, 1, 1, 1]), GPUBufferUsage.STORAGE) };
   }
 
@@ -209,8 +222,8 @@ export class TextureLoader {
       normal: this.array(`${base} normal`, size, 1, 'bc5-rg-unorm', mips),
       mask: this.array(`${base} mask`, size, 1, 'bc5-rg-unorm', mips),
     };
-    this.compress([{ texture: this.uploadBitmap(c, mips), mip: 'mipColor' }, { texture: this.uploadBitmap(s, mips), mip: 'mipSurface' }], size, [
-      { array: out.color, encoding: 'bc7', src: 0, kind: 0 }, { array: out.normal, encoding: 'bc5', src: 1, kind: 0 }, { array: out.mask, encoding: 'bc5', src: 1, kind: 1 }], 0);
+    await this.compress([{ texture: this.uploadBitmap(c, mips), mip: 'mipColor' }, { texture: this.uploadBitmap(s, mips), mip: 'mipSurface' }], size, [
+      { array: out.color, encoding: 'bc7', src: 0, kind: 0 }, { array: out.normal, encoding: 'bc5', src: 1, kind: 0 }, { array: out.mask, encoding: 'bc5', src: 1, kind: 1 }], 0, true);
     c.close();
     s.close();
     return out;

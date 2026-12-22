@@ -95,6 +95,10 @@ export class Score {
     this.data = (await response.json()) as ScoreData;
     const { context } = this.mixer;
     this.room.connect(new ConvolverNode(context, { buffer: this.bank.extract('room'), disableNormalization: true })).connect(this.out);
+    // An act that was asked for before its file had arrived.
+    const { act } = this;
+    this.act = null;
+    this.setAct(act);
   }
 
   /** Where the music is, for tests and for picture cut to music. */
@@ -106,6 +110,7 @@ export class Score {
   setAct(act: Act | null): void {
     if (act === this.act) return;
     this.act = act;
+    if (!this.data) return; // `load` starts it
     this.place = 0;
     this.restUntil = 0;
     if (!act) {

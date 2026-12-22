@@ -17,11 +17,18 @@ export type { AudioSettings, MixName } from './mixer';
 export { DEFAULT_SETTINGS } from './mixer';
 export type { Act, Cue } from './score';
 
+/** Seconds by which the two-tone chime holds back the line after it. */
+export const CHIME = 1.45;
+
 export interface AudioOptions {
   /** An OfflineAudioContext renders the same graph faster than real time. Default: a live context. */
   context?: BaseAudioContext;
   base?: string;
   settings?: Partial<AudioSettings>;
+  /** Files that only play needs are fetched after this, so that they do not hold up a first picture. */
+  after?: Promise<unknown>;
+  /** The same for the score, the city and the weapons. */
+  last?: Promise<unknown>;
 }
 
 /** Everything audio needs once per displayed frame. */
@@ -90,19 +97,22 @@ export class AudioEngine {
     if (l.positionX) perBlock(l.positionX, l.positionY, l.positionZ, l.forwardX, l.forwardY, l.forwardZ, l.upX, l.upY, l.upZ);
   }
 
-  /** Resolves when the body and the room can sound. The score, the city and the weapons follow in `complete`. */
+  /** Resolves when the body and the room can sound, with `after` when only the room can. The rest follows in `body` and `complete`. */
   static async create(options: AudioOptions = {}): Promise<AudioEngine> {
     const context = options.context ?? new AudioContext({ latencyHint: 0.012, sampleRate: 48000 });
     const base = options.base ?? `${import.meta.env.BASE_URL}assets/audio/`;
     await context.audioWorklet.addModule(workletUrl);
     const bank = await Bank.open(context, base);
     const engine = new AudioEngine(context, bank, base, { ...DEFAULT_SETTINGS, ...options.settings });
-    await Promise.all([bank.load('foley'), bank.load('ir')]);
+    engine.body = Promise.resolve(options.after).then(() => bank.load('foley'));
+    await Promise.all([bank.load('ir'), options.after ? null : engine.body]);
     engine.mixer.addSpaces(bank);
-    engine.complete = Promise.all([bank.load('world'), bank.load('beds'), bank.load('score').then(() => engine.score.load(base))]).then(() => undefined);
+    engine.complete = Promise.all([engine.body, options.last]).then(() => Promise.all([bank.load('world'), bank.load('beds'), bank.load('score').then(() => engine.score.load(base))])).then(() => undefined);
     return engine;
   }
 
+  /** Resolves when the runner can be heard. */
+  body: Promise<void> = Promise.resolve();
   /** Resolves when every file is in memory. */
   complete: Promise<void> = Promise.resolve();
 
@@ -193,7 +203,7 @@ export class AudioEngine {
     }
     chain(new GainNode(context, { gain: Math.pow(10, db / 20) }));
     let late = 0;
-    const lead = chime ? 1.45 : 0;
+    const lead = chime ? CHIME : 0;
     if (chime) {
       const tone = this.bank.slice('chime', new Rng(1));
       if (tone) {
