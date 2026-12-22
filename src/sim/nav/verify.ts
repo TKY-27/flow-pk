@@ -1,0 +1,80 @@
+import type { CollisionWorld } from '../collision';
+import { DT } from '../contract';
+import { Player } from '../player';
+import { BODY } from '../tuning';
+import { distH, mad, type V3 } from '../vec';
+import { Driver, FITNESS } from './driver';
+import type { NavGrid } from './grid';
+import { type Candidate, heading, INTERCEPTOR, type Link, type Mover, RUNNER, WARDEN } from './links';
+
+/** Things a person of this kind does not even try. */
+function willing(m: Mover, c: Candidate): boolean {
+  if (m === WARDEN) return c.kind === 'ladder' ? c.rise < 7 : c.gap <= 1.25 && c.rise <= 1.2 && c.rise >= -1.6;
+  if (m === INTERCEPTOR) return c.gap <= 5 && c.rise >= -4.4 && c.rise <= 3.1;
+  return true;
+}
+
+/** Room for the run-up that this crossing deserves, metres. */
+export const wantedRun = (gap: number, rise: number): number => (gap < 0.8 && rise < 0.5 ? 1 : gap < 0.8 && rise > 1.4 ? 3.2 : 1.8 + gap * 1.5);
+
+export interface Trial {
+  ok: boolean;
+  time: number;
+  end: V3;
+}
+
+/** One person tries the crossing in the real world with the real controller. */
+export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Mover, seed: number): Trial {
+  const off = g.at(c.from);
+  const at = g.at(c.to);
+  const dir = heading(c.dir);
+  const run = Math.min(c.run, wantedRun(c.gap, c.rise) + (seed % 3) * 0.5);
+  const start = mad(off, dir, -run);
+  const under = g.near(start, 0.6);
+  if (under >= 0) start.y = g.y[under]!;
+  const yaw = Math.atan2(-dir.x, -dir.z);
+  const player = new Player(world, { at: start, yaw, seed });
+  player.condition = FITNESS[m].condition;
+  const driver = new Driver();
+  driver.face(yaw);
+  driver.slip = { late: 0, aim: ((seed % 5) - 2) * 0.012 };
+  driver.follow([{ at, cross: { kind: c.kind, off, gap: c.gap, rise: c.rise, index: 0 } }]);
+  let t = 0;
+  let hurt = false;
+  while (driver.state === 'going' && t < 14) {
+    player.step(driver.frame(player, FITNESS[m].pace));
+    for (const e of player.drain()) if (e.type === 'landing' && (e.result === 'hard' || e.result === 'fatal')) hurt = true;
+    t += DT;
+  }
+  // It only counts when the body is still there half a second later.
+  for (let i = 0; i < 60; i++) player.step(driver.rest(player, null));
+  const p = player.position;
+  const ok = driver.state === 'arrived' && !hurt && !player.dead && Math.abs(p.y - BODY.stand - at.y) < 0.7 && distH(p, at) < 3.5;
+  return { ok, time: t, end: { ...p } };
+}
+
+/** Lets each kind of person try, and keeps the crossing if anyone can do it. */
+export function verify(world: CollisionWorld, g: NavGrid, c: Candidate, trials = 3): Link | null {
+  const time: Link['time'] = [Infinity, Infinity, Infinity];
+  const risk: Link['risk'] = [1, 1, 1];
+  let any = false;
+  for (const m of [RUNNER, INTERCEPTOR, WARDEN] as const) {
+    if (!willing(m, c)) continue;
+    let made = 0;
+    let sum = 0;
+    let done = 0;
+    for (let i = 0; i < trials; i++) {
+      const r = attempt(world, g, c, m, i + 1);
+      done++;
+      if (r.ok) {
+        made++;
+        sum += r.time;
+      } else if (i === 1 && made === 0) break;
+    }
+    if (made === 0) continue;
+    any = true;
+    time[m] = sum / made;
+    risk[m] = 1 - made / done;
+  }
+  return any ? { kind: c.kind, from: c.from, to: c.to, gap: c.gap, rise: c.rise, run: c.run, time, risk } : null;
+}

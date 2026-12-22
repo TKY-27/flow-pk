@@ -83,9 +83,12 @@ export function vault(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nul
 
   const path = wait ? null : solve(b, from, dir, o, s, ideal);
   if (!wait && !path) return null;
+  // A parapet with nothing survivable behind it is something to stand on, not to fly over.
+  const beyond = fly(b.world, { ...mad(ledge.point, dir, Math.max(0.3, o.depth)), y: ledge.point.y + s.clear }, v3(dir.x * v * 0.9, 0.6, dir.z * v * 0.9), 2.2);
+  const deadly = beyond.kind !== 'land' || beyond.com.y < ledge.point.y - 5.5;
   return {
     name: s.verb,
-    score: 3 - (from.standing ? 0.5 : 0) - 0.3 * clamp01(o.height - 1),
+    score: (deadly ? 1.2 : 3) - (from.standing ? 0.5 : 0) - 0.3 * clamp01(o.height - 1),
     wait: wait ? o.dist - ideal + 0.45 : undefined,
     make: () => {
       if (!path) return null;

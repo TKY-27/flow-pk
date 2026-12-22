@@ -1,0 +1,217 @@
+import { ASSIST, DT, NO_INPUT, type Assist, type InputFrame } from '../contract';
+import type { Player } from '../player';
+import { ability, BODY, RUN } from '../tuning';
+import { clamp, clamp01, distH, dot, lenH, mad, norm, sub, v3, wrapAngle, yawOf, type V3 } from '../vec';
+import type { LinkKind } from './links';
+
+/** One stage of a way: walk to `at`, or cross a link that leaves at `off` and lands at `at`. */
+export interface Stage {
+  at: V3;
+  /** Hardly wider than a foot on some side: arrive here slowly and stop before anything else. */
+  narrow?: boolean;
+  /** The way here passes close to a rim: no sprinting. */
+  tight?: boolean;
+  cross: { kind: LinkKind; off: V3; gap: number; rise: number; index: number } | null;
+}
+
+/** How somebody moves. The body and its physics are the runner's; strength and pace differ. */
+export interface Fitness {
+  /** Pace on open ground, m/s. */
+  pace: number;
+  /** Movement health of the body: strength, grip, steadiness. */
+  condition: number;
+}
+/** Indexed by `Mover`: runner, interceptor, warden. */
+export const FITNESS: readonly [Fitness, Fitness, Fitness] = [
+  { pace: 7.9, condition: 1 },
+  { pace: 7.2, condition: 0.9 },
+  { pace: 4.9, condition: 0.5 },
+];
+
+const FREE: Assist = { ...ASSIST.light, edges: false, auto: false };
+const SAFE: Assist = { ...ASSIST.light, edges: true, auto: false };
+
+/** Small mistakes of one crossing. Zero is what the verified link was tested with. */
+export interface Slip {
+  /** Metres by which the press for a take-off comes late (positive) or early. */
+  late: number;
+  /** Heading error, radians. */
+  aim: number;
+}
+export const NO_SLIP: Slip = { late: 0, aim: 0 };
+
+/** Turns a way into the inputs of a person who runs it. Knows only the way and its own body. */
+export class Driver {
+  /** Stage being worked on. */
+  index = 0;
+  state: 'going' | 'arrived' | 'lost' = 'arrived';
+  crossing = false;
+  slip: Slip = NO_SLIP;
+  private stages: Stage[] = [];
+  private t = 0;
+  private flown = false;
+  private stuck = 0;
+  private mark: V3 = v3();
+  private pulse = 0;
+  private yaw = 0;
+
+  follow(stages: Stage[]): void {
+    this.stages = stages;
+    this.index = 0;
+    this.state = stages.length > 0 ? 'going' : 'arrived';
+    this.crossing = false;
+    this.flown = false;
+    this.t = 0;
+    this.stuck = 0;
+  }
+  get way(): readonly Stage[] {
+    return this.stages;
+  }
+  get stage(): Stage | null {
+    return this.state === 'going' ? (this.stages[this.index] ?? null) : null;
+  }
+  get next(): Stage | null {
+    return this.state === 'going' ? (this.stages[this.index + 1] ?? null) : null;
+  }
+
+  /** Stand still, optionally turning to look at something. */
+  rest(player: Player, look: V3 | null, turnRate = 5): InputFrame {
+    if (look) this.turn(yawOf(sub(look, player.position)), turnRate);
+    player.assist = SAFE;
+    const input = { ...NO_INPUT, yaw: this.yaw };
+    if (player.mode === 'hang') return { ...input, moveY: 1, jump: this.tap() };
+    if (player.mode === 'cable' || player.mode === 'swing') return { ...input, crouch: this.tap() };
+    if (player.mode === 'ladder') return { ...input, moveY: 1 };
+    return input;
+  }
+
+  private turn(to: number, rate: number): void {
+    const d = wrapAngle(to - this.yaw);
+    this.yaw = wrapAngle(this.yaw + clamp(d * 14 * DT, -rate * DT, rate * DT));
+  }
+  face(yaw: number): void {
+    this.yaw = yaw;
+  }
+  private tap(): boolean {
+    this.pulse = (this.pulse + 1) % 24;
+    return this.pulse < 8;
+  }
+
+  /** The input for this tick at up to `pace` m/s. */
+  frame(player: Player, pace: number): InputFrame {
+    const p = player.position;
+    if (this.state !== 'going') return this.rest(player, null);
+    this.t += DT;
+    // Somebody who does not get anywhere for a while has to think again.
+    if (distH(p, this.mark) > 0.4 || Math.abs(p.y - this.mark.y) > 0.4) {
+      this.mark = { ...p };
+      this.stuck = 0;
+    } else this.stuck += DT;
+    if (this.stuck > 1.6) this.state = 'lost';
+
+    // Walk on to the next stage while the present one is behind.
+    for (let guard = 0; guard < 4; guard++) {
+      const s = this.stages[this.index] as Stage;
+      if (s.cross) break;
+      const speed = lenH(player.velocity);
+      const last = this.index === this.stages.length - 1;
+      const reach = last ? 0.35 : clamp(0.3 + speed * 0.09, 0.4, 0.95);
+      const before = this.stages[this.index - 1];
+      const passed = before !== undefined && !last && dot(sub(p, s.at), norm(v3(s.at.x - before.at.x, 0, s.at.z - before.at.z))) > 0 && distH(p, s.at) < 1.2;
+      if (s.narrow ? distH(p, s.at) > 0.3 || speed > 0.8 : distH(p, s.at) > reach && !passed) break;
+      if (!this.advance()) return this.rest(player, null);
+    }
+    const stage = this.stages[this.index] as Stage;
+    return stage.cross ? this.over(player, stage, stage.cross, pace) : this.walk(player, stage, pace);
+  }
+
+  private advance(): boolean {
+    this.index++;
+    this.t = 0;
+    this.stuck = 0;
+    this.flown = false;
+    this.crossing = false;
+    if (this.index < this.stages.length) return true;
+    this.state = 'arrived';
+    return false;
+  }
+
+  private walk(player: Player, stage: Stage, pace: number): InputFrame {
+    const p = player.position;
+    const to = v3(stage.at.x - p.x, 0, stage.at.z - p.z);
+    const far = lenH(to);
+    const v = lenH(player.velocity);
+    // Slow down for what comes after this point: a corner, or the end.
+    const after = this.stages[this.index + 1];
+    let exit = 0;
+    if (after && !stage.narrow) {
+      const target = after.cross ? after.cross.off : after.at;
+      const turn = dot(norm(to), norm(v3(target.x - stage.at.x, 0, target.z - stage.at.z), norm(to)));
+      exit = pace * clamp(0.35 + 0.65 * turn, 0.3, 1);
+    }
+    const limit = Math.sqrt(exit * exit + 2 * 4.5 * Math.max(0, far - 0.3));
+    let want = Math.min(pace, stage.tight ? 3.4 : pace, Math.max(stage.narrow ? 0.5 : 1.2, limit));
+    // Turning on the spot beats running in a circle.
+    const yaw = yawOf(to);
+    if (v > 1.5) want *= clamp(0.58 + 0.65 * dot(norm(v3(player.velocity.x, 0, player.velocity.z)), norm(to)), 0.3, 1);
+    this.turn(yaw, 9);
+    const off = wrapAngle(yaw - this.yaw);
+    player.assist = SAFE;
+    // Move along the way while the eyes still turn.
+    return this.go(want * (Math.abs(off) > 1.2 ? 0.5 : 1), player, off);
+  }
+
+  /** Stick input for a speed: the inverse of `Body.listen`. `side` is the direction relative to the view, left positive. */
+  private go(speed: number, player: Player, side = 0): InputFrame {
+    const u = speed / ability(player.condition).speed;
+    const sprint = u > RUN.run && Math.abs(side) < 1;
+    const cap = sprint ? RUN.sprint : RUN.run;
+    const size = u <= RUN.walk ? (0.5 * u) / RUN.walk : 0.5 + 0.5 * clamp01((u - RUN.walk) / (cap - RUN.walk));
+    return { ...NO_INPUT, yaw: this.yaw, moveX: -Math.sin(side) * size, moveY: Math.cos(side) * size, sprint };
+  }
+
+  private over(player: Player, stage: Stage, link: NonNullable<Stage['cross']>, pace: number): InputFrame {
+    const p = player.position;
+    const v = player.velocity;
+    const dir = norm(v3(stage.at.x - link.off.x, 0, stage.at.z - link.off.z));
+    const along = dot(sub(p, link.off), dir);
+    const mode = player.mode;
+    this.crossing = true;
+    player.assist = FREE;
+    if (mode !== 'ground' && mode !== 'slide') this.flown = true;
+
+    const feet = p.y - BODY.stand;
+    const beyond = distH(p, stage.at);
+    if (mode === 'ground' && Math.abs(feet - stage.at.y) < 0.6 && (beyond < 0.9 || (along > link.gap + 0.2 && beyond < 3))) {
+      if (stage.narrow && lenH(v) > 0.6) {
+        player.assist = SAFE;
+        return { ...NO_INPUT, yaw: this.yaw };
+      }
+      this.advance();
+      return this.state === 'going' ? this.frame(player, pace) : this.rest(player, null);
+    }
+    const lowest = Math.min(link.off.y, stage.at.y);
+    if ((mode === 'ground' && this.flown && feet < lowest - 0.9) || this.t > (link.kind === 'ladder' ? 14 : 7)) this.state = 'lost';
+
+    // Hold the line of the run-up until the edge, then look at the landing.
+    const lead = along < -0.5 ? mad(link.off, dir, Math.min(0, along + 2.5)) : stage.at;
+    this.turn(yawOf(v3(lead.x - p.x, 0, lead.z - p.z)) + (along < 0 ? this.slip.aim : 0), 9);
+    const speed = lenH(v);
+    const long = link.gap > 2 || link.rise > 1.4;
+    const drop = link.kind === 'drop' || (link.gap < 0.8 && link.rise < -0.42);
+    const want = drop ? Math.min(pace, 3.2) : link.kind === 'ladder' ? Math.min(pace, 2.2) : long ? pace : Math.min(pace, 4.6 + link.gap);
+    const input = this.go(want, player);
+
+    if (mode === 'hang') return { ...input, moveY: 1, sprint: false, jump: this.tap() };
+    if (mode === 'ladder') return { ...input, moveY: 1, pitch: 0.7 };
+    if (mode === 'swing' || mode === 'cable') return { ...input, jump: this.tap() };
+    if (mode === 'air' && v.y < -5.2 && p.y - BODY.stand - stage.at.y < 2.6) return { ...input, crouch: true };
+    if (drop || link.kind === 'ladder') return input;
+    // Letting go of the stick in flight asks for a landing on the spot.
+    if (stage.narrow && mode === 'air' && beyond < 2.4) return { ...input, moveX: 0, moveY: 0, sprint: false };
+    const press = -(0.45 + speed * 0.42) + this.slip.late;
+    // From a standstill a held button is not a wish to jump: press again.
+    const again = speed > 1.5 || mode !== 'ground' || this.tap();
+    return { ...input, jump: again && along > press && !(mode === 'air' && v.y < 0 && link.gap < 0.8) };
+  }
+}

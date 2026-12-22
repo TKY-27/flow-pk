@@ -1,0 +1,387 @@
+import { distH, mad, type V3 } from '../vec';
+import { FITNESS, type Stage } from './driver';
+import { DIRS, type NavGrid } from './grid';
+import { clusters, heading, type Link, type Mover, WARDEN } from './links';
+import { wantedRun } from './verify';
+
+/** Binary heap of ids with float keys. Ties resolve by insertion, so results never depend on engine details. */
+class Heap {
+  private readonly key: number[] = [];
+  private readonly id: number[] = [];
+  get size(): number {
+    return this.id.length;
+  }
+  clear(): void {
+    this.key.length = this.id.length = 0;
+  }
+  push(id: number, key: number): void {
+    let i = this.id.length;
+    this.id.push(id);
+    this.key.push(key);
+    while (i > 0) {
+      const up = (i - 1) >> 1;
+      if (this.key[up]! <= key) break;
+      this.id[i] = this.id[up]!;
+      this.key[i] = this.key[up]!;
+      i = up;
+    }
+    this.id[i] = id;
+    this.key[i] = key;
+  }
+  pop(): number {
+    const top = this.id[0]!;
+    const id = this.id.pop()!;
+    const key = this.key.pop()!;
+    const n = this.id.length;
+    if (n > 0) {
+      let i = 0;
+      for (;;) {
+        let c = 2 * i + 1;
+        if (c >= n) break;
+        if (c + 1 < n && this.key[c + 1]! < this.key[c]!) c++;
+        if (this.key[c]! >= key) break;
+        this.id[i] = this.id[c]!;
+        this.key[i] = this.key[c]!;
+        i = c;
+      }
+      this.id[i] = id;
+      this.key[i] = key;
+    }
+    return top;
+  }
+}
+
+/** One hop of a coarse route: into `cluster`, on foot or over a link. */
+export interface Hop {
+  cluster: number;
+  link: number;
+}
+
+/** Travel times from one place to every tile within a limit. */
+export interface Flood {
+  /** Seconds per cluster, Infinity when out of reach. */
+  time: Float32Array;
+  /** Cluster before this one, −1 at the start. */
+  from: Int32Array;
+  /** Reached clusters in order of time. */
+  order: number[];
+}
+
+/** Personal cost of a link in seconds on top of its time: fear, a refusal, a colleague already on it. */
+export type Dread = (link: number) => number;
+const NO_DREAD: Dread = () => 0;
+
+/** Seconds that one failed try in `risk` costs somebody who plans sensibly. */
+const RISK_COST = 9;
+
+export class NavMap {
+  readonly of: Int32Array;
+  readonly count: number;
+  /** A central cell of each tile. */
+  readonly rep: Int32Array;
+  readonly centre: V3[] = [];
+  /** Size of each tile in cells. */
+  readonly size: Int32Array;
+  /** Tiles that touch and can be walked between. */
+  readonly beside: number[][] = [];
+  /** Links leaving and entering each tile. */
+  readonly out: number[][] = [];
+  readonly into: number[][] = [];
+
+  private readonly heap = new Heap();
+  private readonly cost: Float32Array;
+  private readonly prev: Int32Array;
+  private readonly seen: Uint32Array;
+  private stamp = 0;
+
+  constructor(
+    readonly grid: NavGrid,
+    readonly links: readonly Link[],
+  ) {
+    const { of, count } = clusters(grid);
+    this.of = of;
+    this.count = count;
+    this.rep = new Int32Array(count).fill(-1);
+    this.size = new Int32Array(count);
+    this.cost = new Float32Array(grid.count);
+    this.prev = new Int32Array(grid.count);
+    this.seen = new Uint32Array(grid.count);
+    const sum = Array.from({ length: count }, () => ({ x: 0, y: 0, z: 0 }));
+    for (let c = 0; c < grid.count; c++) {
+      const k = of[c]!;
+      const p = grid.at(c);
+      const s = sum[k]!;
+      s.x += p.x;
+      s.y += p.y;
+      s.z += p.z;
+      this.size[k]!++;
+    }
+    const best = new Float32Array(count).fill(Infinity);
+    const touching = Array.from({ length: count }, () => new Set<number>());
+    for (let c = 0; c < grid.count; c++) {
+      const k = of[c]!;
+      const n = this.size[k]!;
+      const s = sum[k]!;
+      const p = grid.at(c);
+      const score = Math.hypot(p.x - s.x / n, p.z - s.z / n) + (grid.room[c] === 0 ? 1 : 0);
+      if (score < best[k]!) {
+        best[k] = score;
+        this.rep[k] = c;
+      }
+      for (let d = 0; d < 8; d += 2) {
+        const m = grid.next(c, d);
+        if (m >= 0 && of[m] !== k) touching[k]!.add(of[m]!);
+      }
+    }
+    for (let k = 0; k < count; k++) {
+      this.beside.push([...touching[k]!].sort((a, b) => a - b));
+      this.centre.push(grid.at(this.rep[k]!));
+      this.out.push([]);
+      this.into.push([]);
+    }
+    links.forEach((l, i) => {
+      this.out[of[l.from]!]!.push(i);
+      this.into[of[l.to]!]!.push(i);
+    });
+  }
+
+  /** Where a body is standing or about to land. −1 when it is nowhere near a place to stand. */
+  locate(p: V3): number {
+    const feet = { x: p.x, y: p.y - 0.98, z: p.z };
+    const near = this.grid.near(feet, 1, 0.8, 1.2);
+    return near >= 0 ? near : this.grid.near(feet, 2.5, 1.5, 6);
+  }
+
+  private walkTime(a: number, b: number, mover: Mover): number {
+    const p = this.centre[a]!;
+    const q = this.centre[b]!;
+    return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) / (FITNESS[mover].pace * 0.8);
+  }
+
+  private linkTime(i: number, a: number, b: number, mover: Mover, dread: Dread): number {
+    const l = this.links[i]!;
+    const t = l.time[mover];
+    if (t === Infinity) return Infinity;
+    const pace = FITNESS[mover].pace * 0.8;
+    const care = this.narrow(l.to) ? 1.5 : 0;
+    return distH(this.centre[a]!, this.grid.at(l.from)) / pace + t + care + l.risk[mover] * RISK_COST + dread(i) + distH(this.grid.at(l.to), this.centre[b]!) / pace;
+  }
+
+  /** Coarse route between two cells as tiles and links, or null. */
+  route(from: number, to: number, mover: Mover, dread: Dread = NO_DREAD): Hop[] | null {
+    const a = this.of[from]!;
+    const b = this.of[to]!;
+    if (a === b) return [{ cluster: a, link: -1 }];
+    const goal = this.centre[b]!;
+    const best = new Float32Array(this.count).fill(Infinity);
+    const via = new Int32Array(this.count).fill(-1);
+    const before = new Int32Array(this.count).fill(-1);
+    const done = new Uint8Array(this.count);
+    // Falling is faster than running, so the straight line at full pace never overestimates by much.
+    const guess = (k: number): number => distH(this.centre[k]!, goal) / FITNESS[mover].pace;
+    this.heap.clear();
+    best[a] = 0;
+    this.heap.push(a, guess(a));
+    while (this.heap.size > 0) {
+      const k = this.heap.pop();
+      if (done[k]) continue;
+      done[k] = 1;
+      if (k === b) break;
+      const relax = (n: number, t: number, link: number): void => {
+        const sum = best[k]! + t;
+        if (sum >= best[n]!) return;
+        best[n] = sum;
+        via[n] = link;
+        before[n] = k;
+        this.heap.push(n, sum + guess(n));
+      };
+      for (const n of this.beside[k]!) if (!done[n]) relax(n, this.walkTime(k, n, mover), -1);
+      for (const i of this.out[k]!) {
+        const n = this.of[this.links[i]!.to]!;
+        if (!done[n]) relax(n, this.linkTime(i, k, n, mover, dread), i);
+      }
+    }
+    if (best[b] === Infinity) return null;
+    const hops: Hop[] = [];
+    for (let k = b; k !== -1; k = before[k]!) hops.push({ cluster: k, link: via[k]! });
+    return hops.reverse();
+  }
+
+  /** Travel times outwards from a cell, up to `limit` seconds. */
+  flood(from: number, mover: Mover, limit: number, dread: Dread = NO_DREAD): Flood {
+    const time = new Float32Array(this.count).fill(Infinity);
+    const prev = new Int32Array(this.count).fill(-1);
+    const done = new Uint8Array(this.count);
+    const order: number[] = [];
+    this.heap.clear();
+    time[this.of[from]!] = 0;
+    this.heap.push(this.of[from]!, 0);
+    while (this.heap.size > 0) {
+      const k = this.heap.pop();
+      if (done[k]) continue;
+      done[k] = 1;
+      order.push(k);
+      const relax = (n: number, t: number): void => {
+        const sum = time[k]! + t;
+        if (sum > limit || sum >= time[n]!) return;
+        time[n] = sum;
+        prev[n] = k;
+        this.heap.push(n, sum);
+      };
+      for (const n of this.beside[k]!) if (!done[n]) relax(n, this.walkTime(k, n, mover));
+      for (const i of this.out[k]!) {
+        const n = this.of[this.links[i]!.to]!;
+        if (!done[n]) relax(n, this.linkTime(i, k, n, mover, dread));
+      }
+    }
+    return { time, from: prev, order };
+  }
+
+  /** Shortest walk between two cells through the given tiles. */
+  private walk(from: number, to: number, allowed: (cluster: number) => boolean): number[] | null {
+    const { grid, cost, prev, seen, heap } = this;
+    const goal = grid.at(to);
+    const s = ++this.stamp;
+    const guess = (c: number): number => {
+      const p = grid.at(c);
+      const dx = Math.abs(p.x - goal.x);
+      const dz = Math.abs(p.z - goal.z);
+      return (dx + dz - 0.5858 * Math.min(dx, dz)) / grid.size;
+    };
+    heap.clear();
+    seen[from] = s;
+    cost[from] = 0;
+    prev[from] = -1;
+    heap.push(from, guess(from));
+    for (let budget = 6000; heap.size > 0 && budget > 0; budget--) {
+      const c = heap.pop();
+      if (c === to) {
+        const cells: number[] = [];
+        for (let k = to; k !== -1; k = prev[k]!) cells.push(k);
+        return cells.reverse();
+      }
+      for (let d = 0; d < 8; d++) {
+        const n = grid.next(c, d);
+        if (n < 0 || !allowed(this.of[n]!)) continue;
+        // Nobody runs along a rim or brushes a wall when there is room.
+        const r = grid.room[n]!;
+        const sum = cost[c]! + (d & 1 ? 1.4142 : 1) * (r === 0 ? 2.6 : r === 1 ? 1.25 : 1);
+        if (seen[n] === s && sum >= cost[n]!) continue;
+        seen[n] = s;
+        cost[n] = sum;
+        prev[n] = c;
+        heap.push(n, sum + guess(n));
+      }
+    }
+    return null;
+  }
+
+  /** A wall top, a beam or a corner: nothing to step on along one of the axes. */
+  narrow(c: number): boolean {
+    const w = this.grid.walk[c]!;
+    return (w & 0b00010001) === 0 || (w & 0b01000100) === 0;
+  }
+
+  /** Straightens a cell path into corners. */
+  private pull(cells: number[]): Stage[] {
+    const { grid } = this;
+    const out: Stage[] = [];
+    let i = 0;
+    while (i < cells.length - 1) {
+      let j = Math.min(cells.length - 1, i + 48);
+      while (j > i + 1 && !grid.straight(cells[i]!, cells[j]!, Math.min(1, grid.room[cells[i]!]!, grid.room[cells[j]!]!))) j -= Math.max(1, (j - i) >> 3);
+      let room = 7;
+      for (let k = i; k <= j; k++) room = Math.min(room, grid.room[cells[k]!]!);
+      out.push({ at: grid.at(cells[j]!), cross: null, tight: room === 0, narrow: this.narrow(cells[j]!) });
+      i = j;
+    }
+    return out;
+  }
+
+  /** The first cells of a run-up for a link, as far back as it deserves and the ground allows. */
+  private runUp(l: Link): number {
+    const { grid } = this;
+    const a = grid.at(l.from);
+    const b = grid.at(l.to);
+    const d = DIRS.findIndex(([x, z]) => x === Math.sign(Math.round((b.x - a.x) * 2)) && z === Math.sign(Math.round((b.z - a.z) * 2)));
+    let c = l.from;
+    if (d < 0) return c;
+    const want = Math.min(l.run, wantedRun(l.gap, l.rise));
+    for (let m = 0; m < want - 0.1; m += grid.size * (d & 1 ? Math.SQRT2 : 1)) {
+      const n = grid.next(c, (d + 4) & 7);
+      if (n < 0) break;
+      c = n;
+    }
+    return c;
+  }
+
+  /**
+   * Turns the beginning of a coarse route into stages to follow. Stops after `reach` metres or at a stair, because
+   * a chase changes long before the end anyway. `done` tells whether the stages lead all the way.
+   */
+  stages(from: number, to: number, route: readonly Hop[], reach = 45): { stages: Stage[]; done: boolean } {
+    const { grid, links } = this;
+    const stages: Stage[] = [];
+    let at = from;
+    let far = 0;
+    let i = 0;
+    while (i < route.length) {
+      // Everything up to the next link is one walk.
+      const tiles = new Set<number>([this.of[at]!]);
+      let j = i;
+      while (j < route.length && (j === i || route[j]!.link < 0)) tiles.add(route[j++]!.cluster);
+      const link = j < route.length ? links[route[j]!.link]! : null;
+      const target = link ? (link.kind === 'stair' ? link.from : this.runUp(link)) : to;
+      if (at !== target) {
+        const cells = this.walk(at, target, (k) => tiles.has(k)) ?? this.walk(at, target, () => true);
+        if (!cells) return { stages, done: false };
+        for (const s of this.pull(cells)) {
+          far += distH(stages[stages.length - 1]?.at ?? grid.at(at), s.at);
+          stages.push(s);
+        }
+      }
+      if (!link) return { stages, done: true };
+      stages.push({ at: grid.at(link.to), narrow: this.narrow(link.to), cross: { kind: link.kind, off: grid.at(link.from), gap: link.gap, rise: link.rise, index: route[j]!.link } });
+      at = link.to;
+      far += link.gap + 2;
+      if (link.kind === 'stair' || far > reach) return { stages, done: j === route.length - 1 && at === to };
+      // The hop over the link is done; go on from its tile.
+      i = j;
+      if (i === route.length - 1) {
+        if (at !== to) {
+          const cells = this.walk(at, to, (k) => k === route[i]!.cluster) ?? this.walk(at, to, () => true);
+          if (cells) stages.push(...this.pull(cells));
+          else return { stages, done: false };
+        }
+        return { stages, done: true };
+      }
+    }
+    return { stages, done: true };
+  }
+
+  /** Route and stages in one go. Null when there is no way for this kind of person. */
+  way(from: number, to: number, mover: Mover, dread?: Dread, reach?: number): { stages: Stage[]; done: boolean } | null {
+    if (from < 0 || to < 0) return null;
+    const route = this.route(from, to, mover, dread);
+    return route && this.stages(from, to, route, reach);
+  }
+
+  /** Straight direction of a link, for judging it before the run-up. */
+  direction(l: Link): V3 {
+    const a = this.grid.at(l.from);
+    const b = this.grid.at(l.to);
+    const d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return { x: (b.x - a.x) / d, y: 0, z: (b.z - a.z) / d };
+  }
+
+  /** Places reachable from `from` by this kind of person, as a mask over tiles. */
+  reach(from: number, mover: Mover): Uint8Array {
+    const mask = new Uint8Array(this.count);
+    for (const k of this.flood(from, mover, Infinity).order) mask[k] = 1;
+    return mask;
+  }
+}
+
+/** For drawing and tests. */
+export const ahead = (at: V3, dir: number, metres: number): V3 => mad(at, heading(dir), metres);
+export const STAIR_MOVER = WARDEN;
