@@ -137,7 +137,10 @@ fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
     let keep = select(past.a, min(past.a, 6.), over > 1.8);
     count = min(mix(keep, min(keep, 3.), changed) + confidence, mix(28., 9., saturate(speed / 24.)));
     let alpha = max(confidence / count, .03);
-    result = mix(h, now, saturate(alpha));
+    // Ground uncovered a moment ago has no history to smooth its jitter, so it borrows from its neighbours at first.
+    result = mix(h, mix(now, m1, .6 * saturate(1.5 - count * .5)), saturate(alpha));
+  } else {
+    result = mix(now, m1, .6);
   }
   textureStore(output, id.xy, vec4f(max(unsquash(fromYcc(result)), vec3f(0.)), count));
   textureStore(velocityOut, id.xy, vec4f(delta, select(F.mist.w / max(nearest, 1e-9), 1e5, nearest <= 0.), 0.));
