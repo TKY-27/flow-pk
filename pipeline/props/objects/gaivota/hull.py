@@ -18,7 +18,7 @@ def both(m: Model, node, *parts):
         m.add(node, p, p.moved(MIR))
 
 
-def seal(poly, r=0.0065, off=0.0, mat="seal", step=0.07, **kw):
+def seal(poly, r=0.0065, off=0.0, mat="seal", step=0.11, **kw):
     """Rubber section that runs round an opening in the skin."""
     ring = shapely.segmentize(shapely.geometry.polygon.orient(poly.simplify(.0012)).exterior, step)
     x, _ = skin(np.asarray(ring.coords), off)
@@ -242,8 +242,8 @@ def fittings(m: Model):
         b = 1.4 * r + h
         m.add("body", solid(dome, a - b, a + b, f"{mat}#{name}", h=1.4, error=0.2, name=name), solid(s.lathe([(0, -10), (r * 1.25, -10), (r * 1.25, -1), (r * 1.05, 1), (0, 1)], a, d, 1), a - b, a + b, "steel_dark", h=1.6, error=0.25, name="lamp_base"))
     lens("beacon", (0, -2.02, 2.335), (0, .1, 1), 34, 52, "lens_red")
-    lens("nav_l", (-1.10, -4.94, 1.90), (-.8, .6, 0), 15, 30, "lens_red")
-    lens("nav_r", (1.10, -4.94, 1.90), (.8, .6, 0), 15, 30, "lens_green")
+    lens("nav_l", (-1.098, -5.13, 1.90), (-1, .12, 0), 15, 30, "lens_red")
+    lens("nav_r", (1.098, -5.13, 1.90), (1, .12, 0), 15, 30, "lens_green")
     lens("strobe", (0, -6.90, 3.03), (0, -1, .15), 14, 24, "lens_clear")
     # Landing lamp in the belly, on a pivot.
     a = np.array([170.0, 1960, 575])

@@ -215,11 +215,11 @@ def pistol():
     m = Model("pistol")
     mesh.coarse[0] = 1.9
     P = lambda f, lo, hi, mat, h=.42, e=.055, **kw: solid(f, lo, hi, mat, h=h, error=e, **kw)
-    m.add("body", P(frame(), (-17, -69, -76), (17, 121, 33), "frame", e=.03, name="frame"), P(pins(), (-15, -50, 16), (15, 34, 30), "steel", e=.06, name="pins"))
+    m.add("body", P(frame(), (-17, -69, -76), (17, 121, 33), "frame", e=.042, name="frame"), P(pins(), (-15, -50, 16), (15, 34, 30), "steel", e=.06, name="pins"))
     y0, y1 = SLIDE
     m.node("slide", pivot=(0, 0, 0), slide=[0, 0, 1], travel=STROKE)
     sg, dots, bead = sights()
-    m.add("slide", P(slide(), (-14, y0 - 1, 29), (14, y1 + 1, 58.5), "slide", h=.36, e=.045, name="slide"), P(sg, (-12, y0 + 5, 55), (12, y1 - 1, 64), "sight", h=.3, e=.04, name="sights"),
+    m.add("slide", P(slide(), (-14, y0 - 1, 29), (14, y1 + 1, 58.5), "slide", h=.36, e=.062, name="slide"), P(sg, (-12, y0 + 5, 55), (12, y1 - 1, 64), "sight", h=.3, e=.04, name="sights"),
           P(s.join(dots, bead), (-7, y0 + 5, 58), (7, y1 - 7, 63), "dot", h=.22, e=.04, name="dots"))
     m.node("barrel", pivot=(0, .046, BORE / 1000), axis=[1, 0, 0], range=[0, .035], slide=[0, 0, 1], travel=.0035)
     m.add("barrel", P(barrel(), (-9, 22, 27), (9, 129, 57), "barrel", name="barrel"))

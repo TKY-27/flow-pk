@@ -136,7 +136,7 @@ def metric(p):
     return np.column_stack([p[:, 0], (p[:, 1] - G / 2) / G * L])
 
 
-def panel(poly, mat, h=0.075, off=0.0, **kw):
+def panel(poly, mat, h=0.092, off=0.0, **kw):
     S = (lambda p: skin(p, off)) if off else skin
     return patch(S, poly, h, mat, metric=metric, **kw)
 

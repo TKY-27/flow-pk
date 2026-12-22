@@ -67,7 +67,8 @@ def body_paint(colour, outer, wall=34, lining=(.40, .40, .38), floor=(.10, .105,
         low = np.exp(-np.clip(z - 260, 0, None) / 430)
         q = t.sub(slice(None)); q.p = t.p / np.array([1.0, 1.0, 14.0])
         over(r, dirt * np.clip(low * (.55 + .5 * t.noise(260, 4, 5)), 0, 1) * .75, (.215, .195, .165), .72)
-        over(r, dirt * .22 * smooth(.1, .8, q.noise(26, 4, 6)) * np.clip(1 - np.abs(t.n[:, 2]) * 1.6, 0, 1), (.24, .225, .20), .5)
+        pale = np.clip(r["color"][:, 1] / .4, .12, 1)      # a run of dust shows on white, hardly on black glass
+        over(r, dirt * .22 * pale * smooth(.1, .8, q.noise(26, 4, 6)) * np.clip(1 - np.abs(t.n[:, 2]) * 1.6, 0, 1), (.24, .225, .20), .5)
         over(r, dust(t, .30), (.36, .335, .29), .75)
         i = np.nonzero(inside)[0]
         if len(i):
@@ -191,7 +192,7 @@ def coach_glass(m, node="body"):
     for sg in (1, -1):
         for y, w in window_plan(sg):
             x = 1275 - (WIN_Z - 1700) * .055 - 10
-            pane(m, node, (sg * x, y, WIN_Z), (0, sg, 0), np.array([-sg * .055, 0, .9985]), w - 40, HEAD - SILL + 20)
+            pane(m, node, (sg * x, y, WIN_Z), (0, sg, 0), np.array([-sg * .055, 0, .9985]), w - 40, HEAD - SILL + 20, mat="glass_privacy")
     n = np.array([0, .988, .155])
     v = np.array([0, -.155, .988])
     pane(m, node, (0, 5990 - (2190 - 1250) * .157 - 60, 2190), (-1.0, 0, 0), v, 2330, 1740, 170, "glass_tinted", bow=112)
@@ -216,7 +217,7 @@ def coach():
             m.add("body", pipe(np.array([(1130, y, 1050), (1090, y, 1500), (980, y, 1980)]) / 1000, .015, "yellow", sides=8, bend=4, name="rail", levels=2))
     # Seats: four across, an aisle, a bench across the back. 49 with the courier's.
     cu, he = seat_shape()
-    rows = [y for y in np.arange(3950, -5000, -795)]
+    rows = [y for y in np.arange(3950, -4300, -760)]
     lo, hi = (-226, -760, 370), (226, 40, 1330)
     count = 0
     for i, y in enumerate(rows):
@@ -227,7 +228,7 @@ def coach():
             m.add("body", solid(cu, lo, hi, "cloth", h=16, error=5.0, t=at, name="seat", density=.55, levels=2), solid(he, (-160, -720, 1000), (160, -480, 1330), "linen", h=16, error=5.0, t=at, name="headrest", density=.55, levels=2))
             count += 1
     for x in np.linspace(-940, 940, 5):
-        at = np.array([x, -5080, 970]) / 1000
+        at = np.array([x, -4760, 970]) / 1000
         m.add("body", solid(cu, lo, hi, "cloth", h=16, error=5.0, t=at, name="seat", density=.55, levels=2), solid(he, (-160, -720, 1000), (160, -480, 1330), "linen", h=16, error=5.0, t=at, name="headrest", density=.55, levels=2))
     m.extras["seats"] = count + 5
     # Racks and lamps along the ceiling.
@@ -266,9 +267,9 @@ def coach():
     shell_paint = body_paint(coach_colour, outer)
 
     def leaf(t):
-        return over(enamel(WHITE, .24, wear=.25, dirt=.6)(t), np.abs(t.p[:, 2] - 1690) > 1180, (.03, .03, .032), .6)
+        return over(enamel(WHITE, .24, wear=.05, dirt=.5)(t), np.abs(t.p[:, 2] - 1690) > 1180, (.03, .03, .032), .6)
     m.paints = common_paints() | dict(body=shell_paint, leaf=leaf, yellow=enamel((.62, .36, .01), .35, wear=.4))
-    m.atlases = dict(coach=dict(res=4096, reach=1.2, edge_scale=14.0, rays=6))
+    m.atlases = dict(coach=dict(res=4096, reach=1.2, edge_scale=14.0, rays=6, quality=(68, 72)))
     m.errors = (.008, .025, .08)
     r = lambda x, y, z: [x / 1000, z / 1000, -y / 1000]
     m.extras |= dict(lod=[14, 45, 120], points=dict(driver_eye=r(-690, 4720, 2010), driver_seat=r(-690, 4720, 1230), wheel_left=r(-890, 5110, 1330), wheel_right=r(-490, 5110, 1330), door_front=r(1000, 4830, 440), door_middle=r(1000, -450, 440), aisle=r(0, 0, 970)))

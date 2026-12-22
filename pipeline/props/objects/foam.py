@@ -1,7 +1,7 @@
 """Setfoam: barrier foam that swells out of a canister, sets like pumice, cracks and crumbles.
 
-One lump of radius 1 m, to be scaled by the runtime. `soft` is the swelling skin. `chunk_*` are the same lump, set and already
-broken along lines that stay shut until it cracks. `crumb_*` are the pieces that lie about afterwards, 4 to 12 cm across.
+One lump of radius 1 m, to be scaled by the runtime. `soft` is the swelling skin, `hard` the same skin once
+set, `chunk_*` the same lump broken into pieces. `crumb_*` are the pieces that lie about afterwards, 4 to 12 cm across.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from ..kit import sdf as s
 from ..kit.mesh import Model, solid
 from ..kit.paint import base, dust, over, tone
 
-LOBES, CHUNKS = 190, 15
+LOBES, CHUNKS = 250, 15
 
 
 def noise(p, scale, octaves=3, seed=0):
@@ -29,8 +29,9 @@ def lump(rng):
     for i in range(LOBES):
         d = rng.normal(0, 1, 3); d /= np.linalg.norm(d)
         d[2] = abs(d[2]) if rng.random() < .62 else d[2]
-        size = rng.uniform(95, 290) * (1 if i < 60 else .62)
-        reach = 1000 - size - rng.uniform(0, 90)
+        # A few great swells that came first, then what squeezed out between them, then beads.
+        size = rng.uniform(330, 520) if i < 13 else rng.uniform(150, 300) if i < 70 else rng.uniform(45, 135)
+        reach = (1000 - size - rng.uniform(0, 130)) if i < 70 else 930 - size * rng.uniform(.2, 1.0)
         c.append(d * reach * [1, 1, .94]); r.append(size)
     c, r = np.array(c, np.float32), np.array(r, np.float32)
     tree = cKDTree(c)
@@ -39,9 +40,9 @@ def lump(rng):
         d, i = tree.query(p, k=9)
         e = np.sort(d.astype(np.float32) - r[i], axis=1)
         a, b = e[:, 0], e[:, 1]
-        h = np.clip(.5 + .5 * (b - a) / 26, 0, 1)      # the merest fillet in the crease
-        skin = b + (a - b) * h - 26 * h * (1 - h) * .55
-        core = np.linalg.norm(p * [1, 1, 1.06], axis=1) - 820
+        h = np.clip(.5 + .5 * (b - a) / 40, 0, 1)      # the merest fillet in the crease
+        skin = b + (a - b) * h - 40 * h * (1 - h) * .55
+        core = np.linalg.norm(p * [1, 1, 1.06], axis=1) - 800
         g = np.minimum(skin, core)
         return (g + 5.0 * noise(p, 60, 3, 4) + 1.4 * noise(p, 14, 2, 5)).astype(np.float32) * .8
     return f
@@ -50,21 +51,22 @@ def lump(rng):
 def set_foam(t):
     """Set skin: cream, chalky, freckled with burst bubbles, darker where it browned in the sun. Broken faces are all bubbles."""
     broken = t.part.startswith("chunk") & (t.edge < 5) & (np.linalg.norm(t.w, axis=1) < 905) if t.part.startswith("chunk") else np.zeros(len(t.p), bool)
-    r = base(t, (.60, .545, .42), .86)
-    tone(r, .10 * t.noise(180, 4, 2) + .06 * t.noise(16, 3, 3))
-    over(r, smooth(-.1, .8, t.noise(260, 4, 5)) * .35, (.52, .40, .22), .82)
-    crease = np.clip(1 - t.ao, 0, 1) ** 1.2
-    over(r, crease * .55, (.34, .25, .13), .9)
-    n = np.abs(t.noise(7.5, 2, 8))
-    hole = smooth(.10, .03, n) * smooth(.0, .5, t.noise(60, 3, 9))
-    over(r, hole * .6, (.25, .19, .11), .95, height=-1.2)
+    r = base(t, (.63, .575, .435), .74)
+    tone(r, .05 * t.noise(180, 4, 2) + .03 * t.noise(16, 3, 3))
+    over(r, smooth(-.2, .8, t.noise(330, 4, 5)) * .45, (.60, .47, .27), .7)       # yellowed by the sun
+    over(r, np.clip(1 - t.ao, 0, 1) ** 1.5 * .30, (.50, .38, .20), .85)
+    stretched = t.noise(38, 3, 8)
+    r["height"] += .9 * stretched + .35 * t.noise(9, 3, 11)
+    r["rough"] -= .14 * smooth(.0, .6, stretched)
+    pin = smooth(.55, .78, t.noise(4.2, 1, 9)) * smooth(-.1, .5, t.noise(70, 3, 10))    # bubbles that reached the skin
+    over(r, pin * .35, (.42, .33, .19), .95, height=-.9)
     c = t.noise(9, 3, 21)
     pores = smooth(-.05, -.45, c)
     k = broken.astype(np.float32)
     over(r, k, (.66, .60, .47), .95)
     r["height"] += k * 5.0 * c
-    over(r, k * pores * .75, (.27, .205, .12), .97)
-    return over(r, dust(t, .25), (.36, .33, .28), .95)
+    over(r, k * pores * .45, (.40, .32, .20), .97)
+    return over(r, dust(t, .14), (.40, .37, .31), .95)
 
 
 def soft_foam(t):
@@ -83,7 +85,9 @@ def foam():
     B = (np.array([-1040.0] * 3), np.array([1040.0] * 3))
     mesh.coarse[0] = 1.0
     m.node("soft")
-    m.add("soft", solid(f, *B, "soft", h=26, error=3.4, name="soft", bend=.5, density=.7))
+    m.add("soft", solid(f, *B, "soft", h=26, error=3.4, name="soft", bend=.5, density=.6))
+    m.node("hard")
+    m.add("hard", solid(f, *B, "set", h=26, error=3.4, name="hard", bend=.5, density=.8))
     # Cracks follow a cell pattern with rough walls. Neighbours share a wall, so the set lump looks whole.
     seeds = rng.normal(0, 1, (CHUNKS, 3)); seeds *= (rng.uniform(.35, .85, CHUNKS) * 1000 / np.linalg.norm(seeds, axis=1))[:, None]
     seeds[0] = 0
@@ -116,7 +120,7 @@ def foam():
         m.node(f"crumb_{i}", pivot=at / 1000)
         m.add(f"crumb_{i}", solid(rough, at - size * 1.7, at + size * 1.7, "set", h=size / 13, error=size / 60, name=f"chunk_crumb{i}", density=2.4, bend=.6))
     m.paints = dict(set=set_foam, soft=soft_foam)
-    m.atlases = dict(foam=dict(res=2048, reach=.22, edge_scale=9.0, rays=10))
+    m.atlases = dict(foam=dict(res=2048, reach=.22, edge_scale=9.0, rays=10, quality=(62, 74)))
     m.errors = (.008, .025, .07)
     m.extras = dict(lod=[5, 16, 45], chunks=CHUNKS, crumbs=4)
     return m

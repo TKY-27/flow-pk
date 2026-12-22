@@ -26,6 +26,7 @@ export class Foam {
   readonly group: THREE.Group;
   private readonly chunks: Chunk[];
   private readonly soft: THREE.Object3D;
+  private readonly hard: THREE.Object3D;
   private readonly crumbs: { mesh: THREE.Object3D; at: THREE.Vector3; when: number }[] = [];
 
   constructor(readonly prop: HeroProp, id = 0) {
@@ -34,6 +35,7 @@ export class Foam {
     // No two lumps look alike from the same side.
     prop.group.rotation.y = rng.range(0, 2 * Math.PI);
     this.soft = prop.node('soft');
+    this.hard = prop.node('hard');
     this.chunks = Array.from({ length: prop.info['chunks'] as number }, (_, i) => {
       const node = prop.node(`chunk_${i}`);
       const rest = node.position.clone();
@@ -60,13 +62,14 @@ export class Foam {
     group.scale.setScalar(s.radius);
     const whole = s.phase === 'flight' || s.phase === 'swell';
     this.soft.visible = whole;
+    this.hard.visible = s.phase === 'set';
     const t = s.phase === 'crumble' ? s.time : 0;
     const open = Math.min(1, t / CRACKING);
     // Where the lump stands: it rests a little deeper than its middle, because it flowed.
     const floor = -0.82;
     for (const c of this.chunks) {
       const fall = Math.max(0, (t - CRACKING) / (1 - CRACKING) - c.delay) / (1 - c.delay);
-      c.node.visible = !whole && fall < 0.98;
+      c.node.visible = s.phase === 'crumble' && fall < 0.98;
       if (!c.node.visible) continue;
       const drop = 4.5 * fall * fall;
       c.node.position.copy(c.rest).addScaledVector(c.away, 0.035 * open + 0.5 * fall);

@@ -137,11 +137,11 @@ def harness(m: Model, node, at, back=720):
     b = o + [.030, .055, H + .107]
     for x, bend in ((.085, .035), (-.085, -.015)):
         p = [top(x * .9, .735, -.02), top(x, .715, .052), top(x + bend * .5, .45, .047), top(x + bend, .22, .050), o + [x * .9 + bend, -.115, H + .118], b + [x * .28, -.030, .006]]
-        m.add(node, ribbon(p, .046, .0022, (1.0, 0, 0), "webbing", bend=6, name="strap", density=1.5, **IN))
+        m.add(node, ribbon(p, .046, .0022, (1.0, 0, 0), "webbing", bend=4, name="strap", density=1.5, **IN))
         m.add(node, part(ADJUSTER, (-34, -4, -24), (34, 10, 24), "chrome", h=1.2, error=.2, R=s.rot("x", 101), t=top(x + bend * .8, .30, .0535), name="adjuster"))
     for sg in (1, -1):
         p = [o + [.232 * sg, -.150, H + .020], o + [.215 * sg, -.105, H + .105], o + [.150 * sg, -.030, H + .122], b + [.055 * sg, .012 * sg, .004]]
-        m.add(node, ribbon(p, .046, .0022, (0, 1.0, .25), "webbing", bend=7, name="strap", density=1.5, **IN))
+        m.add(node, ribbon(p, .046, .0022, (0, 1.0, .25), "webbing", bend=5, name="strap", density=1.5, **IN))
     m.add(node, part(buckle(), (-56, -58, -3), (56, 42, 31), "chrome", h=1.1, error=.18, R=s.rot("z", 24) @ s.rot("x", 6), t=b, name="buckle", density=1.6))
     return n
 

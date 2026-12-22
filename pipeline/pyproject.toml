@@ -13,7 +13,6 @@ dependencies = [
   "pillow",
   "scipy",
   "shapely>=2.2.0",
-  "xatlas>=0.0.11",
 ]
 
 [tool.uv]

@@ -77,8 +77,8 @@ function helicopterViews(): StageView[] {
     w('tail', v(-2.6, 2.6, 5.4), v(0, 2.3, 6.1), 60),
     w('far', v(48, 14, -60), v(0, 1.6, 0), 25),
     w('under', v(-4.5, -5.5, -7), v(0, 2.2, 0.5), 62),
-    w('five', v(-240, 30, -430), v(0, 1.6, 0), 12),
-    w('disc', v(-7, 3.4, -10), v(0, 2.8, 0), 62),
+    w('five', v(-240, 95, -430), v(0, 1.6, 0), 12),
+    w('disc', v(-7, 3.6, -10), v(0, 2.8, 0), 40),
     w('sunward', v(9, 1.0, -7), v(-1, 1.8, 0), 60),
   ];
 }
@@ -95,7 +95,7 @@ const plain: Setup = (prop, flow, params) => {
   for (const [name, share] of (params.get('slide') ?? '').split(',').filter(Boolean).map((x) => x.split(':') as [string, string])) prop.slide(name, Number(share));
   for (const [name, angle] of (params.get('turn') ?? '').split(',').filter(Boolean).map((x) => x.split(':') as [string, string])) prop.turn(name, Number(angle));
   if (size < 0.7) lay(flow, prop, -lo.y, 0.5);
-  else prop.group.position.set(...((STREET.has(prop.id) ? [390.5, 0.02 - lo.y, -262] : [411, ROOF + 0.02 - lo.y, -262]) as V));
+  else prop.group.position.set(...((STREET.has(prop.id) ? [383.5, 0.02 - lo.y, -262] : [411, ROOF + 0.02 - lo.y, -262]) as V));
   if (params.has('yaw')) prop.group.rotation.y = THREE.MathUtils.degToRad(Number(params.get('yaw')));
   if (params.has('up')) prop.group.position.y += Number(params.get('up'));
   for (const name of prop.lamps.keys()) prop.lamp(name, Number(params.get('lamps') ?? 1.2), /red|warn/.test(name) ? 0xff2010 : 0xffffff);
@@ -131,6 +131,8 @@ const setups: Partial<Record<string, Setup>> = {
     const f = new Foam(prop, 3);
     const phase = (params.get('phase') ?? 'set') as 'swell' | 'set' | 'crumble';
     const p = v(411, ROOF + 0.95, -262);
+    prop.group.position.copy(p);
+    prop.group.rotation.y = 0;
     const w = (name: string, eye: THREE.Vector3, fov: number): StageView => ({ name, eye, at: v(0, -0.1, 0), fov });
     return {
       near: 0.8, views: [w('near', v(-1.3, 0.7, 1.6), 60), w('room', v(-2.4, 0.9, 3.4), 55), w('shade', v(2.6, 0.8, -2.0), 55), w('hand', v(-0.7, 0.35, 1.25), 45)],

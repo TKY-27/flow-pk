@@ -19,7 +19,7 @@ def points():
 
 def gaivota():
     m = Model("gaivota")
-    mesh.coarse[0] = 2.6
+    mesh.coarse[0] = 3.2
     hull.build(m)
     livery.stamps(m)
     m.paints = livery.paints()

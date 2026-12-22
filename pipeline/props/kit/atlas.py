@@ -8,12 +8,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+import cv2
 import numpy as np
-import xatlas
 from numba import njit, prange
 from PIL import Image
 from scipy import ndimage
-from scipy.spatial import cKDTree
 
 from geo.weather import Rays
 
@@ -23,42 +22,121 @@ from .mesh import Model, cross2, unit
 
 # --- packing ------------------------------------------------------------------------------------------------------
 
-def pack(parts, res, pad=4, fill=0.80):
-    """Texture coordinates in texels for every part. Returns texels per metre at density 1."""
-    area = 0.0
+@njit(cache=True)
+def _place(w, h, res):
+    """Puts rectangles into a square, each where it leaves the shortest rest (MaxRects). Returns corners, or -1 for what did not fit."""
+    n = len(w)
+    out = np.full((n, 3), -1, np.int64)
+    free = np.zeros((4 * n + 64, 4), np.int64)
+    free[0, 2] = free[0, 3] = res
+    m = 1
+    for k in range(n):
+        best, at, turn = 1 << 60, -1, 0
+        for f in range(m):
+            fw, fh = free[f, 2], free[f, 3]
+            for r in range(2):
+                a, b = (w[k], h[k]) if r == 0 else (h[k], w[k])
+                if a <= fw and b <= fh:
+                    score = min(fw - a, fh - b) * 65536 + max(fw - a, fh - b)
+                    if score < best:
+                        best, at, turn = score, f, r
+        if at < 0:
+            return out
+        x, y = free[at, 0], free[at, 1]
+        a, b = (w[k], h[k]) if turn == 0 else (h[k], w[k])
+        out[k, 0], out[k, 1], out[k, 2] = x, y, turn
+        q = m
+        f = 0
+        while f < q:
+            fx, fy, fw, fh = free[f, 0], free[f, 1], free[f, 2], free[f, 3]
+            if x >= fx + fw or x + a <= fx or y >= fy + fh or y + b <= fy:
+                f += 1
+                continue
+            # Up to four strips of the free rectangle survive around the new one.
+            for px, py, pw, ph in ((fx, fy, x - fx, fh), (x + a, fy, fx + fw - x - a, fh), (fx, fy, fw, y - fy), (fx, y + b, fw, fy + fh - y - b)):
+                if pw > 2 and ph > 2 and m < len(free):
+                    free[m, 0], free[m, 1], free[m, 2], free[m, 3] = px, py, pw, ph
+                    m += 1
+            q -= 1
+            free[f] = free[q]
+            m -= 1
+            free[q] = free[m]
+        # Drop rectangles inside others. Only the new ones, from q on, can have made any redundant.
+        f = q
+        while f < m:
+            inside = False
+            for g in range(m):
+                if g != f and free[f, 0] >= free[g, 0] and free[f, 1] >= free[g, 1] and free[f, 0] + free[f, 2] <= free[g, 0] + free[g, 2] and free[f, 1] + free[f, 3] <= free[g, 1] + free[g, 3]:
+                    inside = True
+                    break
+            if inside:
+                m -= 1
+                free[f] = free[m]
+            else:
+                f += 1
+    return out
+
+
+def _boxed(q):
+    """Turns points so that their smallest box lies along the axes, long side first."""
+    (_, _), (w, h), deg = cv2.minAreaRect((q - q[0]).astype(np.float32) * 1000)
+    a = np.radians(deg if w >= h else deg + 90)
+    q = q @ np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    return q - q.min(0)
+
+
+def _split(UV, F, large, longest, depth=0):
+    """Halves a chart that fills little of its box, such as a frame round a window, until its pieces do."""
+    v, inv = np.unique(F, return_inverse=True)
+    q = _boxed(UV[v])
+    f = inv.reshape(F.shape)
+    box = np.prod(q.max(0))
+    t = q[f]
+    fill = 0.5 * np.abs(cross2(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])).sum() / max(box, 1e-12)
+    long = q[:, 0].max() > longest  # one endless strip, a rope for instance, would set the scale for all
+    if (long or (fill < 0.55 and box > large and depth < 4)) and len(F) > 8:
+        x = t[:, :, 0].mean(1)
+        left = x < np.median(x)
+        if left.any() and not left.all():
+            return _split(UV, F[left], large, longest, depth + 1) + _split(UV, F[~left], large, longest, depth + 1)
+    return [(v, f, q)]
+
+
+def pack(parts, res, pad=4):
+    """Per part: which old vertex each new one is, faces, texture coordinates in texels. And texels per metre at density 1."""
+    charts, owner, area = [], [], 0.0
     for p in parts:
-        a = p.UV[p.F]
-        area += 0.5 * np.abs(cross2(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0])).sum() * p.density ** 2
-    tpm = res * np.sqrt(fill / max(area, 1e-12))
-    # The packer takes faces that share a texture coordinate for one chart, so each chart gets ground of its own first.
-    apart = [_spread(p.UV, p.F) for p in parts]
-    for _ in range(40):
-        at = xatlas.Atlas()
-        for p, uv in zip(parts, apart):
-            at.add_uv_mesh((uv * p.density * tpm).astype(np.float32), p.F.astype(np.uint32))
-        o = xatlas.PackOptions()
-        o.texels_per_unit, o.padding, o.resolution, o.bruteForce = 1.0, pad, res, False
-        at.generate(xatlas.ChartOptions(), o)
-        if at.atlas_count == 1 and max(at.width, at.height) <= res:
-            break
-        tpm *= 0.965
-    else:
-        raise ValueError("The charts do not fit")
-    out = []
+        t = p.UV[p.F] * p.density
+        area += 0.5 * np.abs(cross2(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])).sum()
     for i, p in enumerate(parts):
-        vmap, F, uv = at[i]
-        F, uv = F.astype(np.int64), uv.astype(float) * [at.width, at.height]
-        # Slivers without area are not placed and keep their old coordinates. Left alone they draw lines across other charts.
-        placed = np.asarray(at.get_mesh_vertex_assignment(i)[0]).astype(np.int64) == 0
-        if not placed.any():
-            raise ValueError(f"Nothing of part {i} was placed")
-        if not placed.all():
-            near = cKDTree(p.V[vmap[placed]]).query(p.V[vmap[~placed]])[1]
-            uv[~placed] = uv[np.nonzero(placed)[0][near]]
-            f = F[~placed[F].all(1)]
-            uv[f] = uv[f[:, :1]]
-        out.append((vmap.astype(np.int64), F, uv))
-    return out, tpm
+        lab = _charts(p.F, len(p.UV))
+        for c in np.unique(lab):
+            pieces = _split(p.UV * p.density, p.F[lab == c], area * 0.0015, 0.6 * np.sqrt(area))
+            charts += pieces
+            owner += [i] * len(pieces)
+    size = np.array([q.max(0) for _, _, q in charts])
+    order = np.lexsort((-size[:, 1], -size.max(1)))
+    lo, hi, best = 0.0, res / np.sqrt(max((size[:, 0] * size[:, 1]).sum(), 1e-12)), None
+    for _ in range(9):
+        t = (lo + hi) / 2
+        box = np.ceil(size[order] * t).astype(np.int64) + 1 + pad
+        at = _place(box[:, 0], box[:, 1], res)
+        if (at[:, 0] >= 0).all():
+            lo, best = t, at
+        else:
+            hi = t
+    if best is None:
+        raise ValueError("The charts do not fit")
+    out = [([], [], [], 0) for _ in parts]
+    for k, (x, y, turn) in zip(order, best):
+        v, f, q = charts[k]
+        q = q * lo
+        if turn:
+            q = np.column_stack([size[k][1] * lo - q[:, 1], q[:, 0]])
+        V, F, U, n = out[owner[k]]
+        V.append(v); F.append(f + n); U.append(q + [x + pad / 2 + .5, y + pad / 2 + .5])
+        out[owner[k]] = V, F, U, n + len(v)
+    return [(np.concatenate(V), np.concatenate(F), np.concatenate(U)) for V, F, U, _ in out], lo
 
 
 @njit(cache=True)
@@ -226,7 +304,7 @@ def frame_at(n, e1, e2, d1, d2):
     return T * k, B * k
 
 
-def bake(model: Model, parts, res, paints, out: Path, name, reach=0.05, occluders=None, seed=1, edge_scale=0.7, rays=8, quality=(80, 88), debug=False, pad=4):
+def bake(model: Model, parts, res, paints, out: Path, name, reach=0.05, occluders=None, seed=1, edge_scale=0.7, rays=8, quality=(72, 78), debug=False, pad=4):
     """Packs, paints and writes `<name>.color.avif` and `<name>.surface.avif`. Fills in final vertices and texture coordinates."""
     packed, tpm = pack(parts, res, pad)
     size = 1000 / tpm
@@ -347,19 +425,6 @@ def bake(model: Model, parts, res, paints, out: Path, name, reach=0.05, occluder
         print(f"  WARNING {name}: {twice} texels are claimed by two faces", flush=True)
     kb = sum((out / f"{name}.{x}.avif").stat().st_size for x in ("color", "surface")) / 1e6
     print(f"  {name}: {len(parts)} parts, {res} px, {size:.2f} mm per texel, {100 * n / res ** 2:.0f} % used, {kb:.2f} MB", flush=True)
-
-
-def _spread(UV, F):
-    """Moves the charts of a part side by side."""
-    lab = np.zeros(len(UV), np.int64)
-    lab[F] = _charts(F, len(UV))[:, None]
-    _, lab = np.unique(lab, return_inverse=True)
-    n = lab.max() + 1
-    lo, hi = np.full((n, 2), np.inf), np.full((n, 2), -np.inf)
-    np.minimum.at(lo, lab, UV); np.maximum.at(hi, lab, UV)
-    w = hi[:, 0] - lo[:, 0]
-    start = np.concatenate([[0], np.cumsum(w + 0.01 * w.max())[:-1]])
-    return UV - lo[lab] + np.column_stack([start[lab], np.zeros(len(UV))])
 
 
 def _charts(F, n):

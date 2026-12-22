@@ -313,7 +313,7 @@ def patch(S, poly, h, mat, lip=0.003, depth=0.02, back=False, metric=None, name=
         out = unit(out - (out * N[r]).sum(1, keepdims=True) * N[r])
         L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(X[np.append(r, r[0])], axis=0), axis=1))])
         steps = [(0.0, 0.0, 0.0)] if lip <= 0 else [(a, lip * np.sin(a), lip * (1 - np.cos(a))) for a in np.radians([0, 45, 90])]
-        rows = [(X[r] + out * o - N[r] * i, unit(N[r] * np.cos(a) + out * np.sin(a)), 1.0) for a, o, i in steps]
+        rows = [(X[r] + out * o - N[r] * i, unit(N[r] * np.cos(a) + out * np.sin(a)), 0.74) for a, o, i in steps]  # exposed, but not a cutting edge
         if lip <= 0:
             rows = [(X[r], out, 1.0)]
         last = rows[-1][0]

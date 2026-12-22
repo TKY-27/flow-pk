@@ -42,7 +42,7 @@ def phone():
     keys = s.join(s.box((36.2, 28, 4.2), (1.2, 11, 2.6), .5), s.box((36.2, 12, 4.2), (1.2, 21, 2.6), .5))
     body = s.cut(body, *[s.cyl((x, -77, 4.2), (x, -72, 4.2), .8, .1) for x in (-14, -11, -8, 8, 11, 14)], s.capsule((-2.6, -77, 4.2), (2.6, -77, 4.2), 1.5), r=.15)
     m.add("body", solid(s.join(body, keys), (-38, -78, -3), (38, 78, 10), "case", h=.6, error=.06, name="case"))
-    m.add("body", solid(s.prism([(-33.6, -73, 6.6), (33.6, -73, 6.6), (33.6, 73, 6.6), (-33.6, 73, 6.6)], "z", 7.6, 8.62, .3), (-35, -74, 7), (35, 74, 9), "glass_face#screen", h=.8, error=.06, name="screen", density=1.3))
+    m.add("body", solid(s.prism([(-33.6, -73, 6.6), (33.6, -73, 6.6), (33.6, 73, 6.6), (-33.6, 73, 6.6)], "z", 7.6, 8.62, .3), (-35, -74, 7), (35, 74, 9), "face_glass#screen", h=.8, error=.06, name="screen", density=1.3))
 
     def ui(d, W, H):
         k = W / 67.0
@@ -70,7 +70,7 @@ def phone():
                 d.line((*p, *q), fill=(196, 200, 204), width=max(1, int(.10 * k)))
                 p, th = q, th + r.normal(0, .3)
     m.stamps.append(Stamp((0, 0, 8.6), UPZ, (0, 1, 0), depth=1.2, parts=["screen"], **screen(67, 146, ui, 13)))
-    m.paints = dict(case=polymer((.045, .055, .075), .006, .42, .6, .5), glass_face=lambda t: smears(t, plain((.006, .006, .007), .08, 0, 0)(t)))
+    m.paints = dict(case=polymer((.045, .055, .075), .006, .42, .6, .5), face_glass=lambda t: smears(t, plain((.006, .006, .007), .08, 0, 0)(t)))
     m.atlases = dict(phone=dict(res=2048, reach=.01, edge_scale=.4))
     m.errors = (.0002, .0008, .003)
     m.extras = dict(lod=[.7, 2.5, 8], mass=.19)
