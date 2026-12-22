@@ -1,6 +1,9 @@
 // Shared launcher: headless Chrome with real WebGPU, plus a private dev server when none is given.
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
@@ -33,19 +36,30 @@ export async function openGame(options = {}) {
   const { scene = 'game', params = {}, width = 1920, height = 1080, vsync = false, timeout = 120000, headed = false } = options;
   let server = null;
   let port = options.port;
+  let cache = null;
+  let died = '';
   if (!port) {
     port = await freePort();
+    cache = mkdtempSync(join(tmpdir(), 'flowpk-vite-'));
     server = spawn(`${root}node_modules/.bin/vite`, ['--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
       cwd: root,
-      stdio: 'ignore',
+      stdio: ['ignore', 'ignore', 'pipe'],
+      env: { ...process.env, FLOW_HARNESS_CACHE: cache },
     });
+    let log = '';
+    server.stderr.on('data', (d) => (log += d));
+    server.on('exit', () => (died = `The dev server exited: ${log.slice(0, 600)}`));
   }
   const base = `http://127.0.0.1:${port}/`;
-  const stop = () => server?.kill();
+  const stop = () => {
+    server?.kill();
+    if (cache) rmSync(cache, { recursive: true, force: true, maxRetries: 3 });
+  };
   let browser;
   try {
-    const deadline = Date.now() + 20000;
+    const deadline = Date.now() + 60000;
     while (!(await reachable(base))) {
+      if (died) throw new Error(died);
       if (Date.now() > deadline) throw new Error(`No dev server at ${base}`);
       await new Promise((r) => setTimeout(r, 150));
     }
