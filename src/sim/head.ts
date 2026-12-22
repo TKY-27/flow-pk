@@ -14,7 +14,7 @@ const KICK = [[0, 0], [70, 4], [130, 6], [230, 0], [10000, 0]] as const;
 const DIP = [[0, 0], [130, 0], [320, -12], [550, 0], [10000, 0]] as const;
 
 /** Furthest the eyes leave the player's aim for a hold or a landing: down, up, radians. */
-const GLANCE = { down: 0.56, up: 0.5 } as const;
+const GLANCE = { down: 0.64, up: 0.5 } as const;
 /** Share of it for a landing that is run out of, which is seen from further away. */
 const FEET = 0.6;
 /** The same for palms slapping down out of a drop: the ground is all there is to see. */
@@ -89,11 +89,12 @@ export class Head {
       const foot = limb === 'leftFoot' || limb === 'rightFoot';
       // Over a gap the eyes stay on the way ahead; down a drop they are on the ground.
       if (foot && (at || mode !== 'air' || (b.apex - c.point.y < 2.3 && !DOWNWARD.has(b.verb)))) continue;
-      const due = c.active ? (!foot && !c.sliding && c.time < 0.07 ? 0 : -1) : c.eta;
+      const low = b.stature.value < 0.8 && (mode === 'ground' || mode === 'down');
+      const due = c.active ? (!foot && (low ? c.time < 0.3 : !c.sliding && c.time < 0.07) ? 0 : -1) : c.eta;
       if (due < 0 || due >= soonest) continue;
       at = c.point;
       soonest = due;
-      share = foot && b.verb !== 'precision' && b.verb !== 'standing-jump' ? FEET : mode === 'ground' && b.stature.value < 0.8 ? SLAP : 1;
+      share = foot && b.verb !== 'precision' && b.verb !== 'standing-jump' ? FEET : low ? SLAP : 1;
     }
     // Over the edge of a climb, all there is to see is the top in front of the hands.
     const { leftHand, rightHand } = b.contacts;

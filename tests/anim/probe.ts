@@ -176,7 +176,7 @@ export class Probe {
     if (sight.shoes.some((h) => h.inside)) report.seen.shoe++;
   }
 
-  /** The body through the camera of `Actor.camera`, at 74 degrees and 16:9. */
+  /** The body through the camera of `Actor.camera` and the lens the game starts with: 104 degrees wide, 16:9, slightly barrelled. */
   private look(s: PlayerSnapshot): Sight {
     const { motion, rig } = this;
     const { p, q } = motion.pose;
@@ -186,11 +186,15 @@ export class Probe {
     const eye = new Vector3(s.head.position.x, s.head.position.y - motion.sink.x, s.head.position.z).addScaledVector(neck, Math.abs(s.torsoPitch) > 1.2 ? 0 : 0.8);
     const pitch = s.viewPitch + this.gaze + s.head.pitch;
     const turn = new Quaternion().setFromAxisAngle(UP, s.viewYaw + s.head.yaw).multiply(new Quaternion().setFromAxisAngle(RIGHT, pitch)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -s.head.roll)).invert();
-    const tan = Math.tan((74 * Math.PI) / 360);
     const spot = (points: Vector3[], c: Contact, miss = 0): Spot => {
       const at = points.map((w) => {
         const v = w.sub(eye).applyQuaternion(turn);
-        return v.z < -0.05 ? { x: (v.x / -v.z / tan) * (9 / 16), y: v.y / -v.z / tan } : { x: 9, y: -9 };
+        if (v.z > -0.05) return { x: 9, y: -9 };
+        const x = v.x / -v.z / LENS.centre;
+        const y = v.y / -v.z / LENS.centre;
+        const r = 4 * LENS.k * (x * x + y * y);
+        const s = r > 1e-9 ? (Math.sqrt(1 + r) - 1) / (r / 2) : 1;
+        return { x: (x * s * 9) / 16, y: y * s };
       });
       const best = at.reduce((a, b) => (Math.max(Math.abs(b.x), Math.abs(b.y)) < Math.max(Math.abs(a.x), Math.abs(a.y)) ? b : a));
       return { ...best, inside: Math.abs(best.x) < 1 && Math.abs(best.y) < 1, active: c.active, eta: c.eta, miss };
@@ -206,6 +210,8 @@ export class Probe {
   }
 }
 
+/** As in src/game/options.ts and Game.project. */
+const LENS = { k: 0.055, centre: (Math.tan((104 * Math.PI) / 360) * (1 - 0.055 * (16 / 9) ** 2)) / (16 / 9) } as const;
 const UP = new Vector3(0, 1, 0);
 const RIGHT = new Vector3(1, 0, 0);
 /** Eyes from the joint at the top of the neck, as in actor.ts. */

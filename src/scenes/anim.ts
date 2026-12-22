@@ -5,7 +5,7 @@
  *   place=block   the lit test block of the renderer, collision taken from its mesh
  *   who=noor     cam=fp|side|chase|front   dist=METRES   pitch=RADIANS (fixed gaze)   from=SECONDS (skips ahead)
  *   gun=carry|aim|fire|reload   grabbed=1   health=0..1   strike=shove|disarm|slide|wall-kick (every 1.5 s)
- *   head=comfortable|authentic|motion_safe   fov=DEGREES   slow=0.25   nobody=1 (no character)   hud=1
+ *   head=comfortable|authentic|motion_safe   fov=DEGREES (vertical; 64.4 is what the game's lens shows)   slow=0.25   nobody=1 (no character)   hud=1
  * The slice is drawn by the FlowPK renderer, the gym by plain three.js.
  */
 import * as THREE from 'three/webgpu';
@@ -145,7 +145,7 @@ class AnimScene implements AppScene {
     const cast = new CastLoader(app.renderer);
     this.actor = await Actor.create(cast, params.get('who') ?? 'noor', this.world, { firstPerson: this.cam === 'fp', seed: params.has('gait') ? Number(params.get('gait')) : undefined });
     if (!params.has('nobody')) (this.flow?.dynamic ?? app.scene).add(this.actor.group);
-    app.camera.fov = Number(params.get('fov') ?? (this.cam === 'fp' ? 74 : 32));
+    app.camera.fov = Number(params.get('fov') ?? (this.cam === 'fp' ? 64.4 : 32));
     app.camera.near = 0.04;
     app.camera.updateProjectionMatrix();
     for (let i = 0; i < Number(params.get('from') ?? 0) * 120; i++) this.tick();
