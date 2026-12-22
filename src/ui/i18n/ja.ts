@@ -166,6 +166,9 @@ export const ja: Table = {
   'credits.made': '街、素材、音、音楽は、このゲームのために自作のプログラムで制作しました。声は合成音声です。役ごとに設計したもので、実在の人物の声は使っていません。',
   'credits.type': '書体',
   'credits.software': 'ソフトウェア',
+  'credits.people': '人物',
+  'credits.people.note': 'いずれも本作のために改変しています。体形に合わせた調整、切り分け、質感の作り直し、簡略化、骨格の追加を行いました。',
+  'credits.source': '出典',
   'credits.licence': 'ライセンス全文',
 
   'score.extracted': '脱出成功',

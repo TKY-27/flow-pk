@@ -166,6 +166,9 @@ export const zhHans: Table = {
   'credits.made': '城市、材质、音效和音乐，都是用我们自己的程序为本作制作的。配音为合成语音，每个声音都按角色设计，没有使用任何真人的声音。',
   'credits.type': '字体',
   'credits.software': '软件',
+  'credits.people': '人物',
+  'credits.people.note': '以上作品均为本作做过修改：重新贴合、剪裁、更换贴图、简化并绑定骨骼。',
+  'credits.source': '来源',
   'credits.licence': '许可全文',
 
   'score.extracted': '成功脱身',

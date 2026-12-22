@@ -297,6 +297,8 @@ function pause(s: Shell): Screen {
   };
 }
 
+const link = (href: string, words: string): HTMLElement => h('a', { href, target: '_blank', rel: 'noreferrer', tabIndex: -1 }, words);
+
 function credits(s: Shell): Screen {
   return {
     width: 1176,
@@ -311,8 +313,8 @@ function credits(s: Shell): Screen {
       heading(s.t('credits.title')),
       h('div', { class: 'credits', tabIndex: 0, 'data-nav': '', 'data-id': 'text' },
         h('p', { class: 'lead' }, s.t('credits.made')),
-        ...CREDITS.flatMap((g) => [h('h2', null, s.t(g.title)), h('ul', null, ...g.entries.map((e) =>
-          h('li', null, h('b', null, e.name), h('span', { lang: 'en' }, e.by), h('span', { lang: 'en' }, e.licence), h('a', { href: e.text, target: '_blank', rel: 'noreferrer', tabIndex: -1 }, s.t('credits.licence')))))])),
+        ...CREDITS.flatMap((g) => [h('h2', null, s.t(g.title)), g.note ? h('p', { class: 'given' }, s.t(g.note)) : '', h('ul', null, ...g.entries.map((e) =>
+          h('li', null, h('b', null, e.name), h('span', { lang: 'en' }, e.by), h('span', { lang: 'en' }, e.licence), h('span', { class: 'links' }, link(e.text, s.t('credits.licence')), e.source ? link(e.source, s.t('credits.source')) : ''))))])),
       foot(s, backHint(s)),
     ],
   };

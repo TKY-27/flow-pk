@@ -175,6 +175,9 @@ footer { margin-top: auto; padding-top: calc(24 * var(--u)); display: flex; flex
 .credits ul { list-style: none; }
 .credits .lead { font-size: calc(22 * var(--u)); max-width: 40em; }
 .credits li { display: grid; grid-template-columns: 1.1fr 1.5fr 1fr auto; gap: calc(24 * var(--u)); padding: calc(9 * var(--u)) 0; font-size: calc(20 * var(--u)); }
+.credits .given { font-size: calc(18 * var(--u)); max-width: 44em; margin-bottom: calc(6 * var(--u)); }
+.credits li .links { display: flex; gap: calc(20 * var(--u)); justify-content: flex-end; }
+.credits li b { overflow-wrap: anywhere; }
 .credits li a { color: var(--ink); text-underline-offset: 0.25em; }
 
 /* ---- Score */

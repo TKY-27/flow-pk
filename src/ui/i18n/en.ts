@@ -168,6 +168,9 @@ export const en = {
   'credits.made': 'The city, its materials, its sound and its music were made for this game with our own code. The voices are synthetic: each was designed for its role, and none is modelled on a real person.',
   'credits.type': 'Typefaces',
   'credits.software': 'Software',
+  'credits.people': 'People',
+  'credits.people.note': 'All of these were modified for this game: refitted, cut, retextured, simplified and rigged.',
+  'credits.source': 'Source',
   'credits.licence': 'Licence text',
 
   'score.extracted': 'You got out',
