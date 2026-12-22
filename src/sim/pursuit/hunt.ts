@@ -275,10 +275,12 @@ export class Hunt {
       const d = dist(eye, s.com);
       u.share = d < eyes.range * 3.2 ? visible(world, things.veil, eye, s) : 0;
       const knows = this.net.alarm !== 'quiet' || u.own !== null;
-      const rate = noticing(eyes, eye, u.gaze, s, u.share) * (knows ? 2.6 : 1);
+      // Whoever has been told to let go looks at the way to where they are going.
+      const off = this.net.hold && u.order?.kind === 'hide' && d > 7;
+      const rate = off ? 0 : noticing(eyes, eye, u.gaze, s, u.share) * (knows ? 2.6 : 1);
       if (rate > 0) {
         u.alert = clamp01(u.alert + (rate * dt) / 1.05);
-      } else u.alert = Math.max(0, u.alert - dt * (knows ? 0.25 : 0.12));
+      } else u.alert = Math.max(0, u.alert - dt * (off ? 1.2 : knows ? 0.25 : 0.12));
       const sees = u.share > 0 && rate > 0 && u.alert >= (u.sees ? 0.35 : 0.7);
       if (sees) {
         if (!u.sees) this.noticed(u, eye);
@@ -742,6 +744,7 @@ export class Hunt {
       // Never without the call that goes before it.
       const may = !this.outcome && this.director.allows('tether') && this.runnerHealth.value > 0.3 && this.speech.ready('kestrel_radio', this.tick);
       const roof = p.position.y - 1;
+      k.resting = this.net.hold;
       const word = k.step(this.tick, this.net.track, may, roof, (from, dir) => {
         const to = sub(p.position, from);
         const along = dot(to, dir);

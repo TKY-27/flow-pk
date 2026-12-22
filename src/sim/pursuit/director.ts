@@ -92,7 +92,7 @@ export class Director {
       this.waves++;
       // Whoever has not come yet is told to turn round.
       this.arrivals.length = Math.min(this.arrivals.length, 1);
-      this.restFor = h.rng.range(d.rest[0], d.rest[1]) * (h.act === 3 ? 0.55 : 1);
+      this.restFor = h.rng.range(d.rest[0], d.rest[1]) * (h.act === 3 ? 0.8 : 1);
       // A new wave has to earn its peak again.
       this.stress = Math.min(this.stress, 0.35);
       // Half a minute at a sprint is what lungs have. Whoever looks back sees them bent over their knees.

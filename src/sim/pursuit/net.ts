@@ -236,7 +236,7 @@ export class Net {
         press++;
         continue;
       }
-      if (this.hold && !(this.rules.director.merciless && u.sees && mine < 1.5 && press < 1)) {
+      if (this.hold) {
         // A place where the runner can still be seen is no hiding place.
         const keep = o?.kind === 'hide' && distH(this.map.grid.at(o.cell), now) > 11 && !(u.sees && tick - o.since > 2 * 120);
         const cell = keep ? o.cell : this.hide(u, f, now, taken);

@@ -65,6 +65,9 @@ export class Kestrel {
     this.t = rng.range(0, 60);
   }
 
+  /** The director lets the runner breathe. */
+  resting = false;
+
   get flying(): boolean {
     return this.intent !== 'fall' && this.intent !== 'wreck';
   }
@@ -100,7 +103,13 @@ export class Kestrel {
     let say: ReturnType<Kestrel['step']> = null;
     const fresh = track !== null && tick - track.tick < 120 * 6;
     const seen = this.sees && this.own !== null;
-    if (this.intent !== 'leave') {
+    // Called off for a while: high and away, and its camera with it.
+    const off = this.resting && !this.tether?.held && this.intent !== 'leave';
+    if (off) {
+      this.intent = 'search';
+      this.sees = false;
+      this.alert = this.windup = 0;
+    } else if (this.intent !== 'leave') {
       if (seen && this.intent !== 'close' && this.intent !== 'recover') {
         if (this.intent !== 'track') say = 'track';
         this.intent = 'track';
@@ -118,6 +127,7 @@ export class Kestrel {
     const at = seen ? (this.own as Track).at : fresh ? (track as Track).at : null;
     if (this.intent === 'track' && at) want = { x: at.x - M.cos(this.t * 0.23) * 11, y: at.y + 6.5, z: at.z - M.sin(this.t * 0.23) * 11 };
     else if (this.intent === 'close' && at) want = { x: at.x - this.gaze.x * 4.5, y: at.y + 2.6, z: at.z - this.gaze.z * 4.5 };
+    else if (off && at) want = { x: at.x + M.cos(this.t * 0.1) * 75, y: at.y + 34, z: at.z + M.sin(this.t * 0.1) * 75 };
     else if (this.intent === 'search' && at) want = { x: at.x + M.cos(this.t * 0.4) * 16, y: at.y + 11, z: at.z + M.sin(this.t * 0.4) * 16 };
     else if (this.intent === 'recover') want = { x: p.x, y: p.y + 4, z: p.z };
 

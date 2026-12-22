@@ -130,7 +130,7 @@ const HUNTED: Readonly<Record<Exclude<Difficulty, 'free'>, Rules>> = {
     secure: 1.7,
     grace: 1.6,
     struggle: 1.02,
-    director: { rest: [17, 28], peak: 34, cadence: [5, 10], ahead: true, merciless: false, combine: true },
+    director: { rest: [22, 34], peak: 32, cadence: [5, 10], ahead: true, merciless: false, combine: true },
   },
   /** People who have done this before. Quiet until they have you, patient when they do not. */
   hard: {
@@ -159,7 +159,7 @@ const HUNTED: Readonly<Record<Exclude<Difficulty, 'free'>, Rules>> = {
     secure: 1.6,
     grace: 1.4,
     struggle: 0.95,
-    director: { rest: [11, 19], peak: 44, cadence: [4, 8], ahead: true, merciless: true, combine: true },
+    director: { rest: [19, 28], peak: 38, cadence: [4, 8], ahead: true, merciless: true, combine: true },
   },
 };
 

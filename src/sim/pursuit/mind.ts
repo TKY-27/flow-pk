@@ -252,6 +252,10 @@ function officer(h: Hunt, u: Unit, t: Track): void {
   chase(h, u, t);
 }
 
+/** Speed is the runner's armour (docs/FUN.md): from 3.8 to 5 m/s, 0..1. Aim opens by the factor below. */
+const FAST_ERROR = 6;
+const fast = (t: Track): number => clamp01((lenH(t.velocity) - 3.8) / 1.2);
+
 function mayShoot(h: Hunt, u: Unit, t: Track, d: number): boolean {
   if (u.weapon !== 'handgun' || u.rounds === 0 || u.share < 0.4 || u.player.mode !== 'ground' || u.duck > 0) return false;
   if (d < 4.5 || d > 42 || !h.gunFree(u)) return false;
@@ -596,6 +600,8 @@ function handgun(h: Hunt, u: Unit, t: Track): void {
   const across = len(sub(t.velocity, mad(v3(), dir, dot(t.velocity, dir))));
   let error = h.rules.aim * lerp(2.4, 1, clamp01(u.aimT / 1.6)) * lerp(1.7, 1, u.breath) * (1 + across * 0.16) * (1 + clamp01((d - 12) / 30));
   error /= lerp(0.6, 1, u.share);
+  // A pistol over open sights does not keep up with somebody at full speed.
+  error *= lerp(1, FAST_ERROR, fast(t));
   // The eye follows late, so a runner who keeps moving across is shot at where they were.
   const aim = mad(t.at, t.velocity, d / 340 - 0.09);
   const wide = u.fired < h.rules.warnings;
@@ -643,7 +649,8 @@ function scope(h: Hunt, u: Unit): void {
     // Locked: from here on the aim does not move. A third of a second to not be there.
     l.lock = 1;
     const d = dist(from, l.to);
-    l.to = mad(l.to, t.velocity, 0.34 + d / 700);
+    // It leads a walker well. A sprinter is further than anybody expects.
+    l.to = mad(l.to, t.velocity, (0.34 + d / 700) * lerp(1, 0.5, fast(t)));
     u.fireAt = h.tick + secs(0.34);
   }
   if (h.tick < u.fireAt) return;
