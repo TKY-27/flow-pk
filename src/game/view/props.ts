@@ -55,7 +55,9 @@ const vec = (p: V3): THREE.Vector3 => new THREE.Vector3(p.x, p.y, p.z);
 export class Props {
   readonly group = new THREE.Group();
   private craft: Gaivota | null = null;
-  private readonly pool = new Map<string, THREE.Object3D>();
+  /** Who shows what now, and meshes of each kind that nobody uses. Nothing is thrown away between runs. */
+  private readonly pool = new Map<string, { kind: string; mesh: THREE.Object3D }>();
+  private readonly free = new Map<string, THREE.Object3D[]>();
   private used = new Set<string>();
   private readonly rounds: { mesh: THREE.Mesh; path: V3[]; along: number; length: number; speed: number }[] = [];
   private clock = 0;
@@ -66,21 +68,29 @@ export class Props {
     this.group.add(this.craft.group);
   }
 
-  private take(name: string, make: () => THREE.Object3D): THREE.Object3D {
-    let m = this.pool.get(name);
-    if (!m) {
-      m = make();
-      this.pool.set(name, m);
-      this.group.add(m);
-    }
+  private take(kind: string, id: string | number, make: () => THREE.Object3D): THREE.Object3D {
+    const name = `${kind}/${id}`;
     this.used.add(name);
-    m.visible = true;
-    return m;
+    const known = this.pool.get(name);
+    if (known) return known.mesh;
+    let mesh = this.free.get(kind)?.pop();
+    if (!mesh) this.group.add((mesh = make()));
+    mesh.visible = true;
+    this.pool.set(name, { kind, mesh });
+    return mesh;
+  }
+  private giveBack(name: string): void {
+    const { kind, mesh } = this.pool.get(name)!;
+    mesh.visible = false;
+    this.pool.delete(name);
+    const list = this.free.get(kind);
+    if (list) list.push(mesh);
+    else this.free.set(kind, [mesh]);
   }
 
   /** A thin rod between two points. */
-  private line(name: string, from: V3, to: V3, radius: number, material: THREE.Material): void {
-    const m = this.take(name, () => part(new THREE.CylinderGeometry(1, 1, 1, 6), material));
+  private line(kind: string, id: number, from: V3, to: V3, radius: number, material: THREE.Material): void {
+    const m = this.take(kind, id, () => part(new THREE.CylinderGeometry(1, 1, 1, 6), material));
     a.set(from.x, from.y, from.z);
     b.set(to.x, to.y, to.z).sub(a);
     const length = b.length();
@@ -106,28 +116,28 @@ export class Props {
     this.clock += dt;
     this.used = new Set();
     for (const u of h.units) {
-      if (u.laser) this.line(`laser${u.id}`, u.laser.from, u.laser.to, u.laser.lock >= 1 ? 0.008 : 0.004, paint(0xff1a28, 1, 0, 4));
+      if (u.laser) this.line('laser', u.id, u.laser.from, u.laser.to, u.laser.lock >= 1 ? 0.008 : 0.004, paint(0xff1a28, 1, 0, 4));
       if (u.glint > 0.25) {
         const { eye: at } = u.body;
-        const flash = this.take(`glint${u.id}`, () => part(new THREE.SphereGeometry(1, 10, 8), paint(0xfff6e0, 1, 0, 30)));
+        const flash = this.take('glint', u.id, () => part(new THREE.SphereGeometry(1, 10, 8), paint(0xfff6e0, 1, 0, 30)));
         flash.position.set(at.x, at.y, at.z);
         flash.scale.setScalar(0.03 + u.glint * 0.0014 * eye.distanceTo(flash.position));
       }
     }
     for (const f of h.foam) {
-      const m = this.take(`foam${f.id}`, () => part(lump(f.id), paint(0xcfc7ae, 0.9)));
+      const m = this.take('foam', f.id, () => part(lump(3), paint(0xcfc7ae, 0.9)));
       m.position.set(f.position.x, f.position.y, f.position.z);
       m.scale.setScalar(Math.max(0.01, f.phase === 'crumble' ? f.radius * (1 - f.time * 0.6) : f.radius));
     }
     for (const k of h.kestrels) {
-      const m = this.take(`kestrel${k.id}`, kestrel);
+      const m = this.take('kestrel', k.id, kestrel);
       m.position.set(k.position.x, k.position.y, k.position.z);
       m.rotation.set(k.pitch, k.yaw, -k.roll, 'YXZ');
       m.children.forEach((c, i) => c.name === 'rotor' && (c.rotation.y = this.clock * (90 + i) * (0.2 + k.throttle)));
-      if (k.tether) this.line(`tether${k.id}`, k.position, k.tether.end, 0.008, paint(0x101418, 0.6));
+      if (k.tether) this.line('tether', k.id, k.position, k.tether.end, 0.008, paint(0x101418, 0.6));
     }
     for (const i of h.items) {
-      const m = this.take(`item${i.id}`, () => {
+      const m = this.take('item', i.id, () => {
         const lying = new THREE.Group();
         const gun = prop('handgun');
         gun.position.set(0, 0.016, 0);
@@ -140,25 +150,26 @@ export class Props {
     }
     for (const l of h.loose) {
       if (Math.hypot(l.position.x - eye.x, l.position.z - eye.z) > 70) continue;
-      const m = this.take(`loose${l.id}`, () => thing(l.kind));
+      const m = this.take(l.kind, l.id, () => thing(l.kind));
       m.position.set(l.position.x, l.position.y, l.position.z);
       m.rotation.set(l.awake ? l.spin : 0, l.id * 1.7, 0);
     }
     for (const f of h.birds) {
       if (f.flown || Math.hypot(f.position.x - eye.x, f.position.z - eye.z) > 80) continue;
       for (let i = 0; i < f.count; i++) {
-        const m = this.take(`bird${f.id}-${i}`, pigeon);
+        const m = this.take('bird', `${f.id}-${i}`, pigeon);
         m.position.set(f.position.x + Math.sin(i * 2.4) * 0.5, f.position.y, f.position.z + Math.cos(i * 2.4) * 0.5);
         m.rotation.y = i * 1.9;
       }
     }
     for (const c of h.sheets) {
-      const m = this.take(`sheet${c.id}`, () => part(new THREE.PlaneGeometry(Math.hypot(c.b.x - c.a.x, c.b.z - c.a.z), c.drop).translate(0, -c.drop / 2, 0), paint(0xc9cdd0, 0.95)));
+      const m = this.take('sheet', c.id, () => part(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), paint(0xc9cdd0, 0.95)));
+      m.scale.set(Math.hypot(c.b.x - c.a.x, c.b.z - c.a.z), c.drop, 1);
       m.position.set((c.a.x + c.b.x) / 2, c.a.y, (c.a.z + c.b.z) / 2);
       m.rotation.set(Math.atan2(c.swing, c.drop), Math.atan2(-(c.b.z - c.a.z), c.b.x - c.a.x), 0, 'YXZ');
     }
     this.fly(dt);
-    for (const [name, m] of this.pool) if (!this.used.has(name)) m.visible = false;
+    for (const name of this.pool.keys()) if (!this.used.has(name)) this.giveBack(name);
 
     this.aircraft(heli, dt, camera);
   }
@@ -200,13 +211,9 @@ export class Props {
     }
   }
 
-  /** Before the next run: numbers start again, so nothing of the last one may be reused under the same name. */
+  /** Before the next run: numbers start again, so nothing of the last one may be taken for something new. */
   reset(): void {
-    for (const [name, m] of this.pool) {
-      this.group.remove(m);
-      if (!name.startsWith('item')) m.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose()); // guns share theirs
-    }
-    this.pool.clear();
+    for (const name of this.pool.keys()) this.giveBack(name);
     for (const r of this.rounds) {
       this.group.remove(r.mesh);
       r.mesh.geometry.dispose();
