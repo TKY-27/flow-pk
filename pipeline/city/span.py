@@ -308,6 +308,8 @@ def town_structures(name: str, everyone: dict[str, Building]) -> Builder:
             x0, y0, x1, y1 = n.poly.bounds
             with b.at((x0 + x1) / 2, y0, n.hi, 90):
                 truss(b, y1 - y0, x1 - x0, 0, DARK)
+                with b.at((y1 - y0) / 2, 0, 0):  # the crab of the travelling crane, parked on its rails
+                    g.box(b, -0.7, -(x1 - x0) / 2 + 0.3, 0.05, 0.7, (x1 - x0) / 2 - 0.3, 1.0, DARK, 0.02, "")
         elif i[0] in "F" or i == "B31":
             stair_tower(b, n, RUST if i == "B31" else GALV)
         elif i == "D1":

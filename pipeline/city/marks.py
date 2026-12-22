@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import shapely
 
-from geo.mesh import Builder
+from geo.mesh import MAT, Builder
 
 from .kit import DARK, GLASS, UP, Face
 
@@ -18,6 +18,10 @@ SIZE = {
 }
 COUNT = dict(bird=4, buffed_paint=2, crack_floor=3, crack_long=3, crack_map=2, hand_grime=2, leak=4, moss_edge=2, oil_stain=3, patch_membrane=2, patch_render=3, poster_remains=3, puddle_stain=3, rust_weep=4,
              sill_runs=2, splash_base=2, tar_strip=2, trench_patch=2, tyre_marks=2, gum=2)
+
+
+#: Side of a roof paver in the texture `paver_roof`, metres.
+SLAB = 0.5
 
 
 def wall_mark(f: Face, rng, kind, s, z, w=None, h=None, opacity=1.0, anchor="centre", out=0.0, name=None):
@@ -120,6 +124,8 @@ def apply(b: Builder, soil: float, year: int):
                 rust(f, rng, s, z - 0.02, min(1.0, 0.4 + 0.5 * rng.random() * own))
     for poly, z, kind in b.surfaces:
         weather_roof(b, poly, z, kind, soil, rng)
+        if kind == "terrace":
+            old_slabs(b, poly, z, soil)
     b.walls, b.surfaces = [], []
 
 
@@ -156,6 +162,46 @@ def floor_mark(b: Builder, rng, kind, x, y, z, w=None, h=None, yaw=None, opacity
     w, h = sw if w is None else w, sh if h is None else h
     a = np.radians(rng.uniform(0, 360) if yaw is None else yaw)
     b.decal(name or f"{kind}_{'abcd'[int(rng.integers(COUNT[kind]))]}", (x, y, z), UP, (-np.sin(a), np.cos(a), 0), (w, h), opacity, bool(rng.random() < 0.5) if name is None else False)
+
+
+def slab_grid(b: Builder, area, z):
+    """(turn, offset) of the paving on a terrace: slab k lies at turn.T @ ((k + 0.5) * SLAB - offset). None without paving."""
+    F, P, _, T, *_, M = b.finest().arrays()
+    at = P[F].mean(1)
+    k = np.nonzero((M[F[:, 0]] == MAT["paver_roof"]) & (np.abs(at[:, 2] - z) < 0.12))[0]
+    k = k[shapely.contains_xy(area.buffer(0.3), at[k, 0], at[k, 1])]
+    if not len(k):
+        return None
+    p, t = P[F[k], :2].astype(float), T[F[k]].astype(float)
+    e, f = p[:, 1:] - p[:, :1], t[:, 1:] - t[:, :1]
+    big = int(np.argmax(np.abs(np.linalg.det(e))))
+    turn = np.linalg.solve(e[big], f[big]).T
+    return turn, t[big, 0] - turn @ p[big, 0]
+
+
+def old_slabs(b: Builder, area, z, soil):
+    """Fifty years of one terrace: slabs replaced with paler ones, slabs a dropped bottle cracked, weeds in the joints."""
+    grid = slab_grid(b, area, z)
+    if grid is None:
+        return
+    turn, offset = grid
+    yaw = float(np.degrees(np.arctan2(turn[0, 1], turn[0, 0])))
+    rng = np.random.default_rng([1768, int(abs(area.bounds[0]) * 10), int(abs(area.bounds[1]) * 10)])
+    x0, y0, x1, y1 = area.bounds
+    inner = area.buffer(-0.45)
+    for kind, per in (("new", 45.0), ("crack", 30.0 / soil), ("weed", 22.0 / soil)):
+        for _ in range(int(rng.poisson(area.area / per))):
+            cell = np.floor((turn @ (rng.uniform(x0, x1), rng.uniform(y0, y1)) + offset) / SLAB)
+            x, y = turn.T @ ((cell + (0.5, 1.0 if kind == "weed" else 0.5)) * SLAB - offset)
+            if not inner.contains(shapely.Point(x, y)):
+                continue
+            quarter = 90.0 * int(rng.integers(4))
+            if kind == "new":
+                floor_mark(b, rng, "patch_membrane", x, y, z + 0.004, SLAB - 0.012, SLAB - 0.012, yaw + quarter, rng.uniform(0.35, 0.7))
+            elif kind == "crack":
+                floor_mark(b, rng, "crack_floor", x, y, z + 0.004, 0.2, SLAB - 0.03, yaw + quarter + float(rng.normal() * 9), 1.0)
+            else:
+                floor_mark(b, rng, "moss_edge", x, y, z + 0.005, SLAB * int(rng.integers(1, 3)), 0.05, yaw, rng.uniform(0.6, 1.0))
 
 
 def weather_roof(b: Builder, clear_area, z, kind, soil, rng, start=0):

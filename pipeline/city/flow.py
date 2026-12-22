@@ -340,35 +340,72 @@ def pace_decks(b: Builder, tile) -> int:
 
 
 # --- measuring ---------------------------------------------------------------------------------------------------------------------
+def _met(rays, z, line: LineString, step=0.25) -> list[float]:
+    """Positions along a path over a floor at about z where there is something to vault, mount or duck within two metres."""
+    t = np.arange(0, line.length, step)
+    at = lambda s: np.array([line.interpolate(float(k)).coords[0] for k in s])
+    p = at(t)
+    d = at(np.minimum(t + 0.3, line.length)) - at(np.maximum(t - 0.3, 0))
+    d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+    hit = np.zeros(len(t), bool)
+    for off in (-1.8, -0.9, 0.0, 0.9, 1.8):
+        o = np.column_stack([p + np.stack([-d[:, 1], d[:, 0]], 1) * off, np.full(len(t), z + 2.1)])
+        h = 2.1 - rays.distance(o, np.tile([0, 0, -1.0], (len(t), 1)), 6.0)
+        # Over the lowest ground within two metres: tracks lie below the walk, a road below its wall.
+        floor = np.r_[np.full(8, h[0]), h, np.full(8, h[-1])][np.arange(len(h))[:, None] + np.arange(17)].min(1)
+        hit |= (h - floor > 0.4) & (h - floor < 2.05)
+        # A barrier board is 3 cm thick: look ahead at knee height too, or a step of 0.25 m passes over it.
+        knee = np.column_stack([o[:, :2], z + floor + 0.6])
+        hit |= rays.distance(knee, np.column_stack([d, np.zeros(len(t))]), step) < step - 1e-3
+    return list(t[hit])
+
+
+def top_up(b: Builder, r: Building) -> int:
+    """Look at the finished roof as `main` does, and put one more thing where a stretch is still too long."""
+    paths = [(n, LineString(p), start, stop) for _, w in walks() for n, p, start, stop in w if n.id.split("/")[0] == r.id and len(p) > 1]
+    paths = [q for q in paths if q[1].length > 2 * ROOM + 1]
+    if not paths:
+        return 0
+    from geo.weather import Rays
+
+    done = 0
+    rng = np.random.default_rng([1769, *r.id.encode()])
+    for n, line, start, stop in paths:
+        F, P = b.col.arrays()[:2]
+        props = [Point(i["pos"][:2]).buffer(0.5) for i in b.instances if i["prop"] in LOW and abs(i["pos"][2] - n.lo) < 0.6]
+        near = [line.project(q.centroid) for q in props if q.distance(line) < 1.4]
+        marks = sorted([0.0 if start else -EVERY / 2, *_met(Rays(P[F].astype(float)), n.lo, line), *near, line.length if stop else line.length + EVERY / 2])
+        high = P[(P[:, 2] > n.lo + 0.3) & (P[:, 2] < n.lo + 3.0)][:, :2]
+        high = high[shapely.contains_xy(line.buffer(5.5), high[:, 0], high[:, 1])]
+        room = n.poly.buffer(-0.35, join_style="mitre").difference(shapely.union_all([*props, *shapely.buffer(shapely.points(high), 0.35)]))
+        menu = kinds(r)
+        for a, c in zip(marks[:-1], marks[1:]):
+            count = int(np.ceil((c - a) / (LIMIT - 4.0))) - 1 if c - a > LIMIT - 1.0 else 0
+            for k in range(count):
+                s = a + (c - a) * (k + 1) / (count + 1)
+                spots = [q for q in (s + e for m in range(12) for e in (0.7 * m, -0.7 * m)) if 2.0 < q < line.length - 2.0 and a + 3 < q < c - 3]
+                done += any(put(b, make, line, q, n.lo, room, rng) for make in (menu[(done + k) % len(menu)], party_wall) for q in spots)
+    return done
+
+
 def stretches(rays):
     """(leg, longest stretch without a possible move, all that are too long, moves per 100 m, length) for every line."""
-    step = 0.25
     for leg, way in walks():
         s, last, worst, count, plain = 0.0, 0.0, 0.0, 0, []
         for n, path, start, stop in way:
             marks = [0.0] if start else []
             line = LineString(path) if len(path) > 1 else None
             length = line.length if line is not None else 0.0
-            if length > step:
-                t = np.arange(0, length, step)
-                p = np.array([line.interpolate(k).coords[0] for k in t])
-                q = np.array([line.interpolate(min(k + 0.3, length)).coords[0] for k in t]) - np.array([line.interpolate(max(k - 0.3, 0)).coords[0] for k in t])
-                d = q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-9)
-                hit = np.zeros(len(t), bool)
-                for off in (-1.8, -0.9, 0.0, 0.9, 1.8):
-                    o = np.column_stack([p + np.stack([-d[:, 1], d[:, 0]], 1) * off, np.full(len(t), n.lo + 2.1)])
-                    h = 2.1 - rays.distance(o, np.tile([0, 0, -1.0], (len(t), 1)), 6.0)
-                    floor = np.r_[np.full(8, h[0]), h, np.full(8, h[-1])][np.arange(len(h))[:, None] + np.arange(17)].min(1)
-                    up = h - floor  # over the lowest ground within two metres: tracks lie below the walk, a road below its wall
-                    hit |= (up > 0.4) & (up < 2.05)
-                marks += list(t[hit])
+            if length > 0.25:
+                marks += _met(rays, n.lo, line)
             if stop:
                 marks.append(length)
             for m in sorted(marks):
                 if s + m - last > worst:
                     worst = s + m - last
                 if s + m - last > LIMIT:
-                    plain.append(f"{n.id} {s + m - last:.0f} m")
+                    end = line.interpolate(m).coords[0] if line is not None else path[0]
+                    plain.append(f"{n.id} {s + m - last:.0f} m to {end[0]:.0f},{end[1]:.0f}")
                 if s + m - last > 1.5:
                     count += 1
                 last = max(last, s + m)

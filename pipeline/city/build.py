@@ -162,6 +162,8 @@ def _build_one(job):
             if name == r.chunk and (plan.in_slice(r) or r.id in fine_houses()):
                 flow.pace(b, r)
                 roof_life.fill(b, r, gap=roof_life.GAP if plan.in_slice(r) else 8.0)
+                if not plan.in_slice(r):  # the slice was laid out by hand
+                    flow.top_up(b, r)
     if b.kind != "backdrop" and (b.beside or not b.far):
         fittings.close_ends(b)
     if b.kind == "interior":
@@ -440,7 +442,9 @@ def export_world(out: Path, chunks, lib, soil, keys):
         (out / sub).mkdir(parents=True, exist_ok=True)
     # Eight texels per metre near the player, about one in the distance.
     regions = [ex.pack_charts([(w, h, d * (0.13 if town(b) else 1.0)) for w, h, d in b.charts]) for b in chunks]
-    where, pages = ex.pack_pages([r[1] for r in regions], [not town(b) and b.kind != "water" for b in chunks])
+    live = OUT / "world.json"
+    where, pages = ex.keep_places([b.name for b in chunks], [r[1] for r in regions], [not town(b) and b.kind != "water" for b in chunks],
+                                  json.loads(live.read_text()) if live.exists() else {})
     for b in lib.values():
         for layer in b.lods:
             layer.parts = [(*q[:5], np.full_like(q[5], NO_CHART), *q[6:]) for q in layer.parts]

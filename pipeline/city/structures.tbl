@@ -77,8 +77,8 @@ C3 | Cold store conveyor to terminal | 640 54 644 86.5 | 14.0 16.0 | Chilled goo
 Q1 | Shed A to shed B canopy | 496 22 504 48 | 11.5 11.5 | Covers the rail tracks between the sheds.
 Q2 | Shed B to terminal canopy | 600 22 608 48 | 12.5 12.5 | Passengers walk dry to the terminal.
 Q3 | Terminal gangway | 640 -8 646 12 | 5.6 14.0 | Moves with the tide, ends on the mole.
-Q6 | Ferry São Brandão, laid up | 520 -26 629 -9 | 6.0 15.0 | Moored for the winter, decks and ladders open.
-Q7 | Quay crane 3 | 540 -12 552 24 | 2.6 17.0 | Portal crane between shed B and the ferry berth.
+Q6 | Ferry São Brandão, laid up | 545 -14.4 630 -2.4 | 5.2 13.7 | Moored for the winter, decks and ladders open.
+Q7 | Quay crane 3 | 540 1.2 552 24 | 2.6 17.0 | Portal crane between shed B and the ferry berth.
 Q8 | Pilot boat brow | 596 2 632 20 | 3.4 11.5 | Ramp and pontoon from shed B to the mole.
 Q9 | Mole steps | 626 -9 634 4 | 2.6 6.0 | Granite steps where the mole leaves the quay.
 Q10 | Club restaurant | 706 16 735 54 | 9.0 9.0 | One storey, flat roof, awnings to the water.

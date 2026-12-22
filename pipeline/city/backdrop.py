@@ -10,6 +10,7 @@ from functools import lru_cache
 
 import numba as nb
 import numpy as np
+import shapely
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 from geo import shapes as g
@@ -454,7 +455,7 @@ def mole_harbour() -> Builder:
         f.close()
     escape_stair(b, px - 9.0, py - 3.0, px - 6.6, py + 3.0, 3.0, [6.8, 10.6, 14.4, 18.2, 21.1, 24.0])
     g.railing(b, [(px - 6.4, py + 6.4, 24.0), (px + 6.4, py + 6.4, 24.0), (px + 6.4, py - 6.4, 24.0), (px - 6.4, py - 6.4, 24.0)], 0.5, "bars", WHITE, plates=False)
-    ferry(b, 574.0, -17.0)
+    ferry(b, 580.0, -8.4)
     rows = {n.id: n for n in structures()}
     for i in ("Q1", "Q2"):  # canopies over the rail tracks between the sheds
         n = rows[i]
@@ -506,6 +507,16 @@ def mole_harbour() -> Builder:
                 if rng.random() < 0.8:
                     yacht(b, x + s * 5.4, y, float(rng.uniform(7.0, 10.5)), 0 if s < 0 else 180, rng)
     g.box(b, xa, -2.2, 0.2, xb, -0.95, 0.66, DECK, 0.02, "b", lods=(0, 1, 2))
+    for x in np.arange(xa + 6.0, xb - 2, 13.0):  # fish boxes on their way from the boats up to the restaurant, along the planned line
+        y = max(0.75, yb - (xb - x) * (yb + 8.0) / (xb - xa) - 0.7)
+        for k in range(int(rng.integers(2, 4))):
+            with b.element(0.04 if k % 2 else 0.31):
+                high = int(rng.integers(4, 7)) * 0.17
+                g.box(b, x - 0.4, y + k * 0.72, zq, x + 0.4, y + 0.65 + k * 0.72, zq + high, (PLASTIC, kit.COLOUR)[k % 2], 0.02, "b")
+    for i, x in enumerate(np.arange(xa + 13.5, xb - 4, 14.0)):  # dock boxes of the club, one across the pontoon every two berths
+        with b.element():
+            g.box(b, x - 0.32, -2.1, 0.66, x + 0.32, -1.05, 1.32, WHITE, 0.02, "b")
+            g.box(b, x - 0.35, -2.13, 1.32, x + 0.35, -1.02, 1.38, ENAMEL if i % 2 else GALV, 0.012)
     return b
 
 
@@ -521,7 +532,7 @@ def portal_crane(b, n, zq):
                 g.box(b, x - 0.9, y - 0.5, zq, x + 0.9, y + 0.5, zq + 0.8, DARK, 0.03, "b")
             g.beam(b, (x, y0 + 0.8, (zq + top) / 2), (x, y1 - 0.8, (zq + top) / 2), 0.4, 0.6, kit.COLOUR, 0.02)
         g.slab(b, kit.box(x0, y0, x1, y1), top - 1.4, top, GALV, side=kit.COLOUR, cell=3.0)
-    way = [(x0 + 0.2, y0 + 0.2, top), (x1 - 0.2, y0 + 0.2, top), (x1 - 0.2, y1 - 0.2, top), (x0 + 0.2, y1 - 0.2, top)]
+    way = [(x0 + 0.2, y0 + 0.2, top), (x0 + 0.2, y1 - 0.2, top), (x1 - 0.2, y1 - 0.2, top), (x1 - 0.2, y0 + 0.2, top)]  # open to the water: the ferry lies below
     g.railing(b, way, 1.05, "bars", GALV, plates=False)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     with b.element():
@@ -544,10 +555,12 @@ def portal_crane(b, n, zq):
         g.ladder(b, zq, top, cage=True)
 
 
-def hull(b, L, W, D, mat, z=0.0):
-    """Boat hull from sheer line to keel, bow toward +X."""
+def hull(b, L, W, D, mat, z=0.0, touch=False, ship=False):
+    """Boat hull from sheer line to keel, bow toward +X. `touch`: a body can meet its sides. `ship`: full amidships and aft."""
     u = np.linspace(0, 1, 15)
     w = W / 2 * np.sin(np.pi * np.clip(0.18 + u * 0.82, 0, 1)) ** 0.7
+    if ship:
+        w = W / 2 * np.where(u < 0.68, np.minimum(1.0, 0.93 + u), np.sqrt(np.clip(1 - ((u - 0.68) / 0.32) ** 2, 0, 1)))
     w[-1] = 0.02
     sheer = D * (0.78 + 0.22 * u**2)
     x = (u - 0.5) * L
@@ -560,6 +573,8 @@ def hull(b, L, W, D, mat, z=0.0):
             F = np.concatenate([np.stack([k, k + 1, k + n + 1], 1), np.stack([k, k + n + 1, k + n], 1)])
             N = g.unit(np.stack([0.5 * (u - 0.4) * np.ones(n), np.full(n, s * 1.0), np.full(n, -0.15)], -1))
             b.put(P, np.concatenate([N, N]), P[..., [0, 2]], F, mat, (0, 1, 2))
+            if touch:
+                b.hit(P, F, mat)
     deck = np.concatenate([np.column_stack([x, w * 0.97, z + sheer - 0.05]), np.column_stack([x, -w * 0.97, z + sheer - 0.05])])
     n = len(u)
     k = np.arange(n - 1)
@@ -582,22 +597,115 @@ def yacht(b, x, y, L, yaw, rng):
 
 
 def ferry(b, x, y):
-    """São Brandão, 52 m, laid up for the winter alongside the pier: car deck, two passenger decks, funnel."""
-    with b.at(x, y, 0.0, 180), b.element():
-        hull(b, 52.0, 12.0, 5.6, ENAMEL)
-        for z, xa, xb, w in ((5.2, -22.0, 15.0, 5.2), (8.0, -19.0, 11.0, 4.8), (10.8, 2.0, 10.0, 4.2)):
-            for f in kit.ring_faces(b, kit.box(xa, -w, xb, w), z, z + 2.8, ENAMEL):
-                n = int(f.len / 1.6)
+    """São Brandão, 78 m, laid up for the winter: the way from the crane to the mole.
+
+    Off the crane on to the wheelhouse roof, along the boat deck between lifeboats, lanterns, funnel casing, vents and raft
+    canisters, down two decks to the car deck, past the winch and over the stern ramp on to the wave wall. Every deck also
+    has its stair. In her own frame the bow points to +X.
+    """
+    from .flow import lantern
+
+    main, prom, boat, roof = 5.2, 8.05, 10.9, 13.7
+    rng = np.random.default_rng(1912)
+    with b.at(x, y, 0.0, 180):
+        with b.element():
+            xs, ws, _ = hull(b, 78.0, 13.0, 5.5, ENAMEL, ship=True)
+            outline = shapely.Polygon([*zip(xs, ws * 0.97), *zip(xs[::-1], -ws[::-1] * 0.97)])
+            g.slab(b, outline, main - 0.2, main, kit.SCREED, side=WHITE, cell=5)
+        # Deckhouses, each smaller than the one below, so that every deck has its walk.
+        for z, top, xa, xb, w, over in ((main, prom, -14.0, 31.0, 4.4, (-18.0, 31.6, 6.2)), (prom, boat, -7.0, 31.0, 3.6, (-10.0, 31.6, 6.0)), (boat, roof, 22.0, 31.0, 5.0, (21.4, 31.8, 5.4))):
+            for f in kit.ring_faces(b, kit.box(xa, -w, xb, w), z, top - 0.14, ENAMEL):
+                n = max(2, int(f.len / 1.7))
                 for i in range(n):
-                    f.opening((i + 0.5) * f.len / n, z + 1.1, 1.0, 1.0, "fix", 0.06, sill=False, frame=DARK)
+                    if top == roof:
+                        f.opening((i + 0.5) * f.len / n, z + 1.05, f.len / n - 0.14, 1.2, "fix", 0.06, sill=False, frame=DARK)
+                    elif i % 7 != 3:
+                        f.opening((i + 0.5) * f.len / n, z + 1.0, 0.95, 1.0, "fix", 0.06, sill=False, frame=DARK)
+                    else:
+                        f.opening((i + 0.5) * f.len / n, z + 0.12, 0.85, 1.95, "door", 0.08, sill=False, frame=WHITE)
                 f.close(arris=0)
-            g.slab(b, kit.box(xa - 1.5, -w - 0.5, xb + 0.8, w + 0.5), z + 2.7, z + 2.85, kit.SCREED, side=WHITE, cell=6)
-            g.railing(b, [(xa - 1.4, -w - 0.4, z + 2.85), (xb + 0.7, -w - 0.4, z + 2.85), (xb + 0.7, w + 0.4, z + 2.85), (xa - 1.4, w + 0.4, z + 2.85), (xa - 1.4, -w - 0.4, z + 2.85)], 1.05, "bars", WHITE, plates=False, spacing=2.0)
-        g.sweep(b, [(-1.2, 0), (1.2, 0), (1.0, 3.6), (-1.0, 3.6)], [(-13.5, 0, 10.8), (-10.5, 0, 10.8)], kit.COLOUR)
-        g.tube(b, [(6.0, 0, 13.6), (6.0, 0, 20.0)], 0.12, WHITE)
+            with b.element():
+                g.slab(b, kit.box(over[0], -over[2], over[1], over[2]), top - 0.14, top, kit.SCREED, side=WHITE, cell=4)
+        # Rails: open aft, where the way goes down, and at the stairs.
+        for z, xa, xb, w in ((main, -36.0, 13.0, 6.1), (prom, -17.9, 31.4, 6.1), (boat, -9.9, 21.4, 5.9)):
+            for s in (-1, 1):
+                g.railing(b, [(xa, s * w, z), (xb, s * w, z)], 1.05, "bars", WHITE, plates=False, spacing=1.9)
+        for xa, z in ((-10.0, prom), (-18.0, main)):  # stairs along the port side, landing on the deck's edge
+            with b.at(xa - 15 * 0.26, 4.7, z):
+                g.stairs(b, 15, 2.85 / 15, 0.26, 1.0, GALV)
+            g.railing(b, [(xa - 15 * 0.26, 4.66, z), (xa, 4.66, z + 2.85)], 0.95, "bars", WHITE, plates=False)
+        for w in (-1, 1):
+            for xc in (15.0, 4.0):
+                lifeboat(b, xc, w * 4.95, boat, w)
+        with b.at(17.6, 0, boat):
+            lantern(b, 2.0, 2.0, False, rng)
+        # Funnel casing: a climb in the middle of the deck, or a run past it under the boats.
+        with b.element():
+            g.box(b, 5.6, -2.1, boat, 11.4, 2.1, boat + 2.3, ENAMEL, 0.05, "b")
+            g.box(b, 5.4, -2.3, boat + 2.3, 11.6, 2.3, boat + 2.42, WHITE, 0.02)
+            for s in (-1, 1):
+                for i in range(7):
+                    g.box(b, 6.4, s * 2.1 - (0.05 if s < 0 else 0), boat + 0.7 + i * 0.16, 9.6, s * 2.1 + (0.05 if s > 0 else 0), boat + 0.76 + i * 0.16, DARK, 0, lods=(0, 1), chart=False)
+        g.sweep(b, [(-1.0, 0), (1.0, 0), (0.86, 4.4), (-0.86, 4.4)], [(10.4, 0, boat + 2.4), (7.4, 0, boat + 2.4)], kit.COLOUR, el=0.15)
+        g.box(b, 7.3, -1.02, boat + 5.3, 10.5, 1.02, boat + 6.0, WHITE, 0.0, "")
+        for xv, yv, turn in ((2.6, -1.7, 20), (2.6, 1.7, -35), (-2.2, 0.0, 180), (19.6, -3.4, 10)):  # cowl vents
+            with b.at(xv, yv, boat, turn), b.element():
+                g.lathe(b, [(0.44, 0.0), (0.4, 0.12), (0.33, 0.2), (0.33, 1.15)], WHITE, sides=16)
+                g.tube(b, [(0, 0, 1.0), (0, 0, 1.55), (0.42, 0, 1.72)], 0.34, WHITE, bend=0.3)
+        for k in range(5):  # raft canisters on their cradle, across the deck
+            yc = -2.8 + k * 1.4
+            g.tube(b, [(-0.2, yc - 0.56, boat + 0.62), (-0.2, yc + 0.56, boat + 0.62)], 0.33, PLASTIC)
+            for s in (-0.38, 0.38):
+                g.box(b, -0.5, yc + s - 0.04, boat, 0.1, yc + s + 0.04, boat + 0.36, GALV, 0, "b", lods=(0, 1), chart=False)
+        for yb in (-3.2, -0.6, 2.0):  # deck benches, back to back
+            for s in (0, 180):
+                b.prop("bench", -5.4 + (0.32 if s else -0.32), yb, boat, yaw=90 + s)
+        for yb in (-3.0, 3.0):
+            b.prop("bench", -13.0, yb - 1.0, prom, yaw=90)
+        with b.element():  # life-jacket lockers across the promenade deck
+            g.box(b, -15.6, -4.4, prom, -14.9, 3.4, prom + 0.86, ENAMEL, 0.015, "b")
+        with b.element():  # mooring winch, drums across, and the hawser it holds
+            g.box(b, -28.6, -2.6, main, -27.0, 2.6, main + 0.22, DARK, 0.02, "b")
+            g.tube(b, [(-27.8, -2.3, main + 0.72), (-27.8, 2.3, main + 0.72)], 0.17, GALV)
+            for yc in (-1.6, 0.0, 1.6):
+                for s in (-0.5, 0.5):
+                    with b.at(-27.8, yc + s, main + 0.72, R=np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])):
+                        g.lathe(b, [(0, -0.03), (0.5, -0.03), (0.5, 0.03), (0, 0.03)], GALV, sides=18, flat=0.02)
+                g.tube(b, [(-27.8, yc - 0.44, main + 0.72), (-27.8, yc + 0.44, main + 0.72)], 0.3, kit.BARK)
+        for xc, yc in ((-34.0, -4.8), (-34.0, 4.8), (-22.5, -5.2), (-22.5, 5.2)):
+            for s in (-0.35, 0.35):
+                g.lathe(b, [(0.2, 0), (0.17, 0.1), (0.17, 0.55), (0.23, 0.62), (0.23, 0.7), (0, 0.7)], DARK, x=xc + s, y=yc, z=main)
+        b.prop("car_van_b", -24.0, 3.6, main, yaw=4)
+        # Stern gate: portal, and the ramp let down on the wave wall.
+        with b.element():
+            for s in (-1, 1):
+                g.box(b, -38.9, s * 5.9 - 0.3, main, -38.1, s * 5.9 + 0.3, main + 4.6, WHITE, 0.03, "b")
+            g.box(b, -38.9, -6.2, main + 4.4, -38.1, 6.2, main + 5.0, WHITE, 0.03)
+            g.beam(b, (-38.9, 0, main - 0.12), (-50.4, 0, 5.62), 7.4, 0.22, GALV, 0.0)
+            for q in np.arange(-3.3, 3.4, 0.6):
+                g.beam(b, (-39.2, q, main + 0.015), (-50.2, q, 5.75), 0.05, 0.03, GALV, 0, lods=(0, 1), chart=False)
         for s in (-1, 1):
-            for q in (-15.0, -9.0):
-                g.box(b, q - 2.2, s * 5.3 - 0.8, 9.6, q + 2.2, s * 5.3 + 0.8, 10.9, PLASTIC, 0.3, lods=(0, 1, 2), chart=False)
+            g.tube(b, [(-38.5, s * 5.6, main + 4.5), (-49.0, s * 3.5, 5.8)], 0.03, DARK, lods=(0, 1, 2))
+        # Mast behind the wheelhouse.
+        g.tube(b, [(21.0, 0, boat), (20.6, 0, boat + 9.0)], 0.13, WHITE)
+        g.tube(b, [(20.8, -2.0, boat + 6.0), (20.8, 2.0, boat + 6.0)], 0.05, WHITE)
+        b.prop("dish", 27.0, 2.6, roof, yaw=60)
+        b.prop("vent_pipe", 25.0, -3.0, roof)
+
+
+def lifeboat(b, x, y, deck, side):
+    """Boat of 7 m under its cover on two davits, keel 1.4 m over the deck: room to duck through, or a step up to somewhere."""
+    z = deck + 1.4
+    with b.at(x, y, z), b.element():
+        hull(b, 7.0, 2.3, 1.45, kit.COLOUR, touch=True)
+        P = [(-3.2, -0.86, 1.28), (3.0, -0.7, 1.4), (3.0, 0.7, 1.4), (-3.2, 0.86, 1.28)]
+        ridge = [(-3.0, 0, 1.62), (2.8, 0, 1.72)]
+        g.quad(b, [P[0], P[1], ridge[1], ridge[0]], kit.FABRIC, chart=False, el=0.05)
+        g.quad(b, [P[3], ridge[0], ridge[1], P[2]], kit.FABRIC, chart=False, el=0.05)
+    for s in (-2.6, 2.6):
+        foot = y - side * 1.75
+        g.tube(b, [(x + s, foot, deck), (x + s, foot, deck + 3.1), (x + s, y - side * 0.1, deck + 3.75)], 0.09, WHITE, bend=0.5)
+        g.tube(b, [(x + s, y - side * 0.1, deck + 3.7), (x + s, y - side * 0.1, z + 1.5)], 0.02, DARK, lods=(0, 1), col=False)
 
 
 def railway() -> Builder:

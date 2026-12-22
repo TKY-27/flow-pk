@@ -347,7 +347,8 @@ class Face:
 
     def condenser(self, s, z, name="ac_small", drip=True):
         """Split unit on brackets with its insulated pipe pair into the wall and a condensate tail."""
-        if not self.b.small_props:  # no machine, no pipes
+        if not self.b.small_props:  # no machine, no pipes; their draws stay, or everything after them would turn
+            self.b.rng.random((1 + drip) * (1 if self.b.el is not None else 2))
             return
         self.weeps += [(s - 0.29, z), (s + 0.29, z)]
         self.prop(name, s, z, 0.06)

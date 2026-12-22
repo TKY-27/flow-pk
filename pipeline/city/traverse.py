@@ -150,6 +150,13 @@ def sweeps_ladder(a: Node, b: Node, gap: float, dz: float) -> bool:
     return a.poly.buffer(0.06).intersection(b.poly.exterior).length > 1.2
 
 
+#: Moves that the levels allow and the houses do not, measured with `city.routes`: roofs that only touch at a corner, a jump
+#: through the taller part of the same house, gaps that two parapets make too wide.
+SPOILT = frozenset(frozenset(p.split(">")) for p in (
+    "Q23.4a>Q23.4b/2", "Q23.6c/1>Q24.1", "Q21.3h/1>Q22.3c/1", "Q22.3c/1>Q32.2a/1", "Q32.3d/2>Q32.3g/1", "Q45.3f>Q44.5g/1", "Q23.4f/1>Q23.4e/1", "Q23.4d/1>Q23.2", "Q22.2a/1>Q22.2b",
+    "Q21.3h/1>Q32.2a", "Q21.3h>Q21.3h/1", "Q21.3h>Q32.2a", "Q32.3d/1>Q32.3g/1", "Q44.5g/1>Q45.3a"))
+
+
 def edges(ns: list[Node]):
     """Directed moves. A node with a level range can be left or entered at any level inside it."""
     out = []
@@ -160,6 +167,8 @@ def edges(ns: list[Node]):
             continue
         i, j = int(i), int(j)
         a, b = ns[i], ns[j]
+        if frozenset((a.id, b.id)) in SPOILT:
+            continue
         gap = a.poly.distance(b.poly)
         dz = b.lo - a.hi if b.lo > a.hi else b.hi - a.lo if b.hi < a.lo else 0.0
         m = move(gap, dz)

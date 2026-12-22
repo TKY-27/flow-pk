@@ -92,6 +92,25 @@ def pack_pages(sizes, near=None):
     return out, len(pages)
 
 
+def keep_places(names, sizes, near, before):
+    """As `pack_pages`, but a chunk whose size did not change stays where the world.json `before` has it.
+
+    Its file then stays the same to the byte and its light stays valid. The rest goes to pages nobody uses: a page is only a
+    name here, the runtime packs the light itself.
+    """
+    old = {c["id"]: c for c in before.get("chunks", ())}
+    where = np.full((len(names), 3), -1)
+    for i, n in enumerate(names):
+        if n in old and old[n]["lightmapRect"][2:] == [int(v) for v in sizes[i]]:
+            where[i] = int(old[n]["lightmap"][2:]), *old[n]["lightmapRect"][:2]
+    rest = np.flatnonzero(where[:, 0] < 0)
+    if len(rest):
+        new, count = pack_pages([sizes[i] for i in rest], [near[i] for i in rest])
+        free = np.setdiff1d(np.arange(len(names) + count), where[:, 0])
+        where[rest] = np.column_stack([free[new[:, 0]], new[:, 1:]])
+    return where, int(where[:, 0].max()) + 1
+
+
 def chart_uv(C, L, place, origin):
     """Page UV for chart-local metres. Vertices without a chart get exactly (0, 0)."""
     uv = np.zeros((len(C), 2))

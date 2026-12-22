@@ -7,7 +7,7 @@ from shapely.geometry import Polygon
 
 from geo import check
 from geo import shapes as g
-from geo.export import chart_uv, pack_charts, runtime, write_chunk
+from geo.export import PAGE, chart_uv, keep_places, pack_charts, runtime, write_chunk
 from geo.mesh import MAT, Builder
 from geo.weather import Rays
 
@@ -161,3 +161,11 @@ def test_export_round_trip(tmp_path):
     v = np.frombuffer(raw, "<f4", nv * 3, 16).reshape(-1, 3)
     assert np.allclose(v.min(0), runtime(P[None]).reshape(-1, 3).min(0), atol=1e-3)
     assert raw[-1] == WHITE
+
+
+def test_a_chunk_of_unchanged_size_keeps_its_place_on_the_page():
+    before = dict(chunks=[dict(id="a", lightmap="lm1", lightmapRect=[30, 40, 100, 80]), dict(id="b", lightmap="lm0", lightmapRect=[0, 0, 60, 60])])
+    where, pages = keep_places(["new", "b", "a"], [(PAGE, PAGE), (61, 60), (100, 80)], [True] * 3, before)
+    assert where[2].tolist() == [1, 30, 40]
+    assert 1 not in where[:2, 0] and where[0, 0] != where[1, 0]  # changed and new ones never land on somebody's light
+    assert pages == where[:, 0].max() + 1
