@@ -229,7 +229,9 @@ def prop_matrix(i):
     return to @ m @ to.inverted()
 
 # --- The world ---------------------------------------------------------------------------------
-FULL = 160.0  # metres around a block in which everything is there in full; beyond it chunks are coarse and props are left out
+FULL = 90.0  # metres around a block in which chunks are there in full; beyond it they are coarse
+NEAR = 50.0  # the same for props, which light nothing farther away (plan.py counts on 40 m)
+THIN = ("unit-", "guard-")  # window frames, shutters and rails: 40,000 objects that lie flat on a wall and light nothing
 t0 = time.time()
 page_of = {c["id"]: world["lightmaps"][c["lightmap"]]["size"] for c in world["chunks"]}
 chunks = {}
@@ -251,11 +253,13 @@ for k, v in world.get("props", {}).items():
 placed = world.get("instances", [])
 copies = []
 for i in placed:
+    if i["prop"].startswith(THIN):
+        continue
     o = bpy.data.objects.new(i["prop"], props[i["prop"]].data)
     o.matrix_world = prop_matrix(i)
     scene.collection.objects.link(o)
     copies.append(o)
-at = np.array([i["pos"] for i in placed], float).reshape(-1, 3)
+at = np.array([i["pos"] for i in placed if not i["prop"].startswith(THIN)], float).reshape(-1, 3)
 for o in props.values():
     bpy.data.objects.remove(o)
 print(f"scene built in {time.time() - t0:.1f} s: {len(chunks)} chunks, {len(placed)} prop instances", flush=True)
@@ -274,7 +278,7 @@ def show(lo, hi, hide=()):
     if len(at):
         far = np.maximum(np.maximum(at - hi, lo - at), 0)
         for o, d in zip(copies, np.hypot(far[:, 0], far[:, 2])):
-            o.hide_render = o.hide_viewport = bool(d >= FULL)
+            o.hide_render = o.hide_viewport = bool(d >= NEAR)
 
 
 class only_sun:
@@ -431,16 +435,22 @@ for path in sorted(JOBS.glob("*.json")):
     boxes = [(chunks[n]["lo"], chunks[n]["hi"]) for n in inside] + [(np.array(z["min"]), np.array(z["max"])) for z in job["zones"]] + [(np.array(p["pos"]),) * 2 for p in job["reflections"]]
     lo, hi = np.min([b[0] for b in boxes], 0), np.max([b[1] for b in boxes], 0)
     for k, sheet in enumerate(job["sheets"]):
+        t1 = time.time()
         show(lo, hi, {t["id"] for t in sheet["tiles"]})
+        print(f"  scene shown in {time.time() - t1:.1f} s", flush=True)
         for key, a in sheet_light(sheet, tiles).items():
             np.save(out / f"sheet{k}-{key}.npy", a.astype("f4"))
+    t1 = time.time()
     show(lo, hi)
     points = [zone_points(z) for z in job["zones"]] + [copy_points(n) for t in job["tiles"] for n in t["instances"]]
+    print(f"  points gathered in {time.time() - t1:.1f} s", flush=True)
     if points:
         for key, a in point_light(np.concatenate([p for p, _ in points]), np.concatenate([n for _, n in points])).items():
             np.save(out / f"points-{key}.npy", a.astype("f4"))
     for p in job["reflections"]:
+        t1 = time.time()
         np.save(out / f"reflection-{p['id']}.npy", reflection(p))
+        print(f"  reflection in {time.time() - t1:.1f} s", flush=True)
     (out / "done").write_text(f"{time.time() - t0:.1f}")
     baked += 1
     print(f"block {path.stem} baked in {time.time() - t0:.1f} s", flush=True)
