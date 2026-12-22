@@ -8,14 +8,12 @@ Everything is under `public/assets/world/`. All coordinates are runtime space: m
 | Key | Content |
 |-----|---------|
 | `version` | 1 |
-| `surfaces` | Names of the surface classes. A surface id in collision and rods is an index into this list. |
-| `lightmap` | `pageSize` (2048), `pages`, `texelsPerMetre` at density 1 |
+| `lightmaps` | `lm0`, `lm1`, ... -> `size` in texels |
+| `probeVolumes`, `reflectionProbes`, `reviewArea` | As in `src/render/world.ts`. The bake reads the first two; random review viewpoints use the third. |
 | `spawn`, `sliceSpawn` | `pos` (feet), `yaw` in degrees, runtime convention (0 looks north, positive turns left) |
 | `landingSites` | `id`, `pos` |
-| `probeZones` | `id`, `kind` (`exterior` or `interior`), `bounds` for interiors |
-| `chunks[]` | `id`, `kind` (`building`, `ground`, `infra`, `interior`, `backdrop`), `bounds` [min, max], `lods[]`, `collision`, `lightmap` |
-| `chunks[].lods[]` | `file`, `lod`, `tris`, `maxDistance` in metres from the camera to the bounds; `null` means no limit |
-| `chunks[].lightmap` | `page`, `rect` [x, y, w, h] in texels. All LODs of a chunk use the same charts. |
+| `chunks[]` | `id`, `kind` (`building`, `ground`, `infra`, `interior`, `backdrop`), `min`, `max`, `lods[]`, `collision`, `lightmap` (name), `lightmapRect` [x, y, w, h] in texels |
+| `chunks[].lods[]` | `file`, `tris`, `distance` in metres at which this level takes over. All levels of a chunk use the same lightmap charts. |
 | `props` | Name -> `lods[]` as above, optional `collision` |
 | `instances[]` | `prop`, `chunk`, `pos`, `yaw` (radians, about +Y), `tilt` [pitch, roll] in radians, `scale`, `rand` 0-1 |
 
@@ -38,7 +36,7 @@ One node, one mesh, one primitive. `EXT_meshopt_compression` without filters, an
 
 ## Collision: `collision/<chunk>.bin`
 
-Little endian. `"FCOL"`, u32 version (1), u32 vertex count V, u32 triangle count T, then V x 3 f32 positions, T x 3 u32 indices, T u8 surface ids.
+Little endian. `"FCOL"`, u32 version (1), u32 vertex count V, u32 triangle count T, then V x 3 f32 positions, T x 3 u32 indices, T u8 surface ids. A surface id is a material id from `pipeline/materials.toml`.
 Triangles are one-sided and face outward. Railings with infill and thin panels are two-sided.
 
 ## rods.json

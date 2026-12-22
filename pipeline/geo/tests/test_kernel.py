@@ -8,7 +8,7 @@ from shapely.geometry import Polygon
 from geo import check
 from geo import shapes as g
 from geo.export import chart_uv, export, pack_charts, runtime
-from geo.mesh import MAT, SURFACE_OF, SURFACES, Builder
+from geo.mesh import MAT, Builder
 from geo.weather import Rays
 
 WHITE, STEEL = MAT["render_white"], MAT["galvanised"]
@@ -146,4 +146,4 @@ def test_export_round_trip(tmp_path):
     assert (magic, ver) == (b"FCOL", 1) and len(raw) == 16 + nv * 12 + nt * 13
     v = np.frombuffer(raw, "<f4", nv * 3, 16).reshape(-1, 3)
     assert np.allclose(v.min(0), runtime(P[None]).reshape(-1, 3).min(0), atol=1e-3)
-    assert SURFACES[raw[-1]] == "plaster" and raw[-1] == SURFACE_OF[WHITE]
+    assert raw[-1] == WHITE

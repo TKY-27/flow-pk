@@ -8,7 +8,7 @@ from pathlib import Path
 import meshoptimizer as mo
 import numpy as np
 
-from .mesh import NO_CHART, SURFACES, Builder
+from .mesh import NO_CHART, Builder
 from .weather import Rays, masks
 
 PAGE = 2048
@@ -212,15 +212,16 @@ def export(out: Path, chunks: list[Builder], props: dict[str, Builder], world: d
             files.append(dict(file=f, tris=len(m["i"]) // 3, lod=lod))
             if folder == "chunks":
                 stats["tris"][lod] += len(m["i"]) // 3
-        for k, d in enumerate(files):
-            d["maxDistance"] = None if k == len(files) - 1 else distances[min(d["lod"], len(distances) - 1)]
+        for k, d in enumerate(files):  # distance at which a level takes over from the finer one
+            d["distance"] = 0 if k == 0 else distances[files[k - 1].pop("lod")]
+        files[-1].pop("lod")
         return files
 
     for b, (place, size), (page, x, y) in zip(chunks, regions, where):
         files = lod_files(b, "chunks", place, np.array([x, y]), rays)
         P = runtime(np.concatenate([p[1] for p in b.lods[0].parts]))
-        e = dict(id=b.name, kind=b.kind, bounds=[P.min(0).round(3).tolist(), P.max(0).round(3).tolist()], lods=files,
-                 lightmap=dict(page=int(page), rect=[int(x), int(y), int(size[0]), int(size[1])]))
+        e = dict(id=b.name, kind=b.kind, min=P.min(0).round(3).tolist(), max=P.max(0).round(3).tolist(), lods=files, lightmap=f"lm{page}",
+                 lightmapRect=[int(x), int(y), int(size[0]), int(size[1])])
         f = f"collision/{b.name}.bin"
         n = write_collision(out / f, b)
         if n:
@@ -244,7 +245,7 @@ def export(out: Path, chunks: list[Builder], props: dict[str, Builder], world: d
             written.add(f)
     inst = [dict(prop=i["prop"], chunk=b.name, pos=runtime(np.array(i["pos"])).round(4).tolist(), yaw=round(np.radians(i["yaw"]), 5), scale=i["scale"],
                  tilt=np.radians(i["tilt"]).round(5).tolist(), rand=round(i["rand"], 4)) for b in chunks for i in b.instances]
-    doc = dict(version=1, surfaces=SURFACES, lightmap=dict(pageSize=PAGE, pages=pages, texelsPerMetre=TEXELS), **world, chunks=entries, props=lib, instances=inst)
+    doc = dict(version=1, lightmaps={f"lm{i}": dict(size=PAGE) for i in range(pages)}, **world, chunks=entries, props=lib, instances=inst)
     (out / "world.json").write_text(json.dumps(doc, separators=(",", ":")))
     (out / "rods.json").write_text(json.dumps(rods, separators=(",", ":")))
     # A renamed or dropped chunk must not linger in the shipped folder. Only files this exporter names are touched.

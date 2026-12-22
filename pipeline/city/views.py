@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from geo.check import collision_arrays, sample
-from geo.mesh import SURFACES, Builder
+from geo.mesh import GLASS, Builder
 from geo.weather import Rays
 
 EYE = 1.62
@@ -20,7 +20,7 @@ def random_views(chunks: list[Builder], count: int, seed: int, region, roof_shar
             continue
         P, F, S = c
         tri.append(P[F])
-        up.append(S != SURFACES.index("glass"))
+        up.append(~np.isin(S, list(GLASS)))
     T = np.concatenate(tri).astype(float)
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)

@@ -13,8 +13,13 @@ import numpy as np
 PIPELINE = Path(__file__).resolve().parent.parent
 _LIB = tomllib.loads((PIPELINE / "materials.toml").read_text())["material"]
 MAT = {m["name"]: m["id"] for m in _LIB}
-SURFACES = sorted({m["surface"] for m in _LIB})
-SURFACE_OF = {m["id"]: SURFACES.index(m["surface"]) for m in _LIB}
+
+
+def material(name: str, stand_in: str) -> int:
+    """Id of a material that has been requested but may not be in the library yet."""
+    return MAT.get(name, MAT[stand_in])
+
+
 GLASS = {MAT["glass_facade"], MAT["glass_clear"], MAT["solar_glass"]}
 #: Materials with a grain. Their V axis follows the long side of a member.
 GRAINED = {MAT[n] for n in ("timber_oak", "timber_deck", "aluminium_brushed", "plywood_form")}
@@ -127,16 +132,16 @@ class Builder:
                              L.astype(np.float32), C, col, M)
 
     def hit(self, P, F, mat):
-        """Append collision triangles. `mat` picks the surface class."""
+        """Append collision triangles. The material id is the surface id."""
         P = np.asarray(P, float).reshape(-1, 3) @ self.R.T + self.t
         F = np.asarray(F, np.int64).reshape(-1, 3)
-        S = np.full(len(F), SURFACE_OF[int(mat)], np.uint8)
+        S = np.full(len(F), int(mat), np.uint8)
         self.col.parts.append((F + self.col.count, P.astype(np.float32), S))
         self.col.count += len(P)
 
     def rod(self, a, b, r: float, mat: int):
         a, b = (np.asarray(p, float) @ self.R.T + self.t for p in (a, b))
-        self.rods.append((a.tolist(), b.tolist(), float(r), int(SURFACE_OF[int(mat)])))
+        self.rods.append((a.tolist(), b.tolist(), float(r), int(mat)))
 
     def prop(self, name: str, x=0.0, y=0.0, z=0.0, yaw=0.0, scale=1.0, tilt=(0.0, 0.0)):
         """Place an instance of a library prop. Yaw, then pitch and roll in degrees for things that lean."""
