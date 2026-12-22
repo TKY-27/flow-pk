@@ -95,7 +95,9 @@ A long-running dev server needs `FLOW_HARNESS_CACHE` set, or edits by other agen
 6. **Ragdoll** has no twist in the forearms and no hands that brace.
 7. Lips use English spelling, not phonemes. Good enough at two metres, not in a close-up.
 
-Not judged at all: hits by location in a real hunt, wall kicks and vault kicks in first person, and the feet of the runner while looking straight down.
+Not judged at all: hits by location in a real hunt, and wall kicks and vault kicks in first person. They need a hunt; a standing runner has no free foot, so `strike=wall-kick` in the test bed shows nothing.
+
+Pictures: `docs/evidence/animation/`.
 
 ## Requests to other owners
 
