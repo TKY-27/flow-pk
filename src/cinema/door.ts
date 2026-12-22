@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { fetchAsset } from '../core/fetch';
+import { assetUrl, fetchAsset } from '../core/fetch';
 import type { V3 } from '../sim/vec';
 
 export interface Doorway {
@@ -101,7 +101,7 @@ function split(mesh: THREE.Mesh, names: readonly Surface[], left: boolean, into:
   return [...by].map(async ([id, list]) => {
     const { name, tile } = names.find((m) => m.id === id) ?? { name: 'steel_painted_dark', tile: 1 };
     const [roughness, metalness] = LOOK[name] ?? [0.55, 0];
-    const map = await new THREE.TextureLoader().loadAsync(`/assets/textures/${name}.color.avif`);
+    const map = await new THREE.TextureLoader().loadAsync(assetUrl(`/assets/textures/${name}.color.avif`));
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;

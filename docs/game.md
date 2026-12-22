@@ -3,7 +3,7 @@
 Owner: integration lead. Code: `src/game/` (except `story/`), `src/world/`, `src/scenes/game.ts`, `tests/game/`, `tools/play/`.
 
 ```
-pnpm dev --port 5187      then open http://127.0.0.1:5187/
+pnpm dev --port 5188      then open http://127.0.0.1:5188/
 ```
 
 ## How it is put together
@@ -71,12 +71,23 @@ where the scene looked. A player who moves early takes over at once, and line 12
 
 `src/world/stream.ts` brings the city in. A **stack** is a chunk, or all copies of one prop on a chunk, with its levels. Workers
 fetch and pack them (`pack.worker.ts`); the renderer's pools grow. A coarse level is drawn from 0 m until its finer one has
-arrived, and finer ones are asked for 60 m ahead. `state().stream.late` counts levels that came while the camera already stood
-where they were due: any number above 0 is something a player could see appear.
+arrived, and finer ones are asked for 60 m ahead, by the same distance the renderer chooses levels with (middle of the chunk, times
+`flow.lodScale` for long lenses). `state().stream.late` counts levels that came while the camera already stood where they were due.
 
-Order: title view and its surroundings, small textures (`textures/low`, 1.8 MB), sound; then the title; then collision,
-navigation, people and the coarse city behind the camera, which `Run` waits for; then full textures and the helicopter.
-`fetchAsset` reads `.gz` files in the production build (`world/`, `sky/`), written by `tools/play/dist.mjs --build`.
+Three workers build the collision (`src/world/collision.ts`), from the same parts as `loadWorld` in Node, so replays agree. The order
+of everything, and what a release does to the files, is in `docs/release.md`. Full textures replace the small ones all at once, after
+`flow.finishTextures()` has compressed them a strip per frame.
+
+Films load ahead: `stage.prepare('intro')` behind the title, `'failure'` after 15 s of a first run, `'extraction'` when the pilot lands.
+
+## Free run and the ghost
+
+`free` is a fourth difficulty: `RULES.free.alone` leaves the director nothing but the story of the two landings, nobody appears, the
+pilot has all day, and there is no dialogue and no film. The score leaves evasion out.
+
+`src/game/ghost.ts` records the body of every run at 20 samples a second and keeps the best finished one per difficulty in IndexedDB,
+with the course it was run on. `view/ghost.ts` shows it as a pale runner when the setting is on. It is not a replay from inputs: the
+hunt of that run would bring its own foam and broken glass into the world of the live one.
 
 ## The same run everywhere
 
@@ -89,12 +100,16 @@ relatives, because Node and Chrome round those differently. A test looks for the
 node src/sim/nav/bake.mjs --city --jobs 3        # after every change of collision or movement, about 7 min
 node tools/play/course.mjs                       # after every nav bake: plans start and landing sites
 node tools/play/headless.mjs --seeds 6 --difficulty easy,normal,hard --skill novice,average,expert --jobs 3
-node tools/play/full.mjs --port 5187 --runs 3 --shots build/play/full     # whole runs in Chrome, restarts, errors, memory
-node tools/play/person.mjs --port 5187           # title, intro, run, pause, focus loss, death, score with real keys
-node tools/play/hands.mjs --port 5187 --moves build/play/moves.json       # play by hand from pictures
-node tools/play/same.mjs --port 5187             # Node against the browser
-GPU_PRIORITY=3 tools/gpu-lock.sh node tools/play/moments.mjs --port 5187  # frame times at chosen moments
+node tools/play/full.mjs --port 5188 --runs 3 --shots build/play/full     # whole runs in Chrome, restarts, errors, memory
+node tools/play/person.mjs --port 5188           # title, intro, run, pause, focus loss, death, score with real keys
+node tools/play/hands.mjs --port 5188 --moves build/play/moves.json       # play by hand from pictures
+node tools/play/same.mjs --port 5188             # Node against the browser
+GPU_PRIORITY=3 tools/gpu-lock.sh node tools/play/moments.mjs --port 5188  # frame times at chosen moments
 node tools/play/dist.mjs --build                 # production build; then --measure for a cold start on a slow line
+node tools/play/browsers.mjs --url URL           # WebKit, Firefox, Chrome, Edge against a served build
+node tools/play/arms.mjs --port 5188             # guns, drones, foam and radio in play, as pictures
+node tools/play/profile.mjs --port 5188          # what holds the main thread up at the start
+node tests/pursuit/armour.mjs --seeds 8          # does speed protect, is there quiet (docs/FUN.md, rules 3 and 5)
 uv run --project pipeline python tools/play/low_textures.py               # after pack_textures.py
 python3 -I tools/play/draft_lines.py             # silent stand-in for lines.json
 ```
@@ -126,6 +141,6 @@ says anything about a run of 10 to 15 minutes.
   this checkout mean nothing until then. It is not in git (11 MB): bake it on a fresh checkout.
 - Voices: the game takes `src/game/story/lines.json` as soon as it exists; `lines-draft.json` stands in. Loudspeaker lines are
   played with the plain `world` treatment; the slap-back of `treatments` in lines.json is not wired.
-- Interface sounds are a radio click. Panes and washing lines are wired (`layoutOf`) but not in an export yet.
+- Interface sounds are a radio click. The city draws its own washing; `layoutOf` only tells the hunt where it hangs.
 - `turn` plays over live play without a camera.
 - Not tried: a real gamepad, a person, headphones, Safari, Edge, another machine, the looks of Low and Medium.

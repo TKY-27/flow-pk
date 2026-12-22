@@ -59,7 +59,7 @@ the southern flats. Pictures: `docs/evidence/game/`. "Bots" is `node tools/play/
 | 16 | G-16 | S2 | **Dying is flat.** The picture stops on asphalt with the word "Fell". No body falls, no city goes on without you. | `failure` has no sequence yet; seed 2, `skip=66` | cinema |
 | 17 | G-17 | S2 | **Far Alvar is a model kit.** Beyond the slice, houses are clean white boxes with equal windows; Torre Lusa is one pattern of dark and light squares. | `run-seed2-a.jpg`, rows 1 and 2; `random-41.jpg`, row 2 picture 3 | city (CV-6), materials |
 | 18 | G-18 | S2 | **The first load is heavy.** Cold at 100 Mbit/s the title comes after 12.8 s and control after 18.5 s, with 81 MB loaded; the budget is 60 MB. 37 MB are far houses at their coarsest level. | `node tools/play/dist.mjs --measure` | city (coarse levels), integration |
-| 19 | G-19 | S2 | **Prompts teach the wrong thing.** "Vault it" for a step onto a rim, over and over; "ease off" on a bridge. At first it also said "Vault it" at a parapet with a five-storey light well behind it; the prompt now looks at what lies beyond. Still wrong at rims, because the simulation offers a vault there. | `run-seed2-a.jpg`, rows 2 to 4 | integration, movement (`offer`) |
+| 19 | G-19 | S2 | Fixed: a vault is taught from 0.7 m up and only where there is ground behind it, a prompt comes at most three times in all and never twice in 45 s. | `tests/game/game.test.ts`, "teaches a vault at a table" | closed |
 | 20 | G-20 | S2 | **Nobody has heard it, nobody has played it.** Every judgement of sound, difficulty, comfort and fun comes from bots, meters and still pictures. | AU-2, and no human run is on record | producer |
 
 About P-4: not reproduced on this course. On Hard the director's stress is above 0.9 for 14 to 17 % of a run, nobody knows of the
@@ -71,6 +71,7 @@ runner for 27 to 48 % of it, and the longest stretch without a pursuer who sees 
 | AN-8 | S3 | animation | Looking back in a hang, or held by somebody in a narrow place, a sleeve fills up to a third of the picture. | `?scene=game`, lower into a hang and look away from the wall | movement and animation | open |
 | HP-1 | S2 | props | The turning rotor throws no shadow on the roof or into the cabin. | `--scene hero --param only=gaivota --param rotor=1 --param up=3 --views gaivota-rear` | hero props, render | open |
 | HP-2 | S3 | props | The cabin lining looks slightly mottled, like plaster, in even light. | `--scene hero --param only=gaivota --views gaivota-across` | hero props | open |
+| HP-4 | S3 | animation, props | The web of the shooting hand goes a few millimetres through the tang of the pistol. | `node tools/play/arms.mjs --port 5188 --only gun`, `docs/evidence/game/hands-on-guns.jpg` | movement and animation | open |
 | HP-3 | S3 | props | Panes of a moving object are sorted as whole meshes, so two panes behind each other can blend in the wrong order. | look through both sliding doors from outside | render | open |
 
 ## Closed
