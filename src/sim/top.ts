@@ -7,7 +7,7 @@ import { ballistic, type PathContact, push, riseSpeed, type Segment, segEnd, typ
 import { type Arc, fly, footAt, type Obstacle, topOf } from './perceive';
 import { Stride } from './stride';
 import { BODY, G, JUMP } from './tuning';
-import { clamp, clamp01, distH, dot, mad, mul, sub, v3, yawOf, type V3 } from './vec';
+import { clamp, clamp01, distH, dot, lerp, mad, mul, sub, v3, yawOf, type V3 } from './vec';
 import { palms, passable } from './vault';
 
 /**
@@ -115,12 +115,16 @@ export function spring(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nu
   if (!foot) return null;
   const reach = dot(sub(foot.point, b.p), dir);
   const cap = JUMP.running * b.can.power;
+  // Up to knee height the foot only taps the top. Something waist high is stepped on deep and slower, and pushed off for longer.
+  const deep = clamp01((o.height - 0.6) / 0.4);
+  const behind = lerp(0.36, 0.52, deep);
+  const past = lerp(0.42, 0.56, deep);
 
   /** From the top onwards: the push and the flight it buys. */
   const leap = (on: State, v: number): { press: Segment; off: State; arc: Arc; score: number } | null => {
     let best: { press: Segment; off: State; arc: Arc; score: number } | null = null;
     for (const vy of [2.8, 2.1, 1.4]) {
-      const off: State = { p: { ...mad(foot.point, dir, 0.42), y: foot.point.y + 1.05 }, v: { ...mul(dir, v * 0.97), y: vy * b.can.power } };
+      const off: State = { p: { ...mad(foot.point, dir, past), y: foot.point.y + 1.05 - 0.06 * deep }, v: { ...mul(dir, v * 0.97), y: vy * b.can.power } };
       const time = dot(sub(off.p, on.p), dir) / (v * 0.985);
       const press = push('leg', on, off, time);
       if (!withinStrength(press, b.can.power)) continue;
@@ -133,21 +137,21 @@ export function spring(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nu
 
   if (wait) {
     // Worth preparing for only when there is somewhere to go from the top.
-    const v = b.speed * 0.95;
-    const on: State = { p: { ...mad(foot.point, dir, -0.36), y: foot.point.y + 0.72 }, v: { ...mul(dir, v), y: 0.2 } };
+    const v = b.speed * lerp(0.95, 0.8, deep);
+    const on: State = { p: { ...mad(foot.point, dir, -behind), y: foot.point.y + lerp(0.72, 0.6, deep) }, v: { ...mul(dir, v), y: 0.3 } };
     const next = leap(on, v);
     return next && next.score > 0.7 ? { name: 'spring', score: 2.95, hurts: harms(b, next.arc), wait: o.dist - ideal + 0.3, make: () => null } : null;
   }
-  for (const k of [0.96, 0.86, 0.74]) {
+  for (const k of deep > 0.3 ? [0.9, 0.82, 0.74, 0.66] : [0.96, 0.86, 0.74]) {
     const v = b.speed * k;
     const probe: Toe | null = bestPushOff(b, from, mul(dir, v), 2);
     if (!probe) continue;
-    const time = (reach - 0.36 - dot(sub(probe.state.p, b.p), dir)) / v;
+    const time = (reach - behind - dot(sub(probe.state.p, b.p), dir)) / v;
     if (time < 0.03) {
       refuse('too close');
       continue;
     }
-    for (const over of [0.78, 0.66]) {
+    for (const over of [0.78, 0.66, 0.59]) {
       const toe = pushOff(b, from, mul(dir, v), riseSpeed(foot.point.y + over - probe.state.p.y, time));
       if (!toe || toe.state.v.y > cap || toe.state.v.y < 0.2) continue;
       const rising = ballistic(toe.state, time);

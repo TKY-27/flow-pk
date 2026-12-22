@@ -3,9 +3,9 @@ import { DT, type Verb } from './contract';
 import { Follow, type Plan } from './follow';
 import { aimAt, bestPushOff, harms, type Launch, type Option, plantContact, pushOff, type Toe } from './launch';
 import { ballistic, type Path, type PathContact, peakForce, push, type Segment, segEnd, segState, type State, withinStrength } from './path';
-import { fly, footAt, type Obstacle } from './perceive';
+import { fly, footAt, type Obstacle, room } from './perceive';
 import { Stride } from './stride';
-import { FALL, G, JUMP } from './tuning';
+import { BODY, FALL, G, JUMP } from './tuning';
 import { clamp, clamp01, dot, lerp, mad, mul, norm, sub, v3, yawOf, yawRight, type V3 } from './vec';
 
 interface Style {
@@ -35,6 +35,9 @@ function style(b: Body, o: Obstacle, square: number): Style {
   if (v > 3.4) return { verb: 'speed-vault', clear: 0.3, on: -0.75, off: 0.56, hands: 'near', pitch: 0.75, roll: 0.68, keep: 0.97, leave: 0.1 };
   return { verb: 'lazy-vault', clear: 0.28, on: -0.42, off: 0.42, hands: 'near', pitch: -0.12, roll: 0.3, keep: 0.94 };
 }
+
+/** Seconds for which the legs stay drawn up after a vault. */
+const TUCK = 0.2;
 
 /** Whether a tucked body passes along these segments without touching anything. */
 export function passable(b: Body, segments: Segment[], radius = 0.17): boolean {
@@ -240,13 +243,26 @@ function assemble(b: Body, from: Launch, dir: V3, o: Obstacle, s: Style, segment
     { t: T2 + 0.05, pitch: s.leave ?? s.pitch * 0.5, roll: roll * (s.leave === undefined ? 0.5 : 0.85), stature: 0.66 },
   ];
   const end = segEnd(segments[2] as Segment);
-  const arc = fly(b.world, end.p, end.v, 2.2);
+  // Reckoned from where the legs come down again, not from above the thing itself.
+  const clear = segEnd(ballistic(end, TUCK));
+  const ahead = fly(b.world, clear.p, clear.v, 2.4);
+  const arc = { ...ahead, time: ahead.time + TUCK };
+  // The flight that was really solved has the last word: nobody is thrown over a wall into the depth.
+  const floor = arc.kind === 'wall' ? b.world.raycast(arc.com, v3(0, -1, 0), 30) : null;
+  const impact = arc.kind === 'land' ? -dot(arc.velocity, arc.normal) : floor ? Math.sqrt(arc.velocity.y ** 2 + 2 * G * Math.max(0, floor.dist - BODY.stand)) : Infinity;
+  // Nor onto the last hand's breadth of the far side.
+  const brink = arc.kind === 'land' && room(b.world, arc.point, dir).before < 0.24 && !b.world.raycast({ ...mad(arc.point, dir, -0.45), y: arc.point.y + 0.2 }, v3(0, -1, 0), 0.2 + b.safeFall);
+  if (impact > FALL.roll || brink) {
+    b.why?.(`${s.verb}: the flight behind it ends badly`);
+    return null;
+  }
   return {
     verb: s.verb,
     segments,
     contacts,
     poses,
     exit: 'air',
+    tucked: TUCK,
     quality,
     error,
     yaw: yawOf(dir),

@@ -32,8 +32,9 @@ export class Ladder implements ModeRun {
     this.within(b);
   }
 
-  /** A foot that the leg does not reach yet hangs free. */
+  /** A foot that the leg does not reach yet hangs free, and so does a hand that was left behind. */
   private within(b: Body): void {
+    for (const limb of ['leftHand', 'rightHand'] as const) if (b.contacts[limb].active && dist(b.contacts[limb].point, b.p) > BODY.reach + 0.12) b.lift(limb);
     for (const limb of ['leftFoot', 'rightFoot'] as const) if (b.contacts[limb].active && dist(b.contacts[limb].point, b.p) > BODY.leg + 0.12) b.lift(limb);
   }
 

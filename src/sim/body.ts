@@ -74,6 +74,8 @@ export class Body {
   spin = 0;
   /** Hull is folded to fit low places. */
   low = false;
+  /** Tick until which the legs stay tucked under the body, as over the far edge of a vault. */
+  tucked = 0;
   /** Turned sideways to get out of a crack narrower than the shoulders. */
   thin = false;
 
@@ -300,6 +302,7 @@ export class Body {
     const s = clamp01((this.stature.value - 0.5) / 0.5);
     const top = p.y + lerp(0.3, BODY.hullHigh, s);
     let low = p.y + lerp(-0.1, BODY.hullLow, s);
+    if (this.tick < this.tucked) low = Math.max(low, p.y + 0.12);
     // Hips stay above the feet that carry them, or a deep landing would ride up the edge it stands on.
     const { leftFoot, rightFoot } = this.contacts;
     for (const f of [leftFoot, rightFoot]) if (f.active && f.normal.y > 0.5) low = Math.max(low, f.point.y + BODY.radius + 0.12);

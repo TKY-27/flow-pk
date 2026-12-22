@@ -15,6 +15,8 @@ export interface Plan extends Path {
   kick?: { from: number; to: number; normal: V3; foot: 0 | 1 };
   /** Chest direction during the manoeuvre. */
   yaw?: number;
+  /** Seconds for which the legs stay drawn up after the end, to clear a far edge. */
+  tucked?: number;
   /** Full forward turns, for a roll. */
   turns?: { from: number; to: number };
 }
@@ -110,6 +112,7 @@ export class Follow implements ModeRun {
     }
     if (t < this.total - 1e-9) return null;
     b.spin = 0;
+    if (this.plan.tucked) b.tucked = b.tick + Math.round(this.plan.tucked / DT);
     if (spare > 1e-6 && this.plan.exit !== 'hang') {
       // The plan ended part-way through the tick: coast through the rest of it.
       const fall = this.plan.exit === 'air' ? G * spare : 0;

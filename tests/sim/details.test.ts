@@ -163,4 +163,21 @@ describe('never stuck, never left lying', () => {
       if (depth > 2) expect((snapshots[120] as PlayerSnapshot).com.z - end.com.z).toBeLessThan(1.5);
     }
   });
+
+  it('a vault over a parapet at an angle keeps its speed, and never ends in the lane behind it', () => {
+    for (let k = 0; k < 10; k++) {
+      const at = 12 + k * 0.17;
+      const w = env.worldOf((g) => {
+        g.block(-30, 9, -18, 0, 6, -at - 0.42, MAT.concrete);
+        g.block(-30, 9, 0, 1.05, -at, -at - 0.42, MAT.concrete);
+        g.block(-30, 9, -18, -1.7, -at - 3.62, -60, MAT.concrete);
+        g.block(-40, 40, -19, -18, 40, -80, MAT.asphalt);
+      });
+      const { snapshots } = env.run(w, 4.6, (s) => ({ ...env.GO, yaw: 0.65, jump: -s.com.z > at - 3.6 && -s.com.z < at - 2.8 }), { yaw: 0.65, at: { x: 8, y: 0, z: 0 } });
+      const speed = snapshots.map((s) => Math.hypot(s.velocity.x, s.velocity.z));
+      const lost = snapshots.map((s, i) => (s.verb === 'lazy-vault' ? speed[i - 1]! - speed[i]! : 0));
+      expect(Math.max(...lost), `wall at ${at.toFixed(2)}`).toBeLessThan(2);
+      expect((snapshots.at(-1) as PlayerSnapshot).com.y, `wall at ${at.toFixed(2)}`).toBeGreaterThan(-4);
+    }
+  });
 });
