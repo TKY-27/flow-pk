@@ -87,7 +87,7 @@ def save(name, planes, quality, size=None):
     im = Image.fromarray((np.clip(np.stack(planes, -1) if len(planes) > 1 else planes[0], 0, 1) * 255 + .5).astype("u1"))
     if size and im.width != size:
         im = im.resize((size, size), Image.Resampling.LANCZOS if im.width > size else Image.Resampling.BICUBIC)
-    im.save(OUT / name, quality=quality, subsampling="4:4:4", speed=7)
+    im.save(OUT / name, quality=quality, subsampling="4:4:4", speed=6)
     return (OUT / name).stat().st_size
 
 
@@ -97,11 +97,13 @@ def pack(row):
     masked = row["name"] in MASK_IS_METAL
     size = row["res"] if real else 512
     c = np.sqrt(a)
-    total = save(f"{row['name']}.color.avif", [c[..., 0], c[..., 1], c[..., 2], m if masked else o], 78, size)
-    total += save(f"{row['name']}.surface.avif", [n[..., 0], n[..., 1], r], 82, size)
+    # Fine grain on a smooth wall is the first thing compression takes, and costs little to keep. Gravel hides everything.
+    calm = 22 if np.abs(np.diff(c.mean(-1), axis=1)).mean() * 255 < 3 else 0
+    total = save(f"{row['name']}.color.avif", [c[..., 0], c[..., 1], c[..., 2], m if masked else o], 62 + calm, size)
+    total += save(f"{row['name']}.surface.avif", [n[..., 0], n[..., 1], r], 60 + calm, size)
     relief = row.get("relief") == "parallax"
     if relief:
-        total += save(f"{row['name']}.relief.avif", [h], 75, size)
+        total += save(f"{row['name']}.relief.avif", [h], 60, size)
     meta = json.loads((row["folder"] / "meta.json").read_text()) if real else {}
     return dict(id=row["id"], name=row["name"], tile=row["tile_m"], res=row["res"], stochastic=not row.get("pattern", False), tint=row.get("tint", False), metalMask=masked, metal=1.0 if masked else row["metalness"], relief=relief,
                 heightRange=(meta.get("height_max_mm", 6) - meta.get("height_min_mm", -6)) / 1000, detail=row.get("detail"), streak=STREAK.get(row["name"], 1.0), surface=row["surface"],
@@ -118,7 +120,7 @@ def pack_details(names):
     for n in names:
         src, dst = ROOT / f"build/textures/detail/{n}.png", OUT / f"detail.{n}.avif"
         if not dst.exists() or src.stat().st_mtime > dst.stat().st_mtime:
-            Image.fromarray(np.asarray(Image.open(src))[::-1]).save(dst, quality=80, subsampling="4:4:4", speed=7)
+            Image.fromarray(np.asarray(Image.open(src))[::-1]).save(dst, quality=62, subsampling="4:4:4", speed=6)
 
 
 def pack_atlas(kind, page, size=4096, pad=8):
@@ -156,8 +158,8 @@ def pack_atlas(kind, page, size=4096, pad=8):
         color[y:y + h + 2 * pad, x:x + w + 2 * pad] = block
         surface[y:y + h + 2 * pad, x:x + w + 2 * pad] = np.stack([n[..., 0], n[..., 1], o[..., 1]], -1)[rows][:, cols]
         out[d.name] = dict(page=page, rect=[(x + pad) / size, (y + pad) / size, w / size, h / size], size=meta["size_m"], anchor=meta.get("anchor", "centre"), surface=meta.get("surface", "wall"))
-    Image.fromarray(color).save(OUT / f"{page_name}.color.avif", quality=75 if kind == "decals" else 85, subsampling="4:4:4", speed=7)
-    Image.fromarray(surface).save(OUT / f"{page_name}.surface.avif", quality=78, subsampling="4:4:4", speed=7)
+    Image.fromarray(color).save(OUT / f"{page_name}.color.avif", quality=64 if kind == "decals" else 85, subsampling="4:4:4", speed=6)
+    Image.fromarray(surface).save(OUT / f"{page_name}.surface.avif", quality=62, subsampling="4:4:4", speed=6)
     print(f"{len(out)} {kind} at {scale:.0%} resolution, {((OUT / f'{kind}.color.avif').stat().st_size + (OUT / f'{kind}.surface.avif').stat().st_size) / 1e6:.1f} MB")
     return out
 

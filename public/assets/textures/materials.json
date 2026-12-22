@@ -15,7 +15,7 @@
    "streak": 1.0,
    "surface": "plaster",
    "placeholder": false,
-   "bytes": 620445
+   "bytes": 757454
   },
   {
    "id": 1,
@@ -32,7 +32,7 @@
    "streak": 1.0,
    "surface": "plaster",
    "placeholder": false,
-   "bytes": 892329
+   "bytes": 1019924
   },
   {
    "id": 2,
@@ -49,7 +49,7 @@
    "streak": 1.0,
    "surface": "concrete",
    "placeholder": false,
-   "bytes": 587452
+   "bytes": 718995
   },
   {
    "id": 3,
@@ -66,7 +66,7 @@
    "streak": 1.0,
    "surface": "concrete",
    "placeholder": false,
-   "bytes": 1574713
+   "bytes": 1769474
   },
   {
    "id": 4,
@@ -83,7 +83,7 @@
    "streak": 1.0,
    "surface": "concrete",
    "placeholder": false,
-   "bytes": 1307934
+   "bytes": 561865
   },
   {
    "id": 5,
@@ -100,7 +100,7 @@
    "streak": 0.5,
    "surface": "gravel",
    "placeholder": false,
-   "bytes": 4153889
+   "bytes": 2525951
   },
   {
    "id": 6,
@@ -117,7 +117,7 @@
    "streak": 1.0,
    "surface": "membrane",
    "placeholder": false,
-   "bytes": 1087456
+   "bytes": 520045
   },
   {
    "id": 7,
@@ -134,7 +134,7 @@
    "streak": 1.0,
    "surface": "bitumen",
    "placeholder": false,
-   "bytes": 4140693
+   "bytes": 2120016
   },
   {
    "id": 8,
@@ -151,7 +151,7 @@
    "streak": 1.0,
    "surface": "concrete",
    "placeholder": false,
-   "bytes": 2819380
+   "bytes": 1519801
   },
   {
    "id": 9,
@@ -168,7 +168,7 @@
    "streak": 0.6,
    "surface": "asphalt",
    "placeholder": false,
-   "bytes": 6129841
+   "bytes": 3623166
   },
   {
    "id": 10,
@@ -185,7 +185,7 @@
    "streak": 1.0,
    "surface": "stone",
    "placeholder": false,
-   "bytes": 3555301
+   "bytes": 2263547
   },
   {
    "id": 11,
@@ -202,7 +202,7 @@
    "streak": 1.0,
    "surface": "stone",
    "placeholder": false,
-   "bytes": 1643373
+   "bytes": 951873
   },
   {
    "id": 12,
@@ -219,7 +219,7 @@
    "streak": 1.0,
    "surface": "tile",
    "placeholder": false,
-   "bytes": 259119
+   "bytes": 261980
   },
   {
    "id": 13,
@@ -236,7 +236,7 @@
    "streak": 1.0,
    "surface": "sheet_metal",
    "placeholder": false,
-   "bytes": 55782
+   "bytes": 79476
   },
   {
    "id": 14,
@@ -253,7 +253,7 @@
    "streak": 0.6,
    "surface": "sheet_metal",
    "placeholder": false,
-   "bytes": 152973
+   "bytes": 183413
   },
   {
    "id": 15,
@@ -270,7 +270,7 @@
    "streak": 1.0,
    "surface": "steel",
    "placeholder": false,
-   "bytes": 185603
+   "bytes": 213004
   },
   {
    "id": 16,
@@ -287,7 +287,7 @@
    "streak": 1.0,
    "surface": "steel",
    "placeholder": false,
-   "bytes": 122278
+   "bytes": 141214
   },
   {
    "id": 17,
@@ -304,7 +304,7 @@
    "streak": 0.5,
    "surface": "steel",
    "placeholder": false,
-   "bytes": 94913
+   "bytes": 106222
   },
   {
    "id": 18,
@@ -321,7 +321,7 @@
    "streak": 1.0,
    "surface": "steel",
    "placeholder": false,
-   "bytes": 921321
+   "bytes": 495162
   },
   {
    "id": 19,
@@ -338,7 +338,7 @@
    "streak": 1.0,
    "surface": "sheet_metal",
    "placeholder": false,
-   "bytes": 357381
+   "bytes": 157098
   },
   {
    "id": 20,
@@ -355,7 +355,7 @@
    "streak": 1.0,
    "surface": "wood",
    "placeholder": false,
-   "bytes": 156073
+   "bytes": 91703
   },
   {
    "id": 21,
@@ -372,7 +372,7 @@
    "streak": 1.0,
    "surface": "wood",
    "placeholder": false,
-   "bytes": 396272
+   "bytes": 238651
   },
   {
    "id": 22,
@@ -389,7 +389,7 @@
    "streak": 1.0,
    "surface": "wood",
    "placeholder": false,
-   "bytes": 301402
+   "bytes": 139814
   },
   {
    "id": 23,
@@ -406,7 +406,7 @@
    "streak": 1.0,
    "surface": "stone",
    "placeholder": false,
-   "bytes": 306901
+   "bytes": 189732
   },
   {
    "id": 24,
@@ -423,7 +423,7 @@
    "streak": 1.0,
    "surface": "plaster",
    "placeholder": false,
-   "bytes": 40649
+   "bytes": 43635
   },
   {
    "id": 25,
@@ -440,7 +440,7 @@
    "streak": 1.0,
    "surface": "plaster",
    "placeholder": false,
-   "bytes": 1357805
+   "bytes": 855492
   },
   {
    "id": 26,
@@ -457,7 +457,7 @@
    "streak": 1.0,
    "surface": "carpet",
    "placeholder": false,
-   "bytes": 1624155
+   "bytes": 922541
   },
   {
    "id": 27,
@@ -474,7 +474,7 @@
    "streak": 1.0,
    "surface": "rubber",
    "placeholder": false,
-   "bytes": 526383
+   "bytes": 592102
   },
   {
    "id": 28,
@@ -491,7 +491,7 @@
    "streak": 0,
    "surface": "glass",
    "placeholder": false,
-   "bytes": 80197
+   "bytes": 102848
   },
   {
    "id": 29,
@@ -508,7 +508,7 @@
    "streak": 1.0,
    "surface": "glass",
    "placeholder": false,
-   "bytes": 99493
+   "bytes": 133311
   },
   {
    "id": 30,
@@ -525,7 +525,7 @@
    "streak": 0.35,
    "surface": "fabric",
    "placeholder": false,
-   "bytes": 85627
+   "bytes": 84825
   },
   {
    "id": 31,
@@ -542,7 +542,7 @@
    "streak": 0.8,
    "surface": "plastic",
    "placeholder": false,
-   "bytes": 77700
+   "bytes": 110023
   },
   {
    "id": 32,
@@ -559,7 +559,7 @@
    "streak": 0,
    "surface": "soil",
    "placeholder": false,
-   "bytes": 1438604
+   "bytes": 871613
   },
   {
    "id": 33,
@@ -576,7 +576,7 @@
    "streak": 1.0,
    "surface": "brick",
    "placeholder": false,
-   "bytes": 1044059
+   "bytes": 614132
   },
   {
    "id": 34,
@@ -593,7 +593,7 @@
    "streak": 0.3,
    "surface": "glass",
    "placeholder": false,
-   "bytes": 40694
+   "bytes": 25231
   },
   {
    "id": 35,
@@ -610,7 +610,7 @@
    "streak": 0.3,
    "surface": "gravel",
    "placeholder": false,
-   "bytes": 1231724
+   "bytes": 734406
   },
   {
    "id": 36,
@@ -627,7 +627,7 @@
    "streak": 1.0,
    "surface": "foliage",
    "placeholder": false,
-   "bytes": 367337
+   "bytes": 163449
   },
   {
    "id": 37,
@@ -644,7 +644,7 @@
    "streak": 1.0,
    "surface": "wood",
    "placeholder": false,
-   "bytes": 1510516
+   "bytes": 954398
   },
   {
    "id": 38,
@@ -661,7 +661,7 @@
    "streak": 1.0,
    "surface": "tile",
    "placeholder": false,
-   "bytes": 462011
+   "bytes": 169231
   },
   {
    "id": 39,
@@ -678,7 +678,7 @@
    "streak": 1.0,
    "surface": "steel",
    "placeholder": false,
-   "bytes": 92665
+   "bytes": 113998
   },
   {
    "id": 40,
@@ -695,7 +695,7 @@
    "streak": 0.85,
    "surface": "sheet_metal",
    "placeholder": false,
-   "bytes": 38318
+   "bytes": 50312
   },
   {
    "id": 41,
@@ -712,7 +712,7 @@
    "streak": 1.0,
    "surface": "rubber",
    "placeholder": false,
-   "bytes": 47064
+   "bytes": 50061
   },
   {
    "id": 42,
@@ -729,7 +729,7 @@
    "streak": 0.7,
    "surface": "sheet_metal",
    "placeholder": false,
-   "bytes": 207501
+   "bytes": 218651
   },
   {
    "id": 43,
@@ -746,7 +746,7 @@
    "streak": 1.0,
    "surface": "sheet_metal",
    "placeholder": false,
-   "bytes": 141283
+   "bytes": 152435
   },
   {
    "id": 44,
@@ -763,7 +763,7 @@
    "streak": 0.15,
    "surface": "fabric",
    "placeholder": false,
-   "bytes": 189121
+   "bytes": 201931
   },
   {
    "id": 45,
@@ -780,7 +780,7 @@
    "streak": 0.3,
    "surface": "foliage",
    "placeholder": false,
-   "bytes": 45958
+   "bytes": 48342
   },
   {
    "id": 46,
@@ -797,7 +797,7 @@
    "streak": 1.0,
    "surface": "wood",
    "placeholder": false,
-   "bytes": 791003
+   "bytes": 493522
   }
  ],
  "details": [
