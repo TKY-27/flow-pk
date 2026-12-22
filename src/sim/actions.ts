@@ -4,7 +4,7 @@ import { catchNow, catLeap, lower, mantle, wallClimb } from './climb';
 import type { Rod } from './collision';
 import type { Verb } from './contract';
 import { Follow } from './follow';
-import { aimAt, harms, jump, type Launch, leaps, leave, type Option, plantContact, plantTime, pushOff, pushOffTo, scoreArc, type Toe, turnLimit } from './launch';
+import { aimAt, harms, jump, type Launch, leaps, leave, type Option, plantContact, plantTime, pushOff, pushOffTo, scoreArc, SLOW, type Toe, turnLimit } from './launch';
 import { Ladder } from './ladder';
 import { ballistic, type PathContact, push, segEnd, type State, withinStrength } from './path';
 import { type Ahead, fly, footAt, type LadderHold, ladderNear, type Ledge, ledgeInFront, ledges, lookAhead, onRod, type Obstacle, pipeNear, rodDir } from './perceive';
@@ -280,7 +280,7 @@ const offerVerb = (o: Obstacle, ahead: Ahead): Verb =>
 function leading(b: Body): V3 {
   if (b.speed < 1.5) return b.intent;
   const diff = wrapAngle(yawOf(b.intent) - yawOf(b.heading));
-  return Math.abs(diff) > 1.1 ? b.heading : turn(b.heading, clamp(diff, -turnLimit(b), turnLimit(b)));
+  return Math.abs(diff) > (b.speed < SLOW ? 1.9 : 1.1) ? b.heading : turn(b.heading, clamp(diff, -turnLimit(b), turnLimit(b)));
 }
 
 /** Highest hold a wall climb could reach. */

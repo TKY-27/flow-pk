@@ -1,10 +1,12 @@
 import { type Body, Spring } from './body';
 import { DT, type HeadProfile, type Mode, type PlayerSnapshot } from './contract';
-import { add, clamp, clamp01, len, lerp, mad, reject, sub, yawRight, type V3 } from './vec';
+import { add, clamp, clamp01, len, lerp, mad, reject, sub, wrapAngle, yawRight, type V3 } from './vec';
 
 const DEG = Math.PI / 180;
 /** Free space kept round the eyes: the near plane of a camera and the depth of a brow. */
 const FACE = 0.11;
+/** Neck, back and eyes together turn this far from the chest. Beyond it the view would look through the runner's own body. */
+const TURN = 2;
 
 /** Pitch after a landing in degrees at full size, over milliseconds. Kick first, then the dip of a deep one. */
 const KICK = [[0, 0], [70, 4], [130, 6], [230, 0], [10000, 0]] as const;
@@ -37,6 +39,9 @@ export class Head {
   /** Where the eyes would be, moved out of anything the lean of the body or the bob would push them into. */
   private free: V3 | null = null;
   private camera: V3 | null = null;
+  /** View against chest, unwrapped, and how much of it the neck gives back. */
+  private apart = 0;
+  private readonly held = new Spring(0, 16);
   private push: V3 = { x: 0, y: 0, z: 0 };
 
   constructor(
@@ -89,6 +94,11 @@ export class Head {
     this.yaw += ((1.75 * Math.sin(stride) + shakeYaw) * size * DEG - this.yaw) * ease;
     this.roll += ((shakeRoll - 1.1 * Math.cos(stride)) * size * DEG - this.roll) * ease;
 
+    this.apart += wrapAngle(b.input.yaw + b.neck.value - b.yaw - this.apart);
+    // Looking all the way round goes over the other shoulder in the end.
+    if (Math.abs(this.apart) > 3.7) this.apart = wrapAngle(this.apart);
+    this.held.to(clamp(this.apart, -TURN, TURN) - this.apart);
+
     const want = b.eye;
     const free = this.clear(b, want);
     // Eased back out, so that leaving a wall does not flick the view.
@@ -118,7 +128,7 @@ export class Head {
     const posture = profile.level ? 0 : -(b.pitch.value - 0.1) * 0.12 * profile.landing;
     return {
       position: { ...(this.camera ?? b.eye) },
-      yaw: this.yaw * profile.pan,
+      yaw: this.yaw * profile.pan + this.held.value,
       pitch: (profile.level ? 0 : -b.spin) + clamp(posture, -0.12, 0.12) + this.pitch * profile.pitch + this.kick * profile.landing,
       roll: this.roll * profile.roll - b.roll.value * 0.3 * profile.roll,
     };

@@ -100,7 +100,9 @@ export function speeds(b: Body, from: Launch): number[] {
 const gain = (b: Body): number => b.assist.stride * clamp01((RUN.sprint - 0.4 - b.speed) / 3.5) + 0.02;
 
 /** How far a take-off may turn away from the present direction of travel, radians. */
-export const turnLimit = (b: Body): number => (b.speed < 1.5 ? Math.PI : b.assist.aim + 0.5 / b.speed);
+export const turnLimit = (b: Body): number => (b.speed < 1.5 ? Math.PI : b.speed < SLOW ? 1.9 : b.assist.aim + 0.5 / b.speed);
+/** Below this speed one step can send the body anywhere ahead. Friction still has the last word in `pushOff`. */
+export const SLOW = 3.2;
 
 /** Take-off that brings the centre of mass through `target`, with the flight time to it. */
 export function pushOffTo(b: Body, from: Launch, target: V3, minRise = 0.3, pace = speeds(b, from)): { toe: Toe; time: number } | null {

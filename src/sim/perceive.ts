@@ -64,7 +64,8 @@ export interface Ledge {
 export function ledges(world: CollisionWorld, face: V3, inward: V3, yMin: number, yMax: number): Ledge[] {
   const found: Ledge[] = [];
   // Just behind the face finds rails and thin walls, further in finds set-back tops, in front finds sills.
-  for (const inset of [0.024, 0.09, -0.05]) {
+  // On the face itself lie the tops of sheets without any thickness, such as the panels of a railing.
+  for (const inset of [0.024, 0.09, -0.05, 0.003]) {
     const column = mad(face, inward, inset);
     let y = yMax;
     for (let i = 0; i < 8 && y > yMin; i++) {
@@ -73,7 +74,7 @@ export function ledges(world: CollisionWorld, face: V3, inward: V3, yMin: number
       if (!hit) break;
       const top = hit.point.y;
       y = Math.min(y - 0.05, o.y - hit.dist - 0.06);
-      if (hit.dist === 0 || hit.face.y < 0.7) continue;
+      if (hit.dist === 0 || (hit.face.y < 0.7 && hit.normal.y < 0.9)) continue;
       const ledge = edgeAt(world, { x: column.x, y: top, z: column.z }, inward, hit.surface);
       if (ledge && !found.some((f) => Math.abs(f.point.y - top) < 0.04)) found.push(ledge);
     }
