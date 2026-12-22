@@ -39,6 +39,39 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 | AN-3 | S2 | animation | After a hard landing no palms are seen at a normal gaze: the simulation puts them beside the body. | `node tests/anim/review.mjs hard-landing` | animation, movement | open |
 | AN-4 | S2 | characters | Coarser meshes of `warden` and `kenji` had torn trouser legs on 2026-12-22, 19:20. Check again after the rebuild. | `?scene=anim-people&show=walk&lod=1` | characters | open |
 
+## What most breaks the illusion or the fun
+
+Ranked by the integration lead from whole runs, 2026-12-22, 22:10. Course: a stand-in of 360 m between the old houses, Obra 17 and
+the southern flats. Pictures: `docs/evidence/game/`. "Bots" is `node tools/play/headless.mjs --seeds 9 --difficulty hard,normal
+--skill novice,average --jobs 3`, 36 runs.
+
+| # | id | sev | what the player sees or feels | evidence | track |
+|---|----|-----|-------------------------------|----------|-------|
+| 1 | G-1 | S1 | **Nobody hunts you where you can see it.** The hunt lives in the radio and on the map. | Bots: a pursuer is in the picture within 60 m for 6 to 9 % of a run, within 15 m for 1 %, on Hard as on Normal. In `run-seed2-a/b.jpg` not one appears | pursuit |
+| 2 | G-2 | S1 | **There is no journey yet.** The Annex, the hospital and the mole cannot be stood on, so a run lasts 80 to 105 s instead of 10 to 15 minutes. | 100 of 162 chunks lack collision; `course.json` says `planned: false`; the runner's verified roofs end about 200 m from the slice | city, then navigation |
+| 3 | G-3 | S1 | **Inside, one sees nothing.** The stair of Obra 17 and the office floor are close to black at two in the afternoon, for 15 to 30 s of every run. | `stairwell.jpg`; `--scene city --views office-floor` | render (R-6), city: openings, lamps |
+| 4 | G-4 | S1 | **A fight cannot be read.** The camera ends up inside an officer's chest, two bodies share one stair, nothing tells who holds you or how to get loose. | `stairwell.jpg`, last row; hard, novice, seed 9, `skip=48` | pursuit (distance between bodies), body, people |
+| 5 | G-5 | S1 | **The big gaps kill at random.** A third of all runs end in the same two lanes of 5 m, also for the bot with the best timing. | Bots: 10 of 36 fell, 7 of them at x 440 or 488 to 500, z -180 to -192. Link risk in nav.bin is 0.33 there | movement, city (rims, G-6) |
+| 6 | G-6 | S1 | **Rims stop the flow.** Every flat roof has a parapet of 0.55 to 0.6 m, and bridges begin behind it: step up over the street, step down. | way of the course: `#117 climb rise 0.6` at x 491, z -183; seven of ten crossings start or end on a rim | city: gaps or steps at bridges; movement |
+| 7 | G-7 | S1 | **Nobody speaks.** Every line is a subtitle over silence, and the story is told by voices. | `public/assets/voice` is empty; the game picks the voices up as soon as `lines.json` exists | voice build |
+| 8 | G-8 | S2 | **The roofs are deserts.** 60 m of clean tiles or gravel with nothing to vault, hide behind or read. The bible forbids empty rooftops. | `run-seed2-a.jpg`, rows 1 to 3; `open-roof.jpg`, last two rows. Same finding as CV-2 | city |
+| 9 | G-9 | S2 | **Officers look like statues.** One stands with his back to a runner who passes at 5 m; others stand on a roof and wait. | `open-roof.jpg`, row 3, picture 3, just after "Lost them at the edge" | pursuit |
+| 10 | G-10 | S2 | **They look like soldiers, and like each other.** Helmets, plate carriers and one face per kind. The bible wants courteous wardens and trained runners. | `open-roof.jpg` row 2, `stairwell.jpg` row 3. One GLB per kind for up to 9 people | characters |
+| 11 | G-11 | S2 | **The runner has no body most of the time.** At a run no hand is seen in 28 sampled frames; in flight both palms stand flat like a traffic officer's. | `run-seed2-a.jpg`, row 2, picture 4. The body engineer reports 17 to 24 % since 22:00, not yet judged in a run | body |
+| 12 | G-12 | S2 | **The story crowds the run.** The radio talks for 41 to 54 % of a run; the script wants under 20 %. The turn and the silence take 45 s and follow each other without a pause. | Bots, column speech. Mostly a result of G-2: check again on the full course before cutting lines | integration, narrative |
+| 13 | G-13 | S2 | **The mark of a hit floats in the picture** as a white splinter at a third of the way in, not at the edge, and says nothing about direction. | `stairwell.jpg`, row 1 picture 1, row 3 picture 4 | interface |
+| 14 | G-14 | S2 | **The marker lies in buildings.** Below or beside the goal it jumps from edge to edge and points into walls; it never says "up". | `stairwell.jpg`: seven positions in nine pictures without leaving the stair | interface |
+| 15 | G-15 | S2 | **The map is the brightest thing in a dark room**, takes a fifth of the picture height, and shows roofs while one stands in a cellar. | `stairwell.jpg`, all pictures | interface |
+| 16 | G-16 | S2 | **Dying is flat.** The picture stops on asphalt with the word "Fell". No body falls, no city goes on without you. | `failure` has no sequence yet; seed 2, `skip=66` | cinema |
+| 17 | G-17 | S2 | **Far Alvar is a model kit.** Beyond the slice, houses are clean white boxes with equal windows; Torre Lusa is one pattern of dark and light squares. | `run-seed2-a.jpg`, rows 1 and 2; `random-41.jpg`, row 2 picture 3 | city (CV-6), materials |
+| 18 | G-18 | S2 | **The first load is heavy.** Cold at 100 Mbit/s the title comes after 12.8 s and control after 18.5 s, with 81 MB loaded; the budget is 60 MB. 37 MB are far houses at their coarsest level. | `node tools/play/dist.mjs --measure` | city (coarse levels), integration |
+| 19 | G-19 | S2 | **Prompts teach the wrong thing.** "Vault it" for a step onto a rim, over and over; "ease off" on a bridge. Better since 21:45, still wrong at rims, because the simulation offers a vault there. | `run-seed2-a.jpg`, rows 2 to 4 | integration, movement (`offer`) |
+| 20 | G-20 | S2 | **Nobody has heard it, nobody has played it.** Every judgement of sound, difficulty, comfort and fun comes from bots, meters and still pictures. | AU-2, and no human run is on record | producer |
+
+About P-4: not reproduced on this course. On Hard the director's stress is above 0.9 for 14 to 17 % of a run, nobody knows of the
+runner for 27 to 48 % of it, and the longest stretch without a pursuer who sees the runner has a median of 11 s for novices and
+38 s for average bots. Runs of 100 s cannot settle it; the same table will, on the full course.
+
 ## Closed
 
 | id | area | fixed in | evidence |
