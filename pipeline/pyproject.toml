@@ -4,12 +4,21 @@ version = "0.0.0"
 description = "Offline content pipeline for FlowPK. Run modules from this directory: uv run python -m textures.build --help"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+  "embreex>=4.4.0.post1",
+  "matplotlib>=3.11.2",
+  "meshoptimizer>=0.2.30a0",
   "numba",
   "numpy",
   "opencv-python-headless",
   "pillow",
   "scipy",
+  "shapely>=2.2.0",
 ]
 
 [tool.uv]
 package = false
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
