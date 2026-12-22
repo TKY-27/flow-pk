@@ -82,6 +82,9 @@ export class Voices {
   setTimeScale(scale: number): void {
     const pitch = Math.max(0.35, Math.sqrt(scale));
     if (Math.abs(pitch - this.pitch) < 0.004) return;
+    // What is still to play now takes longer or shorter.
+    const now = this.mixer.context.currentTime;
+    for (const v of this.active) v.over = now + ((v.over - now) * this.pitch) / pitch;
     this.pitch = pitch;
     for (const v of this.active) v.rescale();
   }
@@ -188,7 +191,7 @@ export class Voices {
     const voice: Active = {
       priority: slice.loop ? priority + 10 : priority,
       born,
-      over: slice.loop && !o.length ? Infinity : when + Math.min(slice.duration, o.length ?? Infinity) / ((o.rate ?? 1) * Math.min(this.pitch, 0.5)),
+      over: slice.loop && !o.length ? Infinity : when + Math.min(slice.duration, o.length ?? Infinity) / ((o.rate ?? 1) * this.pitch) + 0.05,
       hrtf,
       refresh: o.at && !o.direct && (slice.loop || slice.duration > 0.6) ? () => place(0.09) : null,
       rescale: () => this.mixer.to(source.playbackRate, rate * this.pitch, 0.05),

@@ -14,10 +14,10 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 | CH-1 | S2 | characters | Faces within 1.5 m look like computer graphics: no light scattering in skin, eyes cannot turn, no teeth. | `--scene characters-world --views ines-face,kenji-face` | characters, render | open |
 | CH-2 | S3 | characters | A few dark slivers of lining above the hem of Noor's jacket. | `--scene characters --param cast=noor --views noor-torso` | characters | open |
 | CH-3 | S3 | characters | Shoulders stay square with hanging arms; no corrective shapes. | `--scene characters --param pose=stand --views ines-front` | characters | open |
-| AU-1 | S2 | audio | Steps on hard ground (concrete, tile, sheet metal) can read as claps or stomps rather than shoes. Gravel is right. | `pipeline/audio/listen.sh concrete wood metal`; docs/audio.md, Evidence | audio | open |
 | AU-2 | S2 | audio | Nobody has listened on headphones. Every judgement so far is measurement. | play `?scene=audio`, take `run` | producer | open |
-| AU-3 | S3 | audio | Cloth, drone and tram bell measure further from recordings than recordings do from each other. | `cd pipeline && uv run python -m audio.check_world cloth drone tram` | audio | open |
-| AU-4 | S3 | audio | No recordings were fetched for setfoam, flags or the score's instruments, so those rest on the physical models alone. | docs/audio.md, Evidence | audio | open |
+| AU-3 | S3 | audio | The Kestrel measures slightly further from recordings than recordings do from each other. The tram bell is unjudged: the recordings found are mostly traffic. | `cd pipeline && uv run python -m audio.check_world drone tram` | audio | open |
+| AU-4 | S3 | audio | Carpet steps are the least like recordings of all surfaces (0.50 against 0.81). | `python -m audio.check_ear carpet`, docs/audio.md | audio | open |
+| AU-5 | S2 | audio | Whole runs were rendered but never studied: masking of speech, repetition, silences and interiors are unchecked, and earlier renders reached the limit of 40 voices (the count was then corrected, not re-measured). | `pipeline/audio/serve.sh; pipeline/audio/runs.sh bot:1:normal:average:ines` | audio | open |
 | P-4 | S2 | pursuit | On Hard the pressure hardly ever lets go: a quiet spell in 3 of 18 bot runs. Easy has one in 14, Normal in 9 of 18. | `node tests/pursuit/presence.mjs --seeds 6 --difficulty hard` | pursuit | open, for the pacing pass on the full city |
 | G-21 | S1 | city | The stair of Obra 17 winds round an open shaft without any rail. Under pressure bots cut the corner and fall five storeys; a person will too. Three of the four falls left on Normal are here. | stand-in course, `film.mjs --task normal,average,4`; `docs/evidence/pursuit/people/run-normal-average-4.jpg` | city: a guard of site timber | open |
 | MV-6 | S2 | movement | Jump pressed half a second before a 0.6 m parapet with a 5 m gap behind it is sometimes lost: the runner steps onto the parapet, slows from 5.5 to 3.8 m/s and walks off. One of the four falls left on Normal. Seen with the controller of 4a7828b, not reproduced by `cross.mjs` alone. | stand-in, x 507, z -137, bot run `normal,novice,4` | movement | open |
@@ -86,6 +86,7 @@ runner for 27 to 48 % of it, and the longest stretch without a pursuer who sees 
 
 | id | area | fixed in | evidence |
 |----|------|----------|----------|
+| AU-1 | audio | "hard ground is a tap and a scuff" | `check_shape`, `check_ear`: concrete 0.66 against 0.65 between real recordings, tile 0.62/0.57, wood 0.69/0.67, sheet metal 0.62/0.55, hand claps 0.29 to 0.42 |
 | R-10 | render | 1d9b988 | lit pixels inside the moving shadow 9.6 % before, at most 1.2 % after; `tools/shadow-holes.mjs`, `docs/evidence/render/shadow-net-before-after.jpg`. The cause was the temporal resolve of 33602e1, not the shadow map |
 | R-6 | render | 33602e1 | the meter opens as far as a camera's; median L* of the critic's office view 24 to 45, windows blown; `docs/evidence/render/camera-before-after.jpg` |
 | R-8 | render | 0bc43fb | 60,000 copies in a world of 15 M stored triangles, GPU p95 at most 10.3 ms over six views; `docs/evidence/render/perf-second-pass.txt` |

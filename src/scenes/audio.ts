@@ -7,6 +7,16 @@ import { CollisionWorld } from '../sim/collision';
 import { buildGym } from '../sim/gym';
 import { Player } from '../sim/player';
 import { CuePlayer } from '../sim/replay';
+import { RunnerBot, SKILLS } from '../sim/pursuit/bot';
+import type { Difficulty } from '../sim/pursuit/contract';
+import { loadWorld } from '../sim/load';
+import { loadNav } from '../sim/nav/file';
+import type { Course } from '../game/course';
+import { Dialogue, type Script } from '../game/dialogue';
+import { Run } from '../game/run';
+import { Senses } from '../game/senses';
+import type { FlowRenderer } from '../render/renderer';
+import { districtOf, layoutOf, soundSources, streetLevel } from '../world/places';
 import { SURFACE_CLASSES } from '../sim/surfaces';
 import type { V3 } from '../sim/vec';
 
@@ -267,6 +277,106 @@ class SimStage {
   }
 }
 
+/** What a whole run needs, fetched once per page. */
+const loadGame = async () => {
+  const read = async (path: string): Promise<ArrayBuffer> => (await fetch(`${import.meta.env.BASE_URL}assets/world/${path}`)).arrayBuffer();
+  const [{ world, index }, nav, course, script] = await Promise.all([loadWorld(read), read('nav.bin'), read('course.json'), import('../game/story/lines.json')]);
+  const { map } = loadNav(nav);
+  return { world, index, map, course: JSON.parse(new TextDecoder().decode(course)) as Course, script: script.default as unknown as Script };
+};
+let game: ReturnType<typeof loadGame> | null = null;
+type Game = Awaited<ReturnType<typeof loadGame>>;
+
+/**
+ * A complete run of the game played by a bot, with the game's own simulation, dialogue and event wiring and no picture.
+ * Takes are named `bot:seed:difficulty:skill:runner`, for example `bot:3:normal:expert:tomas`.
+ */
+class RunStage {
+  readonly log: unknown[] = [];
+  readonly events: Record<string, number> = {};
+  /** Runs that have not ended by then are cut, seconds. */
+  private static readonly LONGEST = 240;
+  readonly zone = 'run';
+  private readonly run: Run;
+  private readonly bot: RunnerBot;
+  private readonly senses: Senses;
+  private readonly dialogue: Dialogue;
+  private speaking: string | null = null;
+  private played: [string, number][] = [];
+  private total = 0;
+
+  private static open(g: Game, seed: number, difficulty: Difficulty, skill: keyof typeof SKILLS): { run: Run; bot: RunnerBot } {
+    const run = new Run({ world: g.world, map: g.map, course: g.course, seed, difficulty, district: districtOf(g.index), streetY: streetLevel(g.map), layout: layoutOf(g.index) });
+    return { run, bot: new RunnerBot(run.hunt, SKILLS[skill], seed) };
+  }
+  static parse(take: string): [number, Difficulty, keyof typeof SKILLS, boolean] {
+    const [, seed = '1', difficulty = 'normal', skill = 'average', runner = 'ines'] = take.split(':');
+    return [Number(seed), difficulty as Difficulty, skill as keyof typeof SKILLS, runner === 'tomas' || runner === 'kenji'];
+  }
+  /** The same seed always plays the same run, so its length can be found by playing it dry first. */
+  static seconds(g: Game, take: string): number {
+    const [seed, difficulty, skill] = RunStage.parse(take);
+    const { run, bot } = RunStage.open(g, seed, difficulty, skill);
+    while (!run.outcome && run.seconds < RunStage.LONGEST) {
+      const { input, action } = bot.frame();
+      run.step(input, action);
+      run.drain();
+    }
+    run.dispose();
+    return run.seconds + 5;
+  }
+
+  constructor(readonly engine: AudioEngine, g: Game, take: string, voices: ReadonlyMap<string, AudioBuffer>) {
+    const [seed, difficulty, skill, man] = RunStage.parse(take);
+    ({ run: this.run, bot: this.bot } = RunStage.open(g, seed, difficulty, skill));
+    engine.setWorld(g.world, soundSources(g.index));
+    engine.runnerBody = man ? 'man' : 'woman';
+    this.senses = new Senses(engine, { effects: { spawn: () => undefined } } as unknown as FlowRenderer);
+    const play = engine.voices.play.bind(engine.voices);
+    engine.voices.play = (clip, o) => {
+      if (this.total > 0) this.played.push([clip, Math.round((o?.db ?? 0) * 10) / 10]);
+      return play(clip, o);
+    };
+    this.dialogue = new Dialogue(g.script, {
+      speak: ({ line, channel, at }) => {
+        const buffer = line.audio ? voices.get(line.audio) : undefined;
+        const cut = new AbortController();
+        const from = at ?? (channel === 'loudspeaker' ? engine.horns() : null);
+        if (buffer) void engine.say(buffer, { treatment: channel === 'loudspeaker' ? 'loudspeaker' : from ? 'world' : 'none', signal: cut.signal, ...(from && { at: from }) });
+        this.speaking = `${line.id} ${channel}`;
+        this.log.push({ t: this.total, say: line.id, channel, seconds: line.duration });
+        return () => cut.abort();
+      },
+      cue: () => undefined,
+    }, { heard: {} }, seed);
+  }
+
+  frame(dt: number): boolean {
+    this.total += dt;
+    for (let i = 0; i < Math.round(dt * 120) && !this.run.outcome; i++) {
+      const { input, action } = this.bot.frame();
+      this.run.step(input, action);
+      for (const e of this.run.drain()) {
+        this.events[e.type] = (this.events[e.type] ?? 0) + 1;
+        this.senses.event(e, this.run);
+        this.dialogue.event(e, this.run);
+      }
+      this.dialogue.step(1 / 120, this.run);
+    }
+    const now = { ...this.run.after, hunt: this.run.hunt.snapshot() };
+    this.senses.update(this.run, now, dt, 1);
+    if (this.total * 4 >= this.log.length) {
+      const { player } = now;
+      this.log.push({
+        t: Math.round(this.total * 100) / 100, zone: player.verb, ...this.engine.state(), line: this.dialogue.state().line, act: now.hunt.act, stress: Math.round(this.run.hunt.director.stress * 100) / 100,
+        speed: Math.round(Math.hypot(player.velocity.x, player.velocity.z) * 10) / 10, height: Math.round(player.eye.y), over: Math.round(player.altitude), played: this.played, outcome: this.run.outcome,
+      });
+      this.played = [];
+    }
+    return true;
+  }
+}
+
 // --- Takes -------------------------------------------------------------------------------------------------------
 
 const act = (name: 'act1' | 'act2' | 'act3') => (s: Stage) => s.engine.score.setAct(name);
@@ -386,14 +496,22 @@ const TAKES: Record<string, Step[]> = {
 /** Renders a take faster than real time. Returns interleaved 16-bit PCM and the engine's own log. */
 async function render(take: string, settings: Partial<AudioSettings> = {}): Promise<{ pcm: Int16Array; log: unknown[]; loadMs: number; renderMs: number; seconds: number }> {
   const steps = TAKES[take];
-  if (!steps && take !== 'sim') throw new Error(`Unknown take "${take}". Available: ${Object.keys(TAKES).join(', ')}`);
+  const bot = take.startsWith('bot:');
+  if (!steps && !bot && take !== 'sim') throw new Error(`Unknown take "${take}". Available: ${Object.keys(TAKES).join(', ')}`);
   const rate = 48000;
-  const seconds = (steps ? steps.reduce((sum, s) => sum + s.seconds, 0) : SimStage.seconds) + 0.5;
+  const world = bot ? await (game ??= loadGame()) : null;
+  const seconds = (steps ? steps.reduce((sum, s) => sum + s.seconds, 0) : world ? RunStage.seconds(world, take) : SimStage.seconds) + 0.5;
   const context = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
   const t0 = performance.now();
   const engine = await AudioEngine.create({ context, settings });
   await engine.complete;
-  const stage = steps ? new Stage(engine, steps) : new SimStage(engine);
+  const voices = new Map<string, AudioBuffer>();
+  if (world) {
+    // Decoding while the render stands still would make lines late by however long the machine took.
+    const paths = [...new Set(world.script.lines.flatMap((l) => (l.audio ? [l.audio] : [])))];
+    await Promise.all(paths.map(async (path) => voices.set(path, await context.decodeAudioData(await (await fetch(path)).arrayBuffer()))));
+  }
+  const stage = steps ? new Stage(engine, steps) : world ? new RunStage(engine, world, take, voices) : new SimStage(engine);
   const frame = 1 / 60;
   // An exception in a suspended frame would leave the render waiting for ever, so it has to win the race.
   let fail: (error: unknown) => void = () => undefined;
@@ -419,7 +537,7 @@ async function render(take: string, settings: Partial<AudioSettings> = {}): Prom
     pcm[2 * i] = Math.max(-1, Math.min(1, l[i]!)) * 32767;
     pcm[2 * i + 1] = Math.max(-1, Math.min(1, r[i]!)) * 32767;
   }
-  if (stage instanceof SimStage) console.info('simulation events', JSON.stringify(stage.events));
+  if (!(stage instanceof Stage)) console.info('simulation events', JSON.stringify(stage.events));
   return { pcm, log: stage.log, loadMs: t1 - t0, renderMs: performance.now() - t1, seconds };
 }
 

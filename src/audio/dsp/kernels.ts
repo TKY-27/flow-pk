@@ -310,7 +310,7 @@ export class Cloth implements Kernel<ClothParam> {
       const v = Math.max(0, (s === 0 ? p.left : p.right) + 0.5 * p.torso);
       const fold = side.fold.step(13, dt);
       const crease = side.crease.step(46 + 8 * v, dt);
-      side.a.set(420 + 80 * v + 110 * fold, 0.7, this.rate);
+      side.a.set(300 + 60 * v + 90 * fold, 0.6, this.rate);
       side.b.set(1500 + 260 * v + 400 * crease, 0.7, this.rate);
       // Folds catch and let go: most of the sound sits in a few creases per swing.
       const target = 0.05 * Math.pow(v / 3, 2) * Math.exp(1.3 * fold + 1.6 * crease - 0.6);
@@ -321,7 +321,7 @@ export class Cloth implements Kernel<ClothParam> {
         side.a.run(w);
         side.b.run(w);
         side.gain += dg;
-        out[i] = side.gain * (2.6 * side.a.band + 0.8 * side.b.band);
+        out[i] = side.gain * (2.0 * side.a.band + 1.5 * side.a.low + 0.6 * side.b.band);
       }
     }
     // Hem flutter: travelling waves reach the edge at a Strouhal-like rate and slap.
