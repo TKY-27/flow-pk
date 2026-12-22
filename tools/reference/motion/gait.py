@@ -157,8 +157,8 @@ if __name__ == "__main__":
     print("\nrotation only".ljust(18), " start", *(c.replace("c_", "").replace("_deg", "")[:12].rjust(12) for c in cols))
     for r in rot:
         print(r["clip"].ljust(18), f"{r['start']:6.1f}", *(f"{r[c]:12.2f}" for c in cols))
-    # the raw set of the standard: no in-camera stabilisation, no hard steering, running cadence
-    raw = [r for r in rot if not r["clip"].startswith(("RAL", "MHh")) and r["c_pan_rms"] < 100 and r["cadence"] > 2.6]
+    # the raw set of the standard: no in-camera stabilisation, no games, no hard steering, running cadence
+    raw = [r for r in rot if not r["clip"].startswith(("RAL", "MHh", "48O", "5j0", "MGh")) and r["c_pan_rms"] < 100 and r["cadence"] > 2.6]
     for c in cols if raw else ():
         print("raw median, min, max", c, np.round([f([r[c] for r in raw]) for f in (np.median, min, max)], 2), len(raw))
     if a.json:
