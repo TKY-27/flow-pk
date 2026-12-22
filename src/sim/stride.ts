@@ -163,6 +163,12 @@ export class Stride implements ModeRun {
     return true;
   }
 
+  /** Pushing across something narrow: down from it where that does no harm, otherwise waiting on it for the jump. */
+  private aside(b: Body): 'off' | 'wait' | null {
+    if (!this.beam || b.wishSpeed === 0 || Math.abs(dot(b.wish, this.beam)) > 0.6) return null;
+    return b.world.raycast(mad(b.p, b.wish, 0.6), v3(0, -1, 0), BODY.stand + b.safeFall) ? 'off' : 'wait';
+  }
+
   // Standing ---------------------------------------------------------------------------------------------------
 
   private stand(b: Body): ModeRun | null {
@@ -186,7 +192,7 @@ export class Stride implements ModeRun {
     // Look before the first step, but having just stopped at an edge (t = 0) do not think again in the same tick.
     if ((b.tick % 10 === 0 && this.t > 0) || (b.wishSpeed > 0 && this.care === Infinity)) this.watchOut(b);
 
-    if (b.wishSpeed > 0 && this.care > 0.05 && !(this.wall && dot(b.wish, this.wall) < -0.97)) {
+    if (b.wishSpeed > 0 && this.care > 0.05 && this.aside(b) !== 'wait' && !(this.wall && dot(b.wish, this.wall) < -0.97)) {
       // Push off from the foot that is further back.
       const back = dot(sub(l.point, r.point), b.wish) < 0 ? 0 : 1;
       this.beginStance(b, back, 0.2);
@@ -237,7 +243,7 @@ export class Stride implements ModeRun {
       }
     }
     if (placed < 2) return false;
-    this.support(b, b.contacts.leftFoot, b.yaw);
+    this.support(b, b.contacts.leftFoot, this.beam ? yawOf(this.beam) : b.yaw);
     return true;
   }
 
@@ -294,7 +300,9 @@ export class Stride implements ModeRun {
       this.contactTime = Math.min(this.contactTime, this.t + 0.045);
       this.flightTime = 0.05;
     }
-    if (b.wishSpeed === 0 && b.speed < 0.35 && this.flightTime === 0 && this.t > 0.06) {
+    const waits = this.aside(b) === 'wait';
+    if (waits) this.care = 0;
+    if ((b.wishSpeed === 0 || waits) && b.speed < 0.35 && this.flightTime === 0 && this.t > 0.06) {
       if (this.placeFeet(b)) {
         this.phase = 'stand';
         this.t = 0;
@@ -429,11 +437,11 @@ export class Stride implements ModeRun {
     if (this.palms >= 0) wish = clampLen(wish, Math.max(2, v * 0.97));
     if (this.wall && dot(wish, this.wall) < 0) wish = reject(wish, this.wall);
     if (this.dodge) wish = add(wish, this.dodge);
-    if (this.beam) {
+    const aside = this.aside(b);
+    if (this.beam && aside !== 'off') {
       // On something narrow the feet can only push along it. Off-line drift is caught by the ankles.
       const along = dot(wish, this.beam);
-      // Pushing across it means looking over the edge, not shuffling sideways along it.
-      wish = Math.abs(along) < 0.6 * len(wish) ? v3() : mul(this.beam, clamp(along, -3.4, lerp(2.2, 5, b.can.steady)));
+      wish = aside === 'wait' ? v3() : mul(this.beam, clamp(along, -3.4, lerp(2.2, 5, b.can.steady)));
       const off = sub(b.p, foot);
       const drift = v3(off.x - this.beam.x * dot(off, this.beam), 0, off.z - this.beam.z * dot(off, this.beam));
       wish = add(wish, mul(drift, -3));
@@ -672,7 +680,8 @@ export class Stride implements ModeRun {
     const drop = b.apex - b.p.y;
     b.lift(limb);
     b.touch(limb, hold.point, hold.normal, hold.surface, 1);
-    this.support(b, hold, yawOf(b.heading));
+    // Slow on something narrow, the chest may point anywhere. The way it runs is still known.
+    this.support(b, hold, yawOf(this.beam && b.speed < 0.8 ? this.beam : b.heading));
 
     // In the air a crouch can only mean the roll, however early it was pressed.
     const roll = wantsRoll(b) || (b.assist.hold && b.crouchPressAge < this.airTime);

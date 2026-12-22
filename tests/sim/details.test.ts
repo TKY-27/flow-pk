@@ -150,16 +150,17 @@ describe('never stuck, never left lying', () => {
     }
   });
 
-  it('pushing across a wall top does not send the runner sideways along it', () => {
-    const w = env.worldOf((g) => {
-      g.block(-20, 20, -14, -13, 20, -20, MAT.asphalt);
-      g.box({ x: 0, y: -0.5, z: 0 }, { x: 0.15, y: 0.5, z: 9 }, MAT.brick, 0.5);
-    });
-    // Facing 65 degrees away from the way the wall runs.
-    const yaw = 0.5 - 1.13;
-    const { snapshots } = env.run(w, 1.2, () => ({ moveY: 1, yaw }), { yaw });
-    const last = snapshots.at(-1) as PlayerSnapshot;
-    expect(last.com.y).toBeGreaterThan(0.6);
-    expect(Math.hypot(last.com.x, last.com.z)).toBeLessThan(0.6);
+  it('on a wall top, pushing across towards a deep fall waits for the jump, and towards a low one steps down', () => {
+    for (const depth of [14, 0.8]) {
+      const w = env.worldOf((g) => {
+        g.block(-20, 20, -depth - 1, -depth, 20, -20, MAT.asphalt);
+        g.block(-0.15, 0.15, -depth, 0, 9, -14, MAT.brick);
+      });
+      const { snapshots } = env.run(w, 3.5, (_, t) => ({ moveY: 1, sprint: t > 1, yaw: t > 1 ? 1.1 : 0 }));
+      const end = snapshots.at(-1) as PlayerSnapshot;
+      if (depth > 2) expect(end.com.y, 'still up there').toBeGreaterThan(0.6);
+      else expect(end.com.y, 'stepped down').toBeLessThan(0.5);
+      if (depth > 2) expect((snapshots[120] as PlayerSnapshot).com.z - end.com.z).toBeLessThan(1.5);
+    }
   });
 });
