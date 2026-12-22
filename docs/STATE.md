@@ -38,8 +38,8 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 Direction changed by the user: fewer agents, brisk work without cut corners, realistic and fun, no review loops (`CLAUDE.md`, `docs/FUN.md`, `docs/QUALITY.md`).
 
 1. Movement is final (1d09062) and closed. Light of the whole city is in (95eaa64).
-2. Navigation map of the final city: building since 05:07 (`build/navbake.log`), with an autopilot that knows the final controller (2fa17f3, d6b2714). Body engineer plans the course afterwards and runs bots on it.
-3. City: closed (acca4d2). `docs/evidence/city/ferry-deck.jpg`.
+2. Course: connects on paper from the Annex to the hospital to the pilot tower, once the escape stairs have their last tread (they were one short, 23 stairs). Map updates now take minutes: `bake.mjs --city --since <commit>`.
+3. City: one small export for the stairs, a ladder up the pilot tower and three places on the lines out of the Annex quarter. Then the short map rebuild, `course.mjs`, and the bot table on the real course (body engineer).
    Then: Hard made winnable, frame times, load (about 10 MB more before play since 2464d3b), production build.
 4. The usage limit resets every five hours; loose work must be committed often.
 
