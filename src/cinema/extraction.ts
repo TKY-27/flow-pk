@@ -26,8 +26,9 @@ const FLOOR = 0.665;
 export const TIMES = {
   got_you: 0.8, off: 2.3, door: 5.1, shut: 5.72, friend: 8.4, yes: 12.1, dark: 12.9, sea: 15, alvar: 17.5, turns: 25.7, answer: 29, number: 32.3, can: 36.4, handler: 40.4,
 } as const;
-/** From one press of the key to the next, as `AudioEngine.clicks` plays them. */
+/** From one press of the key to the next, as `AudioEngine.clicks` plays them, and how long a press sounds. */
 const CLICK = 0.27;
+const TAIL = 0.07;
 
 /** A floor to stand on, at the height of the cabin's. */
 function floor(): CollisionWorld {
@@ -141,7 +142,7 @@ class Cabin implements Act {
     const f = this.plan.flight.at(t);
     craft.pose(f);
     // What play hears of the machine follows the film.
-    set.run!.after.helicopter = { ...set.run!.after.helicopter, position: f.position, velocity: f.velocity, yaw: f.yaw, pitch: f.pitch, roll: f.roll, load: f.load };
+    set.run!.after.helicopter = { ...set.run!.after.helicopter, position: f.position, velocity: f.velocity, yaw: f.yaw, pitch: f.pitch, roll: f.roll, load: f.load, cabin: along([[TIMES.shut - 0.2, 0], [TIMES.shut + 0.2, 1]], t) };
     set.run!.before.helicopter = set.run!.after.helicopter;
     craft.group.updateMatrixWorld();
   }
@@ -296,6 +297,14 @@ async function make(set: Set): Promise<Script> {
     return l;
   });
   let cabin: Cabin | null = null;
+  // The last cut. The second click is on the clock of the sound card, so the picture waits for that clock: until the click
+  // leaves the loudspeaker, less the frame that a picture needs to reach the screen.
+  const context = set.audio?.context as AudioContext | undefined;
+  let clicked: number | null = null;
+  const over = (t: number): boolean => {
+    if (clicked !== null && context?.state === 'running') return context.currentTime + 1 / 60 >= clicked + CLICK + (context.outputLatency || context.baseLatency || 0);
+    return t >= TIMES.handler + CLICK;
+  };
   const own = new Actor(set.me.character, floor(), { firstPerson: true });
   const me = new Person(own, { body: (t) => cabin!.body(t), left: LEFT, right: RIGHT, show: true });
   const { left, right } = own.motion.rig.arms;
@@ -315,6 +324,7 @@ async function make(set: Set): Promise<Script> {
     (t) => {
       craft.door('r', along([[0, 1], [TIMES.door, 1], [TIMES.shut, 0]], t));
       craft.door('l', 0);
+      if (t > TIMES.handler) set.flow.optics.fade = over(t) ? 1 : 0;
       radio.slide('key', pressed(t, TIMES.yes));
       radio.lamp('light', lit(t, TIMES.handler) * 2.5, 0xff5a28);
       radio.group.visible = t > 10.4;
@@ -334,11 +344,19 @@ async function make(set: Set): Promise<Script> {
       line(TIMES.got_you, 'extraction.01'), line(TIMES.friend, 'extraction.02'), line(TIMES.alvar, 'extraction.03'), line(TIMES.answer, 'extraction.04'), line(TIMES.number, 'extraction.05'),
       { at: TIMES.door, run: () => void set.audio?.city.prop('door.heli') },
       { at: TIMES.yes, run: () => set.audio?.clicks('runner') },
-      { at: TIMES.handler, run: () => set.audio?.clicks('handler') },
-      { at: TIMES.handler + CLICK, run: () => void (set.flow.optics.fade = 1) },
+      // The line to Alvar stays open while nobody there has an answer.
+      { at: TIMES.alvar - 0.25, run: () => set.audio?.carrier(true) },
+      { at: TIMES.can + 0.5, run: () => set.audio?.carrier(false) },
+      { at: TIMES.handler, run: () => {
+        clicked = context?.currentTime ?? null;
+        set.audio?.clicks('handler');
+        set.audio?.cut(CLICK + TAIL);
+      } },
       { at: TIMES.handler + CLICK + 1.05, run: () => set.end() },
     ],
     finish: () => {
+      set.audio?.carrier(false);
+      set.audio?.uncut();
       home?.add(set.me.group);
       set.me.shown = null;
       him.group.removeFromParent();

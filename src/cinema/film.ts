@@ -104,7 +104,7 @@ export class Film implements Sequence {
   private script: Script | null = null;
   private takes: (Take | null)[] = [];
   private current = -1;
-  private done = 0;
+  private done = -1;
   private optics: Optics | null = null;
   private set: Set | null = null;
   private readonly eye = new THREE.Vector3();
@@ -215,6 +215,8 @@ export class Film implements Sequence {
     if (set) {
       set.flow.optics = { ...this.optics!, ...(shot.take ? FILM_CAMERA : {}), ...shot.optics, ...(this.optics!.shutter === 0 && { shutter: 0 }) };
       flowStop(set.flow, shot.take?.stop);
+      // The runner's eyes are those of play from their first picture on.
+      if (!shot.take) set.camera.fov = set.playFov;
       const last = script!.shots[index - 1];
       // From eyes to the same eyes there is no cut.
       if (shot.take || !last || last.take) set.flow.resetHistory();

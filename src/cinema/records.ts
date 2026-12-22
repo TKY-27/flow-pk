@@ -34,6 +34,8 @@ export interface Records {
   moments: Moment[];
   /** Puts the run where shot 9 begins, if the film was left before that. */
   takeOverOnce(): void;
+  /** Lets the runner come out of the door unseen, up to a time of the film, for a skip that lands there. */
+  comeOut(until: number): void;
   /** Gives everything back to play. */
   release(): void;
 }
@@ -182,6 +184,13 @@ export async function records(set: Set, loader: HeroLoader, places: Places, beat
     ],
     takeOverOnce: () => {
       if (!taken) takeOver();
+    },
+    comeOut: (until) => {
+      const { player } = set.run!;
+      while (clock < until) player.step(walk.outside((clock += DT)));
+      set.run!.after = { ...set.run!.after, player: player.snapshot() };
+      set.run!.before = set.run!.after;
+      me.shown = null;
     },
     release: () => {
       set.drive(null);

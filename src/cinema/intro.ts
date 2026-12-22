@@ -44,7 +44,10 @@ async function make(set: Set): Promise<Script> {
     me: set.me,
     shots,
     moments: [{ at: 0, run: () => set.dialogue('intro') }, ...last.moments, { at: beats.go, run: () => set.end() }],
-    skip: { to: beats.push, run: () => set.dialogue('intro', 'intro.11') },
+    skip: { to: clock.at('intro.11'), run: () => {
+      last.comeOut(clock.at('intro.11'));
+      set.dialogue('intro', 'intro.11');
+    } },
     finish: () => {
       last.takeOverOnce();
       last.release();
