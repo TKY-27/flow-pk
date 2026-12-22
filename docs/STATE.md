@@ -38,7 +38,7 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 Direction changed by the user: fewer agents, brisk work without cut corners, realistic and fun, no review loops (`CLAUDE.md`, `docs/FUN.md`, `docs/QUALITY.md`).
 
 1. Movement is final (1d09062) and closed. Light of the whole city is in (95eaa64).
-2. Navigation map: the planned course is not connected yet. Cause: only the two easiest-looking ways per spot were tried, and on furnished roofs both are often blocked. `links.ts` and `build.ts` now try up to eight and stop at the first that works. `build/slicetest.mjs` measures it on the first block; then `bake.mjs --city --jobs 6` and `tools/play/course.mjs`, which fails when the planned course is not connected.
+2. Navigation map: the planned course is not connected yet. The autopilot (`src/sim/nav/driver.ts`) still acts for the old controller, for example it waits at a rim that the final controller no longer lets a body stroll off. The body engineer teaches it the final controller, then builds the map, plans the course (`tools/play/course.mjs` must say `planned: true`) and runs bots on it.
 3. City lead prepares the last export in the source: railing in Obra 17 (G-21), CV-8, CV-9, CV-10 with the ferry deck. It waits for the places where bots stumble.
    Then: bots over whole runs on all difficulties, Hard made winnable, frame times, production build.
 4. The usage limit resets every five hours; loose work must be committed often.
