@@ -37,7 +37,7 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 
 All agents stopped on the account's five-hour usage limit at about 20:00. Nine at full effort used it up in three and a half hours, so at most five run at once. Loose work is in the `wip(...)` commits 005cc29 to 982d136.
 
-1. Running: city (export with final props, bake, navigation; everything waits for this), G2 critic round 1, pursuit engineer 2, people (cloth first), audio, cinema, integration engineer 2 (port 5188; 5170 stays free for the user).
+1. Running: city (new export of 23:58 in place; light and `nav.bin` being rebuilt, so the live game is inconsistent until both land), G2 critic round 1, people, audio, cinema, integration engineer 2 (port 5188; 5170 stays free for the user). Memory is the limit (swap 19 GB): start nothing new until the bake is in.
 2. Next, at most seven at once: G1 critic round 2 after the export and bake, G2 critic, materials pass 2, cinema, integration pass 2 on the full district. `nav.bin` must be rebuilt after the export (about 7 minutes).
 3. Then the G1 and G2 critics with fresh contexts, a pursuit pacing pass on the full city (P-1 to P-4), and a second materials pass.
 
@@ -49,7 +49,7 @@ All agents stopped on the account's five-hour usage limit at about 20:00. Nine a
 | Motion standard | done, accepted by producer. Default head motion is the `comfortable` profile; `authentic` and `motion_safe` are options. | `docs/reference/motion-standard.md` |
 | Visual standard | done, accepted by producer. Metrics catch gross errors only; the 25 ranked cues decide. Red in `compare.py` means look, not fail. | `docs/reference/visual-standard.md`, `tools/reference/compare.py` |
 | Movement and body | controller final. G2 by its author: 12,000 fuzzed seconds without a violation, identical at four frame rates; visible body meets 2 cm on 95 % of steps only. Independent G2 critic still to come, after R-10 and cloth. | `docs/movement.md`, `docs/animation.md`, `docs/evidence/animation/` |
-| Pursuit and combat | done for a first game: five opponent kinds, squads, director, ragdolls, scoring, all in simulation. Open P-1 to P-4. Needs the full-city navigation file, compressed, and a pacing pass at 10-15 min. | `docs/pursuit.md`, `docs/evidence/pursuit/` |
+| Pursuit and combat | second pass done: a pursuer is readable in the picture 19/37/41 % of a run (was 1/4/4), holds are visible and dangerous on Normal and Hard. Open: quiet on Hard, skill on Normal, parallel runners rare. Pacing at 10-15 min waits for the district. | `docs/pursuit.md`, `docs/evidence/pursuit/people/` |
 | Materials | library complete: 40 surfaces, detail layers, decals, signs. Weak: copper, leaf cards, pine bark. 13 surfaces judged only in a previewer. | `docs/materials.md` |
 | Gate G1, environment | **REJECTED** in round 1 (three S1, eight S2). District production is on hold until the rules are fixed on the slice; then one export, one bake, a second fresh critic. | `docs/evidence/critique/g1-round1.md` |
 | Renderer | second pass done: 60,000 prop copies, 303 MB static memory, neutral whites (b* 3.9), rooms, depth of field, R-10 closed. 1080p High GPU p95: game 13.1-13.7 ms, city views up to 15.7 ms. No late frames at 60 Hz after the first 5 s. Open: R-7 true blacks, office lamps, plain far houses. | `docs/evidence/render/perf-second-pass.txt` |
