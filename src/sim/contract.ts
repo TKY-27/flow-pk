@@ -54,7 +54,12 @@ export type Verb =
   | 'wall-run' | 'wall-kick' | 'wall-climb'
   | 'cat-leap' | 'mantle' | 'climb-up' | 'hang' | 'shimmy' | 'corner'
   | 'slide' | 'roll' | 'swing' | 'zipline' | 'ladder'
-  | 'land' | 'hard-landing' | 'stumble' | 'catch';
+  | 'land' | 'hard-landing' | 'stumble' | 'catch'
+  | 'lower' // turning round at an edge and letting the body down into a hang
+  | 'underbar' // feet first through a gap, hands on the bar above it
+  | 'pipe' // up or down a single vertical pipe, hands on it and feet against the wall
+  | 'hand-over-hand' // along a level pipe or cable, one hand at a time
+  | 'back-fall'; // a hard landing without way on, or backwards: down on the seat and up over one side
 
 export type Limb = 'leftHand' | 'rightHand' | 'leftFoot' | 'rightFoot';
 export const LIMBS: readonly Limb[] = ['leftHand', 'rightHand', 'leftFoot', 'rightFoot'];

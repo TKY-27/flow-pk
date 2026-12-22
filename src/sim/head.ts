@@ -62,8 +62,8 @@ export class Head {
     const wave = (hz: number, degrees: number, phase: number): number => degrees * Math.sin(2 * Math.PI * hz * t + phase);
     const vary = 1 + wave(1.13, 0.2, 1);
     const shakePitch = wave(1.37, 0.45, 0) + wave(5.1, 0.34, 2) + wave(7.3, 0.27, 4);
-    const shakeYaw = wave(1.9, 0.55, 3) + wave(5.7, 0.4, 5);
-    const shakeRoll = wave(2.3, 0.5, 1) + wave(4.9, 0.48, 4) + wave(7.7, 0.38, 2);
+    const shakeYaw = wave(1.9, 0.6, 3) + wave(3.1, 0.35, 2) + wave(5.7, 0.72, 5);
+    const shakeRoll = wave(2.3, 0.55, 1) + wave(4.9, 0.8, 4) + wave(7.7, 0.55, 2);
     // The standard gives no measured phase for pan and roll. Roll leans over the stance foot.
     const ease = Math.min(1, DT * 60);
     this.pitch += ((nod * vary + shakePitch) * size * DEG - this.pitch) * ease;

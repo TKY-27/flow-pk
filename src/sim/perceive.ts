@@ -88,6 +88,9 @@ export function edgeAt(world: CollisionWorld, top: V3, inward: V3, surface: numb
   if (!world.clear({ ...outside, y: top.y + 0.09 }, { ...top, y: top.y + 0.09 })) return null;
   const up = world.raycast({ ...top, y: top.y + 0.03 }, UP, 1.9);
   if (up && up.dist < 0.12) return null;
+  // A bar over the edge is thinner than the ray is lucky.
+  const over = { x: top.x + inward.x * 0.08, y: top.y + 0.2, z: top.z + inward.z * 0.08 };
+  const bar = world.sweep(over, over, 0.1, v3(0, 1.6, 0));
   const probe = world.raycast({ ...outside, y: top.y - 0.025 }, inward, 0.5);
   let point = { ...top };
   let out = mul(inward, -1);
@@ -96,7 +99,7 @@ export function edgeAt(world: CollisionWorld, top: V3, inward: V3, surface: numb
     if (dot(n, inward) < -0.2) out = n;
     point = { x: probe.point.x, y: top.y, z: probe.point.z };
   }
-  return { point, out, surface, headroom: up ? up.dist + 0.03 : 1.9 };
+  return { point, out, surface, headroom: Math.min(up ? up.dist + 0.03 : 1.9, bar ? bar.dist + 0.3 : 1.9) };
 }
 
 /** What a body finds on an edge once it is up there. */
@@ -395,6 +398,34 @@ export interface LadderHold {
   side: V3;
   width: number;
   surface: number;
+  /** A single pipe instead of rungs: hands go round it, feet push against the wall behind. */
+  pipe?: boolean;
+}
+
+/** A drainpipe or post that hands can close around, from about knee height up to well above the head. */
+export function pipeNear(world: CollisionWorld, p: V3, look: V3, reach: number): LadderHold | null {
+  let best: LadderHold | null = null;
+  let bestDist = reach;
+  for (const rod of world.rodsNear(p, reach + 0.3)) {
+    const d = rodDir(rod);
+    if (Math.abs(d.y) < 0.97 || rod.radius < 0.018 || rod.radius > 0.075) continue;
+    const [low, high] = rod.a.y < rod.b.y ? [rod.a, rod.b] : [rod.b, rod.a];
+    const away = Math.sqrt((low.x - p.x) ** 2 + (low.z - p.z) ** 2);
+    if (away > bestDist || high.y < p.y + 1.3 || low.y > p.y + 0.4) continue;
+    const at = { x: low.x, y: p.y, z: low.z };
+    let out = norm(v3(p.x - low.x, 0, p.z - low.z), mul(look, -1));
+    // The wall it runs down decides which side the body is on.
+    const wall = world.raycast(mad(at, out, 0.25), mul(out, -1), 0.7);
+    if (wall && Math.abs(wall.face.y) < 0.3 && dot(wall.face, out) > 0.3 && wall.dist > 0.3) out = norm(v3(wall.face.x, 0, wall.face.z));
+    if (dot(look, out) > -0.45) continue;
+    const rungs: V3[] = [];
+    for (let y = low.y + 0.15; y < high.y - 0.05; y += 0.24) rungs.push({ x: low.x + ((high.x - low.x) * (y - low.y)) / (high.y - low.y), y, z: low.z + ((high.z - low.z) * (y - low.y)) / (high.y - low.y) });
+    // Something may stand in the way of a body on it, like a downpipe behind a balcony.
+    if (rungs.length < 6 || world.blocked(mad(at, out, 0.4), { ...mad(at, out, 0.4), y: p.y + 0.5 }, 0.18)) continue;
+    best = { rungs, out, side: norm(cross(UP, out)), width: 0.1, surface: rod.surface, pipe: true };
+    bestDist = away;
+  }
+  return best;
 }
 
 export function ladderNear(world: CollisionWorld, p: V3, look: V3, reach: number): LadderHold | null {

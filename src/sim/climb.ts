@@ -1,10 +1,10 @@
-import type { Body, ModeRun } from './body';
+import { type Body, footLimb, type ModeRun } from './body';
 import type { Verb } from './contract';
 import { Follow, type Plan } from './follow';
 import { Hang } from './hang';
 import { bestPushOff, type Launch, type Option, plantContact, pushOffTo } from './launch';
 import { ballistic, type Path, type PathContact, peakForce, push, type Segment, segEnd, segState, type State, withinStrength } from './path';
-import { footAt, type Foothold, type Ledge, type Obstacle, type Top, topOf } from './perceive';
+import { edgeAhead, edgeAt, footAt, type Foothold, type Ledge, type Obstacle, type Top, topOf } from './perceive';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { BODY, G, JUMP } from './tuning';
@@ -285,6 +285,59 @@ export function catchNow(b: Body, l: Ledge, verb: Verb = 'catch'): ModeRun | nul
   if (!grip) return null;
   b.takeJump();
   return new Follow(b, hangPath(b, [seg], [...grip, ...feetOnWall(b, l, seg.time * 0.5, seg.time + 1)], 0, seg.time, verb, l, 1, 0));
+}
+
+/** From standing at an edge down into a hang on it: squat, hands down, turn, and let the legs over. */
+export function lower(b: Body, from: Launch): ModeRun | null {
+  const foot = b.contacts[footLimb(from.foot)];
+  if (!foot.active) return null;
+  const ways = b.wishSpeed > 0 ? [b.wish] : [b.look, mul(b.look, -1)];
+  for (const dir of ways) {
+    const far = edgeAhead(b.world, b.p, foot.point.y, dir, b.wishSpeed > 0 ? 0.8 : 0.6);
+    if (far === null) continue;
+    const l = edgeAt(b.world, { ...mad(b.p, dir, far - 0.03), y: foot.point.y }, mul(dir, -1), foot.surface);
+    if (!l || dot(l.out, dir) < 0.5) continue;
+    // Lower than a hanging body: with less than that below, one simply steps down.
+    const below = b.world.raycast({ ...mad(l.point, l.out, HANG_OUT), y: l.point.y - 0.05 }, v3(0, -1, 0), 2.1);
+    if (below) continue;
+    const grip = hands(b, l, 0.4, 9);
+    if (!grip) continue;
+    const at = (out: number, up: number, vOut: number, vUp: number): State => ({ p: { ...mad(l.point, l.out, out), y: l.point.y + up }, v: { ...mul(l.out, vOut), y: vUp } });
+    const now = v3(b.force.x, b.force.y - G, b.force.z);
+    const squat = at(-0.2, 0.52, 0.2, -0.25);
+    const edge = at(0.14, 0.27, 0.35, -0.75);
+    const segments = [
+      push('legs', { p: b.p, v: b.v }, squat, 0.5, now, v3()),
+      push('mixed', squat, edge, 0.42, v3(), v3(0, -1.5, 0)),
+      push('arms', edge, { p: hangPoint(l), v: v3() }, 0.75, v3(0, -1.5, 0), v3()),
+    ];
+    if (!segments.every((s) => withinStrength(s, b.can.power)) || !passable(b, segments.slice(1), 0.12)) {
+      b.why?.('lower: no room to turn at the edge');
+      continue;
+    }
+    b.takeCrouch();
+    const standing: PathContact[] = (['leftFoot', 'rightFoot'] as const).flatMap((limb) => {
+      const c = b.contacts[limb];
+      return c.active ? [{ limb, from: 0, to: 0.62, point: c.point, normal: c.normal, surface: c.surface, weight: 0.4 }] : [];
+    });
+    return new Follow(b, {
+      verb: 'lower',
+      segments,
+      contacts: [...standing, ...grip, ...feetOnWall(b, l, 1.1, 9)],
+      poses: [
+        { t: 0, pitch: b.pitch.value, roll: 0, stature: b.stature.value },
+        { t: 0.5, pitch: 0.75, roll: 0, stature: 0.55 },
+        { t: 0.95, pitch: 0.7, roll: 0.12, stature: 0.62 },
+        { t: 1.67, pitch: 0.05, roll: 0, stature: 0.95 },
+      ],
+      exit: 'hang',
+      quality: 1,
+      error: 0,
+      yaw: yawOf(mul(l.out, -1)),
+      then: holdOn(l),
+    });
+  }
+  return null;
 }
 
 const feetOnWall = (b: Body, l: Ledge, from: number, to: number): PathContact[] => {

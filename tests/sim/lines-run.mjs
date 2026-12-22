@@ -73,6 +73,7 @@ if (!isMainThread) {
   const each = (f) => ['expert', 'player', 'novice'].map((s) => `${s} ${mean(lines.filter((l) => l.skill === s), f)}`).concat(['roofs', 'site', 'lanes'].map((a) => `${a} ${mean(lines.filter((l) => l.area === a), f)}`)).join(', ');
   console.log(`${lines.length} lines, ${time.toFixed(0)} s, ${(sum((l) => l.metres) / 1000).toFixed(2)} km, ${(sum((l) => l.usPerTick) / lines.length).toFixed(1)} us per tick`);
   console.log(`above 4 m/s        ${((100 * sum((l) => l.fast * l.seconds)) / time).toFixed(1)} %   ${each((l) => l.fast)}`);
+  console.log(`way gained         ${(sum((l) => l.gained * l.seconds) / time).toFixed(2)} m/s   ${each((l) => l.gained)}`);
   console.log(`refusals           ${((60 * sum((l) => l.refusals)) / time).toFixed(2)} per minute, ${sum((l) => l.refusals)} of ${sum((l) => l.presses)} presses`);
   console.log(`hard or fatal      ${(sum((l) => l.falls) / lines.length).toFixed(2)} per line   ${each((l) => l.falls)}`);
   console.log(`stuck over 1 s     ${((100 * sum((l) => l.stuck)) / time).toFixed(1)} % of time, ${sum((l) => l.stuck).toFixed(0)} s   ${each((l) => l.stuck)}`);

@@ -85,6 +85,8 @@ export class Slide implements ModeRun {
       }
       return this.rise(b);
     }
+    // Too low to stand but high enough to walk bent.
+    if (wantsUp && !clear && near && ground && b.fits({ ...b.p, y: ground.point.y + BODY.stand * 0.6 }, false, 0.55)) return this.rise(b, 0.56);
     if (speed < END && !clear) {
       // Scramble out: hands and feet push towards the wish, or back the way the space opens.
       const want = b.wishSpeed > 0 ? b.wish : mul(b.heading, 1);
@@ -95,11 +97,11 @@ export class Slide implements ModeRun {
     return null;
   }
 
-  private rise(b: Body): ModeRun {
+  private rise(b: Body, leg = 0.62): ModeRun {
     b.low = false;
     b.liftAll();
     b.apex = b.p.y;
-    return new Stride('stand', { leg: 0.62, foot: this.foot });
+    return new Stride('stand', { leg, foot: this.foot });
   }
 
   private limbs(b: Body, down: boolean, right: V3): void {

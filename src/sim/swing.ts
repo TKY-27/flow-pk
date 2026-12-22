@@ -1,5 +1,6 @@
 import type { Body, ModeRun } from './body';
 import type { Rod } from './collision';
+import { HandOverHand } from './bars';
 import { DT, type Mode } from './contract';
 import { onRod, rodDir } from './perceive';
 import { Stride } from './stride';
@@ -191,6 +192,10 @@ export class Cable implements ModeRun {
   }
 }
 
+/** Takes hold of a rod in the way that suits it: swing across, slide down a slope, or go along a level one by the hands. */
+export const hold = (b: Body, rod: Rod, use: 'bar' | 'cable', at: V3): ModeRun =>
+  use === 'bar' ? new Swing(b, rod, at) : Math.abs(rodDir(rod).y) < 0.12 ? new HandOverHand(b, rod, at) : new Cable(b, rod, at);
+
 export type RodUse = 'bar' | 'cable' | null;
 
 /** What a body can do with a rod: swing on level bars it faces across, travel along long or sloping ones. */
@@ -199,6 +204,6 @@ export function rodUse(rod: Rod, travel: V3): RodUse {
   const length = dist(rod.a, rod.b);
   const facing = Math.abs(dot(norm(v3(d.x, 0, d.z)), travel));
   if (Math.abs(d.y) < 0.12 && facing < 0.75 && length > 0.5) return 'bar';
-  if (Math.abs(d.y) < 0.75 && length > 3.5) return 'cable';
+  if (Math.abs(d.y) < 0.75 && length > (Math.abs(d.y) < 0.12 ? 1.6 : 3.5)) return 'cable';
   return null;
 }

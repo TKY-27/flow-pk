@@ -107,7 +107,8 @@ export class Player {
     this.push(dv);
     this.b.liftAll();
     this.b.spin = 0;
-    this.run = new Down(severity, this.b.p.y - BODY.stand);
+    const f = this.b.facing;
+    this.run = new Down(severity, this.b.p.y - BODY.stand, dv.x * f.x + dv.z * f.z < 0, dv.x * f.z - dv.z * f.x > 0 ? 1 : -1);
   }
 
   /** An independent copy in the same world, for trying out inputs. It produces exactly what the original would. */

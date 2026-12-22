@@ -34,6 +34,7 @@ const MOVES: readonly Omit<Plan, 'turn'>[] = [
   { sprint: true, jump: [0, 0.6], crouch: null },
   { sprint: false, jump: [0.1, 1.5], crouch: null },
   { sprint: true, jump: null, crouch: [0.1, 0.9] },
+  { sprint: true, jump: [0, 0.4], crouch: [0.55, 1.5] },
 ];
 
 /**
@@ -89,6 +90,7 @@ export class Bot {
   private progress(p: V3): number {
     const c = this.course as readonly V3[];
     let best = -Infinity;
+    let near = p;
     for (let i = 1; i < c.length; i++) {
       const from = this.along[i - 1] as number;
       if ((this.along[i] as number) < this.done - 4 || from > this.done + 16) continue;
@@ -96,10 +98,15 @@ export class Bot {
       const d = sub(c[i] as V3, a);
       const length = Math.max(1e-6, dist(c[i] as V3, a));
       const k = clamp(((p.x - a.x) * d.x + (p.y - a.y) * d.y + (p.z - a.z) * d.z) / (length * length), 0, 1);
-      const away = dist(p, { x: a.x + d.x * k, y: a.y + d.y * k, z: a.z + d.z * k });
-      best = Math.max(best, from + k * length - 1.2 * Math.max(0, away - 0.6));
+      const q = { x: a.x + d.x * k, y: a.y + d.y * k, z: a.z + d.z * k };
+      const value = from + k * length - 1.2 * Math.max(0, dist(p, q) - 0.6);
+      if (value > best) {
+        best = value;
+        near = q;
+      }
     }
-    return best;
+    // Next to it but on the other side of a wall is not there.
+    return this.world.clear({ ...p, y: p.y + 0.4 }, { ...near, y: near.y + 0.4 }) ? best : best - 1.5;
   }
 
   /** The point of the course `s` metres from its start. */
@@ -184,6 +191,9 @@ export class Bot {
     const half = Math.round(LOOK / DT / 2);
     let tries = ideas.map((plan, i) => ({ plan, twin: player.clone(), yaw: this.yaw, pain: i === 0 ? -0.25 : 0, value: 0 }));
     for (const t of tries) this.imagine(t, 0, half);
+    // Somebody who gets nowhere starts to try things.
+    const doubt = this.course ? Math.min(3, Math.max(0, this.idle - 1)) : 0;
+    for (const t of tries) t.pain += this.rng.next() * doubt;
     tries = tries.toSorted((x, y) => y.value - x.value).slice(0, 7);
     for (const t of tries) this.imagine(t, half, LOOK / DT);
     this.plan = tries.reduce((x, y) => (y.value > x.value ? y : x)).plan;

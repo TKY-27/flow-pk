@@ -53,13 +53,13 @@ export async function loadWorld(read: (path: string) => Promise<ArrayBuffer>, re
   const meshes: TriMesh[] = [];
   // The backdrop is out of reach.
   const chunks = index.chunks.filter((c) => c.collision && c.kind !== 'backdrop' && inside(c.min, c.max));
-  await Promise.all(
-    chunks.map(async (c) => {
-      const mesh = parseCollision(await read(c.collision as string));
-      meshes.push(mesh);
-      world.addChunk(c.id, mesh, rods.get(c.id));
-    }),
-  );
+  // Always added in the same order: equal hits are settled by it, and replays must not depend on the network.
+  const files = await Promise.all(chunks.map((c) => read(c.collision as string)));
+  chunks.forEach((c, i) => {
+    const mesh = parseCollision(files[i] as ArrayBuffer);
+    meshes.push(mesh);
+    world.addChunk(c.id, mesh, rods.get(c.id));
+  });
 
   const placed = index.instances.filter((i) => index.props[i.prop]?.collision && inside(i.pos, i.pos));
   const shapes = new Map<string, Arrays>();

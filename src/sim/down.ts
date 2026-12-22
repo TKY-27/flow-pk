@@ -7,24 +7,32 @@ import { surfaceProps } from './surfaces';
 import { BODY, G } from './tuning';
 import { add, clamp, clampLen, len, lerp, mad, mul, smooth, v3, yawRight } from './vec';
 
-/** Knocked down: the body folds, slides to a stop under friction and gets up. Harder falls take longer. */
+/**
+ * Knocked down: the body folds, slides to a stop under friction and gets up. Harder falls take longer. With way on it
+ * goes forward onto the hands and pushes up from them. Without, or backwards, it sits down hard, props itself on the
+ * hands behind and gets up over one knee and one hand.
+ */
 export class Down implements ModeRun {
   readonly mode: Mode = 'down';
   private t = 0;
   private readonly lying: number;
-  private readonly rising = 0.55;
+  private readonly rising: number;
   private fallTicks = 0;
 
   constructor(
     severity: number,
     private groundY: number,
+    private readonly back = false,
+    /** The side the body gets up over. */
+    private readonly side: -1 | 1 = 1,
   ) {
-    this.lying = lerp(0.45, 1.3, severity);
+    this.lying = lerp(0.45, 1.3, severity) * (back ? 0.8 : 1);
+    this.rising = back ? 0.85 : 0.55;
   }
 
   tick(b: Body): ModeRun | null {
     this.t += DT;
-    b.act('hard-landing');
+    b.act(this.back ? 'back-fall' : 'hard-landing');
     b.low = this.t < this.lying + this.rising * 0.6 || b.dead || !b.fits(b.p, false, 0.9);
     const ground = footAt(b.world, b.p.x, b.p.z, b.p.y + 0.1, b.p.y - 1.5);
     if (ground) this.groundY = ground.point.y;
@@ -42,15 +50,18 @@ export class Down implements ModeRun {
     b.move(delta);
     if (supported && len(vh) > 0.6 && b.tick % 8 === 0) b.emit({ type: 'scrape', tick: b.tick, part: 'body', point: v3(b.p.x, this.groundY, b.p.z), surface: b.surface, speed: len(vh) });
 
-    b.pitch.to(lerp(1.1, 0.2, rise), 9);
-    b.roll.to(0);
+    // Up from the seat goes forward over the knee first, then straight.
+    const over = Math.sin(Math.PI * rise);
+    b.pitch.to(this.back ? lerp(-0.75, 0.15, rise) + 0.75 * over : lerp(1.1, 0.2, rise), 9);
+    b.roll.to(this.back ? this.side * 0.4 * over : 0);
     b.sideways.to(0);
     b.stature.to(lerp(0.36, 0.95, rise), 12);
     b.phase = Math.min(1, this.t / (this.lying + this.rising));
     for (const [limb, s] of [['leftHand', -1], ['rightHand', 1]] as const) {
-      if (!supported || rise > 0.6) b.lift(limb);
+      // Getting up over one side, that hand stays down longest.
+      if (!supported || rise > (this.back ? (s === this.side ? 0.7 : 0.12) : 0.6)) b.lift(limb);
       else if (!b.contacts[limb].active) {
-        const spot = mad(mad(b.p, b.facing, 0.3), yawRight(b.yaw), s * 0.25);
+        const spot = mad(mad(b.p, b.facing, this.back ? -0.24 : 0.3), yawRight(b.yaw), s * 0.27);
         const palm = footAt(b.world, spot.x, spot.z, b.p.y + 0.2, b.p.y - 0.8);
         if (palm) {
           b.touch(limb, palm.point, palm.normal, palm.surface, 0.3, true);
@@ -58,8 +69,15 @@ export class Down implements ModeRun {
         }
       } else if (b.contacts[limb].sliding) b.contacts[limb].point = add(b.contacts[limb].point, mul(vh, DT));
     }
-    b.lift('leftFoot');
-    b.lift('rightFoot');
+    for (const [limb, s] of [['leftFoot', -1], ['rightFoot', 1]] as const) {
+      // Sitting, the legs are out in front with the heels down.
+      if (!this.back || !supported) b.lift(limb);
+      else if (!b.contacts[limb].active) {
+        const spot = mad(mad(b.p, b.facing, 0.62), yawRight(b.yaw), s * 0.13);
+        const heel = footAt(b.world, spot.x, spot.z, b.p.y + 0.2, b.p.y - 0.8);
+        if (heel) b.touch(limb, heel.point, heel.normal, heel.surface, 0.1, true);
+      } else if (b.contacts[limb].sliding) b.contacts[limb].point = add(b.contacts[limb].point, mul(vh, DT));
+    }
     b.apex = b.p.y;
     this.fallTicks = supported ? 0 : this.fallTicks + 1;
     if (this.fallTicks > 24) {

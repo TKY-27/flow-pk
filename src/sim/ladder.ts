@@ -6,7 +6,7 @@ import { Follow } from './follow';
 import { type LadderHold, ledgeInFront } from './perceive';
 import { Stride } from './stride';
 import { BODY, G } from './tuning';
-import { add, clamp, clampLen, dot, mad, mul, norm, sub, v3, yawOf, type V3 } from './vec';
+import { add, clamp, clampLen, dist, dot, mad, mul, norm, sub, v3, yawOf, type V3 } from './vec';
 
 /** Climbing rungs. Hands and feet hold real rungs and move one at a time. */
 export class Ladder implements ModeRun {
@@ -20,7 +20,7 @@ export class Ladder implements ModeRun {
     b: Body,
     private readonly hold: LadderHold,
   ) {
-    b.act('ladder');
+    b.act(hold.pipe ? 'pipe' : 'ladder');
     this.y = b.p.y;
     this.regrip(b, -1);
     this.regrip(b, 1);
@@ -33,7 +33,7 @@ export class Ladder implements ModeRun {
   /** Moves the hand and the opposite foot of one side to the rungs that suit the present height. */
   private regrip(b: Body, side: -1 | 1): void {
     const { hold } = this;
-    const reach = Math.min(0.17, hold.width / 2 - 0.05);
+    const reach = hold.pipe ? 0 : Math.min(0.17, hold.width / 2 - 0.05);
     const hand = side < 0 ? 'leftHand' : 'rightHand';
     const foot = side < 0 ? 'rightFoot' : 'leftFoot';
     const h = mad(this.rung(b.p.y + 0.62 + side * 0.1), hold.side, side * reach);
@@ -43,7 +43,12 @@ export class Ladder implements ModeRun {
       b.touch(hand, h, hold.out, hold.surface, 0.2);
       b.handEvent(hand, 'grab', 0.4);
     }
-    if (f.y < b.p.y - 0.35) {
+    const wall = hold.pipe ? b.world.raycast(mad(mad({ ...f, y: b.p.y - 0.62 + side * 0.12 }, hold.side, -side * 0.15), hold.out, 0.3), mul(hold.out, -1), 0.6) : null;
+    if (wall) {
+      b.lift(foot);
+      b.touch(foot, wall.point, wall.face, wall.surface, 0.4);
+      b.step(foot === 'leftFoot' ? 0 : 1, 'wall', 0.8);
+    } else if (f.y < b.p.y - 0.35) {
       b.lift(foot);
       b.touch(foot, f, v3(0, 1, 0), hold.surface, 0.6);
       b.step(foot === 'leftFoot' ? 0 : 1, 'rung', 1);
@@ -58,7 +63,7 @@ export class Ladder implements ModeRun {
     const inward = mul(hold.out, -1);
     // Towards the ladder is up, away is down; looking down swaps nothing, so it stays predictable.
     const want = b.wishSpeed > 0 ? dot(b.wish, inward) : 0;
-    const pace = (b.input.sprint ? 2.1 : 1.35) * b.can.power;
+    const pace = (hold.pipe ? (b.input.sprint ? 1.15 : 0.8) : b.input.sprint ? 2.1 : 1.35) * b.can.power;
     const climb = Math.abs(want) > 0.3 ? Math.sign(want) * pace : 0;
     this.y = clamp(this.y + climb * DT, bottom + 0.7, top + 0.35);
     const rail = this.rung(b.p.y);
@@ -68,6 +73,8 @@ export class Ladder implements ModeRun {
     b.v = mad(b.v, a, DT);
     b.move(mul(b.v, DT));
     b.apex = b.p.y;
+
+    for (const limb of ['leftFoot', 'rightFoot'] as const) if (b.contacts[limb].active && dist(b.contacts[limb].point, b.p) > BODY.leg + 0.12) b.lift(limb);
 
     // One side reaches on when its hand is left too low or too high.
     const c = b.contacts[this.side < 0 ? 'leftHand' : 'rightHand'];

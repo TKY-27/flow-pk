@@ -21,6 +21,8 @@ export class Hang implements ModeRun {
   /** Which hand moves next while shimmying. */
   private lead: -1 | 1 = 1;
   private travelled = 0;
+  /** Seconds the player has been pulling away from the wall. */
+  private back = 0;
 
   constructor(
     b: Body,
@@ -65,7 +67,10 @@ export class Hang implements ModeRun {
         }
       }
     }
-    if (b.crouchPressed && this.t > 0.1) {
+    // Pulling back means down, where down is harmless.
+    this.back = b.wishSpeed > 0 && dot(b.wish, l.out) > 0.7 && !b.input.jump ? this.back + DT : 0;
+    const down = this.back > 0.3 && b.world.raycast(b.p, v3(0, -1, 0), BODY.stand + b.safeFall) !== null;
+    if ((b.crouchPressed && this.t > 0.1) || down) {
       b.takeCrouch();
       return this.letGo(b);
     }

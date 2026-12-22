@@ -269,7 +269,8 @@ export function aimAt(b: Body, state: State, arc: Arc, stick: boolean): Aim | nu
     const hold = footAt(b.world, at.x + h.x * s, at.z + h.z * s, arc.point.y + 0.35, arc.point.y - 0.12);
     if (hold && Math.abs(hold.point.y - arc.point.y) < 0.12) return { ...hold, ticks: Math.round(time * 120), stick };
   }
-  return null;
+  // Treads and gratings: the very spot the flight was found to end on.
+  return { point: arc.point, normal: arc.normal, surface: arc.surface, ticks: Math.round(time * 120), stick };
 }
 
 /** Whether a landing is more than the legs, or a roll that is being asked for, can take. */

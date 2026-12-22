@@ -29,6 +29,8 @@ export interface LineResult {
   stuck: number;
   lost: number;
   metres: number;
+  /** Metres of the ways gained per second: speed that leads somewhere. */
+  gained: number;
   verbs: Partial<Record<Verb, number>>;
   notes: Note[];
   usPerTick: number;
@@ -97,7 +99,7 @@ export function runLine(world: CollisionWorld, map: NavMap, seed: number, second
   const bot = new Bot(world, seed, 26, SKILL[skill]);
   bot.follow(course);
 
-  const out: LineResult = { seed, skill, area, seconds, fast: 0, presses: 0, refusals: 0, falls: 0, stuck: 0, lost: 0, metres: 0, verbs: {}, notes: [], usPerTick: 0, recording: recorder.recording };
+  const out: LineResult = { seed, skill, area, seconds, fast: 0, presses: 0, refusals: 0, falls: 0, stuck: 0, lost: 0, metres: 0, gained: 0, verbs: {}, notes: [], usPerTick: 0, recording: recorder.recording };
   let t = 0;
   let spent = 0;
   let pressed = false;
@@ -122,10 +124,13 @@ export function runLine(world: CollisionWorld, map: NavMap, seed: number, second
         out.lost++;
         note(`gave up ${(bot.length - bot.done).toFixed(0)} m before the goal`);
       }
+      out.gained += bot.done;
       const here = map.locate(player.position);
       const next = here >= 0 ? wayFrom(here) : null;
       if (next) bot.follow(next);
-      else if (bot.idle > 3.5) {
+      else out.gained -= bot.done;
+      if (next) continue;
+      if (bot.idle > 3.5) {
         note('no way on from here');
         out.seconds = t;
         break;
@@ -175,6 +180,7 @@ export function runLine(world: CollisionWorld, map: NavMap, seed: number, second
     }
   }
   endStuck();
+  out.gained = (out.gained + bot.done) / out.seconds;
   out.fast /= out.seconds / DT;
   out.usPerTick = (spent * 1000) / (out.seconds / DT);
   return out;

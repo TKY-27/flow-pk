@@ -19,6 +19,8 @@ interface Style {
   pitch: number;
   roll: number;
   keep: number;
+  /** Torso pitch as the hands leave. Coming upright over the arm is what lets the palm stay down longer. */
+  leave?: number;
 }
 
 /** Which vault fits: a body picks this from the shape of the thing, the angle and the speed. */
@@ -30,7 +32,7 @@ function style(b: Body, o: Obstacle, square: number): Style {
   if (o.height < 0.72) return { verb: 'step-vault', clear: 0.62, on: -0.12, off: 0.3, hands: 'none', pitch: 0.35, roll: 0, keep: 0.97 };
   if (square < 0.82) return { verb: 'lazy-vault', clear: 0.28, on: -0.42, off: 0.42, hands: 'near', pitch: -0.12, roll: 0.3, keep: 0.93 };
   if (v > 6 && o.height > 0.8) return { verb: 'dash-vault', clear: 0.28, on: -0.05, off: 0.62, hands: 'behind', pitch: -0.5, roll: 0, keep: 0.97 };
-  if (v > 3.4) return { verb: 'speed-vault', clear: 0.33, on: -0.6, off: 0.35, hands: 'near', pitch: 0.7, roll: 0.6, keep: 0.97 };
+  if (v > 3.4) return { verb: 'speed-vault', clear: 0.3, on: -0.74, off: 0.56, hands: 'near', pitch: 0.75, roll: 0.68, keep: 0.97, leave: 0.1 };
   return { verb: 'lazy-vault', clear: 0.28, on: -0.42, off: 0.42, hands: 'near', pitch: -0.12, roll: 0.3, keep: 0.94 };
 }
 
@@ -74,7 +76,8 @@ export function vault(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nul
   const s = style(b, o, square);
   if (ledge.headroom < s.clear + 0.35) return null;
   const v = Math.max(b.speed, 2.4);
-  const ideal = clamp(0.55 + v * 0.16, 0.7, 1.9);
+  // A speed vault leaves earlier, so that the hand is down while the body is still behind the wall.
+  const ideal = clamp(0.55 + v * 0.16 + (s.verb === 'speed-vault' ? 0.32 : 0), 0.7, 1.9);
   // Step on while there is still a better foothold to come; `dist` is measured from the body, the foot is close to it.
   const stride = b.speed * (from.contactTime + 0.13);
   const wait = from.nextGround && o.dist - stride > ideal * 0.6 && !from.standing;
@@ -189,7 +192,7 @@ function assemble(b: Body, from: Launch, dir: V3, o: Obstacle, s: Style, segment
   const T2 = T1 + (segments[2] as Segment).time;
   const contacts: PathContact[] = [...plantContact(b, from, T0)];
   const inward = mul(ledge.out, -1);
-  const grip = palms(b, ledge.point, norm(v3(dir.x + inward.x, 0, dir.z + inward.z), dir), s.hands === 'both' ? Math.min(0.3, o.depth * 0.4) : 0.07);
+  const grip = palms(b, ledge.point, norm(v3(dir.x + inward.x, 0, dir.z + inward.z), dir), s.hands === 'both' ? Math.min(0.3, o.depth * 0.4) : Math.min(0.12, o.depth * 0.5));
   // The supporting side is the one the obstacle is on, or opposite the push-off foot when it is straight ahead.
   const across = dot(yawRight(yawOf(dir)), inward);
   const side = Math.abs(across) > 0.25 ? Math.sign(across) : from.foot === 0 ? 1 : -1;
@@ -212,8 +215,8 @@ function assemble(b: Body, from: Launch, dir: V3, o: Obstacle, s: Style, segment
     { t: 0, pitch: b.pitch.value, roll: b.roll.value, stature: 0.88 },
     { t: T0 * 0.7, pitch: s.pitch * 0.45, roll: roll * 0.4, stature: 0.95 },
     { t: Math.max(T0, T1 - 0.05), pitch: s.pitch, roll, stature: 0.66 },
-    { t: lerp(T1, T2, 0.7), pitch: s.pitch, roll, stature: 0.62 },
-    { t: T2 + 0.05, pitch: s.pitch * 0.5, roll: roll * 0.5, stature: 0.66 },
+    { t: lerp(T1, T2, 0.7), pitch: s.leave === undefined ? s.pitch : lerp(s.pitch, s.leave, 0.75), roll, stature: 0.62 },
+    { t: T2 + 0.05, pitch: s.leave ?? s.pitch * 0.5, roll: roll * (s.leave === undefined ? 0.5 : 0.85), stature: 0.66 },
   ];
   const end = segEnd(segments[2] as Segment);
   const arc = fly(b.world, end.p, end.v, 2.2);

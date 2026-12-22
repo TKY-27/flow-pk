@@ -1,21 +1,25 @@
 import { footLimb, other, type Body, type ModeRun } from './body';
-import { catchNow, catLeap, mantle, wallClimb } from './climb';
+import { underbar } from './bars';
+import { catchNow, catLeap, lower, mantle, wallClimb } from './climb';
 import type { Rod } from './collision';
 import type { Verb } from './contract';
 import { Follow } from './follow';
 import { aimAt, harms, jump, type Launch, leaps, leave, type Option, plantContact, plantTime, pushOff, pushOffTo, scoreArc, type Toe, turnLimit } from './launch';
 import { Ladder } from './ladder';
-import { ballistic, push, segEnd, type State, withinStrength } from './path';
-import { type Ahead, fly, footAt, type LadderHold, ladderNear, type Ledge, ledgeInFront, ledges, lookAhead, onRod, type Obstacle, rodDir } from './perceive';
+import { ballistic, type PathContact, push, segEnd, type State, withinStrength } from './path';
+import { type Ahead, fly, footAt, type LadderHold, ladderNear, type Ledge, ledgeInFront, ledges, lookAhead, onRod, type Obstacle, pipeNear, rodDir } from './perceive';
 import { Slide } from './slide';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
-import { Cable, rodUse, Swing } from './swing';
+import { hold, rodUse } from './swing';
 import { BODY, FALL, G, JUMP } from './tuning';
 import { clamp, clamp01, dist, distH, dot, lenH, mad, mul, norm, reject, sub, turn, v3, wrapAngle, yawOf, yawRight, type V3 } from './vec';
 import { passable, vault } from './vault';
 import { mount, spring } from './top';
 import { WallRun, wallRun } from './wall';
+
+/** Free height under a hold that a hanging body needs, knees a little bent. */
+const HANG_CLEAR = 1.95;
 
 interface Flight {
   airTime: number;
@@ -36,6 +40,11 @@ export const act = {
       b.takeCrouch();
       b.liftAll();
       return new Slide(from.foot);
+    }
+    // Crouching at an edge means going over it the careful way.
+    if ((b.crouchPressed || (b.input.crouch && b.tick % 6 === 0)) && !b.input.jump && b.speed < 2) {
+      const down = lower(b, from);
+      if (down) return down;
     }
     const auto = !jumpNow && b.assist.auto && b.input.sprint && b.speed > 2.5 && from.fresh > 0.95;
     // Walking up to rungs and going on means climbing them.
@@ -70,6 +79,8 @@ export const act = {
       const run = o.make();
       if (run) return run;
     }
+    // Nothing yet, for instance deep in a landing: the press waits for the leg to be able to push.
+    b.promise(0.2);
     return null;
   },
 
@@ -165,7 +176,7 @@ export const act = {
       if (rod) return rod;
     }
     if (b.tick % 3 === 1 && reaching && b.v.y < 1.5) {
-      const caught = grabLedge(b);
+      const caught = grabLedge(b, holding);
       if (caught) return caught;
     }
     if (holding && b.jumpPressed) return meetWall(b, f);
@@ -207,8 +218,17 @@ export function survey(b: Body, from: Launch): Option[] {
     for (const x of options) x.score -= 0.3;
   }
   options.push(...rods(b, from, dir));
+  push(underbar(b, from, dir));
   const rungs = moving ? ladderNear(b.world, b.p, dir, 1.2 + speed * 0.3) : null;
   if (rungs) options.push({ name: 'ladder', score: 2.7, wait: distH(rungs.rungs[0] as V3, b.p) > 0.85 ? distH(rungs.rungs[0] as V3, b.p) - 0.6 : undefined, make: () => climbOn(b, rungs) });
+
+  const pipe = moving && !rungs ? pipeNear(b.world, b.p, dir, 0.9 + speed * 0.3) : null;
+  if (pipe) {
+    const away = distH(pipe.rungs[0] as V3, b.p);
+    const make = ontoPipe(b, from, pipe);
+    if (make) options.push({ name: 'pipe', score: 1.95, make });
+    else if (from.nextGround && away > 1) options.push({ name: 'pipe', score: 1.95, wait: away - 0.95, make: () => null });
+  }
 
   const edge = ahead.edge;
   // The soonest next foothold: finish this stance, a chopped step, and the foot lands ahead of the body.
@@ -257,7 +277,8 @@ function leading(b: Body): V3 {
 
 /** Highest hold a wall climb could reach. */
 function climbHold(b: Body, o: Obstacle, groundY: number): Ledge | null {
-  const list = ledges(b.world, o.point, mul(o.out, -1), groundY + 1.9, groundY + 3.75).filter((l) => l.headroom > 0.3);
+  // A slot under a ceiling leads nowhere. Somebody has to look up at it to want it.
+  const list = ledges(b.world, o.point, mul(o.out, -1), groundY + 1.9, groundY + 3.75).filter((l) => l.headroom > 1.05 || (l.headroom > 0.3 && b.input.pitch > 0.3));
   return list.find((l) => l.point.y - groundY < 3.3) ?? list[list.length - 1] ?? null;
 }
 
@@ -308,7 +329,7 @@ function rods(b: Body, from: Launch, dir: V3): Option[] {
             quality: 1,
             error: 0,
             yaw: yawOf(dir),
-            then: (body) => (use === 'bar' ? new Swing(body, rod, point) : new Cable(body, rod, point)),
+            then: (body) => hold(body, rod, use, point),
           });
         },
       });
@@ -340,6 +361,7 @@ function gripAhead(b: Body, rod: Rod, use: 'bar' | 'cable', dir: V3, feetY: numb
   const height = point.y - feetY;
   const away = dot(sub(point, b.p), dir);
   if (height < 1.75 || height > 3.1 || away < -0.15 || away > 4.5) return null;
+  if (b.world.raycast({ ...point, y: point.y - 0.1 }, v3(0, -1, 0), HANG_CLEAR)) return null;
   return b.world.clear(b.p, mad({ ...point, y: point.y - 0.15 }, dir, -0.1)) ? point : null;
 }
 
@@ -379,7 +401,7 @@ function lateJump(b: Body, f: Flight): ModeRun | null {
 function grabRod(b: Body): ModeRun | null {
   const list = b.world.rodsNear(b.p, 1.6);
   if (list.length === 0) return null;
-  const travel = b.heading;
+  const travel = b.speed > 0.8 ? b.heading : b.look;
   const chest = { ...mad(b.p, travel, 0.1), y: b.p.y + 1 };
   let best: { rod: Rod; point: V3; use: 'bar' | 'cable'; dist: number } | null = null;
   for (const rod of list) {
@@ -388,14 +410,48 @@ function grabRod(b: Body): ModeRun | null {
     const { point, dist: away } = onRod(rod, chest);
     const reach = Math.sqrt((point.x - b.p.x) ** 2 + (point.y - b.p.y) ** 2 + (point.z - b.p.z) ** 2);
     if (point.y - b.p.y < 0.55 || reach > 1.22 || away > 0.5 || (best && away > best.dist)) continue;
+    // Nobody hangs from a bar with the feet on the ground.
+    if (b.world.raycast(point, v3(0, -1, 0), HANG_CLEAR)) continue;
     best = { rod, point, use, dist: away };
   }
   if (best) {
     b.takeJump();
-    return best.use === 'bar' ? new Swing(b, best.rod, best.point) : new Cable(b, best.rod, best.point);
+    return hold(b, best.rod, best.use, best.point);
   }
   const ladder = ladderNear(b.world, b.p, b.wishSpeed > 0 ? b.wish : b.look, 0.95);
-  return ladder && lenH(b.v) < 5 && b.v.y > -6 ? climbOn(b, ladder) : null;
+  if (ladder && lenH(b.v) < 5 && b.v.y > -6) return climbOn(b, ladder);
+  const pipe = b.input.jump && lenH(b.v) < 4 && b.v.y > -5 && b.v.y < 1.5 ? pipeNear(b.world, b.p, b.wishSpeed > 0 ? b.wish : b.look, 0.75) : null;
+  return pipe ? climbOn(b, pipe) : null;
+}
+
+/** The step or small jump that brings the body to a pipe with the hands on it. */
+function ontoPipe(b: Body, from: Launch, pipe: LadderHold): (() => ModeRun) | null {
+  const near = pipe.rungs.reduce((a, r) => (Math.abs(r.y - b.p.y - 0.4) < Math.abs(a.y - b.p.y - 0.4) ? r : a));
+  const target = { ...mad(near, pipe.out, 0.44), y: b.p.y + 0.3 };
+  if (distH(target, b.p) < 0.2) return () => climbOn(b, pipe);
+  const solved = pushOffTo(b, from, target, 0.3, [2.4, 1.8, 3, 1.3].map((s) => Math.max(s, b.speed * 0.5)));
+  if (!solved) return null;
+  const path = ballistic(solved.toe.state, solved.time);
+  if (!passable(b, [path], 0.14)) return null;
+  const T = solved.toe.segment.time + solved.time;
+  const grip = (limb: 'leftHand' | 'rightHand', y: number): PathContact => ({ limb, from: T - 0.01, to: T + 1, point: { ...near, y }, normal: pipe.out, surface: pipe.surface, weight: 0.5 });
+  return () => {
+    b.takeJump();
+    return new Follow(b, {
+      verb: 'pipe',
+      segments: [solved.toe.segment, path],
+      contacts: [...plantContact(b, from, solved.toe.segment.time), grip('leftHand', target.y + 0.5), grip('rightHand', target.y + 0.68)],
+      poses: [
+        { t: 0, pitch: b.pitch.value, roll: 0, stature: 0.9 },
+        { t: T, pitch: 0.05, roll: 0, stature: 0.95 },
+      ],
+      exit: 'air',
+      quality: 1,
+      error: 0,
+      yaw: yawOf(mul(pipe.out, -1)),
+      then: (body) => climbOn(body, pipe),
+    });
+  };
 }
 
 function climbOn(b: Body, rungs: LadderHold): ModeRun {
@@ -404,14 +460,23 @@ function climbOn(b: Body, rungs: LadderHold): ModeRun {
   return new Ladder(b, rungs);
 }
 
-function grabLedge(b: Body): ModeRun | null {
+/** Whether this fall ends badly unless the hands find something. */
+function doomed(b: Body): boolean {
+  const ground = b.world.raycast(b.p, v3(0, -1, 0), 20);
+  const drop = ground ? ground.dist - BODY.stand : Infinity;
+  return drop > 0.8 && Math.min(0, b.v.y) ** 2 + 2 * G * drop > FALL.legs ** 2;
+}
+
+function grabLedge(b: Body, asked: boolean): ModeRun | null {
   const dirs = b.wishSpeed > 0 ? [b.wish, b.facing] : [b.facing];
   // Feet that are about to land do not need hands.
   const ground = b.world.raycast(b.p, v3(0, -1, 0), 1.35);
   if (ground && b.v.y > -5) return null;
   for (const dir of dirs) {
     const l = ledgeInFront(b.world, b.p, dir, 0.95, b.p.y + 0.35, b.p.y + BODY.reach);
-    const run = l && catchNow(b, l);
+    // Hands go to something that leads on, or to anything at all when it saves the runner.
+    if (!l || ((!asked || l.headroom < 1.05) && !doomed(b))) continue;
+    const run = catchNow(b, l);
     if (run) return run;
   }
   return null;

@@ -228,6 +228,35 @@ export function buildGym(): Gym & { situations: Situation[] } {
     g.ladder(v3(c, 0, -3.8), v3(0, 0, 1), 3.9);
     return { cues: [{ input: JOG }, { at: 2.2, input: { jump: true } }, { at: 3, input: { jump: false } }] };
   });
+  // Nobody has to press anything to keep the head off a scaffold deck.
+  lane('duck', ['sprint', 'crouch', 'sprint'], 5, (c) => {
+    g.block(c - 2, c + 2, 1.32, 1.4, -10, -13, MAT.wood);
+    return { cues: [{ input: GO }] };
+  });
+  lane('underbar', ['underbar'], 4, (c) => {
+    g.block(c - 2, c + 2, 0, 0.7, -8, -8.12, MAT.brick);
+    g.pipe(v3(c - 2, 1.58, -8.06), v3(c + 2, 1.58, -8.06), 0.024);
+    for (const s of [-2, 2]) g.pipe(v3(c + s, 0, -8.06), v3(c + s, 1.58, -8.06), 0.03);
+    return { cues: [{ input: GO }, { at: 5.6, input: { jump: true } }, { at: 8.6, input: { jump: false } }] };
+  });
+  lane('lower', ['lower', 'hang', 'drop'], 7, (c) => {
+    g.block(c - 2, c + 2, 0, 3.2, 1.5, -4, MAT.concrete);
+    return { y: 3.2, cues: [{ input: JOG }, { t: 2.4, input: { moveY: 0, crouch: true } }, { t: 2.6, input: { crouch: false } }, { t: 5.4, input: { crouch: true } }, { t: 5.6, input: { crouch: false } }] };
+  });
+  lane('pipe', ['pipe', 'climb-up'], 11, (c) => {
+    g.block(c - 2, c + 2, 0, 5, -5, -9, MAT.render);
+    g.pipe(v3(c, 0, -4.91), v3(c, 4.98, -4.91), 0.045, MAT.galvanised);
+    return { cues: [{ input: JOG }, { at: 3.2, input: { jump: true } }, { at: 4.4, input: { jump: false } }] };
+  });
+  lane('level-pipe', ['hand-over-hand', 'drop'], 11, (c) => {
+    g.pipe(v3(c, 2.5, -5), v3(c, 2.5, -12), 0.04, MAT.galvanised);
+    g.block(c - 1, c + 1, 2.4, 6, -12, -12.3, MAT.concrete);
+    return { floor: [[2, -5.6], [-10.8, -20]], cues: [{ input: { ...JOG, pitch: 0.2 } }, { at: 4.2, input: { jump: true } }, { at: 6, input: { jump: false } }, { at: 11, input: { crouch: true } }] };
+  });
+  lane('back-fall', ['fall', 'back-fall', 'stand'], 6, (c) => {
+    g.block(c - 2, c + 2, 0, 3.7, 1.5, -1, MAT.concrete);
+    return { y: 3.7, cues: [{ input: { moveY: 0.45, sprint: true } }, { at: 1.3, input: { moveY: 0, sprint: false } }] };
+  });
   return { ...g.build(), situations };
 }
 
