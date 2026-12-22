@@ -67,6 +67,39 @@ def measure(rays: Rays, a, c) -> dict:
     return dict(gap=gap, z0=z0, z1=z1, rise0=edge0 - z0, rise1=edge1 - z1, dz=z1 - z0, move=move[0] if move else None, free=free >= L - 0.05, blocked_at=free)
 
 
+def walk(rays: Rays, path, z) -> tuple[float, float, float]:
+    """Follow a polyline on foot. Returns the height reached, the largest step and the least head room."""
+    worst, head = 0.0, 9.0
+    for a, c in zip(path[:-1], path[1:]):
+        for t in np.linspace(0, 1, max(2, int(np.hypot(*np.subtract(c, a)) / 0.05))):
+            p = np.add(a, np.subtract(c, a) * t)
+            new = z + 0.9 - float(rays.distance(np.array([[*p, z + 0.9]]), np.array([[0, 0, -1.0]]), 5)[0])
+            worst, z = max(worst, abs(new - z)), new
+            # From above the next tread, or standing on a riser line would read as no head room at all.
+            head = min(head, 0.25 + float(rays.distance(np.array([[*p, z + 0.25]]), np.array([[0, 0, 1.0]]), 5)[0]))
+    return z, worst, head
+
+
+def stair_lines():
+    """Stairs a runner can take from bottom to top: name, start height, goal height, path."""
+    from . import plan, q16
+
+    r = next(r for r in plan.load() if r.id == "Q16.1")
+    x0, y0, x1, y1 = q16.SHAFT
+    e, w = x1 - 0.7, x0 + 0.7
+    turn = [(e, y1 - 0.7), (e, y1 - 1.45), (e, y0 + 0.6), (w, y0 + 0.6), (w, y1 - 1.45), (w, y1 - 0.7)]
+    up = [(506.3, 326.0), (506.3, 304.0), (503.2, 303.0), (503.2, y1 - 0.4)]
+    yield "avenue, lobby, stair, plant roof of Q16.1", float(plan.ground(0, 326)) + 0.12, r.top, up + turn * r.floors + [(504.12, y1 - 0.5), (504.12, y1 + 1.6)]
+    s = next(r for r in plan.load() if r.id == "Q16.2")
+    zs, xa, sy = [s.level(k) for k in range(s.floors + 1)], 500.0, 225.7
+    way = [(xa, 222.6), (xa, 225.0), (xa + 0.7, 225.2)]
+    for a, c in zip(zs[:-1], zs[1:]):
+        far = sy + (int(round((c - a) / 0.18 / 2)) - 1) * 0.28 + 0.5
+        way += [(xa + 0.7, far), (xa - 0.7, far), (xa - 0.7, 225.2), (xa + 0.7, 225.2)]
+    yield "core stair of Obra 17 to level 9", zs[0], zs[-1], way[:-1] + [(xa, 225.0), (xa, 222.6)]
+    yield "stair to the terrace across the fourth floor", r.level(q16.FLOOR), r.level(q16.FLOOR), [(503.2, y1 - 0.4), (503.2, 302.6), (492.5, 302.6), (491.5, 300.9), (486.0, 300.9)]
+
+
 def main():
     chunks, *_ = build.assemble(dev=True)
     T = []
@@ -84,6 +117,11 @@ def main():
         note = "" if m["free"] else f"  blocked after {m['blocked_at']:.1f} m"
         print(f"{name:42}{m['gap']:6.1f}{m['dz']:+7.2f}{m['rise0']:10.2f}{m['rise1']:9.2f}  {m['move'] or 'IMPOSSIBLE'}{note}")
     print(f"{len(MOVES) - bad} of {len(MOVES)} moves are possible as built")
+    for name, start, goal, path in stair_lines():
+        z, step, head = walk(rays, path, start)
+        ok = abs(z - goal) < 0.25 and step < 0.32 and head > 1.95
+        bad += not ok
+        print(f"{name}: reached {z:.2f} of {goal:.2f} m, largest step {step:.2f}, least head room {head:.2f}{'' if ok else '  FAILS'}")
     return bad
 
 

@@ -199,9 +199,9 @@ def stair_house(b, z):
         f.close()
     for f in kit.ring_faces(b, rect(x0, y0, x1, y1), z - 0.3, zt, RENDER, inward=True):
         if f.side == "s":  # the inner face of the north wall, seen from inside, looks south
-            f.opening(f.len - 1.1 + t if f.d[0] < 0 else 1.1 - t, z + 0.17, 1.0, 2.1, "void", 0.001, sill=False)
+            f.opening(abs(x1 + t - 1.1 - f.p[0]), z + 0.17, 1.0, 2.1, "void", 0.001, sill=False)
         if f.side == "w":
-            f.opening(f.len / 2, z + 0.9, 3.4, 1.3, "void", 0.001, sill=False)
+            f.opening(abs(y0 - t + 3.2 - f.p[1]), z + 0.9, 3.4, 1.3, "void", 0.001, sill=False)
         f.close(arris=0)
     with b.element():
         g.slab(b, outer.buffer(0.16, join_style="mitre"), zt, zt + 0.15, MEMBRANE, side=ENAMEL, cell=1.5)
@@ -216,7 +216,7 @@ def q16_1_inside(r: Building, everyone):
     """Lobby, stair and the furnished fourth floor. A chunk of its own, with its own probe volume."""
     b = Builder("q16_1_in", kind="interior")
     b.density = 1.4
-    z0, zf, zr = r.level(0) + 0.02, r.level(FLOOR), r.top
+    z0, zf, zr = float(ground(0, 323.4)) + 0.13, r.level(FLOOR), r.top  # the lobby lies level with the avenue
     x0, y0, x1, y1 = SHAFT
     H = 2.85  # finished ceiling
     tone = 0.5
@@ -238,6 +238,7 @@ def q16_1_inside(r: Building, everyone):
     shaft = rect(x0, y0, x1, y1)
     room(shaft, z0, zr - 0.3 - z0, BOARD, [(503.2, y1, 1.05, 2.1, 0.0), (503.2, y1, 1.05, 2.1, zf - z0)])
     w = (x1 - x0 - 0.16) / 2
+    g.box(b, x0, y0, z0 - 0.2, x1, y1, z0, TERRAZZO, 0, "frklb")
     for k in range(r.floors):
         lo, hi = levels[k], levels[k + 1]
         n = 2 * int(round((hi - lo) / 0.172 / 2))
@@ -247,7 +248,7 @@ def q16_1_inside(r: Building, everyone):
         ya, yb = y1 - 1.45, y1 - 1.45 - run
         mid = lo + m * rise
         with b.element(tone):
-            with b.at(x1, ya, lo, -90):  # first flight runs south along the east wall
+            with b.at(x1 - w, ya, lo, -90):  # first flight runs south along the east wall
                 g.stairs(b, m, rise, going, w, TERRAZZO, side_mat=BOARD)
             with b.at(x0, yb, mid, 90):  # second returns north along the west wall
                 with b.at(0, -w, 0):
