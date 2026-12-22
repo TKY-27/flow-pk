@@ -1027,7 +1027,6 @@ export class Hunt {
       foam: things.foam.map(({ id, phase, position, radius, full, time }) => ({ id, phase, position: { ...position }, radius, full, time: clamp01(time) })),
       items: things.items.map((i) => ({ ...i })),
       loose: things.loose.map(({ id, kind, position, velocity, spin, awake }) => ({ id, kind, position: { ...position }, velocity: { ...velocity }, spin, awake })),
-      sheets: things.sheets.map(({ id, a, b, drop, swing }) => ({ id, a, b, drop, swing })),
       birds: things.birds.map((b) => ({ ...b })),
       panes: things.panes.map((p) => ({ ...p })),
       score: this.score.score(this.runnerHealth.value),

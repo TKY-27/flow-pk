@@ -31,7 +31,7 @@ function readRun(v: unknown): StoredRun | null {
 }
 
 export function readRuns(stored: unknown): Runs {
-  const out: Runs = { easy: [], normal: [], hard: [] };
+  const out: Runs = { easy: [], normal: [], hard: [], free: [] };
   const s = stored as { version?: unknown; runs?: unknown } | null;
   if (typeof s !== 'object' || s?.version !== VERSION || !Array.isArray(s.runs)) return out;
   for (const v of s.runs) {

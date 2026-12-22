@@ -50,6 +50,8 @@ export interface Settings {
   aimAssist: Choice<'aimAssist'>;
   prompts: boolean;
   marker: Choice<'marker'>;
+  /** The best run of this difficulty runs along. */
+  ghost: boolean;
   sprint: Choice<'press'>;
   crouch: Choice<'press'>;
   aim: Choice<'press'>;
@@ -86,6 +88,7 @@ export const DEFAULTS: Readonly<Settings> = {
   aimAssist: 'light',
   prompts: true,
   marker: 'red',
+  ghost: false,
   sprint: 'hold',
   crouch: 'hold',
   aim: 'hold',

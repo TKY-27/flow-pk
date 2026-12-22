@@ -23,7 +23,8 @@ export interface ActionFrame {
 }
 export const NO_ACTION: Readonly<ActionFrame> = Object.freeze({ fire: false, aim: false, strike: false, use: false, reload: false, drop: false });
 
-export type Difficulty = 'easy' | 'normal' | 'hard';
+/** `free` is the city without a hunt. */
+export type Difficulty = 'easy' | 'normal' | 'hard' | 'free';
 
 // Who ------------------------------------------------------------------------------------------------------------
 
@@ -162,16 +163,6 @@ export interface LooseSnapshot {
   awake: boolean;
 }
 
-export interface SheetSnapshot {
-  id: number;
-  /** Top corners of a hung cloth and its drop. */
-  a: V3;
-  b: V3;
-  drop: number;
-  /** Displacement of the lower edge along the horizontal normal, metres, from wind and bodies. */
-  swing: number;
-}
-
 export interface BirdsSnapshot {
   id: number;
   position: V3;
@@ -278,7 +269,6 @@ export interface HuntSnapshot {
   foam: FoamSnapshot[];
   items: ItemSnapshot[];
   loose: LooseSnapshot[];
-  sheets: SheetSnapshot[];
   birds: BirdsSnapshot[];
   panes: PaneSnapshot[];
   score: Score;

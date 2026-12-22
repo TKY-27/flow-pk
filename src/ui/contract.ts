@@ -10,7 +10,8 @@ import type { Settings } from './settings';
 export const LANGS = ['en', 'ja', 'zh-Hans', 'zh-Hant'] as const;
 export type Lang = (typeof LANGS)[number];
 
-export const DIFFICULTIES = ['easy', 'normal', 'hard'] as const;
+/** `free` is the city without anybody after you. */
+export const DIFFICULTIES = ['easy', 'normal', 'hard', 'free'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
 export type SiteId = 'hospital' | 'pilots';
@@ -92,7 +93,7 @@ export interface RunResult {
   flow: number;
   /** Points for variety and technique. */
   style: number;
-  /** 0..100: share of the run nobody had the runner in sight. */
+  /** 0..100: share of the run nobody had the runner in sight. Says nothing in a free run and is not shown there. */
   evasion: number;
   /** 0..100: condition lost in total. */
   damage: number;

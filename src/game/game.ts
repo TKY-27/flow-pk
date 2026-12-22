@@ -27,6 +27,7 @@ import { districtOf, layoutOf, soundSources, streetLevel } from '../world/places
 import { inView, Streamer } from '../world/stream';
 import { Controls } from './controls';
 import type { Course } from './course';
+import { bestTape, courseKey, keepTape, Recorder } from './ghost';
 import { Dialogue, type Memory, type Script, type Spoken } from './dialogue';
 import { audioOf, headOf, type Level, opticsOf, pickQuality, qualityOf, shakeOf, verticalFov } from './options';
 import './plain';
@@ -35,6 +36,7 @@ import { Senses } from './senses';
 import { HANDOVER, type SceneName, type Set as StageSet, Stage } from './stage';
 import { Tutorial } from './tutorial';
 import { People } from './view/people';
+import { Ghost } from './view/ghost';
 import { Props } from './view/props';
 
 // The cinema track registers its sequences here as soon as it exists, over the plain ones.
@@ -112,6 +114,8 @@ export class Game implements UiHost {
   private failed = false;
   private readonly known = new Map<number, number>();
   private readonly frameData: UiFrame = { dt: 0, runTime: null, player: { pos: v3(), yaw: 0, condition: 1 }, objective: null, pursuers: [], rounds: null };
+  private recorder: Recorder | null = null;
+  private ghost: Ghost | null = null;
   private clock = 0;
   private wall = 0;
   private dt = 0;
@@ -319,7 +323,7 @@ export class Game implements UiHost {
     if (this.pose) this.unpose();
     if (this.audio) this.audio.runnerBody = RUNNERS.find((r) => r.id === runner)?.body ?? 'woman';
     if (runner !== this.people.me.character.id) await this.people.wear(runner);
-    const intro = !again && !this.options.automatic ? this.stage.sequence('intro') : undefined;
+    const intro = !again && !this.options.automatic && difficulty !== 'free' ? this.stage.sequence('intro') : undefined;
     const { restart } = this.course;
     const course = intro || !restart ? this.course : { ...this.course, spawn: restart.at, yaw: restart.yaw };
     const seed = this.options.seed ?? Math.floor(Math.random() * 2 ** 31);
@@ -327,7 +331,10 @@ export class Game implements UiHost {
     this.run = new Run({
       world: this.world, map: this.map, course, seed, difficulty, runner, assistance: settings.assistance, head: headOf(settings), district: this.district, streetY: this.street, layout: layoutOf(this.index),
     });
-    this.dialogue = new Dialogue(this.script, { speak: (s) => this.speak(s), cue: (name) => this.cue(name) }, this.memory, seed);
+    this.recorder = this.options.automatic ? null : new Recorder();
+    void this.haunt(this.run);
+    // The story is about being hunted. Without the hunt the city is quiet.
+    this.dialogue = difficulty === 'free' ? null : new Dialogue(this.script, { speak: (s) => this.speak(s), cue: (name) => this.cue(name) }, this.memory, seed);
     this.tutorial = new Tutorial(new Set(this.memory.learned as never[]), settings.prompts, this.memory.seen);
     this.pilot = this.options.pilot?.(this.run) ?? null;
     this.controls.face(course.yaw);
@@ -350,6 +357,17 @@ export class Game implements UiHost {
     if (this.run) ui.event({ type: 'run-started' });
   }
 
+  /** Brings the best run on this course along, if the player wants to race it. */
+  private async haunt(run: Run): Promise<void> {
+    if (!this.ui.settings.ghost) return;
+    const tape = await bestTape(run.options.difficulty, courseKey(this.course));
+    if (!tape || this.run !== run) return;
+    const ghost = await Ghost.create(tape, this.cast, this.world);
+    if (this.run !== run) return;
+    this.ghost = ghost;
+    this.flow.dynamic.add(ghost.group);
+  }
+
   /** Takes the last run apart. */
   private end(): void {
     this.stage.stop(true);
@@ -358,6 +376,9 @@ export class Game implements UiHost {
     this.captions = [];
     if (!this.run) return;
     this.stage.forget();
+    this.ghost?.dispose();
+    this.ghost = null;
+    this.recorder = null;
     this.run.dispose();
     this.run = null;
     this.pilot = null;
@@ -413,6 +434,7 @@ export class Game implements UiHost {
     this.state = 'over';
     const result = run.result();
     this.remember();
+    if (result.outcome === 'extracted' && this.recorder) void keepTape(result.difficulty, this.recorder.tape(courseKey(this.course), result.runner, result.time));
     const show = (): void => {
       if (this.run !== run) return;
       this.controls.active = false;
@@ -421,7 +443,7 @@ export class Game implements UiHost {
       if (result.outcome === 'extracted') this.audio?.setMix('menu');
     };
     const name: SceneName | null = result.outcome === 'extracted' ? 'extraction' : this.failed ? null : 'failure';
-    const scene = name && !this.options.automatic ? this.stage.sequence(name) : undefined;
+    const scene = name && !this.options.automatic && this.dialogue ? this.stage.sequence(name) : undefined;
     if (result.outcome !== 'extracted') this.failed = true;
     if (!scene) return show();
     ui.event({ type: 'cinematic', playing: true });
@@ -604,6 +626,7 @@ export class Game implements UiHost {
     this.last = input;
     run.step(input, action);
     const events = run.drain();
+    if (this.state === 'run') this.recorder?.add(run.after.player);
     for (const e of events) {
       this.senses.event(e, run);
       this.people.event(e);
@@ -611,13 +634,13 @@ export class Game implements UiHost {
       dialogue?.event(e, run);
       if (e.type === 'hurt') this.ui.event({ type: 'hurt', from: e.cause === 'fall' ? null : e.from, amount: e.amount });
       if (e.type === 'hurt' || (e.type === 'landing' && e.impact > 5)) this.jolt(e.type === 'hurt' ? 0.4 + e.amount * 2 : e.impact / 14);
-      if (e.type === 'story' && e.beat === 'turn') {
+      if (e.type === 'story' && e.beat === 'turn' && dialogue) {
         void this.audio?.score.play('turn', true);
         if (!this.options.automatic) this.stage.over('turn');
       }
     }
     dialogue?.step(DT, run);
-    if (!this.options.automatic) {
+    if (!this.options.automatic && dialogue) {
       // Films need a few seconds to load.
       if (run.hunt.helicopter.state === 'landing') this.stage.prepare('extraction');
       if (!this.failed && run.seconds > 15) this.stage.prepare('failure');
@@ -655,6 +678,7 @@ export class Game implements UiHost {
     this.people.update(run, snapshot, alpha, dt, camera.position, staged === 'own');
     if (!staged) this.eyes(run, real);
     if (this.state !== 'paused') this.caption(real);
+    this.ghost?.update(run.seconds, camera.position, dt);
     this.props.radioInHand = this.stage.active;
     this.props.update(snapshot.hunt, staged === 'own' ? null : snapshot.helicopter, dt, camera, this.people.me);
     camera.updateMatrixWorld();

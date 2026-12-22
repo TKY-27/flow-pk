@@ -1,5 +1,5 @@
 /**
- * Things of the hunt as meshes: drones, foam, pots, washing, birds, glass, dropped guns, rounds in flight, the helicopter.
+ * Things of the hunt as meshes: drones, foam, pots, birds, glass, dropped guns, rounds in flight, the helicopter.
  */
 import * as THREE from 'three/webgpu';
 import type { Actor } from '../../character/actor';
@@ -202,12 +202,6 @@ export class Props {
         m.position.set(f.position.x + Math.sin(i * 2.4) * 0.5, f.position.y, f.position.z + Math.cos(i * 2.4) * 0.5);
         m.rotation.y = i * 1.9;
       }
-    }
-    for (const c of h.sheets) {
-      const m = this.take('sheet', c.id, () => part(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), paint(0xc9cdd0, 0.95)));
-      m.scale.set(Math.hypot(c.b.x - c.a.x, c.b.z - c.a.z), c.drop, 1);
-      m.position.set((c.a.x + c.b.x) / 2, c.a.y, (c.a.z + c.b.z) / 2);
-      m.rotation.set(Math.atan2(c.swing, c.drop), Math.atan2(-(c.b.z - c.a.z), c.b.x - c.a.x), 0, 'YXZ');
     }
     this.fly(dt);
     this.carry(me, dt, camera);

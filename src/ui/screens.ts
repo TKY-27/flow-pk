@@ -90,6 +90,7 @@ function difficulty(s: Shell): Screen {
   const draw = (id: string): void => {
     const f = s.host.difficulties[id as Difficulty];
     if (!f) return;
+    if (id === 'free') return facts.replaceChildren(h('div', { class: 'alone' }, h('dd', null, s.t('difficulty.free.note'))));
     const lines: [Key, string][] = [
       ['difficulty.pursuers', s.t('difficulty.pursuers.value', { n: f.pursuers })],
       ['difficulty.sight', s.t('common.seconds', { n: number(s.lang, f.sight, 1) })],
@@ -145,14 +146,14 @@ function settingsRows(s: Shell, page: Page): Row[] {
     choice<string>(key, s.t(key), CHOICES[key].map((value) => ({ value, label: s.t(`${key}.${value}` as Key) })), () => s.settings[key], (value) => s.set({ [key]: value }));
   const press = (key: 'sprint' | 'crouch' | 'aim'): Row =>
     choice(key, s.t(key), CHOICES.press.map((value) => ({ value, label: s.t(`press.${value}`) })), () => s.settings[key], (value) => s.set({ [key]: value }));
-  const flag = (key: Texts & ('dynamicResolution' | 'prompts' | 'invertMouse' | 'invertStick' | 'subtitles' | 'speakerNames')): Row => toggle(key, s.t(key), words, () => s.settings[key], (value) => s.set({ [key]: value }));
+  const flag = (key: Texts & ('dynamicResolution' | 'prompts' | 'ghost' | 'invertMouse' | 'invertStick' | 'subtitles' | 'speakerNames')): Row => toggle(key, s.t(key), words, () => s.settings[key], (value) => s.set({ [key]: value }));
   const amount = (key: keyof typeof RANGES, format: (n: number) => string = (n) => number(s.lang, n)): Row => range(key, s.t(key), RANGES[key], () => s.settings[key], (value) => s.set({ [key]: value }), format);
   const signed = (n: number): string => `${n > 0.01 ? '+' : n < -0.01 ? '−' : '±'}${number(s.lang, Math.abs(n), 1)}`;
   const twice = (n: number): string => number(s.lang, n, 2);
   switch (page) {
     case 'picture': return [pick('quality'), flag('dynamicResolution'), amount('fov', (n) => s.t('common.degrees', { n })), amount('exposure', signed)];
     case 'motion': return [pick('headMotion'), amount('cameraShake'), amount('motionBlur'), pick('reducedMotion')];
-    case 'help': return [pick('assistance'), pick('aimAssist'), flag('prompts'), pick('marker')];
+    case 'help': return [pick('assistance'), pick('aimAssist'), flag('prompts'), pick('marker'), flag('ghost')];
     case 'input': return [press('sprint'), press('crouch'), press('aim'), amount('mouseSensitivity', twice), flag('invertMouse'), amount('stickSensitivity', twice), pick('curve'), flag('invertStick')];
     case 'subtitles': return [flag('subtitles'), pick('subtitleSize'), pick('subtitleBackground'), flag('speakerNames')];
     case 'sound': return [amount('master'), amount('voice'), amount('effects'), amount('ambience'), amount('music'), amount('interface'), pick('output')];
@@ -220,7 +221,7 @@ function settings(s: Shell): Screen {
 }
 
 const NOTES: ReadonlySet<string> = new Set<Key>(['quality.note', 'dynamicResolution.note', 'fov.note', 'exposure.note', 'headMotion.note', 'cameraShake.note', 'motionBlur.note', 'reducedMotion.note',
-  'assistance.note', 'aimAssist.note', 'prompts.note', 'marker.note', 'curve.note', 'output.note']);
+  'assistance.note', 'aimAssist.note', 'prompts.note', 'marker.note', 'ghost.note', 'curve.note', 'output.note']);
 
 /** `first_sighting.a` from docs/story/lines/01-handler.txt: the subtitle a player reads under the most pressure. */
 export const SAMPLE: Record<Lang, string> = { en: 'They’ve seen you. They’ll want stairs.', ja: '見つかった 連中は階段で来る', 'zh-Hans': '被看见了 他们要走楼梯', 'zh-Hant': '被看到了，他們要走樓梯' };
@@ -345,7 +346,7 @@ function runDrawings(s: Shell, run: RunResult, best: RunResult | null, planWidth
 function figures(s: Shell, r: RunResult): HTMLElement {
   const item = (key: 'flow' | 'style' | 'evasion' | 'damage', value: string): HTMLElement => h('div', null, h('dt', null, s.t(`score.${key}`)), h('dd', null, value), h('dd', { class: 'what' }, s.t(`score.${key}.note`)));
   const share = (v: number): string => new Intl.NumberFormat(s.lang, { style: 'percent' }).format(v / 100);
-  return h('dl', { class: 'figures' }, item('flow', share(r.flow)), item('style', number(s.lang, r.style)), item('evasion', share(r.evasion)), item('damage', share(r.damage)));
+  return h('dl', { class: 'figures' }, item('flow', share(r.flow)), item('style', number(s.lang, r.style)), r.difficulty === 'free' ? '' : item('evasion', share(r.evasion)), item('damage', share(r.damage)));
 }
 
 function score(s: Shell): Screen {
@@ -362,7 +363,7 @@ function score(s: Shell): Screen {
         h('div', { class: 'told' },
           heading(s.t(`score.${run.outcome}`)),
           h('p', { class: 'time' }, h('span', { class: 'sr' }, `${s.t('score.time')} `), clock(run.time)),
-          h('p', { class: 'against' }, best && levelMark('mark here'), !before ? s.t('score.first') : best ? s.t('score.best') : s.t('score.behind', { t: clock(run.time - before.time) }),
+          h('p', { class: 'against' }, best && levelMark('mark here'), !before ? s.t('score.first') : best ? `${s.t('score.best')} · ${s.t('score.ahead', { t: clock(before.time - run.time) })}` : s.t('score.behind', { t: clock(run.time - before.time) }),
             h('span', { class: 'terms' }, s.t('score.terms', { difficulty: s.t(`difficulty.${run.difficulty}`), assistance: s.t(`assistance.${run.assistance}`) }))),
           figures(s, run)),
         d.plan),
@@ -387,7 +388,7 @@ function runsScreen(s: Shell): Screen {
     view.replaceChildren(...[d.plan, figures(s, run)].filter((n): n is Node => n !== false));
   };
   const turn = (by: number): boolean => {
-    s.memory.runsOf = DIFFICULTIES[(DIFFICULTIES.indexOf(s.memory.runsOf) + by + 3) % 3] as Difficulty;
+    s.memory.runsOf = DIFFICULTIES[(DIFFICULTIES.indexOf(s.memory.runsOf) + by + DIFFICULTIES.length) % DIFFICULTIES.length] as Difficulty;
     s.redraw();
     return true;
   };
@@ -405,7 +406,7 @@ function runsScreen(s: Shell): Screen {
         list.length
           ? h('div', { class: 'best' }, column('menu', list.map((r, i) => action(`run-${i}`, clock(r.time), () => undefined, date.format(r.when)))), view)
           : h('p', { class: 'lead', tabIndex: 0, 'data-nav': '', 'data-id': 'none' }, s.t('runs.empty'))),
-      foot(s, backHint(s), ['KeyQ', 4, '', () => turn(-1)], ['KeyE', 5, s.t(`difficulty.${DIFFICULTIES[(DIFFICULTIES.indexOf(s.memory.runsOf) + 1) % 3] as Difficulty}`), () => turn(1)]),
+      foot(s, backHint(s), ['KeyQ', 4, '', () => turn(-1)], ['KeyE', 5, s.t(`difficulty.${DIFFICULTIES[(DIFFICULTIES.indexOf(s.memory.runsOf) + 1) % DIFFICULTIES.length] as Difficulty}`), () => turn(1)]),
     ],
   };
 }

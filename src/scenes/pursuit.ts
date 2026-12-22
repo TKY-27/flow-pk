@@ -354,16 +354,6 @@ class PursuitScene implements AppScene {
         this.draw(`bird${b.id}-${i}`, () => new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), this.cloth(0x5b6068))).position.set(b.position.x + Math.sin(i * 2.4) * 0.5, b.position.y + 0.08, b.position.z + Math.cos(i * 2.4) * 0.5);
       }
     }
-    for (const c of h.sheets) {
-      const m = this.draw(`sheet${c.id}`, () => {
-        const w = Math.hypot(c.b.x - c.a.x, c.b.z - c.a.z);
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, c.drop).translate(0, -c.drop / 2, 0), new THREE.MeshStandardNodeMaterial({ color: 0xdfe3e6, side: THREE.DoubleSide }));
-        mesh.castShadow = true;
-        return mesh;
-      });
-      m.position.set((c.a.x + c.b.x) / 2, c.a.y, (c.a.z + c.b.z) / 2);
-      m.rotation.set(Math.atan2(c.swing, c.drop), Math.atan2(-(c.b.z - c.a.z), c.b.x - c.a.x), 0, 'YXZ');
-    }
     for (const p of h.panes) {
       if (p.state === 'gone') continue;
       const m = this.draw(`pane${p.id}`, () => new THREE.Mesh(new THREE.PlaneGeometry(p.half[0] * 2, p.half[1] * 2), new THREE.MeshStandardNodeMaterial({ color: 0x8fb7c4, transparent: true, opacity: 0.35, roughness: 0.05, side: THREE.DoubleSide })));

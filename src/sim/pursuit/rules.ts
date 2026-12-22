@@ -5,6 +5,8 @@ import type { Difficulty } from './contract';
  * Numbers follow from that; no setting changes the physics of the runner or of anybody else.
  */
 export interface Rules {
+  /** Nobody hunts, and the pilot has all day. */
+  alone?: true;
   /** People in the field per act, everybody included. */
   strength: readonly [number, number, number];
   interceptors: readonly [number, number, number];
@@ -71,7 +73,7 @@ export interface Rules {
   };
 }
 
-export const RULES: Readonly<Record<Difficulty, Rules>> = {
+const HUNTED: Readonly<Record<Exclude<Difficulty, 'free'>, Rules>> = {
   /** They want this over quietly. They chase what they see, shout a lot, and mostly lose you. */
   easy: {
     strength: [5, 7, 8],
@@ -160,3 +162,6 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     director: { rest: [11, 19], peak: 44, cadence: [4, 8], ahead: true, merciless: true, combine: true },
   },
 };
+
+const none = [0, 0, 0] as const;
+export const RULES: Readonly<Record<Difficulty, Rules>> = { ...HUNTED, free: { ...HUNTED.easy, alone: true, strength: none, interceptors: none, marksmen: none, kestrels: none } };

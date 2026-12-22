@@ -3,7 +3,7 @@ import type { Rng } from '../../core/rng';
 import type { CollisionWorld, TriMesh } from '../collision';
 import { DT } from '../contract';
 import type { NavMap } from '../nav/graph';
-import type { BirdsSnapshot, FoamSnapshot, HuntEvent, ItemSnapshot, LooseSnapshot, PaneSnapshot, SheetSnapshot } from '../pursuit/contract';
+import type { BirdsSnapshot, FoamSnapshot, HuntEvent, ItemSnapshot, LooseSnapshot, PaneSnapshot } from '../pursuit/contract';
 import type { Noise, Veil } from '../pursuit/senses';
 import { G } from '../tuning';
 import { clamp01, dist, distH, dot, len, lenH, lerp, mad, mul, norm, sub, v3, type V3 } from '../vec';
@@ -30,9 +30,17 @@ interface Foam extends FoamSnapshot {
 interface Loose extends LooseSnapshot {
   radius: number;
 }
-interface Sheet extends SheetSnapshot {
-  v: number;
+/** A line of washing. The city draws it; here it hides people and rustles when somebody runs through. */
+interface Sheet {
+  id: number;
+  a: V3;
+  b: V3;
+  drop: number;
+  /** When somebody last ran through it. */
+  touched: number;
 }
+/** Metres of the squares by which washing is found. No line is longer. */
+const SQUARE = 24;
 
 export interface Layout {
   lines?: readonly { a: V3; b: V3 }[];
@@ -44,7 +52,7 @@ export class Things {
   readonly foam: Foam[] = [];
   readonly items: ItemSnapshot[] = [];
   readonly loose: Loose[] = [];
-  readonly sheets: Sheet[] = [];
+  private readonly sheets = new Map<string, Sheet[]>();
   readonly birds: BirdsSnapshot[] = [];
   readonly panes: PaneSnapshot[] = [];
   private id = 1;
@@ -59,7 +67,9 @@ export class Things {
     layout: Layout,
   ) {
     for (const { a, b } of layout.lines ?? []) {
-      this.sheets.push({ id: this.id++, a: { ...a, y: a.y - 0.03 }, b: { ...b, y: b.y - 0.03 }, drop: rng.range(1.3, 1.7), swing: 0, v: 0 });
+      const sheet = { id: this.id++, a: { ...a, y: a.y - 0.03 }, b: { ...b, y: b.y - 0.03 }, drop: rng.range(1.3, 1.7), touched: -1e9 };
+      const key = `${Math.floor((a.x + b.x) / 2 / SQUARE)} ${Math.floor((a.z + b.z) / 2 / SQUARE)}`;
+      this.sheets.set(key, [...(this.sheets.get(key) ?? []), sheet]);
     }
     for (const { centre, normal, half } of layout.panes ?? []) {
       const pane: PaneSnapshot = { id: this.id++, centre: { ...centre }, normal: { ...normal }, half: [half[0], half[1]], state: 'whole' };
@@ -90,9 +100,17 @@ export class Things {
     }
   }
 
+  /** Washing whose middle may lie within half a square of the box between two points. */
+  private *washing(p: V3, q: V3): Generator<Sheet> {
+    const [low, high] = [-SQUARE / 2, SQUARE / 2];
+    for (let i = Math.floor((Math.min(p.x, q.x) + low) / SQUARE); i <= Math.floor((Math.max(p.x, q.x) + high) / SQUARE); i++) {
+      for (let k = Math.floor((Math.min(p.z, q.z) + low) / SQUARE); k <= Math.floor((Math.max(p.z, q.z) + high) / SQUARE); k++) yield* this.sheets.get(`${i} ${k}`) ?? [];
+    }
+  }
+
   /** Washing between two points. */
   readonly veil: Veil = (from, to) => {
-    for (const s of this.sheets) {
+    for (const s of this.washing(from, to)) {
       const mx = (s.a.x + s.b.x) / 2;
       const mz = (s.a.z + s.b.z) / 2;
       const reach = distH(s.a, s.b) / 2;
@@ -177,11 +195,6 @@ export class Things {
     this.t += DT;
     const turn = tick % 4;
     for (const m of movers) this.touch(m, tick, turn, events, noises, signs);
-    for (const s of this.sheets) {
-      const wind = 0.05 * M.sin(this.t * 1.1 + s.id) + 0.03 * M.sin(this.t * 2.7 + s.id * 2);
-      s.v += (-(s.swing - wind) * 22 - s.v * 2.2) * DT;
-      s.swing += s.v * DT;
-    }
     for (const o of this.loose) if (o.awake) this.roll(o, tick, events, noises);
     for (let i = this.foam.length - 1; i >= 0; i--) this.swell(this.foam[i] as Foam, movers, tick, events);
   }
@@ -202,15 +215,15 @@ export class Things {
       this.flush(b, events, tick);
       if (m.runner) signs.push({ ...b.position });
     }
-    for (const s of this.sheets) {
+    for (const s of this.washing(m.com, m.com)) {
       const mid = mul(v3(s.a.x + s.b.x, 0, s.a.z + s.b.z), 0.5);
       if (distH(mid, m.com) > 3.5 || m.com.y > s.a.y + 0.5 || m.com.y < s.a.y - 2.5) continue;
       const u = norm(sub(s.b, s.a));
       const n = v3(-u.z, 0, u.x);
       const off = dot(sub(m.com, s.a), n);
       if (Math.abs(off) > 0.35 || Math.abs(dot(sub(m.com, mid), u)) > distH(s.a, s.b) / 2) continue;
-      if (Math.abs(s.v) < 1) events.push({ type: 'sheet', tick, sheet: s.id, at: { ...m.com, y: s.a.y } });
-      s.v += dot(m.velocity, n) * 0.5;
+      if (tick - s.touched > 90) events.push({ type: 'sheet', tick, sheet: s.id, at: { ...m.com, y: s.a.y } });
+      s.touched = tick;
     }
     for (const o of this.loose) {
       const d = distH(o.position, m.com);

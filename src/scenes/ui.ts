@@ -47,7 +47,7 @@ const host: UiHost = {
     { id: 'ines', name: 'Inês', body: 'woman' }, { id: 'noor', name: 'Noor', body: 'woman' }, { id: 'amara', name: 'Amara', body: 'woman' },
     { id: 'tomas', name: 'Tomás', body: 'man' }, { id: 'ren', name: 'Ren', body: 'man' }, { id: 'davi', name: 'Davi', body: 'man' },
   ],
-  difficulties: { easy: { pursuers: 3, sight: 3, hits: 6, hold: 150 }, normal: { pursuers: 5, sight: 2, hits: 4, hold: 90 }, hard: { pursuers: 8, sight: 1.4, hits: 3, hold: 60 } },
+  difficulties: { easy: { pursuers: 3, sight: 3, hits: 6, hold: 150 }, normal: { pursuers: 5, sight: 2, hits: 4, hold: 90 }, hard: { pursuers: 8, sight: 1.4, hits: 3, hold: 60 }, free: { pursuers: 0, sight: 0, hits: 6, hold: 0 } },
   project(p, out: Projected) {
     // Relative to the invented runner, seen through the real camera's angle of view.
     const { pos, yaw } = frame.player;

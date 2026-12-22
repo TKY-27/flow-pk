@@ -50,6 +50,10 @@ export class Director {
 
   step(): void {
     const { h } = this;
+    if (h.rules.alone) {
+      if (h.tick % 12 === 5) this.story();
+      return;
+    }
     if (!this.started) {
       this.started = true;
       this.populate();
@@ -132,7 +136,7 @@ export class Director {
         heli.state = 'waved-off';
         this.turnAt = h.tick;
         say('turn');
-        this.order('marksman', 0, true);
+        if (!h.rules.alone) this.order('marksman', 0, true);
       }
     }
     // The marker moves when the handler says where: "The pilot station."
@@ -149,7 +153,7 @@ export class Director {
     }
     if (h.act !== 3) return;
     const left = distH(p, second.at);
-    if (heli.state === 'holding' || heli.state === 'waiting') heli.remaining = Math.max(0, heli.remaining - 0.1);
+    if (!h.rules.alone && (heli.state === 'holding' || heli.state === 'waiting')) heli.remaining = Math.max(0, heli.remaining - 0.1);
     if (left < 95 && !h.onMole) {
       h.onMole = true;
       say('mole');
