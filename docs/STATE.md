@@ -37,9 +37,9 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 
 Direction changed by the user: fewer agents, brisk work without cut corners, realistic and fun, no review loops (`CLAUDE.md`, `docs/FUN.md`, `docs/QUALITY.md`).
 
-1. Running: body engineer (five severity 1 defects of G2, rules 1 and 2), city lead (main lines, rule 4), integration engineer (free run, ghost, release), cinema (final pass).
-2. Running without an agent: light of the exported city (`build/lightbake.log`), navigation map (`build/navbake.log`).
-3. Then: one export and light of the difference, navigation once more with the final controller, whole-course runs, release.
+1. Running: body engineer (presses and hangs in c42fd1e, finishing), integration engineer (release, whole runs), city lead (looks at 20 views and the lines, changes no geometry).
+2. Running without an agent, started 03:12: light of the whole city (`pipeline/bake/world.sh`, log build/lightbake.log, about a minute per block), navigation map (`bake.mjs --city --jobs 6`, log build/navbake.log). Both restart at will; the light continues where it stopped.
+3. Then: `node tools/play/course.mjs` for the real course, bots over whole runs on all difficulties, fix what breaks, final frame times, production build. World is about 190 MB compressed against 120, so the total needs a look.
 4. The usage limit resets every five hours; loose work must be committed often.
 
 ## Status
