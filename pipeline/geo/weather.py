@@ -37,9 +37,9 @@ def instance_matrix(i: dict) -> tuple[np.ndarray, np.ndarray]:
 
 
 def triangles(b: Builder, lod: int = 0, glass: bool = False) -> np.ndarray:
-    a = b.lods[lod].arrays()
-    if not a:
+    if not any(l.parts for l in b.lods):
         return np.zeros((0, 3, 3), np.float32)
+    a = (b.lods[lod] if b.lods[lod].parts else b.finest()).arrays()
     F, P, M = a[0], a[1], a[7]
     if not glass:
         F = F[~np.isin(M[F[:, 0]], list(GLASS))]
@@ -63,7 +63,7 @@ def _hemisphere(k: int, seed: int = 7) -> np.ndarray:
     return np.stack([r * np.cos(a), r * np.sin(a), np.sqrt(1 - i / k)], 1)
 
 
-def masks(P, N, F, rays: Rays, soil: float, k: int = 24, reach: float = 2.5) -> np.ndarray:
+def masks(P, N, F, rays: Rays, soil: float, k: int = 24, reach: float = 2.5, stains=()) -> np.ndarray:
     """(dirt, occlusion) per vertex."""
     n = len(P)
     cen = P[F].mean(1)
@@ -98,4 +98,8 @@ def masks(P, N, F, rays: Rays, soil: float, k: int = 24, reach: float = 2.5) -> 
         dirt[V] = np.clip(dirt[V] * 0.6 + drip + splash, 0, 1)
     flat = N[:, 2] > 0.5
     dirt[flat] = np.clip(0.12 + dirt[flat] * 1.3, 0, 1)
+    for x, y, r, s in stains:
+        d = np.hypot(P[:, 0] - x, P[:, 1] - y) / r
+        ring = np.exp(-((d - 0.85) ** 2) / 0.03) * 0.5 + np.clip(1 - d, 0, 1) ** 0.7 * 0.6
+        dirt += np.where(flat & (d < 1.4), s * ring, 0)
     return np.stack([np.clip(dirt * soil, 0, 1), np.clip(ao, 0, 1)], 1)

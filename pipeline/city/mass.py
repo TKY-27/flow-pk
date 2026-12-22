@@ -1,80 +1,196 @@
-"""Generic building from its plan record. Used for the district beyond the slice and as a stand-in until a building is authored."""
+"""District buildings outside the slice, made from their plan record with the same facade and roof kit, at LOD1 and LOD2 only.
+
+These are believable neighbours, not finished architecture. A building that enters production gets its own function like those in q14.py.
+"""
 from __future__ import annotations
 
 import numpy as np
+import shapely
 
 from geo import shapes as g
-from geo.mesh import MAT, Builder
+from geo.mesh import MAT
 
-from .plan import Building
+from . import facades as fc
+from . import kit
+from .house import House, bays
+from .kit import ALU, DARK, ENAMEL, GALV, GLASS, PRECAST, RAW, RENDER, WHITE
+from .plan import Building, in_slice
 
-PARAPET = 1.0
-
-
-def sides(rect):
-    x0, y0, x1, y1 = rect
-    return [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
-
-
-def blocked(p, q, r: Building, everyone: dict[str, Building]) -> float:
-    """Height up to which a side is covered by a building that touches it."""
-    m = (np.add(p, q)) / 2
-    d = np.subtract(q, p) / np.linalg.norm(np.subtract(q, p))
-    out = m + np.array([d[1], -d[0]]) * 0.5
-    z = 0.0
-    for n in r.neighbours:
-        o = everyone[n]
-        x0, y0, x1, y1 = o.rect
-        if x0 - 0.1 <= out[0] <= x1 + 0.1 and y0 - 0.1 <= out[1] <= y1 + 0.1:
-            z = max(z, o.top + 1.2)
-    return z
+ROOFS = {"gravel": ("gravel", 0.55, "precast"), "terrace": ("terrace", 1.0, "stone"), "deck": ("membrane", 0.6, "alu"), "plant": ("membrane", 0.9, "alu"), "acoteia": ("screed", 0.9, "render"),
+         "sawtooth": ("felt", 0.4, "metal"), "vaults": ("membrane", 0.6, "stone"), "site": ("screed", 1.1, "precast")}
 
 
-def massing(r: Building, everyone: dict[str, Building]) -> Builder:
-    b = Builder(r.slug)
-    m = MAT[r.wall]
-    office = any(w in r.use for w in ("office", "health", "hospital", "bank only"))
-    with b.element():
-        for p, q in sides(r.rect):
-            run = float(np.linalg.norm(np.subtract(q, p)))
-            limit = blocked(p, q, r, everyone)
-            holes = []
-            bay = 3.6 if office else 3.1
-            n = max(1, int(run / bay))
-            for k in range(r.floors):
-                z = r.level(k)
-                h = r.level(k + 1) - z
-                if z + 0.5 < limit or h < 2.4 or "construction" in r.use:
-                    continue
-                w, sill, head = (bay - 0.7, 0.8, h - 0.5) if office else (1.2, 0.95, 2.45)
-                if k == 0:
-                    w, sill, head = min(bay - 0.8, 2.2), 0.5, h - 1.0
-                for i in range(n):
-                    c = run * (i + 0.5) / n
-                    holes.append((c - w / 2, z + sill, c + w / 2, z + min(head, h - 0.35), 0.18))
-            g.wall(b, p, q, r.low, r.top + PARAPET, m, holes, pane=MAT["glass_facade"])
-            d = np.array([*np.subtract(q, p), 0]) / run
-            nrm = np.array([d[1], -d[0], 0])
-            if holes:
-                H = np.array(holes)
-                o = np.array([*p, 0]) + H[:, :1] * d + H[:, 1:2] * (0, 0, 1) - H[:, 4:] * nrm
-                w, h = H[:, 2] - H[:, 0], H[:, 3] - H[:, 1]
-                g.ring_frame(b, o + 0.06 * nrm, d, w, h, [(0, -0.06), (0, 0), (0.06, 0), (0.06, -0.05)], MAT["steel_painted_dark"])
-                g.panes(b, o + 0.015 * nrm, d, w, h, MAT["glass_facade"])
-        x0, y0, x1, y1 = r.rect
-        t = 0.22
-        ring = [(x0 + t, y0 + t), (x1 - t, y0 + t), (x1 - t, y1 - t), (x0 + t, y1 - t)]
-        for p, q in zip(ring, ring[1:] + ring[:1]):
-            g.wall(b, q, p, r.top, r.top + PARAPET, m, streaks=False)
-        cop = g.chamfer([(-t - 0.04, 0), (0.05, 0), (0.05, 0.05), (-t - 0.04, 0.08)], 0.008)
-        g.sweep(b, cop, [(x, y, r.top + PARAPET) for x, y in r.poly.exterior.coords[:-1][::-1]][::-1] if r.poly.exterior.is_ccw else [(x, y, r.top + PARAPET) for x, y in r.poly.exterior.coords[:-1][::-1]],
-                MAT["precast_white"], closed=True)
-    roof = {"gravel": "gravel_roof", "terrace": "paver_roof", "deck": "timber_deck", "plant": "membrane_white", "acoteia": "calcada"}.get(r.roof, "bitumen_mineral")
-    g.floor(b, r.poly.buffer(-t, join_style="mitre"), MAT[roof], r.top)
-    # Stair head over the core.
-    cx, cy = r.core
-    w, d_, h = 3.0, 4.4, 2.6
-    cx, cy = np.clip(cx, x0 + w / 2 + t, x1 - w / 2 - t), np.clip(cy, y0 + d_ / 2 + t, y1 - d_ / 2 - t)
-    g.box(b, cx - w / 2, cy - d_ / 2, r.top, cx + w / 2, cy + d_ / 2, r.top + h, m, 0.015, "b")
-    g.box(b, cx - w / 2 - 0.15, cy - d_ / 2 - 0.15, r.top + h, cx + w / 2 + 0.15, cy + d_ / 2 + 0.15, r.top + h + 0.14, MAT["precast_white"], 0.012, "")
+def massing(r: Building, everyone: dict[str, Building]):
+    rng = np.random.default_rng([1755, *r.id.encode()])
+    kind, parapet, cap = ROOFS[r.roof]
+    h = House(r, everyone)
+    b = h.b
+    b.far = not in_slice(r)
+    h.shell(parapet, 0.22, cap)
+    b.small_props = False
+    for f in h.faces:
+        if f.len < 2.0 or f.z1 - f.z0 < 2.5:
+            continue
+        front(h, f, rng)
+    h.close()
+    b.small_props = True
+    for i, roof in enumerate(h.roofs):
+        dress_roof(h, roof, i, kind, rng)
     return b
+
+
+def front(h: House, f, rng):
+    r = h.r
+    hall = r.roof in ("sawtooth", "vaults") and r.floors <= 3
+    if r.id == "Q23.1" or "glass" in r.note.lower() and r.year > 2000:
+        curtain(h, f)
+    elif "car park" in r.use:
+        with h.b.element():
+            for k in h.levels(f, 0):
+                f.opening(f.len / 2, r.level(k) + 0.95, f.len - 0.8, r.level(k + 1) - r.level(k) - 1.3, "void", 0.4, sill=False)
+    elif any(w in r.use for w in ("data centre", "substation", "archive", "cold store", "Annex")):
+        for k in h.levels(f, 0):
+            for i, s in enumerate(bays(f.len, 7.6, 0.3)):
+                if (i + k) % 3 == 0:
+                    f.opening(s, r.level(k) + 1.2, 3.0, 1.8, "louvre", 0.14, sill=False, frame=GALV)
+        q = np.arange(3.8, f.len, 3.8)
+        f.blocks(q - 0.12, q + 0.12, f.z0 + 0.5, f.top, 0, 0.12, h.mat, 0, "kb")
+    elif hall:
+        for k in h.levels(f, 0):
+            top = r.level(k + 1) - r.level(k)
+            for s in bays(f.len, 5.4, 0.4):
+                f.opening(s, r.level(k) + 1.3, 2.8, max(1.2, top - 2.2), "shop", 0.2, frame=DARK)
+        f.band(f.top - 0.3, fc.STRING, kit.STONE)
+    elif r.year < 1950:
+        fc.masonry(h, f, 3.1 + (r.year % 4) * 0.15, w=1.05, balcony=tuple(range(1, 12, 3)) if f.street else (), surround=0.12 if f.street else 0, cornice=f.street and r.wall != "render_white", quoins=(0, 1) if r.year % 2 and f.street else (), first=0)
+    elif any(w in r.use for w in ("office", "clinic", "school", "hospital", "library", "faculty", "bank only", "insurance", "exchange", "store", "conservatory", "station", "wing", "outpatients", "swimming", "museum", "Museu")):
+        if "sunscreen" in r.structure and f.street:
+            fc.sunscreen(h, f, 1, step=1.4, sills=1)
+        else:
+            for k in h.levels(f, 0):
+                hh = r.level(k + 1) - r.level(k)
+                for s in bays(f.len, 2.6 + (r.year % 3) * 0.3, 0.3):
+                    f.opening(s, r.level(k) + 0.95, 2.35, hh - 1.45, "slide", 0.14, sill=False, frame=ALU)
+                f.band(r.level(k) + 0.6, [(0, 0), (0.05, 0), (0.05, 0.3), (0, 0.3)], PRECAST)
+    elif f.street and f.len > 14 and f.side in "ns":
+        fc.loggias(h, f, bay=5.1 + (r.year % 3) * 0.2, enclosed=0.35)
+        for i, s in enumerate(bays(f.len, 4.2, 0.4)):
+            f.opening(s, f.base + 0.4, 3.0, r.gf - 1.2, "garage" if i % 3 == 1 else "shop", 0.12, blind=1.0 if i % 3 == 1 else None, sill=False, frame=DARK)
+    else:
+        for k in h.levels(f, 0):
+            for i, s in enumerate(bays(f.len, 3.0, 0.3)):
+                _, shut = fc.household(h, k, i + 11 * "nesw".index(f.side))
+                f.opening(s, r.level(k) + 0.95, 1.35, 1.35, "slide", 0.12, blind=shut, frame=WHITE)
+                if k and i % 4 == 1 and f.street:
+                    f.balcony(s - 1.4, s + 1.4, r.level(k), 1.1, "half" if r.year % 2 else "solid")
+
+
+def curtain(h, f):
+    """Coated curtain wall: panes in 1.5 m modules between slim caps, a darker spandrel at every slab."""
+    r = h.r
+    n = max(1, int(round(f.len / 1.5)))
+    w = f.len / n
+    lv = h.levels(f, 0)
+    q = (np.arange(n) + 0.0) * w
+    for k in lv:
+        z, hh = r.level(k), r.level(k + 1) - r.level(k)
+        g.panes(h.b, f.pt(q + 0.03, np.full(n, z + 0.35), 0.16), f.d, w - 0.06, hh - 0.38, GLASS, lods=(0, 1, 2), floor=z, storey=hh, room=6.0)
+        f.block(0, f.len, z - 0.02, z + 0.33, 0, 0.15, DARK, 0, "k", lods=(0, 1, 2), chart=False)
+    f.blocks(np.append(q, f.len) - 0.03, np.append(q, f.len) + 0.03, r.level(lv[0]), f.top, 0.1, 0.24, ALU, 0, "k", lods=(0, 1), chart=False)
+
+
+def dress_roof(h: House, roof, i, kind, rng):
+    """Weathering layer, stair head, and plant that suits the use. Three quiet roofs in ten, two dense."""
+    r, b, z, area = h.r, h.b, roof.z, roof.clear
+    if area.area < 3:
+        return
+    x0, y0, x1, y1 = area.bounds
+    kit.roof_surface(b, area, z, kind if i == 0 else "terrace", [], cell=6)
+    if i:
+        if rng.random() < 0.5:
+            c = area.centroid
+            b.prop(("chair_plastic", "pot_lemon", "pot_agave", "lounger")[int(rng.integers(4))], c.x, c.y, z, yaw=float(rng.uniform(0, 360)))
+        return
+    fits = lambda x, y, m: area.buffer(-m).contains(shapely.Point(x, y))
+    if r.roof == "vaults":
+        from .q15 import vault
+
+        n = max(2, int((y1 - y0) / 7.5))
+        for k in range(n):
+            y = y0 + (k + 0.5) * (y1 - y0) / n
+            if x1 - x0 > 12:
+                vault(b, x0 + 1.5, x1 - 1.5, y, min(6.0, (y1 - y0) / n - 1.4), z, 1.9)
+        return
+    if r.roof == "sawtooth":
+        n = max(2, int((y1 - y0) / 5.2))
+        for k in range(n):
+            ya = y0 + 0.5 + k * (y1 - y0 - 1) / n
+            yb = ya + (y1 - y0 - 1) / n - 0.8
+            g.quad(b, [(x0 + 0.8, ya, z + 0.1), (x1 - 0.8, ya, z + 0.1), (x1 - 0.8, yb, z + 2.0), (x0 + 0.8, yb, z + 2.0)], GALV)
+            g.quad(b, [(x1 - 0.8, yb + 0.03, z), (x0 + 0.8, yb + 0.03, z), (x0 + 0.8, yb + 0.02, z + 2.0), (x1 - 0.8, yb + 0.02, z + 2.0)], GLASS, chart=False)
+            for x, s in ((x0 + 0.8, -1), (x1 - 0.8, 1)):
+                T = np.array([(x, ya, z), (x, yb, z), (x, yb, z + 2.0)])
+                b.put(T, (s, 0, 0), T[:, 1:], [(0, 1, 2)], h.mat, (0, 1, 2))
+                b.hit(T, [(0, 1, 2)], h.mat)
+        return
+    cx, cy = np.clip(r.core[0], x0 + 2.2, x1 - 2.2), np.clip(r.core[1], y0 + 2.8, y1 - 2.8)
+    heads = [(cx, cy)]
+    if area.area > 900:
+        heads.append((x0 + x1 - cx if abs(x0 + x1 - 2 * cx) > 12 else cx, y0 + y1 - cy if abs(y0 + y1 - 2 * cy) > 14 else cy + 16))
+    placed = []
+    for k, (x, y) in enumerate(heads):
+        poly = kit.box(x - 1.8, y - 2.4, x + 1.8, y + 2.4)
+        if not area.contains(poly):
+            near = shapely.ops.nearest_points(area.buffer(-3.0), shapely.Point(x, y))[0] if not area.buffer(-3.0).is_empty else None
+            if near is None:
+                continue
+            x, y = near.x, near.y
+            poly = kit.box(x - 1.8, y - 2.4, x + 1.8, y + 2.4)
+        if not area.contains(poly) or any(poly.distance(p) < 1.5 for p in placed):
+            continue
+        placed.append(poly.buffer(1.2))
+        kit.stair_head(b, x - 1.8, y - 2.4, x + 1.8, y + 2.4, z, 2.5, h.mat, door="sn"[k % 2], ladder="e")
+        if r.year > 1950 and r.floors > 5:
+            g.box(b, x - 1.3, y - 1.8, z + 2.6, x + 1.3, y + 1.0, z + 4.2, RENDER, 0.018, "b")
+
+    def put(name, count, margin=1.5, on=0.0, **kw):
+        for _ in range(count):
+            for _ in range(8):
+                x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+                p = shapely.Point(x, y)
+                if fits(x, y, margin) and all(q.distance(p) > margin for q in placed):
+                    placed.append(p.buffer(margin * 0.6))
+                    b.prop(name, x, y, z + on, yaw=float(rng.choice([0, 90, 180, 270]) + rng.normal() * 3), **kw)
+                    break
+
+    a = area.area / 100
+    if r.roof == "plant":
+        put("ahu", max(1, int(a / 5)), 2.8)
+        put("chiller", 1 if a > 6 else 0, 3.4)
+        put("roof_fan", int(a * 0.7), 1.0)
+        put("ac_twin", int(a * 0.8), 1.0)
+        y = y0 + (y1 - y0) * 0.32
+        if fits(x0 + 3, y, 1) and fits(x1 - 3, y, 1) and all(q.distance(shapely.LineString([(x0 + 3, y), (x1 - 3, y)])) > 0.8 for q in placed) and h.r.court is None:
+            g.duct(b, [(x0 + 3, y, z + 0.8), (x1 - 3, y, z + 0.8)], 0.8, 0.6, foot=z)
+    elif r.roof == "deck":
+        put("pv_panel", int(a * 3), 1.0)
+        put("shrub", int(a * 2), 0.6)
+        put("bench", 3, 1.0)
+    else:
+        for k in range(int(3 + (x1 - x0) // 9)):  # flues at the party walls
+            y = y0 + 0.5 if k % 2 else y1 - 0.5
+            x = x0 + 2 + (k + rng.random() * 0.6) * (x1 - x0 - 4) / (3 + (x1 - x0) // 9)
+            if r.year < 1965 and fits(x, y, 0.4):
+                kit.chimney(b, x, y, 1.2, 0.5, z, z + float(rng.uniform(1.5, 2.2)), 2, h.mat)
+        put("yagi", int(rng.integers(1, 4)), 1.2)
+        put("tank_round" if r.year < 1970 else "tank_steel", int(rng.integers(0, 3)), 1.2)
+        put("vent_pipe", int(a * 0.7), 0.8)
+        if "flats" in r.use or "house" in r.use:
+            put("solar_heater", int(rng.integers(0, 4)), 1.8)
+            put("ac_small", int(a * 0.8), 0.9)
+            for _ in range(1 if r.roof == "gravel" else 2):
+                x, y = rng.uniform(x0 + 2, x1 - 6), rng.uniform(y0 + 2, y1 - 5)
+                q = kit.box(x, y, x + 4, y + 2.6)
+                if area.buffer(-0.8).contains(q) and all(p.distance(q) > 0.6 for p in placed):
+                    placed.append(q)
+                    kit.drying_frame(b, x, y, x + 4, y + 2.6, z, lines=4, load=0.6, seed=int(rng.integers(9999)))

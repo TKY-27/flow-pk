@@ -208,7 +208,8 @@ def q15_4(r, everyone):
                             q = c - 0.55 + np.arange(16) * 0.073
                             f.blocks(q - 0.02, q + 0.02, zf + 0.05, zf + hh - 0.45, 0.03, 0.07, DECK, 0, "kb", lods=(0,), chart=False, col=False)
                             f.blocks(c - 0.58, c + 0.58, np.array([zf + 0.25, zf + hh - 0.75]), np.array([zf + 0.31, zf + hh - 0.69]), 0.015, 0.03, DECK, 0, "kb", lods=(0,), chart=False, col=False)
-                            f.block(c - 0.56, c + 0.56, zf + 0.05, zf + hh - 0.45, 0.04, 0.06, DECK, 0, "", lods=(1, 2), chart=False)
+                            f.block(c - 0.56, c + 0.56, zf + 0.05, zf + hh - 0.45, 0.04, 0.06, DECK, 0, "", lods=(1, 2), chart=False, col=False)
+                            b.hit([f.pt(c - 0.56, zf + 0.05, 0.07), f.pt(c + 0.56, zf + 0.05, 0.07), f.pt(c + 0.56, zf + hh - 0.45, 0.07), f.pt(c - 0.56, zf + hh - 0.45, 0.07)], [(0, 1, 2), (0, 2, 3)], DECK, infill=True)
             f.block(0.0, f.len, zf + hh - 0.42, zf + hh - 0.36, 0, 0.09, ALU, 0.004, "k", lods=(0, 1), chart=False)
             f.block(0.0, f.len, zf - 0.02, zf + 0.0, 0, 0.004, DARK, 0, "k", lods=(0,), chart=False, col=False)  # open panel joint
         s = np.arange(2.5, f.len - 1, 5.0)

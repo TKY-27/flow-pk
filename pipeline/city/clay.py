@@ -47,7 +47,7 @@ def flatten(chunks, props, lod=0):
 
     lib = {}
     for b in chunks:
-        a = b.lods[lod].arrays()
+        a = b.finest().arrays()
         if a:
             add(a[1], a[2], a[0], a[7], a[6][:, 1])
         for i in b.instances:
@@ -159,12 +159,17 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--cam", action="append", default=[], help="x,y,z,tx,ty,tz[,fov]")
     ap.add_argument("--only", help="build just these chunks")
+    ap.add_argument("--near", action="store_true", help="leave out everything far from the slice")
     ap.add_argument("--region", default=",".join(map(str, plan.SLICE)))
     ap.add_argument("--size", default="760x428")
     ap.add_argument("--spp", type=int, default=2)
     ap.add_argument("--out", default=str(preview.ROOT / "build/clay"))
     a = ap.parse_args()
-    chunks, lib, _ = build.assemble(alone=set(a.only.split(",")) if a.only else None)
+    chunks, lib, *_ = build.assemble(set(a.only.split(",")) if a.only else None, dev=True)
+    if a.near and not a.only:  # keep what stands within sight of the slice
+        x0, y0, x1, y1 = plan.SLICE
+        c = [b.finest().parts[0][1] for b in chunks]
+        chunks = [b for b, p in zip(chunks, c) if p[:, 0].max() > x0 - 90 and p[:, 0].min() < x1 + 90 and p[:, 1].max() > y0 - 90 and p[:, 1].min() < y1 + 90 and b.kind != "backdrop"]
     c = Clay(flatten(chunks, lib))
     todo = [v for v in preview.NAMED if a.views and (v["name"] in a.views.split(",") or a.views == "all")]
     for i, s in enumerate(a.cam):

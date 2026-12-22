@@ -44,7 +44,7 @@ def evacuation_stair(b: Builder, x0, y0, x1, y1, side):
             for z in np.arange(z0 + 2.6, lid, 1.9):
                 g.beam(b, (x, cy0, z), (x, cy1, z), 0.03, 0.06, WHITE, 0, lods=(0, 1), chart=False)
             P = [(x, cy0, z0 + 2.6), (x, cy1, z0 + 2.6), (x, cy1, lid), (x, cy0, lid)]
-            b.hit(P, [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], WHITE)
+            b.hit(P, [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], WHITE, infill=True)
             g.quad(b, P, WHITE, (2,), col=False, two_sided=True, chart=False)
 
 

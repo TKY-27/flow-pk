@@ -9,7 +9,7 @@ Everything is under `public/assets/world/`. All coordinates are runtime space: m
 |-----|---------|
 | `version` | 1 |
 | `lightmaps` | `lm0`, `lm1`, ... -> `size` in texels |
-| `probeVolumes`, `reflectionProbes`, `reviewArea` | As in `src/render/world.ts`. The bake reads the first two; random review viewpoints use the third. |
+| `probeVolumes`, `reflectionProbes`, `reviewArea` | As in `src/render/world.ts`. The bake reads the first two; random review viewpoints use the third. One probe volume for now. Reflection probes run from the smallest box to the largest. |
 | `spawn`, `sliceSpawn` | `pos` (feet), `yaw` in degrees, runtime convention (0 looks north, positive turns left) |
 | `landingSites` | `id`, `pos` |
 | `chunks[]` | `id`, `kind` (`building`, `ground`, `infra`, `interior`, `backdrop`), `min`, `max`, `lods[]`, `collision`, `lightmap` (name), `lightmapRect` [x, y, w, h] in texels |
@@ -27,12 +27,16 @@ One node, one mesh, one primitive. `EXT_meshopt_compression` without filters, an
 
 | Attribute | Type | Meaning |
 |-----------|------|---------|
-| `POSITION` | f32 x3 | on a 1/4096 m grid |
+| `POSITION` | f32 x3 | on a grid of 1/2048 m, 1/256 m for the district, 1/64 m for the backdrop |
 | `NORMAL` | i16 x3 normalised | large faces flat, chamfers blend |
 | `TEXCOORD_0` | f32 x2 | metres along the surface. V runs along the grain of timber and brushed metal. |
 | `TEXCOORD_1` | u16 x2 normalised | lightmap page UV. **Exactly (0, 0) means no lightmap: light it from the probe volume.** Used for thin members, glass and all props. |
 | `_MAT` | u8, stride 4 | material id |
-| `COLOR_0` | u8 x4 normalised | r edge wear (0 none, 1 exposed arris); g dirt: splash, drips, corners; b per-element random; a ambient occlusion within 2.5 m |
+| `COLOR_0` | u8 x4 normalised | r edge wear (0 none, 1 exposed arris); g dirt: splash, drips, corners; b per-element random; a ambient occlusion within 2.5 m. **Not for `glass_facade`, see below.** |
+
+**Coated glass.** On `glass_facade`, `COLOR_0` is storey height / 8 m, room width / 16 m, random id, occlusion. Red 1.0 marks an opaque panel. `TEXCOORD_0.v` is 0 at the floor line behind the pane.
+
+**Chart edges** reach 0.02 texels past the first and last texel centre, so a face one texel deep still owns a texel in a bake.
 
 ## Collision: `collision/<chunk>.bin`
 

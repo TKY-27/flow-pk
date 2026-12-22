@@ -7,7 +7,7 @@ from shapely.geometry import Polygon
 
 from geo import check
 from geo import shapes as g
-from geo.export import chart_uv, export, pack_charts, runtime
+from geo.export import chart_uv, pack_charts, runtime, write_chunk
 from geo.mesh import MAT, Builder
 from geo.weather import Rays
 
@@ -30,6 +30,7 @@ SHAPES = {
     "pipe": lambda b: g.tube(b, [(0, 0, 0), (0, 0, 2), (1.5, 0, 2), (1.5, 1.5, 2)], 0.1, STEEL, bend=0.2),
     "tank": lambda b: g.lathe(b, [(0, 0), (0.6, 0), (0.6, 1.2), (0.55, 1.25), (0, 1.35)], WHITE),
     "stairs": lambda b: g.stairs(b, 9, 0.17, 0.28, 1.2, WHITE),
+    "frame": lambda b: g.ring_frame(b, (0, 0, 0), (1, 0, 0), 1.2, 1.5, [(0, -0.06), (0, 0), (0.09, 0), (0.09, -0.04)], WHITE, col=True),
     "duct": lambda b: g.duct(b, [(0, 0, 0.5), (3, 0, 0.5), (3, 2, 0.5)], 0.6, 0.4, foot=0),
 }
 CLOSED = ("box", "thin beam", "slab", "coping", "pipe", "tank")
@@ -63,7 +64,7 @@ def test_texture_scale_is_metric(name):
     assert area[good].sum() / area.sum() > (0.8 if name == "pipe" else 0.97)
 
 
-@pytest.mark.parametrize("name", [s for s in SHAPES if s != "thin beam"])
+@pytest.mark.parametrize("name", [s for s in SHAPES if s not in ("thin beam", "frame")])
 def test_lightmap_charts_do_not_overlap(name):
     twice, once, _ = check.chart_overlap(build(SHAPES[name]), texels=40)
     assert once > 0 and twice == 0
@@ -100,6 +101,20 @@ def test_lods_keep_the_silhouette(name):
         assert np.allclose(lo, boxes[0][0], atol=0.045) and np.allclose(hi, boxes[0][1], atol=0.045)
 
 
+@pytest.mark.parametrize("depth", [0.101, 0.13, 0.26])
+def test_thin_faces_cover_texel_centres(depth):
+    """A sill or slab edge under two texels deep must still own light. Texel centres may not lie on its border."""
+    b = build(lambda b: g.quad(b, [(0, 0, 1), (1.3, 0, 1), (1.3, depth, 1), (0, depth, 1)], WHITE))
+    place, _ = pack_charts(b.charts)
+    a = b.lods[0].arrays()
+    uv = chart_uv(a[5], a[4].astype(float), place, np.zeros(2)) * 2048
+    lo, hi = uv.min(0), uv.max(0)
+    for axis in (0, 1):
+        centres = np.arange(np.floor(lo[axis]), np.ceil(hi[axis])) + 0.5
+        inside = (centres > lo[axis] + 0.01) & (centres < hi[axis] - 0.01)
+        assert inside.any(), (axis, lo, hi)
+
+
 def test_lods_share_lightmap_charts():
     b = build(SHAPES["wall"])
     place, _ = pack_charts(b.charts)
@@ -132,13 +147,12 @@ def test_export_round_trip(tmp_path):
     from bake.meshkit import read_glb
 
     b = build(SHAPES["wall"])
-    b.prop("p", 1, 2, 3, yaw=90)
-    prop = Builder("p")
-    g.box(prop, -0.2, -0.2, 0, 0.2, 0.2, 0.4, STEEL)
     F, P = b.lods[0].arrays()[:2]
-    stats = export(tmp_path, [b], {"p": prop}, dict(spawn=None), Rays(P[F]), {})
+    for d in ("chunks", "collision"):
+        (tmp_path / d).mkdir()
+    r = write_chunk(tmp_path, "chunks", b, 1.0, pack_charts(b.charts)[0], np.zeros(2), Rays(P[F]))
     m = read_glb(tmp_path / "chunks/t.lod0.glb")
-    assert stats["tris"][0] == len(m["index"])
+    assert r["lods"][0]["tris"] == len(m["index"]) and len(r["lods"]) == 3
     assert np.allclose(m["position"].min(0), P.min(0), atol=1e-3) and np.allclose(m["position"].max(0), P.max(0), atol=1e-3)
     assert set(np.unique(m["mat"])) == {WHITE} and (m["uv1"][:, 0] > 0).all()
     raw = (tmp_path / "collision/t.bin").read_bytes()

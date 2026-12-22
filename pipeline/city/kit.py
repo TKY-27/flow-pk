@@ -31,6 +31,17 @@ class Face:
         self.d = np.array([*(self.q - self.p) / self.len, 0.0])
         self.n = np.array([self.d[1], -self.d[0], 0.0])
         self.el, self.holes, self.fill = el, [], []
+        #: Floor levels behind the wall, for the rooms that show through coated glass.
+        self.floors: list[float] = []
+
+    def room(self, z):
+        """Floor line and storey height behind windows whose lower edges are at heights z."""
+        z = np.asarray(z, float)
+        if len(self.floors) < 2:
+            return z - 0.9, np.full(z.shape, 3.0)
+        f = np.array(self.floors)
+        k = np.clip(np.searchsorted(f, z + 0.3) - 1, 0, len(f) - 2)
+        return f[k], np.clip(f[k + 1] - f[k], 2.4, 7.5)
 
     @property
     def side(self) -> str:
@@ -77,6 +88,10 @@ class Face:
         col = lambda k, fs: np.array([f[k] for f in fs], float)
         for frame in {f["frame"] for f in F}:
             fs = [f for f in F if f["frame"] == frame and f["kind"] not in ("void", "door", "garage", "louvre")]
+            if fs and b.far:  # from a distance a window is a recess, a pane and a sill
+                s0, s1, z0, z1, dep = (col(k, fs) for k in ("s0", "s1", "z0", "z1", "depth"))
+                g.panes(b, self.pt(s0, z0, 0.04 - dep), self.d, s1 - s0, z1 - z0, GLASS, lods=(1,), floor=self.room(z0)[0], storey=self.room(z0)[1])
+                continue
             if not fs:
                 continue
             s0, s1, z0, z1, dep = (col(k, fs) for k in ("s0", "s1", "z0", "z1", "depth"))
@@ -111,7 +126,7 @@ class Face:
             g.ring_frame(b, self.pt(L[:, 0], L[:, 1], L[:, 4]), self.d, L[:, 2], L[:, 3], [(0, -0.03), (0, 0), (rail, 0), (rail, -0.022)], frame, lods=(0,))
             for gm in {l[5]["col"] for l in leaves}:
                 m = np.array([l[5]["col"] == gm for l in leaves])
-                g.panes(b, self.pt(L[m, 0] + 0.03, L[m, 1] + 0.03, L[m, 4] - 0.018), self.d, L[m, 2] - 0.06, L[m, 3] - 0.06, gm, back=gm == CLEAR)
+                g.panes(b, self.pt(L[m, 0] + 0.03, L[m, 1] + 0.03, L[m, 4] - 0.018), self.d, L[m, 2] - 0.06, L[m, 3] - 0.06, gm, back=gm == CLEAR, floor=self.room(L[m, 1])[0], storey=self.room(L[m, 1])[1])
             if bars:
                 B = np.array(bars)
                 self.blocks(*B.T, frame, 0.003, "k", lods=(0, 1), chart=False)
@@ -119,7 +134,7 @@ class Face:
         if sills:
             s0, s1, z0, dep = (col(k, sills) for k in ("s0", "s1", "z0", "depth"))
             self.blocks(s0 - 0.04, s1 + 0.04, z0 - 0.045, z0 + 0.012, -dep + 0.05, 0.05, STONE if self.mat != RENDER else PRECAST, 0.006, "k", lods=(0, 1))
-        sur = [f for f in F if f["surround"] > 0]
+        sur = [f for f in F if f["surround"] > 0 and not b.far]
         if sur:
             s0, s1, z0, z1, w = (col(k, sur) for k in ("s0", "s1", "z0", "z1", "surround"))
             w = float(w[0])
@@ -131,7 +146,7 @@ class Face:
             if f["kind"] == "garage":
                 self.roller(f["s0"], f["s1"], f["z1"], h * (f["blind"] or 1.0), out, box_=0.0, pitch=0.09, mat=GALV)
             if f["kind"] == "louvre":
-                k = max(2, int(h / 0.09))
+                k = max(2, int(h / (0.45 if b.far else 0.09)))
                 zz = f["z0"] + (np.arange(k) + 0.5) * h / k
                 R = self.R @ np.array([[1, 0, 0], [0, 0.72, -0.69], [0, 0.69, 0.72]])
                 g.boxes(b, self.pt(np.full(k, (f["s0"] + f["s1"]) / 2), zz, np.full(k, -0.06)), (w / 2, 0.055, 0.004), f["frame"], 0, R=np.repeat(R, k, 0), lods=(0, 1), col=False, chart=False)
@@ -154,12 +169,13 @@ class Face:
                 zt, zb = (z[:-1], z[1:]) if lod == 0 else (z[:1], z[-1:])
                 gap = 0.009 if lod == 0 else 0.0
                 face = np.stack([self.pt(np.full(m, s0), zb + gap, out + 0.006), self.pt(np.full(m, s1), zb + gap, out + 0.006), self.pt(np.full(m, s1), zt, out), self.pt(np.full(m, s0), zt, out)], 1)
-                T = np.stack([np.stack([0 * zt, zb], 1), np.stack([0 * zt + s1 - s0, zb], 1), np.stack([0 * zt + s1 - s0, zt], 1), np.stack([0 * zt, zt], 1)], 1)
+                T = np.stack([np.stack([0 * zt, zb + gap], 1), np.stack([0 * zt + s1 - s0, zb + gap], 1), np.stack([0 * zt + s1 - s0, zt], 1), np.stack([0 * zt, zt], 1)], 1)
                 F = (np.array([[0, 1, 2], [0, 2, 3]])[None] + 4 * np.arange(m)[:, None, None]).reshape(-1, 3)
                 b.put(face, self.n * 0.99 + UP * 0.12, T, F, mat, (lod,))
                 if lod == 0:
                     slot = np.stack([self.pt(np.full(m, s0), zb, out - 0.004), self.pt(np.full(m, s1), zb, out - 0.004), self.pt(np.full(m, s1), zb + gap, out + 0.004), self.pt(np.full(m, s0), zb + gap, out + 0.004)], 1)
-                    b.put(slot, -UP * 0.8 + self.n * 0.6, T * (1, 0.2), F, mat, (0,), wear=0)
+                    S = np.stack([np.stack([0 * zt, 0 * zt], 1), np.stack([0 * zt + s1 - s0, 0 * zt], 1), np.stack([0 * zt + s1 - s0, 0 * zt + 0.012], 1), np.stack([0 * zt, 0 * zt + 0.012], 1)], 1)
+                    b.put(slot, -UP * 0.8 + self.n * 0.6, S, F, mat, (0,), wear=0)
             b.hit([self.pt(s0, z[-1], out), self.pt(s1, z[-1], out), self.pt(s1, z1, out), self.pt(s0, z1, out)], [(0, 1, 2), (0, 2, 3)], mat)
             self.block(s0, s1, z[-1] - 0.03, z[-1], out - 0.01, out + 0.014, mat, 0, "klr", lods=(0,), chart=False, col=False)
 
@@ -272,10 +288,14 @@ class Face:
 
 def ring_faces(b, poly, z0, z1, mat, el=None, inward=False):
     """A Face for every edge of a polygon (outside is right of a counter-clockwise ring)."""
-    c = np.asarray(shapely.geometry.polygon.orient(poly, 1.0).exterior.coords)[:-1]
-    if inward:
-        c = c[::-1]
-    return [Face(b, p, q, z0, z1, mat, el) for p, q in zip(c, np.roll(c, -1, 0)) if np.linalg.norm(q - p) > 0.02]
+    out = []
+    shape = shapely.geometry.polygon.orient(poly, 1.0)
+    for ring in (shape.exterior, *shape.interiors):
+        c = np.asarray(ring.coords)[:-1]
+        if inward:
+            c = c[::-1]
+        out += [Face(b, p, q, z0, z1, mat, el) for p, q in zip(c, np.roll(c, -1, 0)) if np.linalg.norm(q - p) > 0.02]
+    return out
 
 
 # --- roofs -------------------------------------------------------------------------------------------------------------------
@@ -288,7 +308,7 @@ def wander(line_or_poly, amp, step, rng):
     t = np.arange(n) / n * 2 * np.pi
     k = amp * (np.sin(5 * t + ph[0]) + 0.6 * np.sin(11 * t + ph[1]) + 0.5 * rng.normal(size=n)) / 2
     d = np.roll(c, -1, 0) - np.roll(c, 1, 0)
-    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    d = g.unit(d)
     out = Polygon(c + np.stack([d[:, 1], -d[:, 0]], 1) * k[:, None])
     return shapely.simplify(out.buffer(0), 0.004)
 
@@ -305,7 +325,7 @@ def coping(b: Builder, poly, z, kind="stone", over=0.04, rng=None):
     cuts = []
     for lo, hi, vert in ((x0, x1, True), (y0, y1, False)):
         n = int((hi - lo) / length)
-        for i in range(1, n):
+        for i in range(1, 0 if b.far else n):
             q = lo + (hi - lo) * i / n + rng.normal() * 0.01
             w = 0.0035
             cuts.append(box(q - w, y0 - 1, q + w, y1 + 1) if vert else box(x0 - 1, q - w, x1 + 1, q + w))
@@ -359,6 +379,8 @@ def roof_surface(b: Builder, poly, z, kind, outlets=(), cell=1.3):
             w = wander(part, 0.06, 0.8, rng)
             for part in shapely.get_parts(w):
                 top = part.buffer(-0.12)
+                if top.is_empty:
+                    continue
                 with b.element():
                     for t in shapely.get_parts(top):
                         g.floor(b, t, GRAVEL, z + 0.05, cell=cell, band=0.25)
@@ -481,7 +503,8 @@ def corrugated(b: Builder, o, u, v, mat=GALV, pitch=0.076, amp=0.009, lap=0.86):
                 A = o + q[:, None] * U + z[:, None] * n
                 m = len(q)
                 P = np.concatenate([A, A + end])
-                T = np.concatenate([np.stack([q, 0 * q], 1), np.stack([q, 0 * q + l], 1)])
+                arc = np.concatenate([[0], np.cumsum(np.hypot(np.diff(q), np.diff(z)))])  # measured over the waves
+                T = np.concatenate([np.stack([arc, 0 * q], 1), np.stack([arc, 0 * q + l], 1)])
                 F = [(j, j + 1, j + m + 1) for j in range(m - 1)] + [(j, j + m + 1, j + m) for j in range(m - 1)]
                 for sg in (1, -1):
                     b.put(P, sg * np.concatenate([N, N]), T, F, mat, (0,) if lod == 0 else (1, 2))

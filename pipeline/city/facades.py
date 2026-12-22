@@ -54,6 +54,32 @@ def street_services(h, f, pipes=(), meters=(), cable_z=None, number=True):
         f.block(L * 0.42 - 0.09, L * 0.42 + 0.09, cable_z - 0.12, cable_z + 0.1, 0, 0.08, kit.PLASTIC, 0.008, "k", lods=(0, 1), chart=False)
 
 
+def lane_front(h, f, doors=(), vents=(), windows=(), meters=(), dado=None, conduit=True):
+    """Ground floor on a lane: service doors, gratings, meters, a washable dado and the pipes that nobody hid."""
+    z, top = f.base + 0.08, h.r.level(1)
+    for s in doors:
+        f.opening(s, z, 0.95, 2.15, "door", 0.18, sill=False, frame=(GALV, DARK, OAK)[int(s) % 3])
+        f.prop("lamp_bulkhead", s, z + 2.4)
+    for s in windows:
+        f.opening(s, z + 1.7, 1.0, 0.8, "casement", 0.16, frame=WHITE)
+        f.blocks(s - 0.42 + np.arange(7) * 0.14, s - 0.408 + np.arange(7) * 0.14, z + 1.68, z + 2.52, -0.03, -0.018, DARK, 0, "tb", lods=(0, 1), chart=False)
+    for s in vents:
+        f.opening(s, z + 0.35, 0.7, 0.45, "louvre", 0.1, sill=False, frame=GALV)
+    for s in meters:
+        f.prop("meter_box", s, z + 0.7)
+        f.cable([(s, z + 1.32), (s, top - 0.4)], 0.013, 0, kit.PLASTIC)
+    if dado:
+        edges = sorted([(q[0] - 0.02, q[2] + 0.02) for q in f.holes if q[1] < z + dado] + [(-1.0, 0.0), (f.len, f.len + 1)])
+        for (_, a), (c, _) in zip(edges[:-1], edges[1:]):
+            if c - a > 0.1:
+                f.block(a, c, f.base - 0.3, z + dado, 0, 0.022, STONE, 0.004, "kb", lods=(0, 1))
+    if conduit:
+        L = f.len
+        f.cable([(0.1, top - 0.55), (L - 0.1, top - 0.5)], 0.014, 0.012, kit.PLASTIC)
+        f.cable([(0.1, top - 0.68), (L * 0.6, top - 0.64), (L * 0.6, z + 1.9)], 0.008)
+        kit.g.tube(h.b, [f.pt(0.6, top - 0.8, 0.06), f.pt(L * 0.8, top - 0.86, 0.06), f.pt(L * 0.8, f.base, 0.06)], 0.03, kit.PLASTIC, bend=0.1, lods=(0, 1))
+
+
 def masonry(h, f, bay=3.0, w=1.05, tall=2.2, first=1, balcony=(), run=(), surround=0.13, cornice=True, strings=True, frame=WHITE, blinds=True, lines=(), quoins=(), kind="transom", depth=0.24):
     """Load-bearing wall, 1900 to 1940: tall openings on a strict bay, stone trim, iron balconies.
 
@@ -87,7 +113,7 @@ def masonry(h, f, bay=3.0, w=1.05, tall=2.2, first=1, balcony=(), run=(), surrou
         f.band(r.level(1) - 0.2, STRING, STONE)
     if cornice and f.street:
         f.band(f.top - 0.36, CORNICE, STONE, ends=0.0)
-    for e in quoins:  # raised corner stones, long and short
+    for e in () if b.far else quoins:  # raised corner stones, long and short
         n = int((f.top - 0.4 - f.base) / 0.36)
         zz = f.base + np.arange(n) * 0.36
         ln = np.where(np.arange(n) % 2 == 0, 0.55, 0.36)
@@ -147,6 +173,7 @@ def loggias(h, f, width=3.1, bay=5.08, depth=1.35, first=1, enclosed=0.3, guard=
     for k, i, s, z, room, rng, shut in out:
         s0, s1 = s - width / 2, s + width / 2
         back = kit.Face(b, f.pt(s0, 0, -depth)[:2], f.pt(s1, 0, -depth)[:2], z + 0.02, z + room - 0.3, h.mat, h.tone)
+        back.floors = f.floors
         back.opening(width * 0.36, z + 0.06, 1.75, 2.1, "slide", 0.08, blind=shut, sill=False, frame=ALU)
         back.opening(width * 0.84, z + 0.98, 0.62, 1.15, "casement", 0.08, blind=None, frame=ALU)
         back.close(arris=0.0)
@@ -187,7 +214,7 @@ def sunscreen(h, f, first=1, s0=0.0, s1=None, step=0.92, depth=0.62, sills=2, ma
         f.blocks(s0, s1, np.append(zz, zz[-1] + hh) - 0.09, np.append(zz, zz[-1] + hh) + 0.05, 0, depth, mat, 0.012, "k")
     for k, z in zip(lv, zz):
         f.blocks(S - 0.045, S + 0.045, z + 0.07, z + hh - 0.11, 0.1, depth - 0.05, mat, 0.012, "")
-        for j in range(sills):
+        for j in range(0 if h.b.far else sills):
             zq = z + hh * (0.62 + 0.18 * j)
             f.blocks(S[:-1] + 0.045, S[1:] - 0.045, zq - 0.03, zq + 0.03, 0.22, depth - 0.1, mat, 0.008, "lr", lods=(0, 1))
         m = max(1, int((s1 - s0) / 2.76))

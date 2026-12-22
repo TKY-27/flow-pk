@@ -35,9 +35,10 @@ class House:
         others = [self.all[n] for n in r.neighbours]
         for i, (poly, top, what) in enumerate(regions):
             h = parapet if heights is None else heights.get(i, parapet)
-            ring = np.asarray(shapely.geometry.polygon.orient(poly, 1.0).exterior.coords)
+            shape0 = shapely.geometry.polygon.orient(poly, 1.0)
+            rings = [np.asarray(k.coords) for k in (shape0.exterior, *shape0.interiors)]
             open_edges = []
-            for p, q in zip(ring[:-1], ring[1:]):
+            for p, q in (e for ring in rings for e in zip(ring[:-1], ring[1:])):
                 line = LineString([p, q])
                 if line.length < 0.05:
                     continue
@@ -67,6 +68,7 @@ class House:
                         guard = False
                     f = kit.Face(self.b, a, c, low, top + (h if guard else 0.0), self.mat if mat is None else mat, self.tone)
                     f.region, f.street, f.party, f.top = i, inner is None and party_z is None, party_z, top
+                    f.floors = [r.level(k) for k in range(r.floors + 1)]
                     f.base = low if inner is not None else float(ground(0, m.y))
                     self.faces.append(f)
                     if guard:

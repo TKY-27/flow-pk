@@ -2,19 +2,17 @@
 
     uv run python -m city.preview --random 6 --seed 3            unselected viewpoints
     uv run python -m city.preview --views roofs,lane             named viewpoints
-    uv run python -m city.preview --only q14_1,q14_2 ...         rebuild only these chunks, take the rest from the last build
+    uv run python -m city.preview --only q14_1,q14_2 ...         only these chunks
 """
 from __future__ import annotations
 
 import argparse
 import json
-import pickle
 import subprocess
 from pathlib import Path
 
 import numpy as np
 
-from geo.export import GRID
 from geo.weather import Rays, instance_matrix, masks, occluders
 
 from . import build, plan, views
@@ -48,9 +46,9 @@ def dump(chunks, props, soil, path: Path, quick: bool):
         base += len(P)
 
     for b in chunks:
-        F, P, N, T, _, _, WE, M = b.lods[0].arrays()
+        F, P, N, T, _, _, WE, M = b.finest().arrays()
         da = np.tile([0.15, 1.0], (len(P), 1)) if quick else masks(P.astype(float), N.astype(float), F, rays, soil.get(b.name, 1), 10, stains=b.stains)
-        add(np.round(P * GRID) / GRID, N, T, np.column_stack([WE[:, 0], da[:, 0], WE[:, 1], da[:, 1]]).astype(np.float32), M, F)
+        add(P, N, T, np.column_stack([WE[:, 0], da[:, 0], WE[:, 1], da[:, 1]]).astype(np.float32), M, F)
     lib = {}
     for b in chunks:
         for i in b.instances:
@@ -82,10 +80,9 @@ def main():
     CACHE.mkdir(parents=True, exist_ok=True)
     npz = CACHE / "preview.npz"
     if a.reuse:
-        chunks = pickle.load(open(CACHE / "world.pickle", "rb"))["chunks"]
+        chunks = build.assemble(set(a.only.split(",")) if a.only else None)[0]
     else:
-        chunks, props, soil = build.assemble(only=set(a.only.split(",")) if a.only else None)
-        pickle.dump(dict(chunks=chunks, props=props), open(CACHE / "world.pickle", "wb"))
+        chunks, props, soil, _ = build.assemble(set(a.only.split(",")) if a.only else None)
         print("tris", dump(chunks, props, soil, npz, a.quick))
     todo = []
     if a.views:

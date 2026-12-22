@@ -8,7 +8,7 @@ from . import build, plan
 everyone = {b.id: b for b in plan.load()}
 total = [0, 0, 0]
 bad = 0
-for name, f in build.recipes(everyone).items():
+for name, (_, f) in build.recipes(everyone).items():
     if len(sys.argv) > 1 and name not in sys.argv[1:]:
         continue
     t = time.time()

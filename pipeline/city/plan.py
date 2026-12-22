@@ -190,4 +190,4 @@ def steps(a: Building, by: dict[str, Building]) -> list[Part]:
 
 def in_slice(b: Building) -> bool:
     x0, y0, x1, y1 = b.rect
-    return x0 < SLICE[2] and x1 > SLICE[0] and y0 < SLICE[3] and y1 > SLICE[1]
+    return x0 < SLICE[2] and x1 > SLICE[0] and y0 < SLICE[3] and y1 > SLICE[1] + 10

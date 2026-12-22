@@ -8,14 +8,13 @@ from pathlib import Path
 import meshoptimizer as mo
 import numpy as np
 
-from .mesh import NO_CHART, Builder
+from .mesh import MAT, NO_CHART, Builder
 from .weather import Rays, masks
 
 PAGE = 2048
 PAD = 2
 #: Lightmap texels per metre at density 1.
 TEXELS = 8.0
-GRID = 4096.0
 
 
 def runtime(v: np.ndarray) -> np.ndarray:
@@ -25,9 +24,9 @@ def runtime(v: np.ndarray) -> np.ndarray:
 
 # --- lightmap ------------------------------------------------------------------------------------------------------------
 def pack_charts(charts, texels=TEXELS):
-    """Shelf-pack one chunk's charts. Returns placement (x, y, rotated, scale) per chart and the region size in texels."""
+    """Shelf-pack one chunk's charts. Returns placement (x, y, rotated, scale, width, height in texels) per chart and the region size."""
     if not charts:
-        return np.zeros((0, 4)), (4, 4)
+        return np.zeros((0, 6)), (4, 4)
     c = np.array(charts)
     limit = PAGE - 2 * PAD - 2
     scale = np.minimum(texels * c[:, 2], (limit - 1) / np.maximum(c[:, 0], c[:, 1]))
@@ -36,7 +35,8 @@ def pack_charts(charts, texels=TEXELS):
     w, h = np.where(rot, h, w), np.where(rot, w, h)
     area = (w * h).sum()
     width = int(np.clip(max(np.sqrt(area * 1.12), w.max() + 1), 16, PAGE))
-    out = np.zeros((len(c), 4))
+    out = np.zeros((len(c), 6))
+    out[:, 4], out[:, 5] = c[:, 0] * scale, c[:, 1] * scale
     # Shelves by falling height. A shelf keeps taking charts that still fit, so short leftovers fill the ends.
     shelves: list[list[int]] = []
     y = 1
@@ -48,21 +48,29 @@ def pack_charts(charts, texels=TEXELS):
             s = [y, h[i], 1]
             shelves.append(s)
             y += h[i]
-        out[i] = s[2], s[0], rot[i], scale[i]
+        out[i, :4] = s[2], s[0], rot[i], scale[i]
         s[2] += w[i]
     return out, (width, y)
 
 
-def pack_pages(sizes):
-    """Place chunk regions on PAGE x PAGE pages. Returns (page, x, y) per region."""
+def pack_pages(sizes, near=None):
+    """Place chunk regions on PAGE x PAGE pages. Returns (page, x, y) per region.
+
+    Chunks flagged `near` come first and never share a page with the others, so they can be baked alone.
+    """
+    near = [True] * len(sizes) if near is None else near
     out = np.zeros((len(sizes), 3), int)
     pages: list[list[list[int]]] = []
-    for i in sorted(range(len(sizes)), key=lambda i: (-sizes[i][1], -sizes[i][0])):
+    last = True
+    first = 0
+    for i in sorted(range(len(sizes)), key=lambda i: (not near[i], -sizes[i][1], -sizes[i][0])):
+        if near[i] != last:
+            last, first = near[i], len(pages)
         w, h = sizes[i]
         if w > PAGE or h > PAGE:
             raise ValueError(f"chunk {i} needs {w}x{h} texels; split it or lower its density")
         placed = False
-        for p, shelves in enumerate(pages):
+        for p, shelves in list(enumerate(pages))[first:]:
             for s in shelves:
                 if s[2] + w <= PAGE and h <= s[1]:
                     out[i] = p, s[2], s[0]
@@ -88,11 +96,29 @@ def chart_uv(C, L, place, origin):
     uv = np.zeros((len(C), 2))
     m = C != NO_CHART
     if m.any():
-        x, y, rot, s = place[C[m]].T
+        x, y, rot, s, w, h = place[C[m]].T
+        # Edges reach 0.02 texels past the first and last texel centre. A renderer skips centres that lie exactly on an edge,
+        # and a sill one texel deep would then get no light of its own.
         l = L[m] * s[:, None]
+        l = l * (1 + 0.04 / np.maximum(np.stack([w, h], 1), 0.04)) - 0.02
         l = np.where(rot[:, None] > 0, l[:, ::-1], l)
         uv[m] = (l + np.stack([x, y], 1) + PAD + 0.5 + origin) / PAGE
     return uv
+
+
+def coherent(P, F, M):
+    """Order triangles by facing inside small cells, so that every run of 128 makes a tight cluster for culling."""
+    p = P[F].astype(float)
+    c = p.mean(1)
+    n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    face = np.argmax(np.concatenate([n, -n], 1), 1)
+    q = np.clip((c - c.min(0)) / max(np.ptp(c, axis=0).max(), 1e-6) * 1023, 0, 1023).astype(np.int64)
+    code = np.zeros(len(F), np.int64)
+    for bit in range(10):
+        for a in range(3):
+            code |= ((q[:, a] >> bit) & 1) << (3 * bit + a)
+    glass = np.isin(M[F[:, 0]], (MAT["glass_facade"], MAT["glass_clear"]))
+    return F[np.lexsort((code, face, code >> 12, glass))]
 
 
 # --- vertices ------------------------------------------------------------------------------------------------------------
@@ -101,24 +127,27 @@ def finish(b: Builder, lod: int, rays: Rays | None, soil: float, place, origin) 
     if not a:
         return None
     F, P, N, T, L, C, WE, M = a
-    P = np.round(P * GRID) / GRID
+    P = np.round(P * b.grid) / b.grid
     bad = (P[F[:, 0]] == P[F[:, 1]]).all(1) | (P[F[:, 1]] == P[F[:, 2]]).all(1) | (P[F[:, 0]] == P[F[:, 2]]).all(1)
     F = F[~bad]
-    da = masks(P.astype(float), N.astype(float), F, rays, soil, 24 if lod == 0 else 12) if rays else np.tile([0.15, 1.0], (len(P), 1))
+    da = masks(P.astype(float), N.astype(float), F, rays, soil, 24 if lod == 0 else 12, stains=b.stains) if rays else np.tile([0.15, 1.0], (len(P), 1))
     col = (np.clip(np.stack([WE[:, 0], da[:, 0], WE[:, 1], da[:, 1]], 1), 0, 1) * 255 + 0.5).astype(np.uint8)
+    # Coated glass carries room data instead of weathering: storey / 8 m, room width / 16 m, random, occlusion. 1.0 is an opaque panel.
+    pane = M == MAT["glass_facade"]
+    col[pane, 0] = np.where(WE[pane, 0] > 0, col[pane, 0], 255)
+    col[pane, 1] = np.clip(L[pane, 0], 0, 1) * 255
     uv1 = (np.clip(chart_uv(C, L, place, origin), 0, 1) * 65535 + 0.5).astype(np.uint16)
     nq = np.zeros((len(N), 4), np.int16)
     nq[:, :3] = np.round(runtime(N) * 32767)
     rec = np.zeros(len(P), dtype=[("p", "<f4", 3), ("n", "<i2", 4), ("t", "<f4", 2), ("l", "<u2", 2), ("m", "u1", 4), ("c", "u1", 4)])
-    rec["p"], rec["n"], rec["t"], rec["l"], rec["c"] = runtime(P), nq, np.round(T * GRID) / GRID, uv1, col
+    rec["p"], rec["n"], rec["t"], rec["l"], rec["c"] = runtime(P), nq, np.round(T * b.grid / 4) / (b.grid / 4), uv1, col & 0xFC if b.grid > 1000 else col & 0xF0
     rec["m"][:, 0] = M
     rec["p"] += 0.0  # turn -0 into 0 so equal vertices compare equal
     raw = rec.view(np.dtype((np.void, rec.dtype.itemsize)))
     _, first, inv = np.unique(raw, return_index=True, return_inverse=True)
     F = inv.reshape(-1)[F].astype(np.uint32)
     rec = rec[first]
-    idx = np.zeros(F.size, np.uint32)
-    mo.optimize_vertex_cache(idx, F.reshape(-1).copy(), F.size, len(rec))
+    idx = coherent(rec["p"], F, rec["m"][:, 0]).reshape(-1)
     used, inv2 = np.unique(idx, return_index=True)
     order = used[np.argsort(inv2)]
     remap = np.zeros(len(rec), np.uint32)
@@ -169,15 +198,17 @@ def write_glb(path: Path, mesh: dict) -> int:
     return path.stat().st_size
 
 
-def collision_arrays(b: Builder):
-    """Welded collision mesh in pipeline space: positions, triangles, surface ids."""
+def collision_arrays(b: Builder, infill=True):
+    """Welded collision mesh in pipeline space: positions, triangles, surface ids. Without `infill`, solid parts only."""
     a = b.col.arrays()
     if not a:
         return None
-    F, P, S = a[0], np.round(a[1] * GRID) / GRID + 0.0, np.concatenate([p[2] for p in b.col.parts])
+    F, P, S = a[0], np.round(a[1] * b.grid) / b.grid + 0.0, np.concatenate([p[2] for p in b.col.parts])
     P, inv = np.unique(P, axis=0, return_inverse=True)
     F = inv.reshape(-1)[F]
     ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])
+    if not infill:
+        ok &= ~np.concatenate([p[3] for p in b.col.parts])
     return P.astype(np.float32), F[ok].astype(np.uint32), S[ok]
 
 
@@ -191,67 +222,57 @@ def write_collision(path: Path, b: Builder) -> int:
     return len(F)
 
 
-def export(out: Path, chunks: list[Builder], props: dict[str, Builder], world: dict, rays: Rays | None, soil: dict[str, float], distances=(45, 140)) -> dict:
-    """Write everything and return the statistics that the build prints."""
-    for sub in ("chunks", "collision", "props"):
-        (out / sub).mkdir(parents=True, exist_ok=True)
-    regions = [pack_charts(b.charts) for b in chunks]
-    where, pages = pack_pages([r[1] for r in regions])
-    entries, rods, written = [], [], set()
-    stats = dict(tris=[0, 0, 0], collision=0, bytes=0, pages=pages, texels=0)
+def write_chunk(out: Path, folder: str, b: Builder, soil: float, place, origin, rays) -> dict:
+    """All detail levels and the collision of one chunk or prop. Returns what the index needs to know."""
+    files, lods = [], []
+    for lod in range(3):
+        m = finish(b, lod, rays, soil, place, origin)
+        if m is None or not len(m["i"]):
+            continue
+        f = f"{folder}/{b.name}.lod{lod}.glb"
+        size = write_glb(out / f, m)
+        files.append(f)
+        lods.append(dict(file=f, tris=len(m["i"]) // 3, lod=lod, bytes=size, verts=len(m["v"])))
+    f = f"{'collision' if folder == 'chunks' else folder}/{b.name}.bin"
+    hits = write_collision(out / f, b)
+    if hits:
+        files.append(f)
+    return dict(files=files, lods=lods, collision=f if hits else None, hits=hits)
 
-    def lod_files(b, folder, place, origin, r):
-        files = []
-        for lod in range(3):
-            m = finish(b, lod, r, soil.get(b.name, 1.0), place, origin)
-            if m is None or not len(m["i"]):
-                continue
-            f = f"{folder}/{b.name}.lod{lod}.glb"
-            stats["bytes"] += write_glb(out / f, m)
-            written.add(f)
-            files.append(dict(file=f, tris=len(m["i"]) // 3, lod=lod))
-            if folder == "chunks":
-                stats["tris"][lod] += len(m["i"]) // 3
-        for k, d in enumerate(files):  # distance at which a level takes over from the finer one
-            d["distance"] = 0 if k == 0 else distances[files[k - 1].pop("lod")]
-        files[-1].pop("lod")
-        return files
 
-    for b, (place, size), (page, x, y) in zip(chunks, regions, where):
-        files = lod_files(b, "chunks", place, np.array([x, y]), rays)
-        P = runtime(np.concatenate([p[1] for p in b.lods[0].parts]))
-        e = dict(id=b.name, kind=b.kind, min=P.min(0).round(3).tolist(), max=P.max(0).round(3).tolist(), lods=files, lightmap=f"lm{page}",
+def write_index(out: Path, chunks, regions, where, pages, props, results, facts, distances=(45, 140)) -> dict:
+    """world.json and rods.json from the written files. Removes files of chunks that no longer exist."""
+    def levels(r):
+        return [dict(file=d["file"], tris=d["tris"], distance=0 if k == 0 else distances[r["lods"][k - 1]["lod"]]) for k, d in enumerate(r["lods"])]
+
+    entries, rods = [], []
+    for b, (_, size), (page, x, y) in zip(chunks, regions, where):
+        r = results[b.name]
+        P = runtime(np.concatenate([p[1] for p in b.finest().parts]))
+        e = dict(id=b.name, kind=b.kind, min=P.min(0).round(3).tolist(), max=P.max(0).round(3).tolist(), lods=levels(r), lightmap=f"lm{page}",
                  lightmapRect=[int(x), int(y), int(size[0]), int(size[1])])
-        f = f"collision/{b.name}.bin"
-        n = write_collision(out / f, b)
-        if n:
-            e["collision"] = f
-            written.add(f)
-            stats["collision"] += n
-        stats["texels"] += size[0] * size[1]
+        if r["collision"]:
+            e["collision"] = r["collision"]
         entries.append(e)
-        for a, c, r, s in b.rods:
-            rods.append(dict(a=runtime(np.array(a)).round(4).tolist(), b=runtime(np.array(c)).round(4).tolist(), radius=round(r, 4), surface=s, chunk=b.name))
+        rods += [dict(a=runtime(np.array(a)).round(4).tolist(), b=runtime(np.array(c)).round(4).tolist(), radius=round(q, 4), surface=s, chunk=b.name) for a, c, q, s in b.rods]
     lib = {}
-    for name, b in props.items():
-        place, _ = pack_charts([])
-        for layer in b.lods:
-            layer.parts = [(*p[:5], np.full_like(p[5], NO_CHART), *p[6:]) for p in layer.parts]
-        own = Rays(np.concatenate([p[1][p[0]] for p in b.lods[0].parts]))
-        lib[name] = dict(lods=lod_files(b, "props", place, np.zeros(2), own))
-        f = f"props/{name}.bin"
-        if write_collision(out / f, b):
-            lib[name]["collision"] = f
-            written.add(f)
-    inst = [dict(prop=i["prop"], chunk=b.name, pos=runtime(np.array(i["pos"])).round(4).tolist(), yaw=round(np.radians(i["yaw"]), 5), scale=i["scale"],
+    for n in props:
+        r = results[f"prop:{n}"]
+        lib[n] = dict(lods=levels(r), **(dict(collision=r["collision"]) if r["collision"] else {}))
+    inst = [dict(prop=i["prop"], chunk=b.name, pos=runtime(np.array(i["pos"])).round(4).tolist(), yaw=round(np.radians(i["yaw"]), 5), scale=round(i["scale"], 4),
                  tilt=np.radians(i["tilt"]).round(5).tolist(), rand=round(i["rand"], 4)) for b in chunks for i in b.instances]
-    doc = dict(version=1, lightmaps={f"lm{i}": dict(size=PAGE) for i in range(pages)}, **world, chunks=entries, props=lib, instances=inst)
+    doc = dict(version=1, lightmaps={f"lm{i}": dict(size=PAGE) for i in range(pages)}, **facts, chunks=entries, props=lib, instances=inst)
     (out / "world.json").write_text(json.dumps(doc, separators=(",", ":")))
     (out / "rods.json").write_text(json.dumps(rods, separators=(",", ":")))
-    # A renamed or dropped chunk must not linger in the shipped folder. Only files this exporter names are touched.
+    written = {f for r in results.values() for f in r["files"]}
     for sub, pattern in (("chunks", "*.lod?.glb"), ("props", "*.lod?.glb"), ("collision", "*.bin"), ("props", "*.bin")):
         for f in (out / sub).glob(pattern):
             if f"{sub}/{f.name}" not in written:
                 f.unlink()
-    stats |= dict(rods=len(rods), instances=len(inst), chunks=len(entries), props=len(lib))
-    return stats
+    near = [b.name for b in chunks if not b.far and b.kind not in ("backdrop", "water")]
+    tri = lambda names, lod: sum(d["tris"] for n in names for d in results[n]["lods"] if d["lod"] == lod)
+    names = [b.name for b in chunks]
+    return dict(slice_lod0=tri(near, 0), slice_lod1=tri(near, 1), city_finest=sum(results[n]["lods"][0]["tris"] for n in names), city_lod2=tri(names, 2),
+                props_lod0=sum(results[f"prop:{i['prop']}"]["lods"][0]["tris"] for i in inst), collision=sum(results[n]["hits"] for n in names),
+                megabytes=round(sum(d["bytes"] for r in results.values() for d in r["lods"]) / 1e6, 1), pages=pages, texels=sum(r[1][0] * r[1][1] for r in regions),
+                rods=len(rods), instances=len(inst), chunks=len(entries), props=len(lib))

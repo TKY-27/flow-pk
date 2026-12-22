@@ -84,6 +84,8 @@ def q14_2(r, everyone):
     fc.sunscreen(h, n, 1, 0.0, n.len)
     for f in h.faces:
         if f.side == "e" and f.street:
+            if f.region == 0:
+                fc.lane_front(h, f, doors=(3.4,), vents=(1.4, 6.6, 8.2), windows=(10.4,), meters=(4.7, 5.3), dado=1.25)
             for k in h.levels(f, 1):
                 for i, s in enumerate(bays(f.len, 2.95)):
                     rng, shut = fc.household(h, k, i)
@@ -268,6 +270,7 @@ def q14_5(r, everyone):
             f.downpipe(0.35, f.base if f.region == 0 else f.z0, f.top - 0.1, 0.055, kit.PLASTIC)
             f.downpipe(f.len / 2 + 0.3, f.base if f.region == 0 else f.z0, f.top - 0.1, 0.055, kit.PLASTIC)
         if f.side == "w" and f.street and f.region == 0:
+            fc.lane_front(h, f, doors=(4.2,), vents=(1.6, 9.8), windows=(7.4, 11.8), meters=(5.6, 6.2, 2.6))
             for k in h.levels(f, 1):
                 f.opening(f.len * 0.6, r.level(k) + 1.0, 1.2, 1.3, "slide", 0.1, blind=fc.household(h, k, 40)[1], frame=WHITE)
         if f.side == "w" and f.region == 1:
@@ -351,7 +354,7 @@ def grate(b, x0, y0, x1, y1, z, mat=GALV):
     for lod in (1, 2):
         g.quad(b, [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], mat, (lod,), col=False, two_sided=True, chart=False)
     P = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
-    b.hit(P, [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], mat)
+    b.hit(P, [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], mat, infill=True)
 
 
 def q14_6(r, everyone):

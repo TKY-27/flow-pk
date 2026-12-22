@@ -262,7 +262,7 @@ def q16_1_inside(r: Building, everyone):
             t = np.linspace(0.04, 0.96, 20)[:, None]
             c = p + (q - p) * t
             g.boxes(b, c + up / 2 + (0, 0, 0.02), (0.006, 0.006, 0.47), DARK, 0, "tb", lods=(0, 1), col=False, chart=False)
-            b.hit([p, q, q + up, p + up], [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], DARK)
+            b.hit([p, q, q + up, p + up], [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], DARK, infill=True)
         g.tube(b, [(cx + 0.08, yb, mid + 0.95), (cx + 0.08, yb - 0.08, mid + 0.95), (cx - 0.08, yb - 0.08, mid + 0.95), (cx - 0.08, yb, mid + 0.95)], 0.021, OAK, lods=(0, 1), bend=0.05)
         b.prop("lamp_bulkhead", x0 + 0.02, y1 - 0.8, lo + 2.5, yaw=90)
         # Door leaf at each landing: shut, except at the lobby, the open floor and the roof.
@@ -593,7 +593,7 @@ def top_deck(b, r, zs, X, Y, cores):
         for dx in (-0.18, 0.0, 0.18):
             for dy in (-0.18, 0.18):
                 g.tube(b, [(x + dx, y + dy, z), (x + dx + rng.normal() * 0.02, y + dy + rng.normal() * 0.02, z + 1.1 + rng.normal() * 0.04)], 0.01, RUST, caps=False, lods=(0, 1), col=False, sides=4)
-        b.hit([(x - 0.2, y, z), (x + 0.2, y, z), (x + 0.2, y, z + 1.1), (x - 0.2, y, z + 1.1)], [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], RUST)
+        b.hit([(x - 0.2, y, z), (x + 0.2, y, z), (x + 0.2, y, z + 1.1), (x - 0.2, y, z + 1.1)], [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], RUST, infill=True)
         if rng.random() < 0.6:
             for q in (0.3, 0.7):
                 g.tube(b, [(x - 0.2, y - 0.2, z + q), (x + 0.2, y - 0.2, z + q), (x + 0.2, y + 0.2, z + q), (x - 0.2, y + 0.2, z + q), (x - 0.2, y - 0.2, z + q)], 0.005, RUST, caps=False, lods=(0,), col=False, sides=4)

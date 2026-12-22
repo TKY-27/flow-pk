@@ -106,7 +106,7 @@ def boxes(b: Builder, C, H, mat, bevel=0.008, skip="", R=None, lods=None, col=Tr
     if chart:
         for i in range(n):
             w, d, h = full[i]
-            if srt[i, 1] < 0.18:
+            if srt[i, 1] < (2.0 if b.far else 0.18):
                 continue
             ids[i] = (b.chart(2 * (w + d), h) if not {"f", "r", "k", "l"} <= set(skip) else NO_CHART,
                       b.chart(w, d) if "t" not in skip else NO_CHART, b.chart(w, d) if "b" not in skip else NO_CHART)
@@ -412,9 +412,9 @@ def floor(b: Builder, poly, mat, z=0.0, cell=4.0, band=0.35, down=False, lods=(0
     """
     poly = shapely.set_precision(shapely.make_valid(poly), 1e-4)
     zf = z if callable(z) else (lambda x, y, z=z: np.full_like(np.asarray(x, float), z))
-    x0, y0, x1, y1 = poly.bounds
-    if max(x1 - x0, y1 - y0) <= 0:
+    if poly.is_empty or poly.area < 1e-6:
         return
+    x0, y0, x1, y1 = poly.bounds
     el = b.rng.random() if el is None and b.el is None else (b.el if el is None else el)
     c = b.chart(x1 - x0, y1 - y0) if chart else NO_CHART
     off = b.rng.random(2) * 7
@@ -524,7 +524,7 @@ def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, 
             if pane is not None:
                 for s0, h0, s1, h1, _ in holes:
                     w = pt(np.array([s0, s1, s1, s0]), np.array([h0, h0, h1, h1]), -0.03)
-                    b.put(w, n, [(s0, h0), (s1, h0), (s1, h1), (s0, h1)], [(0, 1, 2), (0, 2, 3)], pane, (2,), el=(el * 7 + s0 * 0.37 + h0 * 0.71) % 1)
+                    b.put(w, n, np.array([(s0, 0.9), (s1, 0.9), (s1, 0.9 + h1 - h0), (s0, 0.9 + h1 - h0)]), [(0, 1, 2), (0, 2, 3)], pane, (2,), cuv=np.full((4, 2), 3.4 / 16), wear=3.1 / 8, el=(el * 7 + s0 * 0.37 + h0 * 0.71) % 1)
             continue
         a = arris if lod == 0 else 0.0
         cs, cz, xs, xz = [], [], [], []
@@ -618,15 +618,19 @@ def ring_frame(b: Builder, o, d, w, h, prof, mat, lods=(0, 1), col=False, el=Non
     run = np.stack([w, h, w, h], 1)[:, :, None]
     va, vb = (np.broadcast_to(q, (cnt, 4, e)) for q in (v[:-1], v[1:]))
     rn = np.broadcast_to(run, (cnt, 4, e))
-    T = np.stack([np.stack([va, 0 * rn], -1), np.stack([va, rn], -1), np.stack([vb, rn], -1), np.stack([vb, 0 * rn], -1)], 3)
+    ia, ib = (np.broadcast_to(q, (cnt, 4, e)) for q in (prof[:-1, 0], prof[1:, 0]))  # a mitre shortens the inner edge
+    T = np.stack([np.stack([va, ia], -1), np.stack([va, rn - ia], -1), np.stack([vb, rn - ib], -1), np.stack([vb, ib], -1)], 3)
     F = (np.array([[0, 1, 2], [0, 2, 3]])[None] + 4 * np.arange(cnt * 4 * e)[:, None, None]).reshape(-1, 3)
     b.put(P, N.reshape(-1, 3), T.reshape(-1, 2), F, mat, lods, el=el)
     if col:
         b.hit(P, F, mat)
 
 
-def panes(b: Builder, o, d, w, h, mat, lods=(0, 1), col=True, el=None, back=False):
-    """Vertical panes, one or many, each with its own per-element random unless `el` is given."""
+def panes(b: Builder, o, d, w, h, mat, lods=(0, 1), col=True, el=None, back=False, floor=None, storey=3.1, room=3.4):
+    """Vertical panes, one or many, each with its own per-element random unless `el` is given.
+
+    Coated glass shows rooms: it needs the floor line below each pane, the storey height and the room width.
+    """
     o = np.asarray(o, float).reshape(-1, 3)
     cnt = len(o)
     if cnt == 0:
@@ -638,9 +642,14 @@ def panes(b: Builder, o, d, w, h, mat, lods=(0, 1), col=True, el=None, back=Fals
     T = np.stack([np.hstack([0 * w, 0 * h]), np.hstack([w, 0 * h]), np.hstack([w, h]), np.hstack([0 * w, h])], 1)
     F = (np.array([[0, 1, 2], [0, 2, 3]])[None] + 4 * np.arange(cnt)[:, None, None]).reshape(-1, 3)
     el = np.repeat(b.rng.random(cnt), 4) if el is None else el
-    b.put(P, n, T, F, mat, lods, el=el)
+    wear, cuv = 0.0, None
+    if mat == MAT["glass_facade"]:
+        base = o[:, 2] - 0.9 if floor is None else np.broadcast_to(np.asarray(floor, float), (cnt,))
+        T = T + np.stack([o @ d, o[:, 2] - base], 1)[:, None]
+        wear, cuv = np.repeat(np.broadcast_to(np.asarray(storey, float), (cnt,)) / 8, 4), np.full((4 * cnt, 2), room / 16)
+    b.put(P, n, T, F, mat, lods, cuv=cuv, wear=wear, el=el)
     if back:
-        b.put(P, -n, T, F, mat, lods, el=el)
+        b.put(P, -n, T, F, mat, lods, cuv=cuv, wear=wear, el=el)
     if col:
         b.hit(P, F, mat)
 
@@ -747,7 +756,7 @@ def railing(b: Builder, path, h=1.05, kind="bars", mat=None, post=0.02, rail=0.0
             run = np.linalg.norm(c - a)
             d = (c - a) / run
             if kind in ("balusters", "flat"):
-                k = int(run / 0.115)
+                k = int(run / (0.4 if b.far else 0.115))
                 s = (np.arange(1, k) / k)[:, None]
                 boxes(b, a + s * (c - a) + up * 0.545, (0.006, 0.006, h * 0.455), mat, 0, "tb", lods=(0, 1), col=False, chart=False)
             if kind == "glass":
@@ -755,7 +764,7 @@ def railing(b: Builder, path, h=1.05, kind="bars", mat=None, post=0.02, rail=0.0
                 quad(b, [a + z * 0.08, c + z * 0.08, c + z * (h - 0.03), a + z * (h - 0.03)], MAT["glass_clear"], (0, 1), two_sided=True, chart=False)
             if kind in ("balusters", "flat", "mesh"):
                 z = np.array([0, 0, 1.0])
-                b.hit([a + z * 0.09, c + z * 0.09, c + z * h, a + z * h], [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], mat)
+                b.hit([a + z * 0.09, c + z * 0.09, c + z * h, a + z * h], [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], mat, infill=True)
             if kind == "mesh":
                 k = int(run / 0.1)
                 s = (np.arange(1, k) / k)[:, None]

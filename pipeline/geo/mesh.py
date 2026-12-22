@@ -67,6 +67,12 @@ class Builder:
         self.rods: list[tuple] = []
         self.charts: list[tuple[float, float, float]] = []
         self.instances: list[dict] = []
+        #: Tide marks and grime on horizontal faces: (x, y, radius, strength), world position.
+        self.stains: list[tuple] = []
+        #: Far chunks are never seen from nearby and carry no LOD0. `small_props` off drops people's clutter.
+        self.far, self.small_props = False, True
+        #: Position and texture steps per metre in the exported file. Distant chunks do not need half-millimetres.
+        self.grid = 2048.0
         self.R, self.t = np.eye(3), np.zeros(3)
         self.el: float | None = None
         self.density = 1.0
@@ -112,7 +118,9 @@ class Builder:
         P = np.asarray(P, float).reshape(-1, 3)
         N = np.broadcast_to(np.asarray(N, float), P.shape)
         F = np.asarray(F, np.int64).reshape(-1, 3)
-        if not len(F):
+        if self.far:
+            lods = [k for k in lods if k > 0]
+        if not len(F) or not lods:
             return
         g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
         flip = np.einsum("ij,ij->i", g, N[F].sum(1)) < 0
@@ -131,12 +139,14 @@ class Builder:
             self.lods[k].add(F, W.astype(np.float32), NW.astype(np.float32), T.astype(np.float32),
                              L.astype(np.float32), C, col, M)
 
-    def hit(self, P, F, mat):
-        """Append collision triangles. The material id is the surface id."""
+    def hit(self, P, F, mat, infill=False):
+        """Append collision triangles. The material id is the surface id. `infill` marks a plane that stands for bars or mesh."""
         P = np.asarray(P, float).reshape(-1, 3) @ self.R.T + self.t
+        if self.far and np.sort(np.ptp(P, axis=0))[1] < 0.4:
+            return
         F = np.asarray(F, np.int64).reshape(-1, 3)
         S = np.full(len(F), int(mat), np.uint8)
-        self.col.parts.append((F + self.col.count, P.astype(np.float32), S))
+        self.col.parts.append((F + self.col.count, P.astype(np.float32), S, np.full(len(F), infill)))
         self.col.count += len(P)
 
     def rod(self, a, b, r: float, mat: int):
@@ -145,10 +155,21 @@ class Builder:
 
     def prop(self, name: str, x=0.0, y=0.0, z=0.0, yaw=0.0, scale=1.0, tilt=(0.0, 0.0)):
         """Place an instance of a library prop. Yaw, then pitch and roll in degrees for things that lean."""
+        if not self.small_props:
+            return
         p = self.R @ np.array([x, y, z], float) + self.t
         base = np.degrees(np.arctan2(self.R[1, 0], self.R[0, 0]))
         self.instances.append(dict(prop=name, pos=p.tolist(), yaw=float(base + yaw), scale=float(scale),
                                    tilt=[float(tilt[0]), float(tilt[1])], rand=float(self.rng.random())))
+
+    def pack(self):
+        """Join the many small pieces into one block per layer."""
+        for layer in (*self.lods, self.col):
+            if len(layer.parts) > 1:
+                layer.parts = [tuple(np.concatenate(c) for c in zip(*layer.parts))]
+
+    def finest(self) -> Layer:
+        return next(l for l in self.lods if l.parts)
 
     def tris(self, lod: int = 0) -> int:
         return sum(len(p[0]) for p in self.lods[lod].parts)
