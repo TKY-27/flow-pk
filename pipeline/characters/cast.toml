@@ -1,0 +1,42 @@
+# The cast: skins, builds and wardrobe. Read by skin.py and build.py.
+# Skin colours are linear multipliers on a CC0 MakeHuman skin; hair colours are linear albedo.
+
+[skin.olive]
+skin = "makehuman_system_assets/skins/young_caucasian_female/young_lightskinned_female_diffuse.png"
+gain = [0.78, 0.74, 0.70]
+hair_colour = [0.020, 0.012, 0.008]
+arm_hair = 0.25
+veins = 0.35
+freckles = 0.25
+
+[skin.deep]
+skin = "makehuman_system_assets/skins/young_african_female/young_darkskinned_female_diffuse.png"
+gain = [1.15, 1.10, 1.08]
+hair_colour = [0.006, 0.005, 0.004]
+arm_hair = 0.1
+veins = 0.25
+freckles = 0.0
+
+[skin.fair]
+skin = "makehuman_system_assets/skins/young_caucasian_male2/young_lightskinned_male_diffuse2.png"
+gain = [0.86, 0.84, 0.82]
+hair_colour = [0.055, 0.030, 0.016]
+arm_hair = 1.0
+veins = 0.8
+freckles = 0.2
+stubble = 0.6
+
+[skin.tan]
+skin = "skins02/skins/mindfront_skin_male_african_middleage/skin_male_african_middleage.png"
+gain = [1.35, 1.25, 1.2]
+hair_colour = [0.010, 0.007, 0.005]
+arm_hair = 0.8
+veins = 0.6
+freckles = 0.05
+stubble = 1.0
+
+[character]
+
+[character.probe]
+skin = "olive"
+height = 1.70
