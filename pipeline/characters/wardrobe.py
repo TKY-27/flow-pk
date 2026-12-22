@@ -264,6 +264,25 @@ class Donor:
         return rest + D, Wr / Wr.sum(1, keepdims=True)
 
 
+def unline(raw, donor, depth=1.8):
+    """Drop what the garment itself hides from outside at close range: linings, hem allowances, the backs of pockets."""
+    import trimesh
+    c = raw.v[raw.f].mean(1)
+    out = donor.n[donor.tree.query(c, k=8, workers=3)[1]].mean(1)
+    out /= np.linalg.norm(out, axis=1, keepdims=True)
+    fn = np.cross(raw.v[raw.f[:, 1]] - raw.v[raw.f[:, 0]], raw.v[raw.f[:, 2]] - raw.v[raw.f[:, 0]])
+    if np.median((fn * out).sum(1)) < 0:  # wound inside out
+        raw.f = raw.f[:, ::-1]
+    tm = trimesh.Trimesh(raw.v, raw.f, process=False)
+    loc, ray, _ = tm.ray.intersects_location(c + out * 0.03, out, multiple_hits=False)
+    hidden = np.zeros(len(c))
+    hidden[ray[np.linalg.norm(loc - c[ray], axis=1) < depth]] = 1
+    # Decide by neighbourhood, so a crease does not punch single holes.
+    d, k = cKDTree(c).query(c, k=10, workers=3)
+    raw.v, raw.f = compact(raw.v, raw.f[~((hidden > 0) & (hidden[k].mean(1) > 0.12))])
+    return raw
+
+
 class Skin:
     """Distances above a smooth body surface."""
 

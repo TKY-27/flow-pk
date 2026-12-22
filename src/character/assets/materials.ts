@@ -12,6 +12,8 @@ export type TextureSource = (file: string) => Promise<THREE.Texture>;
 /** Per-character data written into the GLB by pipeline/characters/build.py. */
 export interface Look {
   textures: Record<string, string>;
+  /** Linear hair colour. */
+  hair: [number, number, number];
   cloths: { kind: keyof typeof CLOTH; colour: [number, number, number] }[];
 }
 
@@ -104,7 +106,19 @@ async function shoes(look: Look, load: TextureSource): Promise<THREE.Material> {
   return m;
 }
 
-const MAKERS: Record<string, (look: Look, load: TextureSource) => Promise<THREE.Material>> = { skin, cloth, shoes };
+async function hair(look: Look, load: TextureSource): Promise<THREE.Material> {
+  const strands = await load(look.textures.hair!);
+  const t = texture(strands, uv());
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, side: THREE.DoubleSide });
+  const root = vertexColour.x;
+  m.colorNode = vec4(vec3(...look.hair).mul(t.r.mul(2)).mul(root.mul(0.7).add(0.3)), 1);
+  m.opacityNode = t.a;
+  m.alphaTest = 0.42;
+  m.roughnessNode = float(0.42).add(t.r.oneMinus().mul(0.25));
+  return m;
+}
+
+const MAKERS: Record<string, (look: Look, load: TextureSource) => Promise<THREE.Material>> = { skin, cloth, shoes, hair };
 
 /** `name` is the material name in the GLB. */
 export async function characterMaterial(name: string, look: Look, load: TextureSource): Promise<THREE.Material> {

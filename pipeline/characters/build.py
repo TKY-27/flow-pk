@@ -17,10 +17,19 @@ import glb  # noqa: E402
 import rig  # noqa: E402
 import wardrobe  # noqa: E402
 from fit import regions, vertex_normals  # noqa: E402
+from gltf_in import read_mhclo, read_obj  # noqa: E402
 from hand_bake import rest_hands  # noqa: E402
 from mhr import ROOT, Mhr  # noqa: E402
 
+# MHR's 72 expression vectors, named by what they were measured to move, combined into the shapes the game needs.
+FACE = {
+    "blinkLeft": {12: 1.0}, "blinkRight": {13: 1.0}, "eyesWide": {68: 1.0, 69: 1.0}, "squint": {4: 0.7, 5: 0.7, 60: 0.4, 61: 0.4},
+    "browUp": {22: 0.7, 23: 0.7, 66: 0.7, 67: 0.7}, "browDown": {0: 1.0, 1: 1.0}, "jawOpen": {24: 1.0}, "smile": {10: 0.8, 11: 0.8},
+    "lipsClose": {9: 1.0}, "lipsForward": {51: 0.0, 47: -1.0},
+}
+
 OUT = ROOT / "src/character/assets"
+BUILD = ROOT / "build/characters"
 CAST = tomllib.loads((Path(__file__).parent / "cast.toml").read_text())
 
 
@@ -65,7 +74,17 @@ class Body:
         t = np.concatenate([T.reshape(-1, 3)[first], np.repeat(sign, 3)[first][:, None]], 1)
         uv = px.reshape(-1, 2)[first] / [atlas.W, atlas.H]
         c = np.stack([self.thin()[at], np.ones(len(at)), np.ones(len(at)), np.ones(len(at))], 1)
-        return glb.Mesh(name, "skin", self.v[at], self.n[at], inv.reshape(-1, 3), uv, self.w[at], t, c)
+        shapes = self.face_shapes(at) if name == "head" else {}
+        return glb.Mesh(name, "skin", self.v[at], self.n[at], inv.reshape(-1, 3), uv, self.w[at], t, c, shapes)
+
+    def face_shapes(self, mesh_at):
+        """Offsets in runtime metres for the vertices `mesh_at` of the body."""
+        S = self.m.shapes[45:].numpy()
+        out = {}
+        for name, mix in FACE.items():
+            d = sum(S[k][mesh_at] * w for k, w in mix.items())
+            out[name] = rig.to_runtime(d) * self.grow
+        return out
 
     def thin(self):
         """How much light can cross here: 1 at finger webs, ears and nostrils, 0 on thick flesh. From the distance to the far side."""
@@ -156,6 +175,29 @@ def shoes(b, spec, lift):
     return out
 
 
+def hair(b, spec):
+    """A MakeHuman hairstyle on the cast body's head. It was modelled on the MakeHuman base, which MHR has been wrapped onto,
+    so the difference between that wrap and this body carries it over."""
+    folder = next((ROOT / "vendor-eval/makehuman").glob(f"*/*/{spec['hair']}"))
+    v, vt, f, ft = read_obj(next(folder.glob("*.obj")))
+    bound = read_mhclo(next(folder.glob("*.mhclo")), read_obj(ROOT / "vendor-eval/makehuman/base.obj")[0])
+    assert len(bound) == len(v), (len(bound), len(v))
+    v = bound
+    corner, inv = np.unique(np.stack([f.ravel(), ft.ravel()], 1), axis=0, return_inverse=True)
+    v, uv, f = v[corner[:, 0]] * 10, vt[corner[:, 1]], inv.reshape(-1, 3)
+    z = np.load(BUILD / "wraps/makehuman.npz")
+    head = b.reg["head"][z["idx"]] > 0.6
+    src, dst = z["posed"][head], b.cm[z["idx"][head]]
+    d, k = cKDTree(src).query(v, k=60, workers=3)
+    w = 1 / (d + 0.6) ** 2
+    w /= w.sum(1, keepdims=True)
+    v = v + ((dst - src)[k] * w[..., None]).sum(1)
+    skin = wardrobe.Skin(b.cm, b.cn)
+    h, n, _ = skin.above(v)
+    v = v + n * np.where((h < 0.25) & (h > -3), 0.25 - h, 0)[:, None]
+    return v, f, np.stack([uv[:, 0], 1 - uv[:, 1]], 1)
+
+
 def garments(b, spec):
     """Dress the body from the inside out. Returns [(piece, v cm, f, weights)]."""
     done, skin = [], wardrobe.Skin(b.cm, b.cn)
@@ -166,6 +208,7 @@ def garments(b, spec):
             raw.v, moved = raw.v + [0, *piece["shift"]], piece["shift"]
         else:
             raw, moved = wardrobe.settle(raw, donor, wardrobe.KIT[piece["cut"]][2] != 0)
+        raw = wardrobe.unline(raw, donor)
         v, w = donor.dress(raw, b.cm)
         if piece.get("cinch"):
             v = wardrobe.cinch(v, raw.f, skin, piece["cinch"])
@@ -231,12 +274,28 @@ def build(name):
             parts.append(glb.simplify(glb.Mesh("shoes", "shoes", v, n, f, np.stack([uv[:, 0], uv[:, 1]], 1), w, None, c), 5000, 1.5))
         lod0.append(glb.merge(parts))
 
+    if spec.get("hair"):
+        cm, f, uv = hair(b, spec)
+        v = place(cm)
+        # Shade hair as one volume: normals lean away from the middle of the head.
+        middle = v.mean(0) * [1, 0, 1] + [0, b.joints[rig.INDEX["head"]][1] + 0.08, 0]
+        n = vertex_normals(v, f)
+        round_ = (v - middle) / np.linalg.norm(v - middle, axis=1, keepdims=True)
+        n = np.where((n * round_).sum(1, keepdims=True) < 0, -n, n) * 0.55 + round_ * 0.45
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+        w = np.zeros((len(v), len(rig.NAMES)))
+        w[:, rig.INDEX["head"]] = 1
+        c = np.stack([ambient(v, n, np.concatenate([solid_v, v]), np.concatenate([solid_f, f + len(solid_v)]), reach=0.12), *np.ones((3, len(v)))], 1)
+        lod0.append(glb.Mesh("hair", "hair", v, n, f, uv, w, None, c))
+
     lods = [lod0]
     for share in (0.30, 0.085, 0.022):
         lods.append([glb.simplify(q, max(60, int(len(q.f) * share))) for q in lod0])
     textures = {"skin": f"skin-{spec['skin']}.ktx2"} | ({"shoes": f"{spec['shoes']}-{spec['shoe_colour']}.ktx2"} if feet else {})
+    if spec.get("hair"):
+        textures["hair"] = f"hair-{spec['hair']}.ktx2"
     cloths = [dict(kind=p["cloth"], colour=p["colour"]) for p, *_ in worn] + [dict(kind="knit", colour=spec.get("sock", [0.05, 0.05, 0.055]))]
-    size = glb.write(OUT / f"{name}.glb", b.joints, lods, dict(height=float(b.v[:, 1].max()), textures=textures, cloths=cloths))
+    size = glb.write(OUT / f"{name}.glb", b.joints, lods, dict(height=float(b.v[:, 1].max()), textures=textures, cloths=cloths, hair=spec.get("hair_tint", CAST["skin"][spec["skin"]]["hair_colour"])))
     print(f"{name}: {size / 1e6:.2f} MB, height {b.v[:, 1].max():.2f} m, triangles per LOD", [sum(len(q.f) for q in lod) for lod in lods],
           {q.name: len(q.f) for q in lod0})
 

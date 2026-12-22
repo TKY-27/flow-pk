@@ -48,12 +48,14 @@ def nonrigid(v, f, tv, tn, stiffness, lm_idx=None, lm_pos=None, lm_w=1.0, reach=
     n = len(v)
     D = sp.csr_matrix((np.r_[np.ones(len(e)), -np.ones(len(e))], (np.tile(np.arange(len(e)), 2), np.r_[e[:, 0], e[:, 1]])), (len(e), n))
     L = (D.T @ D).tocsc()
-    for alpha, use_lm in stiffness:
+    for level, (alpha, use_lm) in enumerate(stiffness):
+        # Look far while the surface is stiff, so a crown several centimetres away is still found.
+        reach_now = reach * max(1.0, 3.0 - level)
         for _ in range(3):
             vn = vertex_normals(x, f)
             dist, near = tree.query(x, workers=4)
-            ok = (dist < reach) & ((vn * tn[near]).sum(1) > facing)
-            w = ok.astype(float) * (1 - np.clip(dist / reach, 0, 1) ** 2)
+            ok = (dist < reach_now) & ((vn * tn[near]).sum(1) > facing)
+            w = ok.astype(float) * (1 - np.clip(dist / reach_now, 0, 1) ** 2)
             if hold is not None:
                 w = np.where(hold, 0, w)
             rhs = w[:, None] * (tv[near] - v)

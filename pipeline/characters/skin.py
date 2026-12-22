@@ -208,6 +208,10 @@ def detail(tx):
     # Forearm and wrist: broad soft unevenness over tendons and muscle.
     h += 0.05 * noise3(tx.P, 0.9, 6) * (1 - face)
     h *= 1 - nail
+    wet = np.zeros(len(tx.t))
+    for near, inside, _, _ in eye_texels(tx):
+        wet[near] = np.maximum(wet[near], smooth(-0.02, 0.03, inside))
+    h *= 1 - wet
     s = slopes_of(tx, h.astype(np.float32)) + slope * 1.15
     n = np.dstack([tx.image(s), np.ones((atlas.H, atlas.W), np.float32)])
     n /= np.linalg.norm(n, axis=2, keepdims=True)
@@ -215,6 +219,7 @@ def detail(tx):
     rough = 0.47 + 0.06 * palm + 0.07 * furrow * (1 - palm) + 0.1 * crease + 0.03 * noise3(tx.P, 0.5, 8)
     rough = np.where(face > 0.5, 0.45 + 0.05 * noise3(tx.P, 0.6, 12) + 0.05 * furrow, rough)
     rough = rough * (1 - nail) + 0.27 * nail
+    rough = rough * (1 - wet) + 0.09 * wet
     out = np.dstack([n[..., 0] * 0.5 + 0.5, n[..., 1] * 0.5 + 0.5, tx.image(rough, 0.5)])
     out = atlas.fill((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), tx.ids)
     Image.fromarray(out).save(MAPS / "detail.png")
@@ -353,6 +358,63 @@ def tone(tx, spec):
     print(spec["id"], "mean hand albedo (linear)", rgb[k].mean(0).round(3))
 
 
+# Face landmark loops around the eye openings, in matching order.
+EYES = {
+    "right": [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246],
+    "left": [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466],
+}
+
+
+def eye_texels(tx):
+    """For both eyes: texel rows near the eye, distance inside the lid opening (cm, negative outside), offset from the iris."""
+    from wrap import face_vertices
+    fi, _ = face_vertices(tx.m)
+    lm = tx.rest[fi]
+    # The body is symmetric and the detector is not: average each eye with the mirror image of the other, and look straight
+    # ahead from the eye joints.
+    with torch.no_grad():
+        T = tx.m.skeleton(torch.zeros(204, dtype=torch.float64))[0].numpy()
+    loops = {k: lm[v] for k, v in EYES.items()}
+    mean = (loops["left"] + loops["right"] * FLIP) / 2
+    for side, joint in (("left", "l_eye"), ("right", "r_eye")):
+        ring, c = (mean if side == "left" else mean * FLIP), T[tx.m.index[joint]]
+        near = np.where((np.linalg.norm(tx.P - ring.mean(0), axis=1) < 2.6) & (tx.reg["head"] > 0.5))[0]
+        poly = (ring[:, :2] * 1000).astype(np.float32).reshape(-1, 1, 2)
+        q = tx.P[near, :2] * 1000
+        inside = np.array([cv2.pointPolygonTest(poly, (float(x), float(y)), True) for x, y in q]) / 1000
+        yield near, inside, tx.P[near, :2] - c[:2], ring
+
+
+def paint_eyes(tx, rgb, spec):
+    iris_colour = np.array(spec.get("eyes", [0.10, 0.055, 0.025]))
+    for near, inside, off, ring in eye_texels(tx):
+        r = np.linalg.norm(off, axis=1)
+        ang = np.arctan2(off[:, 1], off[:, 0])
+        white = np.array([0.58, 0.52, 0.48]) * (1 + 0.05 * noise3(tx.P[near], 0.35, 91)[:, None])
+        # The white reddens towards the corners and darkens under the lid.
+        corner = smooth(0.7, 1.5, np.abs(off[:, 0]))[:, None]
+        white = white * (1 - corner * np.array([0.12, 0.42, 0.42]))
+        fibre = 0.75 + 0.35 * np.sin(ang * 23 + 3 * np.sin(ang * 7)) * np.sin(ang * 41 + 1.3)
+        ring_t = np.clip(r / 0.59, 0, 1)
+        iris = iris_colour[None] * (fibre * (0.75 + 0.9 * (1 - ring_t) ** 1.5))[:, None]
+        iris = iris * (1 - 0.8 * smooth(0.82, 1.0, ring_t))[:, None]
+        k = 1 - smooth(0.555, 0.62, r)[:, None]
+        ball = white * (1 - k) + iris * k
+        pupil = 1 - smooth(0.17, 0.205, r)[:, None]
+        ball = ball * (1 - pupil) + 0.004 * pupil
+        upper = smooth(0.32, 0.0, inside) * smooth(-0.1, 0.35, off[:, 1])
+        ball = ball * (1 - 0.6 * upper[:, None])
+        t = smooth(-0.015, 0.03, inside)[:, None]
+        rgb[near] = rgb[near] * (1 - t) + ball * t
+        # Wet pink rim, then the dark line of the upper lashes.
+        lid = np.exp(-((inside + 0.035) / 0.035) ** 2)[:, None]
+        rgb[near] = rgb[near] * (1 - 0.35 * lid * np.array([0.2, 0.6, 0.55]))
+        above = smooth(-0.15, 0.2, off[:, 1])
+        lash = np.exp(-((inside + 0.03) / 0.045) ** 2) * above
+        rgb[near] = rgb[near] * (1 - spec.get("lashes", 0.75) * lash[:, None])
+    return rgb
+
+
 def paint_face(tx, rgb, spec):
     """Brows and stubble, placed by the face landmarks detected on MHR itself."""
     from wrap import face_vertices
@@ -372,6 +434,7 @@ def paint_face(tx, rgb, spec):
         flow[near] = np.sign(tx.P[near, :1]) * np.array([[1.0, 0, 0]]) + np.array([[0, 0.45, -0.2]])
         hair = strokes(tx, mask, 330 * spec.get("brows", 1.0), 5.5, 1, 71, flow, 0.25)
         rgb = rgb * (1 - 0.8 * hair[:, None]) + c * 0.8 * hair[:, None]
+    rgb = paint_eyes(tx, rgb, spec)
     if spec.get("stubble", 0):
         nose, chin, mouth = lm[1], lm[152], lm[13]
         y, x, zc = tx.P[:, 1], np.abs(tx.P[:, 0]), tx.P[:, 2]

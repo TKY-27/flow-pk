@@ -2,6 +2,7 @@
 
 uv run --project pipeline python -I pipeline/characters/textures.py cloth                fabric heights, one kind per channel
 uv run --project pipeline python -I pipeline/characters/textures.py shoe SOURCE COLOUR   a colourway of a shoe
+uv run --project pipeline python -I pipeline/characters/textures.py hair STYLE           a MakeHuman hairstyle
 Writes PNGs to build/characters/maps; ktx2.mjs turns them into shipped files.
 """
 import sys
@@ -83,8 +84,23 @@ def shoe(source, colour):
     print("shoe texture", c.shape, "mean linear", out.reshape(-1, 3).mean(0).round(3))
 
 
+def hair(style):
+    """Strand brightness in RGB, centred on 0.5 so the runtime can tint it, and coverage in alpha."""
+    folder = next((ROOT / "vendor-eval/makehuman").glob(f"*/*/{style}"))
+    im = Image.open(next(p for p in folder.iterdir() if p.suffix.lower() == ".png" and "normal" not in p.name and "diffuse" in p.name.lower())).convert("RGBA")
+    a = np.asarray(im.resize((1024, 1024), Image.LANCZOS), np.float32) / 255
+    lum, alpha = lin(a[..., :3]).mean(2), a[..., 3]
+    level = np.exp(np.log(lum[alpha > 0.5] + 1e-3).mean())
+    v = np.clip(0.5 * ((lum + 1e-3) / level) ** 0.75, 0, 1)
+    # Colour under transparent texels must not darken the edges in the mip maps.
+    v = np.where(alpha > 0.1, v, 0.45)
+    Image.fromarray((np.dstack([v, v, v, alpha]) * 255 + 0.5).astype(np.uint8), "RGBA").save(MAPS / f"hair-{style}.png")
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "cloth":
         cloth()
+    elif sys.argv[1] == "hair":
+        hair(sys.argv[2])
     else:
         shoe(sys.argv[2], sys.argv[3])

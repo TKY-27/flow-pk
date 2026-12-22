@@ -129,6 +129,30 @@ def read_obj(path, group=None):
     return np.array(v, float), np.array(vt, float), np.array(f, int) - 1, np.array(ft, int) - 1
 
 
+def read_mhclo(path, base):
+    """Vertex positions of a MakeHuman garment or hairstyle on the base mesh: three base vertices, weights and a scaled offset each."""
+    scale, rows, on = np.ones(3), [], False
+    for line in open(path):
+        p = line.split()
+        if not p or p[0].startswith("#"):
+            continue
+        if p[0] in ("x_scale", "y_scale", "z_scale"):
+            k = "xyz".index(p[0][0])
+            scale[k] = abs(base[int(p[1]), k] - base[int(p[2]), k]) / float(p[3])
+        elif p[0] == "verts":
+            on = True
+        elif on and p[0].lstrip("-").isdigit():
+            if len(p) == 1:
+                rows.append((int(p[0]), 0, 1, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0))
+            elif len(p) >= 9:
+                rows.append((*map(int, p[:3]), *map(float, p[3:9])))
+        elif on and rows:
+            break
+    a = np.array(rows)
+    i, w = a[:, :3].astype(int), a[:, 3:6]
+    return (base[i] * w[..., None]).sum(1) + a[:, 6:9] * scale
+
+
 def load_parts(path, want=None):
     """Merge the parts of a GLB or OBJ. Returns vertices, faces and uv per vertex (GLB only), in file axes (Y up)."""
     if str(path).endswith(".glb"):
