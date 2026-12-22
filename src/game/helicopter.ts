@@ -16,6 +16,8 @@ export interface HelicopterSnapshot {
   rotor: number;
   /** 0..1, how hard the rotor works. For the sound and the wash. */
   load: number;
+  /** 0..1, a closed cabin around the ear. Only the extraction sets it. */
+  cabin?: number;
   phase: Phase;
 }
 type Phase = HuntSnapshot['helicopter']['state'] | 'lifting';

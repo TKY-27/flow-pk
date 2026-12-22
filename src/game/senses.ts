@@ -142,6 +142,7 @@ export class Senses {
     this.heli ??= audio.city.addAircraft('helicopter', h.position);
     this.heli.at = { x: h.position.x, y: h.position.y + 2.5, z: h.position.z };
     this.heli.load = h.load;
+    this.heli.cabin = h.cabin ?? 0;
     const flying = new Set<number>();
     for (const k of now.hunt.kestrels) {
       if (k.intent === 'wreck') continue;
