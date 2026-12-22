@@ -274,10 +274,10 @@ export class Body {
   liftAll(): void {
     for (const l of LIMBS) this.lift(l);
   }
-  /** Announces a contact that will happen, so presentation can reach for it. */
+  /** Announces a contact that will happen, so presentation can reach for it. A limb reaches for its earliest one. */
   plan(limb: Limb, point: V3, normal: V3, surface: number, eta: number): void {
     const c = this.contacts[limb];
-    if (c.active) return;
+    if (c.active || (c.eta >= 0 && c.eta <= eta)) return;
     c.point = { ...point };
     c.normal = { ...normal };
     c.surface = surface;
