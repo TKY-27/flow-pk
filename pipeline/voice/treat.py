@@ -154,6 +154,28 @@ def digital(x, rng, kbps, lo, hi, chirp, end):
     return np.concatenate([head, y, foot]), (len(head) + pre) / SR
 
 
+def clicks(received: bool, seed: int) -> np.ndarray:
+    """The runner's word for yes: a radio key pressed twice, as felt in your own hand or as heard from the other end."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros(int(0.62 * SR))
+    for at, open_s in ((0.02, 0.085), (0.31, 0.10)):
+        n = int(open_s * SR)
+        thump = np.exp(-np.arange(n) / 240) * np.sin(2 * np.pi * 210 * np.arange(n) / SR)
+        if received:
+            carrier = 0.16 * unit(rng.standard_normal(n)) + 0.9 * thump
+            tail = unit(rng.standard_normal(int(0.07 * SR))) * 0.5 * np.exp(-np.arange(int(0.07 * SR)) / 2600)
+            sound = np.concatenate([carrier, tail])
+        else:  # plastic and spring: two tiny contacts, press and release
+            sound = np.zeros(n + 1200)
+            for t, f, g in ((0, 2600, 1.0), (n, 3400, 0.6)):
+                k = np.arange(1200)
+                sound[t:t + 1200] += g * np.exp(-k / 90) * np.sin(2 * np.pi * f * k / SR + 1)
+            sound[:n] += 0.35 * thump
+        i = int(at * SR)
+        out[i:i + len(sound)] += sound[: len(out) - i]
+    return band(out, 230, 3500) if received else band(out, 120, 9000, 2)
+
+
 def apply(x: np.ndarray, treat: str, seed: int) -> tuple[np.ndarray, float]:
     """Return the treated signal and how many seconds the speech was moved later."""
     rng = np.random.default_rng(seed)

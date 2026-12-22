@@ -25,7 +25,7 @@ def width(text: str, lang: str) -> float:
 def _attrs(tokens: str) -> tuple[dict, str]:
     out, rest = {}, []
     for tok in tokens.split():
-        m = re.fullmatch(r"(speaker|treat|prio|cd|once|act|needs|seq|pair|scene|sets)=(\S+)", tok)
+        m = re.fullmatch(r"(speaker|treat|prio|cd|once|act|needs|seq|pair|scene|sets|gap)=(\S+)", tok)
         if m and not rest:
             out[m[1]] = m[2]
         else:

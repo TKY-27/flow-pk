@@ -35,8 +35,9 @@ NUMBERS = {
 }
 
 
-# A recogniser cannot tell these apart by ear, so they must not count against a take.
-HOMOPHONES = {"stare": "stair", "hanger": "hangar", "won": "one", "clothes": "close", "around": "round"}
+# A recogniser cannot tell these apart by ear, or spells them the American way, so they must not count against a take.
+HOMOPHONES = {"stare": "stair", "hanger": "hangar", "won": "one", "clothes": "close", "around": "round",
+              "tons": "tonnes", "ton": "tonne", "meters": "metres", "harbor": "harbour", "apologize": "apologise", "set foam": "setfoam"}
 
 
 def normalise(text: str) -> str:
@@ -46,7 +47,7 @@ def normalise(text: str) -> str:
     text = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", text)
     text = re.sub(r"[^\w' ]", " ", text)
     text = re.sub(r"\b(guy|gai) ?vo[td]a\b", "gaivota", text)
-    text = re.sub(r"\b(stare|hanger|won|clothes|around)\b", lambda m: HOMOPHONES[m.group()], text)
+    text = re.sub(r"\b(" + "|".join(HOMOPHONES) + r")\b", lambda m: HOMOPHONES[m.group()], text)
     return re.sub(r"\s+", " ", text).strip()
 
 

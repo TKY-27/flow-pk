@@ -81,7 +81,7 @@ tw 第一批遊覽車已經出發 | 車上相當舒適
 
 # regret_shots speaker=controller treat=intrude prio=70 cd=120 needs=on_channel
 @ Shots have been fired at the player in the last 5 s and none hit.
-- a  Real regret about standards.
+- a gap=0.8  Real regret about standards.
 en I have asked them to aim low. | They are not always able to.
 ja 低く狙うよう 言ってあるのですが | なかなか徹底されません
 cn 我要求他们往低处打 | 他们未必做得到
@@ -89,7 +89,7 @@ tw 我要求他們往低處打 | 他們未必做得到
 
 # lost_sight speaker=controller treat=intrude prio=55 cd=100 needs=on_channel
 @ Pursuit has lost the player for 15 s.
-- a  A doctor's question.
+- a gap=0.9  A doctor's question.
 en We seem to have lost sight of you. | Are you well?
 ja お姿を見失ってしまいました | お加減は いかがですか？
 cn 我们好像看不到您了 | 您还好吗？
@@ -97,7 +97,7 @@ tw 我們好像看不到您了 | 您還好嗎？
 
 # standing_still speaker=controller treat=intrude prio=60 cd=100 needs=on_channel
 @ The player has been still for 12 s and at least one pursuer knows where.
-- a  Pleased, unhurried. It means they are coming.
+- a gap=0.9  Pleased, unhurried. It means they are coming.
 en You have stopped. | Do stay just there.
 ja 立ち止まられましたね | どうぞ そのままで
 cn 您停下来了 | 请就待在那里
@@ -128,7 +128,7 @@ en Close the doors ahead of them, please. | The foam will do.
 ja 行く先の扉を閉めてください | フォームで結構です
 cn 请把前面的门都封上 | 用泡沫就行
 tw 請把前面的門都封上 | 用泡沫就可以
-- d needs=escalate:kestrel  Mild interest.
+- d needs=escalate:kestrel gap=0.8  Mild interest.
 en Do we have an aircraft spare? | A small one.
 ja 空いている機体はありますか？ | 小型で結構です
 cn 有空闲的飞行器吗？ | 小的就行

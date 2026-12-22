@@ -21,7 +21,7 @@ tw 六分鐘到你的頂樓 | 你到，我就到
 
 # story_favour speaker=pilot prio=90 once=1 act=2
 @ Quiet beat in Act 2 with no pursuer aware. The only explanation of why he came.
-- a  Told against himself. The last sentence comes after a breath.
+- a gap=1.1  Told against himself. The last sentence comes after a breath.
 en She shut my hangar once, your inspector. / I swore at her. | Roof came down in March.
 ja 昔 あの検査官に / 格納庫を閉められて 怒鳴った | 屋根が落ちたのは３月だ
 cn 你那位检查员封过我的机库 / 我还骂了她 | 三月份 屋顶塌了
@@ -114,7 +114,7 @@ tw 手給我，手！
 
 # too_late speaker=pilot prio=100
 @ The run ends because the helicopter had to leave.
-- a  The second "sorry" is for himself.
+- a gap=0.8  The second "sorry" is for himself.
 en That's all I have. | I'm sorry. I'm sorry.
 ja もう限界だ | すまん 本当にすまん
 cn 我只能等到这儿了 | 对不起 对不起

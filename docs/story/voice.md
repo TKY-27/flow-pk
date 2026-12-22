@@ -10,7 +10,7 @@ cd pipeline/voice && uv run python build.py
 
 That needs no speech model: it reads the script (`docs/story/lines/*.txt`), the committed dry masters (`masters/*.flac`) and
 the word timings (`words.json`), then writes the audio and `lines.json`. It fails if a line has no master, a subtitle is too
-wide or the audio passes 12 MB.
+wide or the audio passes 12 MB. `uv run python test_build.py` checks the timing logic.
 
 To change or add a line:
 
@@ -29,7 +29,7 @@ uv run python perform.py report                                      # worst tak
 
 | Mark | Meaning |
 |------|---------|
-| `# context key=value` | starts a pool or a scene. Keys: `speaker prio cd once act needs treat seq pair scene sets` |
+| `# context key=value` | starts a pool or a scene. Keys: `speaker prio cd once act needs treat seq pair scene sets`; a line may also have `gap`, the least silence in seconds between its subtitles, enforced by the build |
 | `@ text` | the trigger, in words, for whoever wires it |
 | `- key speaker=x key=value  Direction.` | a line. Its id is `context.key`. The rest is direction for the performance |
 | `en ja cn tw` | subtitles. ` \| ` starts a new subtitle, ` / ` breaks a row |
@@ -45,6 +45,8 @@ uv run python perform.py report                                      # worst tak
 - `contexts{}`: the trigger in words, plus `seq` (play in order), `pair` (same letter plays as an exchange), `sets` (a flag raised
   afterwards; `handler_off` silences every handler pool).
 - `scenes{}`: ordered steps, `{"line": id}`, `{"wait": s}` or `{"event": name}`. Waits run from the end of the previous audio.
+- `events{}`: audio for the two scene events made here, `clicks.runner` (the key under your own thumb) and `clicks.handler` (the same
+  two presses, received). Every other event name in a scene is a cue for the cinema or audio code.
 - `treatments{}`: runtime parameters for the four dry treatments.
 
 `needs` values: `fall>6`, `residential`, `net_lag>40m` (their last known position is that far from the truth), `unseen`,

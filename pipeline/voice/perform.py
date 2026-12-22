@@ -92,8 +92,9 @@ def badness(m: dict, st: dict, home: np.ndarray, line: dict) -> tuple[float, dic
         return max(0.0, lo - value, value - hi) / scale
 
     out["words"] = 6 * m["wer"]
-    out["mos"] = max(0.0, st["mos"] - m["mos"]) * 2.5
-    out["voice"] = max(0.0, st["sim"] - float(np.dot(m["emb"], home))) * 8
+    trust = min(1.0, m["speech"] / 1.2)  # both predictors were trained on longer clips and undervalue a single word
+    out["mos"] = max(0.0, st["mos"] - m["mos"]) * 2.5 * trust
+    out["voice"] = max(0.0, st["sim"] - float(np.dot(m["emb"], home))) * 8 * trust
     out["pace"] = miss(m["sps"], *st["sps"], 0.8)
     out["range"] = miss(m.get("f0_range", 0), *st["range"], 4)
     out["pitch"] = miss(m.get("f0_med", 0), *st["f0"], 25)
@@ -160,6 +161,7 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=["record", "judge", "report"])
     ap.add_argument("--ids", help="comma-separated ids, contexts or speakers")
     ap.add_argument("--takes", type=int, help="takes per engine setup, instead of the number in styles.json")
+    ap.add_argument("--worse-than", type=float, help="only lines whose chosen take costs more points than this")
     ap.add_argument("--minutes", type=float, default=14, help="stop recording after this long; exit code 3 means there is more")
     a = ap.parse_args()
     if a.cmd == "report":
@@ -167,6 +169,10 @@ if __name__ == "__main__":
     want = set(a.ids.split(",")) if a.ids else None
     lines = [x for x in all_lines()
              if not want or {x["id"], x["id"].split(".")[0], x["attrs"]["speaker"]} & want]
+    if a.worse_than is not None:
+        now = json.loads(CHOICE.read_text())
+        lines = [x for x in lines if now.get(x["id"], {"points": 99})["points"] > a.worse_than]
+        print("retaking:", ", ".join(x["id"] for x in lines), flush=True)
     if a.cmd == "judge":
         judge(lines)
     elif not record(lines, a.takes, a.minutes):

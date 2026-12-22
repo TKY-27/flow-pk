@@ -282,6 +282,13 @@
     { "engine": "voxcpm", "tag": "d", "takes": 4 },
     { "engine": "qwen-clone", "takes": 3 }
    ]
+  },
+  "intro.08": {
+   "engines": [
+    { "engine": "qwen-clone", "takes": 8 },
+    { "engine": "voxcpm", "tag": "p", "takes": 6, "how": null }
+   ],
+   "sps": [1.5, 5.5]
   }
  }
 }

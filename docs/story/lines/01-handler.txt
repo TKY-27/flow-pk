@@ -62,12 +62,12 @@ tw 躲煙囪後面，磚擋得住 / 灰泥不行
 
 # hard_landing speaker=handler prio=65 cd=40
 @ The player survives a fall of 5 m or more.
-- a  She heard it. A pause between the sentences, waiting for the clicks.
+- a gap=1.0  She heard it. A pause between the sentences, waiting for the clicks.
 en What was that? | Two clicks.
 ja 今の音は？ | ２回鳴らせ
 cn 什么声音？ | 按两下
 tw 什麼聲音？ | 按兩下
-- b  Dry, brisk.
+- b gap=0.9  Dry, brisk.
 en Can you stand? | Stand somewhere else.
 ja 立てるか？ | なら 別の場所で立て
 cn 站得起来吗？ | 那就换个地方站
@@ -365,7 +365,7 @@ tw 我在你的窗口排了十一年隊 | 你總是當天就蓋章
 
 # story_coat speaker=handler prio=90 once=1 act=1,2
 @ Quiet beat, after story_window.
-- a  Reporting what she heard through the floor. Long gap before the second sentence.
+- a gap=1.5  Reporting what she heard through the floor. Long gap before the second sentence.
 en The man downstairs asked / if he needed a coat. | They said yes.
 ja 下の階の男が / 上着は要るかと訊いた | 要ると言われた
 cn 楼下的男人问 / 要不要带件外套 | 他们说要
@@ -373,7 +373,7 @@ tw 樓下的男人問 / 要不要帶件外套 | 他們說要
 
 # story_name speaker=handler prio=90 once=1 act=2
 @ Quiet beat, after story_coat.
-- a  The only request she makes for herself.
+- a gap=0.9  The only request she makes for herself.
 en You'll have looked for my name. | Don't tell me.
 ja 私の名前も探しただろう | 言わなくていい
 cn 你肯定找过我的名字 | 别告诉我
@@ -389,7 +389,7 @@ tw 他找到的是頻道 / 不是你
 
 # fell speaker=handler prio=100 needs=handler_on
 @ The run ends in a fall. No reply comes.
-- a  She waits. Then the only "please" she ever uses.
+- a gap=2.2  She waits. Then the only "please" she ever uses.
 en Two clicks. | Two clicks, please.
 ja ２回鳴らせ | 頼む ２回
 cn 按两下 | 请你 按两下
