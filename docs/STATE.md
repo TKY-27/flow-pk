@@ -39,6 +39,7 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | Motion standard | done, accepted by producer. Default head motion is the `comfortable` profile; `authentic` and `motion_safe` are options. | `docs/reference/motion-standard.md` |
 | Visual standard | done, accepted by producer. Metrics catch gross errors only; the 25 ranked cues decide. Red in `compare.py` means look, not fail. | `docs/reference/visual-standard.md`, `tools/reference/compare.py` |
 | Movement core | committed, 61 tests re-run by producer. Open: MV-1 (S1), M1, M3. Second movement engineer assigned. | `docs/movement.md` |
+| Interface | built over a mock, direction "Levels" approved. Not connected to a game. Open: title over the real city, native review of Japanese and Chinese. | `docs/interface.md`, `docs/evidence/interface/` |
 | Scaffold and harness | working; `tools/perf.mjs` reads GPU timestamps; captures use private Vite caches | smoke test, 2026-12-22 |
 
 ## Known constraints
