@@ -1,0 +1,133 @@
+// Temporal anti-aliasing, upscaling and lens projection in one resolve.
+// The scene is rendered rectilinear at a lower resolution. History lives in output space, after the lens, so the bent
+// image is reconstructed directly from jittered samples and is never resampled a second time.
+@group(0) @binding(0) var<uniform> F: Frame;
+@group(0) @binding(1) var smp: sampler;
+@group(0) @binding(2) var color: texture_2d<f32>;       // rgb radiance, a distance
+@group(0) @binding(3) var depthTex: texture_depth_2d;
+@group(0) @binding(4) var motion: texture_2d<f32>;      // moving objects: uv delta in render space; x > 4 means "static, use depth"
+@group(0) @binding(5) var history: texture_2d<f32>;     // rgb, a: accumulated sample count
+@group(0) @binding(6) var output: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(7) var velocityOut: texture_storage_2d<rgba16float, write>;  // xy: output-space uv delta, z: view distance
+
+// lens: x k, y tan(half fov) at the centre, z aspect, w tan(half fov) of the rendered rectangle.
+// Division model: r_scene = r_image / (1 - k r_image^2).
+fn outputToRender(uv: vec2f) -> vec2f {
+  let q = (uv * 2. - 1.) * vec2f(F.lens.z, 1.);
+  return q * F.lens.y / (1. - F.lens.x * dot(q, q)) / F.tanHalf * .5 + .5;
+}
+fn renderToOutput(uv: vec2f, lens: vec4f) -> vec2f {
+  let q = (uv * 2. - 1.) * vec2f(lens.z, 1.) * lens.w / lens.y;
+  let r2 = dot(q, q);
+  let k = lens.x;
+  let s = select((sqrt(1. + 4. * k * r2) - 1.) / (2. * k * max(r2, 1e-8)), 1., k * r2 < 1e-6);
+  return q * s / vec2f(lens.z, 1.) * .5 + .5;
+}
+
+// Range compression keeps single bright samples from flickering; all blending happens in this space.
+fn squash(c: vec3f) -> vec3f { let e = c * F.exposure; return e / (1. + luma(e)); }
+fn unsquash(c: vec3f) -> vec3f { return c / max(1. - luma(c), 1e-3) / F.exposure; }
+fn toYcc(c: vec3f) -> vec3f { return vec3f(dot(c, vec3f(.25, .5, .25)), dot(c, vec3f(.5, 0., -.5)), dot(c, vec3f(-.25, .5, -.25))); }
+fn fromYcc(c: vec3f) -> vec3f { return vec3f(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
+
+fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
+  let size = F.outSize;
+  let p = uv * size - .5;
+  let f = fract(p);
+  let c = floor(p) + .5;
+  let w0 = f * (-.5 + f * (1. - .5 * f));
+  let w1 = 1. + f * f * (-2.5 + 1.5 * f);
+  let w2 = f * (.5 + f * (2. - 1.5 * f));
+  let w3 = f * f * (-.5 + .5 * f);
+  let w12 = w1 + w2;
+  let t0 = (c - 1.) / size;
+  let t3 = (c + 2.) / size;
+  let t12 = (c + w2 / w12) / size;
+  let a = textureSampleLevel(history, smp, vec2f(t12.x, t0.y), 0.) * w12.x * w0.y;
+  let b = textureSampleLevel(history, smp, vec2f(t0.x, t12.y), 0.) * w0.x * w12.y;
+  let d = textureSampleLevel(history, smp, t12, 0.) * w12.x * w12.y;
+  let e = textureSampleLevel(history, smp, vec2f(t3.x, t12.y), 0.) * w3.x * w12.y;
+  let g = textureSampleLevel(history, smp, vec2f(t12.x, t3.y), 0.) * w12.x * w3.y;
+  let w = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+  return max((a + b + d + e + g) / w, vec4f(0.));
+}
+
+@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(F.outSize))) { return; }
+  let uvOut = (vec2f(id.xy) + .5) * F.invOutSize;
+  let uv = clamp(outputToRender(uvOut), F.invSize, 1. - F.invSize);
+  // The rasteriser moved the scene by the jitter, so the sample for scene point uv sits at uv + jitter.
+  let at_ = (uv + F.jitter) * F.size - .5;
+  let base = vec2i(round(at_));
+  // Render pixels per output pixel here: under 1 at the centre of a wide lens.
+  let scale = length(outputToRender(uvOut + vec2f(F.invOutSize.x, 0.)) - outputToRender(uvOut)) * F.size.x;
+  let kernel = 1. / clamp(scale * .82, .42, .75);
+
+  var sum = vec3f(0.);
+  var weight = 0.;
+  var m1 = vec3f(0.);
+  var m2 = vec3f(0.);
+  var lo = vec3f(1e9);
+  var hi = vec3f(-1e9);
+  var nearest = -1.;
+  var nearestAt = base;
+  var confidence = 0.;
+  let limit = vec2i(F.size) - 1;
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let q = clamp(base + vec2i(x, y), vec2i(0), limit);
+      let c = toYcc(squash(textureLoad(color, q, 0).rgb));
+      let d = (vec2f(q) - at_) * kernel;
+      let w = exp(-1.9 * dot(d, d));
+      sum += c * w;
+      weight += w;
+      confidence = max(confidence, w);
+      m1 += c;
+      m2 += c * c;
+      if (abs(x) + abs(y) < 2) { lo = min(lo, c); hi = max(hi, c); }
+      let z = textureLoad(depthTex, q, 0);
+      if (z > nearest) { nearest = z; nearestAt = q; }
+    }
+  }
+  let now = sum / weight;
+  m1 /= 9.;
+  let sigma = sqrt(max(m2 / 9. - m1 * m1, vec3f(0.)));
+
+  // Reproject with the nearest surface in the neighbourhood, so silhouettes carry their own motion.
+  let nearUv = (vec2f(nearestAt) + .5) * F.invSize;
+  var was: vec2f;
+  let object = textureLoad(motion, nearestAt, 0).xy;
+  if (object.x < 4.) {
+    was = uv - object;
+  } else {
+    let z = max(nearest, 1e-6);
+    let p = worldAt(&F, uv + F.jitter, z);
+    was = projectUv(F.prevViewProj, p).xy;
+  }
+  let uvWas = renderToOutput(was, F.prevLens);
+  let delta = uvOut - uvWas;
+  let speed = length(delta * F.outSize);
+  let onScreen = all(uvWas > vec2f(0.)) && all(uvWas < vec2f(1.));
+
+  var result = now;
+  var count = 1.;
+  if (onScreen && F.index > 0.) {
+    let past = sharpHistory(uvWas);
+    var h = toYcc(squash(past.rgb));
+    // Clip towards the mean of the neighbourhood. A static view earns a loose box, a moving one a tight one.
+    let gamma = mix(1.6, .95, saturate(speed / 6.));
+    let a = max(m1 - sigma * gamma, lo - sigma * .35);
+    let b = min(m1 + sigma * gamma, hi + sigma * .35);
+    let center = (a + b) * .5;
+    let extent = max((b - a) * .5, vec3f(.0015));
+    let v = (h - center) / extent;
+    let over = max(max(abs(v.x), abs(v.y)), abs(v.z));
+    if (over > 1.) { h = center + (h - center) / over; }
+    let keep = select(past.a, min(past.a, 6.), over > 1.8);
+    count = min(keep + confidence, mix(22., 9., saturate(speed / 24.)));
+    let alpha = max(confidence / count, .035);
+    result = mix(h, now, saturate(alpha));
+  }
+  textureStore(output, id.xy, vec4f(max(unsquash(fromYcc(result)), vec3f(0.)), count));
+  textureStore(velocityOut, id.xy, vec4f(delta, select(F.mist.w / max(nearest, 1e-9), 1e5, nearest <= 0.), 0.));
+}

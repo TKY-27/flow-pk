@@ -1,6 +1,6 @@
 """Turns raw bakes into shipped light: repairs hidden texels, denoises, derives the light direction, encodes.
 
-usage: uv run --project pipeline python pipeline/bake/finish.py <world dir> <raw bake dir>
+usage: uv run --project pipeline python pipeline/bake/finish.py <world dir> <raw bake dir> [--no-lightmaps]
 
 Per lightmap: <id>.light.avif   RGB = sqrt(irradiance / pi / scale)
               <id>.dir.avif     RG = dominant direction in lightmapFrame() / 3 + 0.5, B = sun visibility
@@ -129,7 +129,7 @@ def main():
     path = world_dir / "light.json"
     meta = json.loads(path.read_text()) if path.exists() else dict(lightmaps={}, probeVolumes={}, reflectionProbes={})
     for name in world["lightmaps"]:
-        if (raw / f"{name}-irradiance.npy").exists():
+        if "--no-lightmaps" not in sys.argv and (raw / f"{name}-irradiance.npy").exists():
             meta["lightmaps"][name] = dict(scale=lightmap(raw, world_dir, name, denoise))
     for v in world["probeVolumes"]:
         src = raw / f"probes-{v['id']}-irradiance.npy"
@@ -141,8 +141,8 @@ def main():
         good = (inside[..., 0].mean(2) < .12) & (e[..., 0].min(2) >= 0)
         rgba = np.concatenate([e, np.broadcast_to(np.clip(sun, 0, 1).mean(2, keepdims=True), sun.shape)], -1)
         idx = ndimage.distance_transform_edt(~good, return_distances=False, return_indices=True)
-        rgba = rgba[tuple(idx)]  # z, y, axis, x, 4: a probe inside a wall copies its nearest free neighbour
-        rgba.transpose(2, 0, 1, 3, 4).astype("<f2").tofile(world_dir / f"{v['id']}.probes.bin")
+        rgba = rgba.transpose(2, 0, 1, 3, 4)[:, *idx]  # axis, z, y, x, 4: a probe inside a wall copies its nearest free neighbour
+        rgba.astype("<f2").tofile(world_dir / f"{v['id']}.probes.bin")
         meta["probeVolumes"][v["id"]] = dict(dims=dims.tolist())
         print(f"probe volume {v['id']}: {dims.tolist()}, {(~good).mean():.0%} inside geometry")
     for p in world["reflectionProbes"]:

@@ -1,0 +1,126 @@
+/**
+ * Sun shadow maps. The sun never moves, so the static world is drawn into four cascades that stay valid until the
+ * camera leaves their inner region; at most one is redrawn per frame. Moving objects get their own two small maps.
+ */
+import { Matrix4, Vector3 } from 'three/webgpu';
+import type { Gpu } from './gpu';
+import { frustumPlanes, worldVertexLayout, type World } from './world';
+
+const DEPTH_CODE = /* wgsl */ `
+@group(0) @binding(0) var<uniform> M: mat4x4f;
+@vertex fn vs(@location(0) p: vec3f) -> @builtin(position) vec4f { return M * vec4f(p, 1.); }`;
+
+const HALF = [12, 48, 190, 760];
+const MARGIN = 0.25;
+export const MOVING_HALF = [9, 42];
+export const MOVING_SIZE = 1536;
+/** Depth kept in front of and behind the cascade centre along the sun. Casters nearer the sun are clamped onto the map. */
+const BEHIND = 60;
+const AHEAD = 190;
+
+interface Cascade {
+  center: Vector3 | null;
+  matrix: Matrix4;
+  zMin: number;
+  zRange: number;
+  half: number;
+}
+
+export class SunShadows {
+  readonly right = new Vector3();
+  readonly up = new Vector3();
+  readonly staticMap: GPUTexture;
+  readonly uniform: GPUBuffer;
+  readonly cascades: Cascade[];
+  readonly moving: Cascade[];
+  movingLive = false;
+  private readonly pipeline: GPURenderPipeline;
+  private readonly matrices: { buffer: GPUBuffer; group: GPUBindGroup }[] = [];
+
+  constructor(private readonly gpu: Gpu, readonly sun: Vector3, readonly size: number) {
+    this.right.set(0, 1, 0).cross(sun).normalize();
+    this.up.crossVectors(sun, this.right).normalize();
+    this.staticMap = gpu.device.createTexture({ label: 'static shadow', size: [size, size, HALF.length], format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+    this.uniform = gpu.buffer('shadows', 32 + 6 * 32, GPUBufferUsage.UNIFORM);
+    const blank = (half: number): Cascade => ({ center: null, matrix: new Matrix4(), zMin: 0, zRange: 1, half });
+    this.cascades = HALF.map(blank);
+    this.moving = MOVING_HALF.map(blank);
+    const layout = gpu.device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: {} }] });
+    const module = gpu.shader('shadow depth', DEPTH_CODE);
+    this.pipeline = gpu.device.createRenderPipeline({
+      label: 'static shadow',
+      layout: gpu.device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+      vertex: { module, buffers: [{ ...worldVertexLayout, attributes: [[...worldVertexLayout.attributes][0]!] }] },
+      primitive: { cullMode: 'back', unclippedDepth: gpu.device.features.has('depth-clip-control') },
+      depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: true },
+    });
+    for (let i = 0; i < HALF.length; i++) {
+      const buffer = gpu.buffer('shadow matrix', 64, GPUBufferUsage.UNIFORM);
+      this.matrices.push({ buffer, group: gpu.device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer } }] }) });
+    }
+  }
+
+  /** Centres a cascade on a point, snapped to whole texels so edges do not crawl. */
+  private place(c: Cascade, at: Vector3, size: number): void {
+    const texel = (2 * c.half) / size;
+    const x = Math.round(at.dot(this.right) / texel) * texel;
+    const y = Math.round(at.dot(this.up) / texel) * texel;
+    const z = at.dot(this.sun);
+    c.center = at.clone();
+    c.zMin = z - BEHIND - c.half * 0.9;
+    c.zRange = BEHIND + AHEAD + c.half * 1.8;
+    const { right: r, up: u, sun: s } = this;
+    const h = 1 / c.half;
+    const d = 1 / c.zRange;
+    c.matrix.set(r.x * h, r.y * h, r.z * h, -x * h, u.x * h, u.y * h, u.z * h, -y * h, s.x * d, s.y * d, s.z * d, -c.zMin * d, 0, 0, 0, 1);
+  }
+
+  invalidate(): void {
+    for (const c of this.cascades) c.center = null;
+  }
+
+  update(encoder: GPUCommandEncoder, world: World, camera: Vector3, all: boolean): void {
+    if (!world.vertices) return;
+    const stale = this.cascades
+      .map((c, i) => ({ c, i, drift: c.center ? Math.max(Math.abs(camera.clone().sub(c.center).dot(this.right)), Math.abs(camera.clone().sub(c.center).dot(this.up))) / (c.half * MARGIN) : Infinity }))
+      .filter((e) => e.drift > 1 || !Number.isFinite(e.drift))
+      .sort((a, b) => b.drift - a.drift);
+    // The first frame and teleports need everything at once; normal running never does.
+    const urgent = stale.filter((e) => e.drift > 1.6);
+    for (const { c, i } of all || urgent.length > 1 ? stale : stale.slice(0, 1)) {
+      this.place(c, camera, this.size);
+      const m = this.matrices[i]!;
+      this.gpu.device.queue.writeBuffer(m.buffer, 0, new Float32Array(c.matrix.elements));
+      const planes = frustumPlanes(c.matrix);
+      planes.set([0, 0, 0, 1], 16); // no plane towards the sun: anything there can cast
+      world.cull(encoder, `sun ${i}`, { planes, eye: this.sun, perspective: false, lodEye: camera, pixelsPerTangent: 1000 });
+      this.gpu.renderPass(encoder, `shadow ${i}`, {
+        colorAttachments: [],
+        depthStencilAttachment: { view: this.staticMap.createView({ dimension: '2d', baseArrayLayer: i, arrayLayerCount: 1 }), depthClearValue: 0, depthLoadOp: 'clear', depthStoreOp: 'store' },
+      }, (pass) => {
+        pass.setPipeline(this.pipeline);
+        pass.setBindGroup(0, m.group);
+        world.draw(pass, 0);
+        world.draw(pass, 1);
+      });
+    }
+  }
+
+  /** Places the maps for moving objects around the camera and returns their matrices for drawing. */
+  placeMoving(camera: Vector3): Matrix4[] {
+    for (const c of this.moving) this.place(c, camera, MOVING_SIZE);
+    return this.moving.map((c) => c.matrix);
+  }
+
+  writeUniform(): void {
+    const d = new Float32Array(8 + 6 * 8);
+    d.set([this.right.x, this.right.y, this.right.z, 0, this.up.x, this.up.y, this.up.z, 0]);
+    [...this.cascades, ...this.moving].forEach((c, i) => {
+      if (!c.center) return;
+      const e = c.matrix.elements;
+      const live = i < 4 || this.movingLive ? 1 : 0;
+      d.set([-(e[12] as number) * c.half, -(e[13] as number) * c.half, c.half, c.zMin, c.zRange, (2 * c.half) / (i < 4 ? this.size : MOVING_SIZE), live, 0], 8 + i * 8);
+    });
+    this.gpu.device.queue.writeBuffer(this.uniform, 0, d);
+  }
+}

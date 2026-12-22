@@ -258,7 +258,7 @@ if "probes" in ONLY:
         q = np.arange(k * 6)[:, None] * 4
         idx = np.concatenate([q + (0, 1, 2), q + (0, 2, 3)]).astype("u4")
         ob = build("probes", dict(position=to_bl(P).astype("f4"), normal=to_bl(N).astype("f4"), uv1=UV.astype("f4"), mat=np.zeros(len(P), "u1"), index=idx))
-        for f in ("camera", "diffuse", "glossy", "transmission", "volume_scatter", "shadow"):
+        for f in ("diffuse", "glossy", "transmission", "volume_scatter", "shadow"):
             setattr(ob, f"visible_{f}", False)
         out = {"irradiance": bake(ob, W_, H_, 128 if DRAFT else 1024, f"probe volume {v['id']} {dims.tolist()}")}
         t = lamp.node_tree

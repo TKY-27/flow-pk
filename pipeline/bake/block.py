@@ -520,6 +520,7 @@ if name == "all":  # the two chunks are independent, so build them side by side
                  reflectionProbes=[dict(id="roof", pos=[413, 20.4, -263], min=[370, 0, -312], max=[446, 60, -236]), dict(id="lane", pos=[412, 5, -278], min=[392, 0, -281], max=[448, 22, -275]),
                                    dict(id="street", pos=[394.5, 9, -262], min=[391.8, 0, -312], max=[400, 40, -236]), dict(id="roof_b", pos=[412, 17.6, -283.2], min=[392, 0, -314], max=[446, 50, -276])],
                  reviewArea=[dict(min=[400.8, 18.0, -275.2], max=[425.4, 18.0, -250.8]), dict(min=[400.8, 15.5, -297], max=[425.4, 15.5, -281]), dict(min=[396.5, .12, -279], max=[430, .12, -277]), dict(min=[427, 21.6, -275], max=[443, 21.6, -251])])
+    world["reflectionProbes"].sort(key=lambda p: np.prod(np.subtract(p["max"], p["min"])))
     (OUT / "world.json").write_text(json.dumps(world, indent=1))
 else:
     g = dict(block=build_block, backdrop=build_backdrop)[name]()

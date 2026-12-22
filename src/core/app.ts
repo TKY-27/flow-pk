@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { createDevice } from './device';
 import { Loop } from './loop';
 
 /** A camera pose in runtime space. Yaw 0 looks north (−Z), positive yaw turns left; pitch up is positive. */
@@ -60,7 +61,7 @@ export class App {
   }
 
   static async create(root: HTMLElement, active: AppScene): Promise<App> {
-    const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGPURenderer({ antialias: false, device: await createDevice(), reversedDepthBuffer: true });
     await renderer.init();
     root.append(renderer.domElement);
     const app = new App(renderer, root, active);

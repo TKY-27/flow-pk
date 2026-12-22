@@ -1,0 +1,282 @@
+// Static world: one vertex layout, one uber-material, G-buffer output.
+struct Material {
+  tile: f32,       // repeats per metre
+  layer: f32,      // index inside its array
+  family: f32,       // 0: 2048 array, 1: 1024 array
+  flags: f32,      // 1 stochastic tiling, 2 metal mask in alpha, 4 plaster detail, 8 relief
+  roughness: f32,  // added to the texture
+  metal: f32,
+  streak: f32,     // how strongly dirt shows
+  height: f32,     // relief depth in metres
+}
+
+@group(0) @binding(0) var<uniform> F: Frame;
+@group(0) @binding(1) var aniso: sampler;
+@group(0) @binding(2) var smooth_: sampler;
+@group(0) @binding(3) var<storage, read> materials: array<Material>;
+@group(0) @binding(4) var albedoA: texture_2d_array<f32>;
+@group(0) @binding(5) var normalA: texture_2d_array<f32>;
+@group(0) @binding(6) var surfaceA: texture_2d_array<f32>;
+@group(0) @binding(7) var albedoB: texture_2d_array<f32>;
+@group(0) @binding(8) var normalB: texture_2d_array<f32>;
+@group(0) @binding(9) var surfaceB: texture_2d_array<f32>;
+@group(0) @binding(10) var noise: texture_2d<f32>;
+@group(0) @binding(11) var lightmaps: texture_2d_array<f32>;
+@group(0) @binding(12) var lightDirs: texture_2d_array<f32>;
+@group(0) @binding(13) var<storage, read> lightScale: array<vec4f>;
+@group(0) @binding(14) var<uniform> zone: ProbeZone;
+@group(0) @binding(15) var probes: texture_3d<f32>;
+
+struct VIn {
+  @location(0) pos: vec3f,
+  @location(1) normal: vec2f,
+  @location(2) uv: vec2f,
+  @location(3) uv1: vec2f,
+  @location(4) color: vec4f,
+  @location(5) ids: vec4u,
+}
+struct VOut {
+  @builtin(position) clip: vec4f,
+  @location(0) pos: vec3f,
+  @location(1) normal: vec3f,
+  @location(2) uv: vec2f,
+  @location(3) uv1: vec2f,
+  @location(4) color: vec4f,
+  @location(5) @interpolate(flat, either) ids: vec2u,
+}
+struct GBuffer {
+  @location(0) albedo: vec4f,    // sqrt(albedo or F0), a: metalness
+  @location(1) normal: vec4f,    // octahedral normal, roughness, class (0 lightmapped, 1 emissive glass, 2 dynamic, 3 dynamic skin or cloth)
+  @location(2) light: vec4f,     // irradiance / pi, or emitted radiance for glass
+  @location(3) extra: vec4f,     // baked sun visibility, micro occlusion, unused, unused
+}
+
+@vertex fn vs(v: VIn) -> VOut {
+  var o: VOut;
+  o.clip = F.rasterProj * vec4f(v.pos, 1.);
+  o.pos = v.pos;
+  o.normal = octDecode(v.normal);
+  o.uv = v.uv;
+  o.uv1 = v.uv1;
+  o.color = v.color;
+  o.ids = v.ids.xy;
+  return o;
+}
+
+struct Texels { albedo: vec3f, mask: f32, normal: vec2f, rough: f32 }
+
+fn fetch(m: Material, uv: vec2f, dx: vec2f, dy: vec2f) -> Texels {
+  var t: Texels;
+  let l = u32(m.layer);
+  var a: vec4f; var n: vec4f; var s: vec4f;
+  if (m.family < .5) {
+    a = textureSampleGrad(albedoA, aniso, uv, l, dx, dy);
+    n = textureSampleGrad(normalA, aniso, uv, l, dx, dy);
+    s = textureSampleGrad(surfaceA, aniso, uv, l, dx, dy);
+  } else {
+    a = textureSampleGrad(albedoB, aniso, uv, l, dx, dy);
+    n = textureSampleGrad(normalB, aniso, uv, l, dx, dy);
+    s = textureSampleGrad(surfaceB, aniso, uv, l, dx, dy);
+  }
+  t.albedo = a.rgb * a.rgb;
+  t.normal = n.xy * 2. - 1.;
+  t.rough = s.x;
+  t.mask = s.y;
+  return t;
+}
+
+// Two virtual copies of the texture, shifted by a random offset per region of a slow noise, crossfaded where regions meet.
+fn fetchStochastic(m: Material, uv: vec2f, dx: vec2f, dy: vec2f, seed: f32) -> Texels {
+  let k = textureSampleLevel(noise, aniso, uv * .19 + seed, 0.).x * 11.;
+  let i = floor(k);
+  let f = smoothstep(.25, .75, fract(k));
+  if (f <= 0.) { return fetch(m, uv + hash22(vec2f(i, 3.7)), dx, dy); }
+  if (f >= 1.) { return fetch(m, uv + hash22(vec2f(i + 1., 3.7)), dx, dy); }
+  let a = fetch(m, uv + hash22(vec2f(i, 3.7)), dx, dy);
+  let b = fetch(m, uv + hash22(vec2f(i + 1., 3.7)), dx, dy);
+  let w = smoothstep(.0, 1., f + .35 * (luma(b.albedo) - luma(a.albedo)) * f * (1. - f) * 4.);
+  return Texels(mix(a.albedo, b.albedo, w), mix(a.mask, b.mask, w), mix(a.normal, b.normal, w), mix(a.rough, b.rough, w));
+}
+
+// Tokuyoshi and Kaplanyan 2019: widen the lobe by the normal's change across the pixel.
+fn filterRoughness(rough: f32, n: vec3f, dnx: vec3f, dny: vec3f) -> f32 {
+  let variance = .25 * (dot(dnx, dnx) + dot(dny, dny));
+  let a = rough * rough;
+  return sqrt(sqrt(saturate(a * a + min(2. * variance, .18))));
+}
+
+fn encode(albedo: vec3f, metal: f32, n: vec3f, rough: f32, class_: f32, light: vec3f, sun: f32, ao: f32) -> GBuffer {
+  var g: GBuffer;
+  g.albedo = vec4f(sqrt(saturate(albedo)), metal);
+  g.normal = vec4f(octEncode(n) * .5 + .5, rough, class_ / 3.);
+  g.light = vec4f(light, 1.);
+  g.extra = vec4f(sun, ao, 0., 1.);
+  return g;
+}
+
+struct Baked { e: vec3f, dir: vec2f, sun: f32 }
+fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
+  if (uv1.x + uv1.y <= 0.) {
+    let q = p + n * .25;
+    let v = sampleProbes(&zone, probes, smooth_, q, n);
+    let inside = probeInside(&zone, q);
+    let far = lightScale[1].rgb * (.62 + .38 * n.y) + lightScale[2].rgb * (.5 - .5 * n.y);
+    return Baked(mix(far, v.rgb, inside), vec2f(0.), mix(1., v.a, inside));
+  }
+  let l = textureSampleLevel(lightmaps, smooth_, uv1, layer, 0.).rgb;
+  let d = textureSampleLevel(lightDirs, smooth_, uv1, layer, 0.).rgb;
+  return Baked(l * l * lightScale[4 + layer].x, (d.xy - .5) * 3., d.z);
+}
+
+@fragment fn fs(v: VOut, @builtin(front_facing) front: bool) -> GBuffer {
+  let m = materials[v.ids.x];
+  let N = normalize(v.normal);
+  let flags = u32(m.flags);
+  let uv = v.uv * m.tile;
+  let dx = dpdx(uv);
+  let dy = dpdy(uv);
+  let dpx = dpdx(v.pos);
+  let dpy = dpdy(v.pos);
+  let px = length(fwidth(v.pos));
+
+  var t: Texels;
+  if ((flags & 1u) != 0u) { t = fetchStochastic(m, uv, dx, dy, v.color.b * 7.); } else { t = fetch(m, uv, dx, dy); }
+
+  // Large slow variation breaks up what tiling is left; nothing in a city is one flat colour for ten metres.
+  let wide = textureSampleLevel(noise, aniso, v.uv * .021 + v.color.b * 3., 0.).x + textureSampleLevel(noise, aniso, v.uv.yx * .073, 0.).y - 1.;
+  var albedo = t.albedo * (1. + .16 * wide);
+  var rough = t.rough + m.roughness + .05 * wide;
+  var nxy = t.normal;
+
+  // Dirt: vertical runs on walls, blotches and ponding on flat surfaces, amount from the vertex channel.
+  let wall = saturate(1. - abs(N.y) * 1.4);
+  let run = textureSampleLevel(noise, aniso, vec2f(v.uv.x * .47, v.uv.y * .021) + v.color.b, 0.).x * .6 + textureSampleLevel(noise, aniso, vec2f(v.uv.x * 1.9, v.uv.y * .05), 0.).y * .4;
+  let blot = textureSampleLevel(noise, aniso, v.uv * .11, 0.).x * .55 + textureSampleLevel(noise, aniso, v.uv * .53, 0.).y * .45;
+  let pattern = mix(blot, run, wall);
+  let dirt = saturate(smoothstep(.62 - v.color.g * .5, 1.02 - v.color.g * .42, pattern + .1 * (1. - t.mask)) * v.color.g * 1.5) * m.streak;
+  albedo *= mix(vec3f(1.), vec3f(.50, .46, .40), dirt * .75);
+  rough = mix(rough, .93, dirt * .5);
+  // Edges: worn and chalky where the bevel catches hands and weather.
+  let wear = saturate(v.color.r * 1.4 - .35 - .9 * textureSampleLevel(noise, aniso, v.uv * 1.7, 0.).x + .35);
+  albedo = mix(albedo, albedo * vec3f(.84, .81, .77), wear * .5);
+
+  // Cotangent frame from the UV gradient.
+  let r1 = cross(dpy, N);
+  let r2 = cross(N, dpx);
+  let duv1 = dpdx(v.uv);
+  let duv2 = dpdy(v.uv);
+  var T = r1 * duv1.x + r2 * duv2.x;
+  var B = r1 * duv1.y + r2 * duv2.y;
+  let inv = inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-24));
+  T *= inv;
+  B *= inv;
+  let nz = sqrt(saturate(1. - dot(nxy, nxy)));
+  let n = normalize(T * nxy.x + B * nxy.y + N * nz);
+  rough = filterRoughness(clamp(rough, .04, 1.), n, dpdx(N), dpdy(N));
+
+  let metal = select(m.metal, m.metal * t.mask, (flags & 2u) != 0u);
+  let micro = select(t.mask, 1., (flags & 2u) != 0u) * mix(1., v.color.a, .6);
+  let b = baked(v.pos, N, v.uv1, v.ids.y);
+  let tb = lightmapFrame(N);
+  let shape = clamp(dot(N, n) + dot(b.dir, vec2f(dot(tb[0], n), dot(tb[1], n))), .08, 2.2);
+  return encode(albedo, metal, n, rough, 0., b.e * shape, b.sun, micro);
+}
+
+// --- Coated curtain-wall and window glass --------------------------------------------------------
+fn boxRoom(p: vec3f, d: vec3f, size: vec3f) -> vec4f {  // distance and which face: 0 x, 1 floor, 2 ceiling, 3 back
+  let inv = 1. / select(d, vec3f(1e-5), abs(d) < vec3f(1e-5));
+  let t = max((vec3f(0.) - p) * inv, (size - p) * inv);
+  let near = min(t.x, min(t.y, t.z));
+  var face = 0.;
+  if (near == t.y) { face = select(2., 1., d.y < 0.); } else if (near == t.z) { face = 3.; }
+  return vec4f(near, face, 0., 0.);
+}
+
+fn interior(uv: vec2f, V: vec3f, T: vec3f, B: vec3f, N: vec3f, storey: f32, width: f32, id: f32, daylight: vec3f, sunlit: f32, px: f32) -> vec3f {
+  let cell = vec2f(floor(uv.x / width), floor(uv.y / storey));
+  let r = hash22(cell + id * 57.3 + vec2f(3.1, 7.7));
+  let r2 = hash22(cell * 1.7 + id * 91.1);
+  let size = vec3f(width, storey - .35, width * (1. + 1.3 * r.x));
+  let p = vec3f(uv.x - cell.x * width, min(uv.y - cell.y * storey, size.y - .02), 0.);
+  let d = vec3f(-dot(V, T), -dot(V, B), max(dot(V, N), .02));
+  let hit = boxRoom(p, d, size);
+  let q = p + d * hit.x;
+  let L = vec3f(dot(F.sunDir, T), dot(F.sunDir, B), dot(F.sunDir, N));  // sun in facade space, z outwards
+
+  // Blind or curtain just behind the glass on some windows.
+  let drop = select(0., size.y * (.15 + .8 * r2.x), r2.y < .38);
+  let sheet = p + d * (.12 / d.z);
+  if (size.y - sheet.y < drop && sheet.x > 0. && sheet.x < width) {
+    let fold = .82 + .18 * sin(sheet.x * 38. + 3. * sin(sheet.x * 5. + id * 9.)) * saturate(1. - px * 30.);
+    let slat = .9 + .1 * smoothstep(.2, .5, abs(fract(sheet.y * 20.) - .5)) * saturate(1. - px * 40.);
+    let cloth = mix(vec3f(.62, .60, .55), vec3f(.50, .52, .53), r.y) * select(slat, fold, r.x > .5);
+    return cloth * (daylight * .55 + F.sunE / PI * max(L.z, 0.) * sunlit * .45);
+  }
+
+  let tone = mix(vec3f(.56, .54, .50), vec3f(.44, .47, .50), r.x);
+  var surface = tone;
+  if (hit.y == 1.) { surface = mix(vec3f(.23, .15, .09), vec3f(.13, .14, .16), step(.5, r.y)); }
+  if (hit.y == 2.) { surface = vec3f(.62); }
+  if (hit.y == 3.) {  // door, shelves or a picture on the back wall
+    let g = q.xy / vec2f(width, size.y);
+    if (abs(g.x - .25 - .5 * r2.x) < .13 && g.y < .78) { surface *= mix(vec3f(.35, .25, .18), vec3f(.5), r2.y); }
+    if (abs(g.x - .8 + .55 * r2.y) < .12 && abs(g.y - .6) < .12) { surface *= .45; }
+  }
+  // Daylight falls off with depth; the sky side of the room is brighter.
+  let depth = q.z;
+  var light = daylight * (.55 / (1. + sq(depth / 1.5)) + .05) * (.75 + .25 * step(hit.y, 1.5));
+  // A sun patch: does the ray from this point back to the sun leave through the window opening?
+  if (L.z > .02 && sunlit > 0.) {
+    let w = q + L * vec3f(1., 1., 1.) * (depth / L.z);
+    let head = size.y * .92 - drop;
+    let open = smoothstep(-.02, .03, w.x - .05) * smoothstep(-.02, .03, width - .05 - w.x) * smoothstep(-.02, .03, w.y - .9) * smoothstep(-.02, .03, head - w.y);
+    let nl = select(select(select(L.z, 0., hit.y == 3.), L.y, hit.y == 1.), abs(L.x), hit.y == 0.);
+    light += F.sunE / PI * open * max(nl, 0.) * .55 * sunlit;
+  }
+  var c = surface * light;
+  // A desk or sofa line: one dark card part of the way in.
+  let card = size.z * (.3 + .4 * r2.x);
+  let k = p + d * (card / d.z);
+  let top = .62 + .5 * hash21(vec2f(floor(k.x * 1.7), id * 31. + cell.x));
+  if (card / d.z < hit.x && k.y < top && k.y > .0 && k.x > 0. && k.x < width) {
+    c = mix(vec3f(.10, .08, .065), vec3f(.20, .21, .22), hash21(vec2f(floor(k.x * 1.7), 4.))) * daylight * (.5 / (1. + sq(card / 1.5)) + .04);
+  }
+  if (hit.y == 2. && r.y > .72) {  // some offices have the lights on
+    let g = abs(fract(q.xz / vec2f(1.5, 1.8)) - .5);
+    c += vec3f(1., .93, .82) * .35 * step(g.x, .1) * step(g.y, .32);
+  }
+  return c;
+}
+
+@fragment fn fsGlass(v: VOut) -> GBuffer {
+  let N = normalize(v.normal);
+  let V = normalize(F.cam - v.pos);
+  let px = length(fwidth(v.uv));
+  let up = select(vec3f(0., 1., 0.), vec3f(0., 0., -1.), abs(N.y) > .9);
+  let T = normalize(cross(up, N));
+  let B = cross(N, T);
+  let storey = v.color.r * 8.;
+  let width = max(v.color.g * 16., 1.);
+
+  // Pane waviness: every pane sits a little out of plane and bows, plus the slow ripple of heat-treated glass.
+  let pane = floor(v.uv / vec2f(1.5, max(storey, 1.)) + .001);
+  let q = fract(v.uv / vec2f(1.5, max(storey, 1.)) + .001) * 2. - 1.;
+  let h = hash22(pane + v.color.b * 71.);
+  let h2 = hash22(pane * 3.1 + v.color.b * 13.);
+  let ripple = textureSampleLevel(noise, aniso, v.uv * vec2f(.11, .17) + h, 0.).xy - .5;
+  let bend = (h - .5) * .009 + q * (.0035 + .006 * h2.x) * sign(h2.y - .3) + ripple * .012;
+  let n = normalize(N + T * bend.x + B * bend.y);
+  let rough = filterRoughness(.045, n, dpdx(N), dpdy(N));
+
+  let b = baked(v.pos, N, v.uv1, v.ids.y);
+  let dirt = textureSampleLevel(noise, aniso, v.uv * vec2f(.6, .09), 0.).x;
+  let nv = saturate(dot(n, V));
+  let spandrel = v.color.r > .99;  // opaque back-painted panel between floors
+  var inside = vec3f(.018, .026, .038) * (b.e * 2. + F.sunE / PI * b.sun * saturate(dot(N, F.sunDir)));
+  if (!spandrel) {
+    let trans = vec3f(.40, .50, .52) * (1. - pow(1. - nv, 4.));
+    inside = interior(v.uv, V, T, B, N, storey, width, v.color.b, b.e, b.sun, px) * trans;
+  }
+  inside += (b.e + F.sunE / PI * b.sun * saturate(dot(N, F.sunDir))) * .02 * dirt;  // film of dust
+  return encode(vec3f(.11, .17, .235), 1., n, rough, 1., inside, b.sun, 1.);
+}

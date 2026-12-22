@@ -1,0 +1,351 @@
+/**
+ * The static city on the GPU: every chunk in one vertex and one index pool, split into clusters of 128 triangles.
+ * A compute pass per view decides which clusters survive and packs their indices, so each view costs two indirect draws.
+ */
+import { Matrix4, Vector3 } from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import type { Bound, Gpu } from './gpu';
+import cullCode from './wgsl/cull.wgsl?raw';
+
+export type Triple = [number, number, number];
+
+export interface WorldFile {
+  version: number;
+  chunks: { id: string; lightmap: string; lods: { file: string; distance: number }[]; min: Triple; max: Triple }[];
+  lightmaps: Record<string, { size: number }>;
+  probeVolumes: { id: string; min: Triple; max: Triple; spacing: number }[];
+  reflectionProbes: { id: string; pos: Triple; min: Triple; max: Triple }[];
+  /** Boxes a player can stand in, floor at min y. Used for random review viewpoints. */
+  reviewArea?: { min: Triple; max: Triple }[];
+}
+
+export interface LightFile {
+  lightmaps: Record<string, { scale: number }>;
+  probeVolumes: Record<string, { dims: Triple }>;
+  reflectionProbes: Record<string, { size: number }>;
+}
+
+const VERTEX_BYTES = 36;
+const CLUSTER_TRIANGLES = 128;
+const CLUSTER_WORDS = 16;
+const GLASS_FACADE = 28;
+const VIEW_BYTES = 224;
+
+export const worldVertexLayout: GPUVertexBufferLayout = {
+  arrayStride: VERTEX_BYTES,
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: 'float32x3' },
+    { shaderLocation: 1, offset: 12, format: 'snorm16x2' },
+    { shaderLocation: 2, offset: 16, format: 'float32x2' },
+    { shaderLocation: 3, offset: 24, format: 'unorm16x2' },
+    { shaderLocation: 4, offset: 28, format: 'unorm8x4' },
+    { shaderLocation: 5, offset: 32, format: 'uint8x4' },
+  ],
+};
+
+export interface CullView {
+  planes: Float32Array;
+  /** Perspective eye, or the direction towards the light for a parallel view. */
+  eye: Vector3;
+  perspective: boolean;
+  lodEye: Vector3;
+  pixelsPerTangent: number;
+  /** Set when a depth pyramid may be used; the view-projection the pyramid was drawn with. */
+  pyramid?: { viewProj: Matrix4; width: number; height: number; mips: number };
+}
+
+interface Packed {
+  vertices: ArrayBuffer;
+  indices: Uint32Array;
+  clusters: ArrayBuffer;
+}
+
+function octahedral(x: number, y: number, z: number): [number, number] {
+  const s = 1 / (Math.abs(x) + Math.abs(y) + Math.abs(z));
+  let u = x * s;
+  let v = y * s;
+  if (z < 0) {
+    const t = (1 - Math.abs(v)) * (u >= 0 ? 1 : -1);
+    v = (1 - Math.abs(u)) * (v >= 0 ? 1 : -1);
+    u = t;
+  }
+  return [u, v];
+}
+
+/** Turns one contract primitive into pool format. `anchor` is where LOD distance is measured from. */
+function pack(
+  geometry: import('three').BufferGeometry, matrix: Matrix4, lightmap: number, vertexBase: number, indexBase: number,
+  anchor: Vector3, near: number, far: number,
+): Packed {
+  geometry.applyMatrix4(matrix);
+  const attribute = (name: string) => {
+    const a = geometry.getAttribute(name);
+    if (!a) throw new Error(`Chunk mesh lacks ${name}; see the static world contract in docs/ARCHITECTURE.md`);
+    return a;
+  };
+  const [p, n, uv, uv1, mat, color] = ['position', 'normal', 'uv', 'uv1', '_mat', 'color'].map(attribute) as [
+    ReturnType<typeof attribute>, ReturnType<typeof attribute>, ReturnType<typeof attribute>, ReturnType<typeof attribute>, ReturnType<typeof attribute>, ReturnType<typeof attribute>];
+  const count = p.count;
+  const vertices = new ArrayBuffer(count * VERTEX_BYTES);
+  const f32 = new Float32Array(vertices);
+  const i16 = new Int16Array(vertices);
+  const u16 = new Uint16Array(vertices);
+  const u8 = new Uint8Array(vertices);
+  for (let i = 0; i < count; i++) {
+    const w = i * 9;
+    f32[w] = p.getX(i);
+    f32[w + 1] = p.getY(i);
+    f32[w + 2] = p.getZ(i);
+    const o = octahedral(n.getX(i), n.getY(i), n.getZ(i));
+    i16[w * 2 + 6] = Math.round(o[0] * 32767);
+    i16[w * 2 + 7] = Math.round(o[1] * 32767);
+    f32[w + 4] = uv.getX(i);
+    f32[w + 5] = uv.getY(i);
+    u16[w * 2 + 12] = Math.round(uv1.getX(i) * 65535);
+    u16[w * 2 + 13] = Math.round(uv1.getY(i) * 65535);
+    u8[w * 4 + 28] = Math.round(color.getX(i) * 255);
+    u8[w * 4 + 29] = Math.round(color.getY(i) * 255);
+    u8[w * 4 + 30] = Math.round(color.getZ(i) * 255);
+    u8[w * 4 + 31] = Math.round(color.getW(i) * 255);
+    u8[w * 4 + 32] = mat.getX(i);
+    u8[w * 4 + 33] = lightmap;
+  }
+
+  const index = geometry.getIndex();
+  if (!index) throw new Error('Chunk mesh must be indexed');
+  const src = index.array;
+  const triangles = src.length / 3;
+  const bin = (t: number): number => (mat.getX(src[t * 3] as number) === GLASS_FACADE ? 1 : 0);
+  const ranges: [number, number][] = [];
+  for (let start = 0; start < triangles; ) {
+    let end = start + 1;
+    const b = bin(start);
+    while (end < triangles && end - start < CLUSTER_TRIANGLES && bin(end) === b) end++;
+    ranges.push([start, end]);
+    start = end;
+  }
+  const indices = new Uint32Array(src.length);
+  for (let i = 0; i < src.length; i++) indices[i] = (src[i] as number) + vertexBase;
+  const clusters = new ArrayBuffer(ranges.length * CLUSTER_WORDS * 4);
+  const cf = new Float32Array(clusters);
+  const cu = new Uint32Array(clusters);
+  ranges.forEach(([start, end], c) => {
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, ax = 0, ay = 0, az = 0;
+    const normals: number[] = [];
+    for (let t = start; t < end; t++) {
+      const [a, b, d] = [src[t * 3] as number * 9, src[t * 3 + 1] as number * 9, src[t * 3 + 2] as number * 9];
+      const P = (v: number, k: number): number => f32[v + k] as number;
+      for (const v of [a, b, d]) {
+        x0 = Math.min(x0, P(v, 0)); y0 = Math.min(y0, P(v, 1)); z0 = Math.min(z0, P(v, 2));
+        x1 = Math.max(x1, P(v, 0)); y1 = Math.max(y1, P(v, 1)); z1 = Math.max(z1, P(v, 2));
+      }
+      const ux = P(b, 0) - P(a, 0), uy = P(b, 1) - P(a, 1), uz = P(b, 2) - P(a, 2);
+      const vx = P(d, 0) - P(a, 0), vy = P(d, 1) - P(a, 1), vz = P(d, 2) - P(a, 2);
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const l = Math.hypot(nx, ny, nz);
+      if (l < 1e-12) continue;
+      normals.push(nx / l, ny / l, nz / l);
+      ax += nx / l; ay += ny / l; az += nz / l;
+    }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
+    let radius = 0;
+    for (let i = start * 3; i < end * 3; i++) {
+      const v = (src[i] as number) * 9;
+      radius = Math.max(radius, Math.hypot((f32[v] as number) - cx, (f32[v + 1] as number) - cy, (f32[v + 2] as number) - cz));
+    }
+    const l = Math.hypot(ax, ay, az) || 1;
+    ax /= l; ay /= l; az /= l;
+    let narrow = 1;
+    for (let i = 0; i < normals.length; i += 3) narrow = Math.min(narrow, ax * (normals[i] as number) + ay * (normals[i + 1] as number) + az * (normals[i + 2] as number));
+    const o = c * CLUSTER_WORDS;
+    cf.set([cx, cy, cz, radius, ax, ay, az, narrow > 0.1 ? Math.sqrt(1 - narrow * narrow) : 2, anchor.x, anchor.y, anchor.z, 0], o);
+    cu.set([indexBase + start * 3, (end - start) * 3, bin(start), Math.min(65535, Math.round(near)) | (Math.min(65535, Math.round(far)) << 16)], o + 12);
+  });
+  return { vertices, indices, clusters };
+}
+
+export class World {
+  file: WorldFile | null = null;
+  vertices: GPUBuffer | null = null;
+  triangles = 0;
+  clusterCount = 0;
+  /** Statistics of the last main view, read back a few frames late. */
+  drawn = { triangles: 0, clusters: 0 };
+
+  private indices: GPUBuffer | null = null;
+  private clusters: GPUBuffer | null = null;
+  private output: GPUBuffer | null = null;
+  private survivors: GPUBuffer | null = null;
+  private rejected: GPUBuffer | null = null;
+  private opaqueIndices = 0;
+  private readonly draws: GPUBuffer;
+  private readonly counters: GPUBuffer;
+  private readonly sizes: GPUBuffer;
+  private readonly sizesGroup: Bound;
+  private readonly stats: GPUBuffer;
+  private statsBusy = false;
+  private readonly module: GPUShaderModule;
+  private pipelines: Record<'reset' | 'resetLate' | 'cull' | 'cullLate' | 'finish' | 'copy', GPUComputePipeline> | null = null;
+  private readonly views = new Map<string, { buffer: GPUBuffer; group: Bound; pyramid: GPUTextureView }>();
+  private readonly noPyramid: GPUTextureView;
+
+  constructor(private readonly gpu: Gpu) {
+    this.module = gpu.shader('cull', cullCode);
+    this.draws = gpu.buffer('draws', 40, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC);
+    this.counters = gpu.buffer('cull counters', 16, GPUBufferUsage.STORAGE);
+    this.sizes = gpu.buffer('dispatch sizes', 32, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT);
+    this.sizesGroup = gpu.bind('dispatch sizes', [{ write: this.sizes }]);
+    this.stats = gpu.device.createBuffer({ size: 40, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    this.noPyramid = gpu.target('no pyramid', 1, 1, 'r32float').createView();
+  }
+
+  async load(base: string, file: WorldFile, onProgress?: (done: number, total: number) => void): Promise<void> {
+    this.file = file;
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const lightmapIds = Object.keys(file.lightmaps);
+    const parts: Packed[] = [];
+    let vertexBase = 0;
+    let indexBase = 0;
+    let done = 0;
+    const total = file.chunks.reduce((s, c) => s + c.lods.length, 0);
+    for (const chunk of file.chunks) {
+      const anchor = new Vector3().fromArray(chunk.min).add(new Vector3().fromArray(chunk.max)).multiplyScalar(0.5);
+      for (const [i, lod] of chunk.lods.entries()) {
+        const response = await fetch(`${base}/${lod.file}`);
+        if (!response.ok) throw new Error(`${lod.file}: HTTP ${response.status}`);
+        const gltf = await loader.parseAsync(await response.arrayBuffer(), '');
+        gltf.scene.updateMatrixWorld(true);
+        gltf.scene.traverse((o) => {
+          if (!('isMesh' in o)) return;
+          const mesh = o as import('three').Mesh;
+          const p = pack(mesh.geometry, mesh.matrixWorld, lightmapIds.indexOf(chunk.lightmap), vertexBase, indexBase, anchor, i === 0 ? 0 : lod.distance, chunk.lods[i + 1]?.distance ?? 65535);
+          parts.push(p);
+          vertexBase += p.vertices.byteLength / VERTEX_BYTES;
+          indexBase += p.indices.length;
+          mesh.geometry.dispose();
+        });
+        onProgress?.(++done, total);
+      }
+    }
+    const join = (label: string, buffers: (ArrayBuffer | Uint32Array)[], usage: GPUBufferUsageFlags): GPUBuffer => {
+      const size = buffers.reduce((s, b) => s + b.byteLength, 0);
+      const out = this.gpu.buffer(label, size, usage);
+      let offset = 0;
+      for (const b of buffers) {
+        this.gpu.device.queue.writeBuffer(out, offset, b instanceof Uint32Array ? (b.buffer as ArrayBuffer) : b, 0, b.byteLength);
+        offset += b.byteLength;
+      }
+      return out;
+    };
+    for (const b of [this.vertices, this.indices, this.clusters, this.output, this.survivors, this.rejected]) b?.destroy();
+    this.vertices = join('world vertices', parts.map((p) => p.vertices), GPUBufferUsage.VERTEX);
+    this.indices = join('world indices', parts.map((p) => p.indices), GPUBufferUsage.STORAGE);
+    this.clusters = join('world clusters', parts.map((p) => p.clusters), GPUBufferUsage.STORAGE);
+    this.clusterCount = parts.reduce((s, p) => s + p.clusters.byteLength, 0) / (CLUSTER_WORDS * 4);
+    this.triangles = indexBase / 3;
+    this.opaqueIndices = 0;
+    for (const p of parts) {
+      const u = new Uint32Array(p.clusters);
+      for (let i = 0; i < u.length; i += CLUSTER_WORDS) if (u[i + 14] === 0) this.opaqueIndices += u[i + 13] as number;
+    }
+    this.output = this.gpu.buffer('visible indices', indexBase * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.INDEX);
+    this.survivors = this.gpu.buffer('visible clusters', this.clusterCount * 8, GPUBufferUsage.STORAGE);
+    this.rejected = this.gpu.buffer('hidden clusters', this.clusterCount * 4, GPUBufferUsage.STORAGE);
+    this.views.clear();
+  }
+
+  private view(name: string, pyramid: GPUTextureView): { buffer: GPUBuffer; group: Bound } {
+    const known = this.views.get(name);
+    if (known && known.pyramid === pyramid) return known;
+    const buffer = known?.buffer ?? this.gpu.buffer(`cull view ${name}`, VIEW_BYTES, GPUBufferUsage.UNIFORM);
+    const group = this.gpu.bind('cull', [
+      { uniform: buffer },
+      { read: this.clusters as GPUBuffer },
+      { read: this.indices as GPUBuffer },
+      { write: this.output as GPUBuffer },
+      { write: this.draws },
+      { write: this.survivors as GPUBuffer },
+      { write: this.counters },
+      { write: this.rejected as GPUBuffer },
+      { tex: pyramid, type: 'unfilterable-float' },
+    ]);
+    const made = { buffer, group, pyramid };
+    this.views.set(name, made);
+    this.pipelines ??= {
+      reset: this.gpu.compute('cull reset', this.module, 'reset', [group, this.sizesGroup]),
+      resetLate: this.gpu.compute('cull reset late', this.module, 'resetLate', [group, this.sizesGroup]),
+      cull: this.gpu.compute('cull', this.module, 'cull', [group]),
+      cullLate: this.gpu.compute('cull late', this.module, 'cullLate', [group]),
+      finish: this.gpu.compute('cull finish', this.module, 'finish', [group, this.sizesGroup]),
+      copy: this.gpu.compute('cull copy', this.module, 'copy', [group]),
+    };
+    return made;
+  }
+
+  /** Fills the visible index buffer for one view. Must be followed by its draw before the next cull. */
+  cull(encoder: GPUCommandEncoder, name: string, v: CullView, pyramid?: GPUTextureView, late = false): void {
+    if (!this.clusters) return;
+    const { buffer, group } = this.view(name, pyramid ?? this.noPyramid);
+    const data = new Float32Array(VIEW_BYTES / 4);
+    const useful = v.pyramid && pyramid;
+    if (useful) data.set(v.pyramid!.viewProj.elements, 0);
+    data.set(v.planes, 16);
+    data.set([v.eye.x, v.eye.y, v.eye.z, v.perspective ? 1 : 0], 40);
+    data.set(useful ? [v.pyramid!.width, v.pyramid!.height, v.pyramid!.mips - 1, 1] : [1, 1, 0, 0], 44);
+    data.set([v.lodEye.x, v.lodEye.y, v.lodEye.z, v.pixelsPerTangent], 48);
+    new Uint32Array(data.buffer).set([0, this.opaqueIndices, 0, this.clusterCount], 52);
+    this.gpu.device.queue.writeBuffer(buffer, 0, data);
+    const p = this.pipelines!;
+    this.gpu.computePass(encoder, `cull ${name}`, (pass) => {
+      pass.setBindGroup(0, group.group);
+      pass.setBindGroup(1, this.sizesGroup.group);
+      pass.setPipeline(late ? p.resetLate : p.reset);
+      pass.dispatchWorkgroups(1);
+      pass.setPipeline(late ? p.cullLate : p.cull);
+      if (late) pass.dispatchWorkgroupsIndirect(this.sizes, 16);
+      else pass.dispatchWorkgroups(Math.min(1024, Math.ceil(this.clusterCount / 64)), Math.ceil(this.clusterCount / 65536));
+      pass.setPipeline(p.finish);
+      pass.dispatchWorkgroups(1);
+      pass.setPipeline(p.copy);
+      pass.dispatchWorkgroupsIndirect(this.sizes, 0);
+    });
+  }
+
+  /** Draws the opaque clusters (0) or the coated glass (1) of the last culled view. */
+  draw(pass: GPURenderPassEncoder, bin: 0 | 1): void {
+    if (!this.vertices || !this.output) return;
+    pass.setVertexBuffer(0, this.vertices);
+    pass.setIndexBuffer(this.output, 'uint32');
+    pass.drawIndexedIndirect(this.draws, bin * 20);
+  }
+
+  /** Copies the draw arguments of the current view so `drawn` can report them. */
+  readStats(encoder: GPUCommandEncoder): () => void {
+    if (this.statsBusy) return () => {};
+    encoder.copyBufferToBuffer(this.draws, 0, this.stats, 0, 40);
+    this.statsBusy = true;
+    return () => {
+      void this.stats.mapAsync(GPUMapMode.READ).then(() => {
+        const u = new Uint32Array(this.stats.getMappedRange());
+        this.drawn.triangles = ((u[0] as number) + (u[5] as number)) / 3;
+        this.stats.unmap();
+        this.statsBusy = false;
+      }, () => {});
+    };
+  }
+}
+
+/** Six inward planes from a view-projection matrix. A reversed infinite projection has no far plane, so that one always passes. */
+export function frustumPlanes(m: Matrix4): Float32Array {
+  const e = m.elements;
+  const row = (i: number): number[] => [e[i] as number, e[i + 4] as number, e[i + 8] as number, e[i + 12] as number];
+  const [x, y, z, w] = [row(0), row(1), row(2), row(3)] as [number[], number[], number[], number[]];
+  const planes = [x.map((v, i) => w[i]! + v), x.map((v, i) => w[i]! - v), y.map((v, i) => w[i]! + v), y.map((v, i) => w[i]! - v), w.map((v, i) => v - z[i]!), [...z]];
+  const out = new Float32Array(24);
+  planes.forEach((p, i) => {
+    const l = Math.hypot(p[0]!, p[1]!, p[2]!);
+    out.set(l > 1e-9 ? p.map((v) => v / l) : [0, 0, 0, 1], i * 4);
+  });
+  return out;
+}

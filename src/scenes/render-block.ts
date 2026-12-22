@@ -1,0 +1,100 @@
+/**
+ * Renderer test bed: the block from pipeline/bake/block.py.
+ * ?quality=low|medium|high|ultra  ?optics=plain  ?view=normal|irradiance|...  ?off=ao,ssr,blur,occlusion  ?props=1
+ */
+import * as THREE from 'three/webgpu';
+import type { App, AppScene, View } from '../core/app';
+import { Rng } from '../core/rng';
+import { FlowRenderer, PLAIN_CAMERA, QUALITY, type DebugView } from '../render/renderer';
+
+let app: App;
+let flow: FlowRenderer;
+let clock = 0;
+const spinner = new THREE.Group();
+
+/** Runtime position from pipeline metres (x east, y north, z up). */
+const at = (x: number, y: number, z: number): [number, number, number] => [x, z, -y];
+/** Compass heading in degrees, clockwise from north, to yaw. */
+const heading = (deg: number): number => (-deg * Math.PI) / 180;
+
+const EYE = 1.62;
+const views: View[] = [
+  { name: 'roof-east', pos: at(402.5, 268, 18 + EYE), yaw: heading(100), pitch: -0.12, fov: 74 },
+  { name: 'roof-west', pos: at(422, 256, 18 + EYE), yaw: heading(290), pitch: -0.05, fov: 74 },
+  { name: 'roof-sun', pos: at(416, 273, 18 + EYE), yaw: heading(208), pitch: -0.02, fov: 74 },
+  { name: 'roof-north', pos: at(410, 262, 18 + EYE), yaw: heading(10), pitch: -0.1, fov: 74 },
+  { name: 'ducts', pos: at(414.5, 262.4, 18 + EYE), yaw: heading(165), pitch: -0.35, fov: 74 },
+  { name: 'laundry', pos: at(403.4, 265.6, 18 + EYE), yaw: heading(62), pitch: -0.1, fov: 74 },
+  { name: 'edge', pos: at(405, 275.2, 18 + EYE + 0.6), yaw: heading(60), pitch: -0.6, fov: 74 },
+  { name: 'glass', pos: at(400.9, 259, 18 + EYE), yaw: heading(262), pitch: 0.02, fov: 74 },
+  { name: 'lane', pos: at(399, 278, 0.12 + EYE), yaw: heading(88), pitch: 0.05, fov: 74 },
+  { name: 'street', pos: at(394, 243, EYE), yaw: heading(350), pitch: 0.12, fov: 74 },
+  { name: 'wall', pos: at(416.4, 268.2, 18 + EYE), yaw: heading(100), pitch: -0.1, fov: 74 },
+];
+
+const scene: AppScene = {
+  async init(a) {
+    app = a;
+    const p = app.params;
+    const quality = { ...(QUALITY[(p.get('quality') ?? 'high') as keyof typeof QUALITY] ?? QUALITY.high) };
+    const off = (p.get('off') ?? '').split(',');
+    if (off.includes('ao')) quality.ambientOcclusion = false;
+    if (off.includes('ssr')) quality.screenReflections = false;
+    if (off.includes('blur')) quality.motionBlur = false;
+    if (off.includes('occlusion')) quality.occlusionCulling = false;
+    if (p.has('scale')) quality.scale = quality.minScale = Number(p.get('scale'));
+    if (p.has('auto')) quality.minScale = quality.scale; // reviews and measurements use a fixed resolution
+    flow = await FlowRenderer.create(app, quality);
+    if (p.get('optics') === 'plain') flow.optics = { ...PLAIN_CAMERA };
+    flow.debugView = (p.get('view') ?? 'none') as DebugView;
+    await flow.loadWorld('/assets/block');
+    if (p.has('props')) {
+      const mesh = (g: THREE.BufferGeometry, color: number, rough: number, metal: number, x: number, y: number, z: number): THREE.Mesh => {
+        const m = new THREE.Mesh(g, new THREE.MeshStandardNodeMaterial({ color, roughness: rough, metalness: metal }));
+        m.position.set(...at(x, y, z));
+        flow.dynamic.add(m);
+        return m;
+      };
+      mesh(new THREE.CapsuleGeometry(0.25, 1.3, 8, 24), 0x7a4a34, 0.7, 0, 408, 266, 18.9);
+      mesh(new THREE.SphereGeometry(0.3, 48, 32), 0xffffff, 0.05, 1, 409.4, 265.2, 18.35);
+      spinner.add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.2), new THREE.MeshStandardNodeMaterial({ color: 0x3a4a5a, roughness: 0.4 })));
+      spinner.position.set(...at(410.5, 267, 19.4));
+      flow.dynamic.add(spinner);
+    }
+    app.camera.position.set(...views[0]!.pos);
+    app.camera.rotation.set(views[0]!.pitch, views[0]!.yaw, 0, 'YXZ');
+    app.camera.fov = 74;
+  },
+  frame(dt) {
+    clock += dt;
+    flow.time = clock;
+    spinner.rotation.y = clock * 6;
+    if (app.params.has('orbit') && !app.viewOverride) {
+      const a = clock * 0.35;
+      app.camera.position.set(...at(412 + Math.cos(a) * 8, 262 + Math.sin(a) * 8, 18 + EYE));
+      app.camera.rotation.set(-0.08, a * 1.7, 0, 'YXZ');
+    }
+    lastDt = dt;
+  },
+  render() {
+    flow.render(app.camera, lastDt);
+  },
+  views: () => views,
+  randomViews: (count, seed) => {
+    const rng = new Rng(seed);
+    const areas = flow.world.file?.reviewArea ?? [];
+    return Array.from({ length: count }, () => {
+      const a = rng.pick(areas);
+      return {
+        pos: [rng.range(a.min[0], a.max[0]), a.min[1] + EYE + rng.range(-0.5, 0.5), rng.range(a.min[2], a.max[2])] as [number, number, number],
+        yaw: rng.range(-Math.PI, Math.PI),
+        pitch: rng.range(-0.45, 0.2),
+        fov: 74,
+      };
+    });
+  },
+  state: () => ({ timings: Object.fromEntries(flow.gpu.timings), gpuFrameMs: flow.gpu.gpuFrameMs, scale: flow.scale, worldTriangles: flow.world.triangles, drawnTriangles: flow.world.drawn.triangles, clusters: flow.world.clusterCount }),
+};
+let lastDt = 0;
+
+export default scene;
