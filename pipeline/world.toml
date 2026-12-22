@@ -1,0 +1,14 @@
+# Single source of truth for light and atmosphere. Read by the bake and by the runtime.
+# Radiometric values are relative; the render lead calibrates them once against photographs.
+
+[sun]
+azimuth_deg = 215.0   # clockwise from north
+elevation_deg = 41.0
+angular_diameter_deg = 0.545
+
+[site]
+latitude_deg = 41.0
+altitude_m = 20.0
+
+[seed]
+city = 1755

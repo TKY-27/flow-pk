@@ -1,0 +1,221 @@
+# Material library contract. The id is the value of the _MAT vertex attribute and never changes once used.
+# tile_m: physical size covered by one texture repeat. surface: footstep, friction and impact class.
+# res: 2048 for anything seen from under 2 m across large areas, 1024 otherwise.
+# The materials lead may add rows, and may refine tile_m before the city lead starts scaling.
+
+[[material]]
+id = 0
+name = "render_white"          # painted mineral render, trowel relief, hairline cracks
+tile_m = 3.0
+res = 2048
+surface = "plaster"
+[[material]]
+id = 1
+name = "render_warm"           # older limewash, brushed, warmer, chalky
+tile_m = 3.0
+res = 2048
+surface = "plaster"
+[[material]]
+id = 2
+name = "precast_white"         # smooth white precast concrete, formwork seams, tie holes
+tile_m = 3.6
+res = 2048
+surface = "concrete"
+[[material]]
+id = 3
+name = "concrete_raw"          # board-marked or steel-formed structural concrete
+tile_m = 3.0
+res = 2048
+surface = "concrete"
+[[material]]
+id = 4
+name = "concrete_screed"       # floated floor, car park, stair treads
+tile_m = 3.0
+res = 2048
+surface = "concrete"
+[[material]]
+id = 5
+name = "gravel_roof"           # ballast 16-32 mm over membrane
+tile_m = 2.0
+res = 2048
+surface = "gravel"
+[[material]]
+id = 6
+name = "membrane_white"        # welded PVC or TPO roofing, seams, ponding stains
+tile_m = 3.0
+res = 2048
+surface = "membrane"
+[[material]]
+id = 7
+name = "bitumen_mineral"       # mineral-surfaced bitumen felt, lapped
+tile_m = 2.0
+res = 2048
+surface = "bitumen"
+[[material]]
+id = 8
+name = "paver_roof"            # 500 mm concrete pavers on pedestals
+tile_m = 2.0
+res = 2048
+surface = "concrete"
+[[material]]
+id = 9
+name = "asphalt"
+tile_m = 3.0
+res = 2048
+surface = "asphalt"
+[[material]]
+id = 10
+name = "calcada"               # Portuguese limestone sett paving, hand laid
+tile_m = 2.0
+res = 2048
+surface = "stone"
+[[material]]
+id = 11
+name = "granite_kerb"          # kerbs, steps, quay copings
+tile_m = 1.5
+res = 1024
+surface = "stone"
+[[material]]
+id = 12
+name = "tile_white_glazed"     # facade azulejo-format tile, crazed, slightly uneven
+tile_m = 1.2
+res = 1024
+surface = "tile"
+[[material]]
+id = 13
+name = "enamel_white"          # coated metal facade panel, faint oil-canning
+tile_m = 2.4
+res = 1024
+surface = "sheet_metal"
+[[material]]
+id = 14
+name = "galvanised"            # spangle, white rust, ducts and gratings
+tile_m = 1.0
+res = 1024
+surface = "sheet_metal"
+[[material]]
+id = 15
+name = "steel_painted_white"   # rails, frames, chips to primer
+tile_m = 1.0
+res = 1024
+surface = "steel"
+[[material]]
+id = 16
+name = "steel_painted_dark"    # graphite window frames, doors
+tile_m = 1.0
+res = 1024
+surface = "steel"
+[[material]]
+id = 17
+name = "aluminium_brushed"
+tile_m = 1.0
+res = 1024
+surface = "steel"
+[[material]]
+id = 18
+name = "rust"                  # weathered bare steel, rebar
+tile_m = 1.0
+res = 1024
+surface = "steel"
+[[material]]
+id = 19
+name = "copper_patina"
+tile_m = 2.0
+res = 1024
+surface = "sheet_metal"
+[[material]]
+id = 20
+name = "timber_oak"            # interior joinery, benches
+tile_m = 1.6
+res = 1024
+surface = "wood"
+[[material]]
+id = 21
+name = "timber_deck"           # weathered decking, scaffold boards
+tile_m = 2.0
+res = 1024
+surface = "wood"
+[[material]]
+id = 22
+name = "plywood_form"          # formwork and hoarding
+tile_m = 2.44
+res = 1024
+surface = "wood"
+[[material]]
+id = 23
+name = "terrazzo"
+tile_m = 1.8
+res = 1024
+surface = "stone"
+[[material]]
+id = 24
+name = "plasterboard"          # painted interior wall, roller texture, scuffs
+tile_m = 2.4
+res = 1024
+surface = "plaster"
+[[material]]
+id = 25
+name = "ceiling_tile"          # mineral fibre 600 mm grid
+tile_m = 1.2
+res = 1024
+surface = "plaster"
+[[material]]
+id = 26
+name = "carpet_office"
+tile_m = 1.0
+res = 1024
+surface = "carpet"
+[[material]]
+id = 27
+name = "rubber_floor"
+tile_m = 1.0
+res = 1024
+surface = "rubber"
+[[material]]
+id = 28
+name = "glass_facade"          # shading flag: coated curtain wall with interior mapping
+tile_m = 1.5
+res = 1024
+surface = "glass"
+[[material]]
+id = 29
+name = "glass_clear"           # shading flag: transparent, balustrades and enterable rooms
+tile_m = 1.0
+res = 1024
+surface = "glass"
+[[material]]
+id = 30
+name = "fabric_awning"
+tile_m = 1.0
+res = 1024
+surface = "fabric"
+[[material]]
+id = 31
+name = "plastic_white"         # AC units, conduits, bins
+tile_m = 1.0
+res = 1024
+surface = "plastic"
+[[material]]
+id = 32
+name = "soil"
+tile_m = 1.5
+res = 1024
+surface = "soil"
+[[material]]
+id = 33
+name = "brick_common"          # exposed party walls, lift shafts
+tile_m = 1.5
+res = 1024
+surface = "brick"
+[[material]]
+id = 34
+name = "solar_glass"
+tile_m = 1.0
+res = 1024
+surface = "glass"
+[[material]]
+id = 35
+name = "ballast_rail"
+tile_m = 2.0
+res = 1024
+surface = "gravel"

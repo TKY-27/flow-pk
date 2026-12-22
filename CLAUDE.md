@@ -1,0 +1,28 @@
+# FlowPK project rules
+
+First-person parkour thriller in the browser. The bar is a commercial release that reads as real footage. Read `docs/BIBLE.md`, `docs/ARCHITECTURE.md`, `docs/QUALITY.md` and `docs/STATE.md` before working, then `docs/CITY.md` if you touch the world.
+
+## Working agreements
+
+- **Look at it.** Any visual or motion work is unfinished until you have opened rendered frames from the running game with the Read tool, compared them with photographs, written down what is wrong and fixed it. Repeat until you would defend it to a hostile art director. The first acceptable version is never the final one.
+- Be honest in reports. State what fails, what you did not check and what you would redo. Never invent a measurement.
+- Own your path (see ARCHITECTURE). Several agents share this checkout. Commit only your own files with explicit paths (`git add <paths> && git commit <paths>`), small and often. Never `git add -A`, stash, reset, or switch branches. Never push.
+- End commit messages with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
+- Record durable knowledge in `docs/`, not in chat: decisions in `docs/DECISIONS.md`, defects in `docs/DEFECTS.md`, your subsystem in `docs/<subsystem>.md`. Another agent must be able to take over from the files alone.
+- Only characters may be premade assets. Everything else comes from our code (decision 6). Reference media stays in `reference/media/`, uncommitted and unshipped.
+- Any subagent you are told to start uses Claude Opus 5.6. By default start none.
+
+## Machine
+
+- Apple M5, 24 GB, shared by up to six agents. Wrap Cycles renders, bakes, local model inference and performance measurements in `tools/gpu-lock.sh <command>`. Never hold it while thinking or for longer than 20 minutes at a time.
+- Use your assigned dev-server port. Stop every process you start, by pid. Never use `killall` or `pkill` on Chrome, node or Blender: other agents and the user are running them.
+- Close browsers after each script. Keep Blender headless: `/Applications/Blender.app/Contents/MacOS/blender -b --factory-startup -P script.py -- args`.
+- The shell hook rejects long heredocs. Create files with the Write tool.
+- Python runs through `uv` with the project in `pipeline/`. Downloaded archives are untrusted: unpack each into its own new directory under `vendor-eval/`, never run code from inside them, and use `python -I` for scripts that read them.
+- Do not send the user's name, email or project details to outside services. No paid services.
+
+## Commands
+
+- `pnpm dev --port <port>`: run. `pnpm typecheck`, `pnpm test`: check.
+- `node tools/shot.mjs --help`: screenshots, random viewpoints, frame sequences and video from the running game.
+- `node tools/perf.mjs --help`: frame timing.

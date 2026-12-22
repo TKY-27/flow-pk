@@ -1,0 +1,42 @@
+# Development state
+
+Updated by the executive producer at every milestone. Read this first after a context loss.
+
+## Phase plan
+
+1. **Foundations** (current): references and measured standards, renderer, movement, geometry kernel and city slice, materials, characters, audio.
+2. **Vertical slice gate** (G1 and G2): one block of Alvar with real movement, judged by fresh critics with authority to reject.
+3. **Production**: full city, pursuit and combat, narrative and cinematics, interface and localisation, tutorials, score.
+4. **Integration and critique loops** (G3, G4), optimisation.
+5. **Release gate** (G5), Cloudflare packaging, final audit.
+
+## Slice
+
+Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and lanes, an office building with an enterable stair core and floor, a piece of the Linha 2 viaduct, and the edge of Obra 17. Beyond it, backdrop massing to the horizon.
+
+## Port assignments
+
+| Role | Port |
+|------|------|
+| producer | 5170 |
+| render | 5171 |
+| movement | 5172 |
+| city | 5173 |
+| materials | 5174 |
+| characters | 5175 |
+| audio | 5176 |
+| pursuit and combat | 5177 |
+| interface | 5178 |
+| cinema | 5179 |
+| critics | 5180-5185 |
+
+## Status
+
+| Track | State | Evidence |
+|-------|-------|----------|
+| Scaffold and harness | working; `tools/perf.mjs` does not yet measure GPU cost | smoke test, 2026-12-22 |
+
+## Known constraints
+
+- The GitHub repository `TKY-27/flow-pk` is public and unrelated to this checkout. Do not push there.
+- No paid services. No accounts beyond what is already signed in.
