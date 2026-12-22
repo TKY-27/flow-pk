@@ -7,6 +7,7 @@ from numba import njit
 from scipy import signal
 
 SR = 48000
+ALU_RHO = 2700.0
 Array = np.ndarray
 
 
@@ -216,6 +217,7 @@ def rms_norm(x: Array, rms_db: float) -> Array:
 
 def sat(x: Array, drive: float) -> Array:
     """Soft saturation: what air, eardrum and microphone do to very loud things."""
+    x = x / (np.max(np.abs(x)) + 1e-12)
     return np.tanh(drive * x) / np.tanh(drive)
 
 

@@ -229,13 +229,13 @@ def slap(name: str, rng: Rng, force: float) -> Array:
     dur = 0.30 + (0.35 if s.ring > 0.7 else 0)
     flesh = hertz_pulse((0.0042 - 0.0012 * force) * (1.2 if s.cutoff < 9000 else 1), 0.35)
     f = np.array([210, 430, 820, 1500, 2500, 3900]) * rng.uniform(0.88, 1.12, 6)
-    out = 0.8 * modal(flesh, dur, f, [0.007, 0.006, 0.0042, 0.0026, 0.0016, 0.001], np.array([0.8, 1, 0.9, 0.8, 0.6, 0.4]) * rng.uniform(0.7, 1.2, 6))
+    out = 0.8 * modal(flesh, dur, f, [0.007, 0.006, 0.0042, 0.0026, 0.0016, 0.001], np.array([0.5, 0.9, 1.1, 1.1, 0.8, 0.4]) * rng.uniform(0.7, 1.2, 6))
     fingers = np.sort(rng.uniform(0.0, 0.012, 4))
     for at in fingers:
         add(out, modal(hertz_pulse(0.0018), 0.05, f[2:] * 1.25, [0.003, 0.002, 0.0013, 0.0009], [0.5, 0.6, 0.5, 0.3]), at, 0.35 * rng.uniform(0.6, 1.1))
     n = len(out)
     skin = bp(rng.standard_normal(n), 1800, 9000) * env([(0, 0), (0.0008, 1), (0.004, 0.25), (0.012, 0)], n)
-    out += 0.22 * skin * (0.6 + 0.6 * force)
+    out += 0.13 * skin * (0.6 + 0.6 * force)
     if s.ring:
         out += 0.4 * s.ring * modal(flesh, dur, *s.modes(rng))
     if s.grit:
