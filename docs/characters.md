@@ -143,6 +143,12 @@ The hand sculpt is tagged "handmade" by its author and shows no identifiable per
 - **The thumb** lies beside the fist more than across it.
 - Hands were compared by eye with 8 frames from the point-of-view clips in `reference/media/motion/`. That comparison showed our hands too pale against the forearms, which is corrected. Nothing was measured.
 
+## Not measured
+
+Frame cost. The GPU lock never came free for it on 2026-12-22. The budget for characters is 1.0 ms. Run:
+
+`tools/gpu-lock.sh node tools/perf.mjs --scene characters-world --size 1920x1080 --views cast-5m,fp-run --passes`
+
 ## Next steps, by value
 
 1. Render lead: a skin class with a short-range diffusion or a tinted wrap term. Vertex colour red already carries thinness (ears, finger webs).
