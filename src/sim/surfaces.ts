@@ -40,6 +40,7 @@ export const SURFACE_CLASSES: readonly SurfaceClass[] = [
   'stone', 'stone', 'tile', 'sheet_metal', 'sheet_metal', 'steel', 'steel', 'steel', 'steel', 'sheet_metal',
   'wood', 'wood', 'wood', 'stone', 'plaster', 'plaster', 'carpet', 'rubber', 'glass', 'glass',
   'fabric', 'plastic', 'soil', 'brick', 'glass', 'gravel', 'foliage', 'wood', 'tile', 'steel',
+  'sheet_metal', 'rubber', 'sheet_metal', 'sheet_metal', 'fabric', 'foliage',
 ];
 
 const PROPS = SURFACE_CLASSES.map((c): SurfaceProps => ({ class: c, ...CLASSES[c] }));
