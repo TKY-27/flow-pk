@@ -362,7 +362,7 @@ export class Hunt {
       if (u.refused === tick) this.speech.say(tick, 'gap', u, u.kind === 'interceptor' ? [u.voice === 'i1' ? 'i1a' : 'i2a'] : [], () => u.able);
       if (u.gesture === 'refuse' && u.kind === 'warden' && u.refused === tick) this.speech.say(tick, 'stairs', u, [`${u.voice}a`], () => u.able);
     }
-    const waiting = this.units.filter((u) => u.wantsWay && u.able && !u.driver.crossing);
+    const waiting = this.units.filter((u) => u.wantsWay && u.able && !u.driver.crossing && u.player.mode === 'ground');
     const next = waiting.find((u) => u.id > this.planTurn) ?? waiting[0];
     if (!next) return;
     this.planTurn = next.id;
@@ -873,6 +873,11 @@ export class Hunt {
     const mk = this.units.find((u) => u.kind === 'marksman' && u.able && u.settled);
     if (mk?.laser) this.speech.say(tick, 'marksman', 'handler', ['any'], () => mk.laser !== null);
     else if (mk && mk.fired === 0 && dist(mk.com, p.position) < 160) this.speech.say(tick, 'marksman_near', 'controller', ['any'], () => mk.fired === 0 && mk.able);
+  }
+
+  /** Leaves the shared world as it was. Call before starting the next hunt in it. */
+  dispose(): void {
+    this.things.dispose();
   }
 
   // Outside view -----------------------------------------------------------------------------------------------------

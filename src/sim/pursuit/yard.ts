@@ -138,9 +138,19 @@ export function buildQuarter(seed = 1): Quarter {
             const top = y + (h.y / count) * (s + 1);
             g.block(px - run / 2, px + run / 2, top - 0.2, top, h.z1 + 0.02 + (f % 2) * 1.3, h.z1 + 1.3 + (f % 2) * 1.3, MAT.galvanised);
           }
+          // The rail is what makes it a stair and not a stunt.
+          const outer = h.z1 + 1.3 + (f % 2) * 1.3;
+          const rise = (h.y / count) * n;
+          for (const lift of [0.5, 1]) g.pipe(v3(xs, y + lift, outer), v3(xs + dir * run * n, y + rise + lift, outer), 0.025, MAT.steel, 6);
+          if (f % 2) for (const lift of [0.5, 1]) g.pipe(v3(xs, y + lift, outer - 1.3), v3(xs + dir * run * n, y + rise + lift, outer - 1.3), 0.025, MAT.steel, 6);
           y += (h.y / count) * n;
           const lx = xs + dir * run * n;
           g.block(lx - (dir > 0 ? 0 : 1.4), lx + (dir > 0 ? 1.4 : 0), y - 0.2, y, h.z1 + 0.02, h.z1 + 2.62, MAT.galvanised);
+          const end = lx + dir * 1.4;
+          for (const lift of [0.5, 1]) {
+            g.pipe(v3(end, y + lift, h.z1 + 0.05), v3(end, y + lift, h.z1 + 2.6), 0.025, MAT.steel, 6);
+            g.pipe(v3(lx, y + lift, h.z1 + 2.6), v3(end, y + lift, h.z1 + 2.6), 0.025, MAT.steel, 6);
+          }
         }
         const lx = flights % 2 ? h.x0 + 2 + run * 22 : h.x0 + 2;
         g.block(Math.min(lx, h.x0 + 1), lx + 1.4, h.y - 0.2, h.y, h.z1 - 0.4, h.z1 + 2.6, MAT.galvanised);

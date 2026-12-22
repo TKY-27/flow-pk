@@ -23,15 +23,33 @@ export const readWorld = async (path) => {
   const b = await readFile(`${root}public/assets/world/${path}`);
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 };
-/** The world a script works in: the test quarter (`--yard N`, the default) or the exported city (`--city`). */
-export async function place(load) {
+/** `--region x0,x1,z0,z1` limits the city; `--slice` is the block that was finished first. */
+export const region = () => {
+  const text = flag('region', has('slice') ? '360,565,-365,-170' : '');
+  if (!text) return undefined;
+  const [x0, x1, z0, z1] = text.split(',').map(Number);
+  return { x: [x0, x1], z: [z0, z1] };
+};
+export const navFile = () => (has('city') ? (has('slice') ? 'build/slice.nav.bin' : 'public/assets/world/nav.bin') : `build/yard-${flag('yard', 1)}.nav.bin`);
+async function city(load) {
+  const { loadWorld } = await load('/src/sim/load.ts');
   const { loadNav } = await load('/src/sim/nav/file.ts');
+  const { world, index } = await loadWorld(readWorld, region());
+  const b = await readFile(root + navFile());
+  return { world, index, map: loadNav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)).map };
+}
+
+/** The world a script works in: the test quarter (`--yard N`, the default) or the exported city (`--city [--slice]`). */
+export async function place(load) {
   if (has('city')) {
-    const { loadCollision } = await load('/src/sim/nav/load.ts');
-    const { world, index } = await loadCollision(readWorld);
+    const { world, index, map } = await city(load);
     const at = ([x, y, z]) => ({ x, y, z });
-    return { world, map: loadNav(await readWorld('nav.bin')).map, spawn: at((index.sliceSpawn ?? index.spawn).pos), sites: index.landingSites.map((s) => ({ id: s.id, at: at(s.pos) })), lines: [], panes: [] };
+    const spawn = at((has('slice') ? index.sliceSpawn : index.spawn).pos);
+    // Inside the slice there is no hospital: run to the far ends of what a runner can reach instead.
+    const sites = has('slice') ? reachable(map, { spawn, sites: [{ id: 'hospital' }, { id: 'pilot_tower' }] }) : index.landingSites.map((s) => ({ id: s.id, at: at(s.pos) }));
+    return { world, map, spawn, sites, lines: [], panes: [] };
   }
+  const { loadNav } = await load('/src/sim/nav/file.ts');
   const n = flag('yard', 1);
   const { CollisionWorld } = await load('/src/sim/collision.ts');
   const { buildQuarter } = await load('/src/sim/pursuit/yard.ts');
@@ -49,8 +67,9 @@ function reachable(map, quarter) {
   let from = grid.near(quarter.spawn, 3, 2, 3);
   return quarter.sites.map(({ id, at }) => {
     const { time, order } = map.flood(from, 0, Infinity);
+    const cost = (k) => (at ? Math.hypot(map.centre[k].x - at.x, map.centre[k].z - at.z) : -time[k]);
     const back = (k) => map.flood(map.rep[k], 0, 40).order.length > 60;
-    const [k] = order.filter((k) => map.size[k] > 100 && map.centre[k].y > 7 && time[k] < Infinity).sort((a, b) => Math.hypot(map.centre[a].x - at.x, map.centre[a].z - at.z) - Math.hypot(map.centre[b].x - at.x, map.centre[b].z - at.z)).slice(0, 12).filter(back);
+    const [k] = order.filter((k) => map.size[k] > 60 && map.centre[k].y > map.grid.bounds.min.y + 7 && time[k] < Infinity).sort((a, b) => cost(a) - cost(b)).slice(0, 12).filter(back);
     from = map.rep[k];
     return { id, at: grid.at(from), seconds: time[k] };
   });

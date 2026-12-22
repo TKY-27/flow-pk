@@ -4,7 +4,7 @@ import { Player } from '../../src/sim/player';
 import type { Difficulty, HuntEvent, Outcome } from '../../src/sim/pursuit/contract';
 import { Hunt } from '../../src/sim/pursuit/hunt';
 import { dist, lenH, type V3 } from '../../src/sim/vec';
-import { RunnerBot, SKILLS } from './bot';
+import { RunnerBot, SKILLS } from '../../src/sim/pursuit/bot';
 
 export interface Place {
   world: CollisionWorld;
@@ -72,7 +72,7 @@ export interface Report {
 }
 
 /** One run from start to end, by a bot of a given skill. */
-export function runHunt(place: Place, seed: number, difficulty: Difficulty, skill: keyof typeof SKILLS, limit = 900, each?: (h: Hunt, events: readonly { type: string }[]) => void, frames?: Frame[]): Report {
+export function runHunt(place: Place, seed: number, difficulty: Difficulty, skill: keyof typeof SKILLS, limit = 900, each?: (h: Hunt, events: readonly { type: string }[]) => void, frames?: Frame[], peace = false): Report {
   const player = new Player(place.world, { at: place.spawn, seed, yaw: -Math.PI / 2 });
   const hunt = new Hunt({ world: place.world, player, map: place.map, seed, difficulty, sites: place.sites, layout: { lines: place.lines, panes: place.panes } });
   const bot = new RunnerBot(hunt, SKILLS[skill], seed);
@@ -89,6 +89,8 @@ export function runHunt(place: Place, seed: number, difficulty: Difficulty, skil
     const { input, action } = bot.frame();
     const before = performance.now();
     hunt.step(input, action);
+    // Nobody about: what the runner alone can do on this ground.
+    if (peace) hunt.units.length = hunt.kestrels.length = 0;
     const ms = performance.now() - before;
     spent += ms;
     if (hunt.tick > 240) slowest.push(ms);

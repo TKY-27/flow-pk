@@ -1,11 +1,11 @@
-import { Rng } from '../../src/core/rng';
-import { NO_INPUT, type InputFrame } from '../../src/sim/contract';
-import { Driver, NO_SLIP } from '../../src/sim/nav/driver';
-import { RUNNER } from '../../src/sim/nav/links';
-import { type ActionFrame, NO_ACTION } from '../../src/sim/pursuit/contract';
-import type { Hunt } from '../../src/sim/pursuit/hunt';
-import type { Unit } from '../../src/sim/pursuit/unit';
-import { clamp, dist, distH, dot, lenH, mad, norm, sub, v3, wrapAngle, yawDir, yawOf, type V3 } from '../../src/sim/vec';
+import { Rng } from '../../core/rng';
+import { NO_INPUT, type InputFrame } from '../contract';
+import { Driver, NO_SLIP } from '../nav/driver';
+import { RUNNER } from '../nav/links';
+import { type ActionFrame, NO_ACTION } from './contract';
+import type { Hunt } from './hunt';
+import type { Unit } from './unit';
+import { clamp, dist, distH, dot, lenH, mad, norm, sub, v3, wrapAngle, yawDir, yawOf, type V3 } from '../vec';
 
 /** What separates players: legs, timing, eyes, nerve. */
 export interface Skill {
@@ -99,7 +99,7 @@ export class RunnerBot {
     if (!d.crossing && (d.state !== 'going' || h.tick - this.planned > every)) {
       const s = d.way[d.index];
       if (d.state === 'lost' && s?.cross) this.avoid.set(s.cross.index, (this.avoid.get(s.cross.index) ?? 0) + 25);
-      if (h.tick - this.planned > 30) this.plan();
+      if (h.tick - this.planned > 30 && p.mode === 'ground') this.plan();
     }
     const near = this.near();
     if (near && !d.crossing) {

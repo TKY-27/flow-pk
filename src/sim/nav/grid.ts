@@ -33,6 +33,8 @@ export class NavGrid {
   room: Uint8Array = new Uint8Array(0);
   /** 1 when nothing is above the cell. */
   sky: Uint8Array = new Uint8Array(0);
+  /** How many things stand on the cell just now: glass, foam. Closed cells cannot be entered. */
+  shut: Uint8Array = new Uint8Array(0);
 
   constructor(
     readonly bounds: Bounds,
@@ -122,6 +124,30 @@ export class NavGrid {
     this.sky = Uint8Array.from(sky);
     this.walk = new Uint8Array(this.count);
     this.room = new Uint8Array(this.count);
+    this.shut = new Uint8Array(this.count);
+  }
+
+  /** Closes the cells within `r` of a segment on the ground. Hand the result to `open` when the thing is gone. */
+  close(a: V3, b: V3, r: number): number[] {
+    const cells = new Set<number>();
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (this.size / 2)) + 1;
+    for (let i = 0; i <= n; i++) {
+      const p = { x: a.x + ((b.x - a.x) * i) / n, y: a.y, z: a.z + ((b.z - a.z) * i) / n };
+      const k = Math.ceil(r / this.size);
+      for (let dx = -k; dx <= k; dx++) {
+        for (let dz = -k; dz <= k; dz++) {
+          const c = this.inColumn(this.columnAt(p.x + dx * this.size, p.z + dz * this.size), p.y, 1.3);
+          if (c < 0) continue;
+          const q = this.at(c);
+          if (Math.hypot(q.x - p.x, q.z - p.z) <= r) cells.add(c);
+        }
+      }
+    }
+    for (const c of cells) this.shut[c]!++;
+    return [...cells];
+  }
+  open(cells: readonly number[]): void {
+    for (const c of cells) if (this.shut[c]! > 0) this.shut[c]!--;
   }
 
   private connect(world: CollisionWorld): void {
@@ -219,7 +245,9 @@ export class NavGrid {
 
   /** Neighbour that can be walked to, or −1. */
   next(c: number, d: number): number {
-    return this.walk[c]! & (1 << d) ? this.beside(c, d, STEP_UP) : -1;
+    if (!(this.walk[c]! & (1 << d))) return -1;
+    const n = this.beside(c, d, STEP_UP);
+    return n >= 0 && this.shut[n] === 0 ? n : -1;
   }
 
   /** A wall top, a beam or a corner: nothing to step on along one of the axes. */

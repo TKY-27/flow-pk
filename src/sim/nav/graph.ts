@@ -169,7 +169,7 @@ export class NavMap {
   private linkTime(i: number, a: number, b: number, mover: Mover, dread: Dread): number {
     const l = this.links[i]!;
     const t = l.time[mover];
-    if (t === Infinity) return Infinity;
+    if (t === Infinity || this.grid.shut[l.from]! > 0 || this.grid.shut[l.to]! > 0) return Infinity;
     const pace = FITNESS[mover].pace * 0.8;
     const care = this.grid.narrow(l.to) ? 1.5 : 0;
     return distH(this.centre[a]!, this.grid.at(l.from)) / pace + t + care + l.risk[mover] * RISK_COST + dread(i) + distH(this.grid.at(l.to), this.centre[b]!) / pace;
@@ -177,9 +177,17 @@ export class NavMap {
 
   /** Coarse route between two cells as tiles and links, or null. */
   route(from: number, to: number, mover: Mover, dread: Dread = NO_DREAD): Hop[] | null {
+    return this.search(from, to, mover, dread)?.hops ?? null;
+  }
+  /** Seconds a person of this kind needs for the best way. Infinity when there is none. */
+  eta(from: number, to: number, mover: Mover): number {
+    return from < 0 || to < 0 ? Infinity : (this.search(from, to, mover, NO_DREAD)?.time ?? Infinity);
+  }
+
+  private search(from: number, to: number, mover: Mover, dread: Dread): { hops: Hop[]; time: number } | null {
     const a = this.of[from]!;
     const b = this.of[to]!;
-    if (a === b) return [{ cluster: a, link: -1 }];
+    if (a === b) return { hops: [{ cluster: a, link: -1 }], time: 0 };
     const goal = this.centre[b]!;
     const best = new Float32Array(this.count).fill(Infinity);
     const via = new Int32Array(this.count).fill(-1);
@@ -212,7 +220,7 @@ export class NavMap {
     if (best[b] === Infinity) return null;
     const hops: Hop[] = [];
     for (let k = b; k !== -1; k = before[k]!) hops.push({ cluster: k, link: via[k]! });
-    return hops.reverse();
+    return { hops: hops.reverse(), time: best[b]! };
   }
 
   /** Travel times outwards from a cell, up to `limit` seconds. */
@@ -294,8 +302,12 @@ export class NavMap {
       while (j > i + 1 && !grid.straight(cells[i]!, cells[j]!, Math.min(1, grid.room[cells[i]!]!, grid.room[cells[j]!]!))) j -= Math.max(1, (j - i) >> 3);
       let room = 7;
       // The ends may touch a rim; running along one is another matter.
-      for (let k = i + 3; k <= j - 3; k++) room = Math.min(room, grid.room[cells[k]!]!);
-      out.push({ at: grid.at(cells[j]!), cross: null, tight: room === 0, narrow: grid.narrow(cells[j]!), rim: grid.room[cells[j]!]! < 3 });
+      const skip = j - i > 8 ? 3 : 0;
+      for (let k = i + skip; k <= j - skip; k++) room = Math.min(room, grid.room[cells[k]!]!);
+      // A stair or a gangway: little room over its whole length.
+      let wide = 0;
+      for (let k = i; k <= j; k++) if (grid.room[cells[k]!]! > 1) wide++;
+      out.push({ at: grid.at(cells[j]!), cross: null, tight: room === 0 || wide * 3 < j - i, narrow: grid.narrow(cells[j]!), rim: grid.room[cells[j]!]! < 3 });
       i = j;
     }
     return out;

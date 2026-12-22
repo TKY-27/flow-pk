@@ -1,6 +1,6 @@
-import { INTERCEPTOR } from '../nav/links';
-import { clamp, clamp01, dist, distH, dot, lenH, mad, norm, sub, v3, type V3 } from '../vec';
-import type { Act, HumanKind, UnitKind } from './contract';
+import { RUNNER } from '../nav/links';
+import { clamp, clamp01, dist, distH, dot, mad, norm, v3, type V3 } from '../vec';
+import type { HumanKind, UnitKind } from './contract';
 import type { Hunt } from './hunt';
 
 const secs = (s: number): number => Math.round(s * 120);
@@ -31,6 +31,8 @@ export class Director {
   /** For the plausibility report: distance of every arrival, and whether the runner could see it. */
   readonly record: { tick: number; kind: UnitKind; how: string; distance: number; seen: boolean }[] = [];
   private turnAt = 0;
+  /** Seconds of running left to the last roof, by a good runner's pace. */
+  private away = Infinity;
 
   constructor(private readonly h: Hunt) {
     this.restFor = 12;
@@ -123,7 +125,12 @@ export class Director {
       h.onMole = true;
       say('mole');
     }
-    if (heli.state === 'holding' && left < 130) {
+    // The pilot comes down when the runner is about a minute away, as the roofs go and not as the bird flies.
+    if (heli.state === 'holding' && left < 160 && h.tick % 240 < 12) {
+      const cell = h.map.grid.near(second.at, 3, 2, 2);
+      this.away = h.map.eta(h.map.locate(p), cell, RUNNER);
+    }
+    if (heli.state === 'holding' && (this.away < 45 || left < 45)) {
       heli.state = 'landing';
       this.turnAt = h.tick;
       say('helicopter-landing');
@@ -349,6 +356,3 @@ export class Director {
   }
 }
 
-export const isRoofKind = (k: HumanKind): boolean => k === 'interceptor' && INTERCEPTOR === 1;
-export const flatDistance = (a: V3, b: V3): number => lenH(sub(a, b));
-export const actOf = (n: number): Act => clamp(Math.round(n), 1, 3) as Act;

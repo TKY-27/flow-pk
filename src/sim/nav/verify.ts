@@ -54,7 +54,10 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
     for (const e of player.drain()) if (e.type === 'landing' && e.drop > 2) hurt = true;
   }
   const p = player.position;
-  const ok = driver.state === 'arrived' && player.mode === 'ground' && Math.abs(player.velocity.y) < 1 && !hurt && !player.dead && Math.abs(p.y - BODY.stand - at.y) < 0.7 && distH(p, at) < 3.5;
+  // A roll carries far, but it has to end on the ground that the link promises.
+  const rest = g.near({ x: p.x, y: p.y - BODY.stand, z: p.z }, 0.8);
+  const same = rest >= 0 && (rest === c.to || g.straight(c.to, rest) || distH(p, at) < 3);
+  const ok = driver.state === 'arrived' && player.mode === 'ground' && Math.abs(player.velocity.y) < 1 && !hurt && !player.dead && Math.abs(p.y - BODY.stand - at.y) < 0.7 && same && distH(p, at) < 10;
   return { ok, time: t, end: { ...p } };
 }
 

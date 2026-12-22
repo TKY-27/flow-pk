@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Builds public/assets/world/nav.bin from the exported collision and the stair cores in pipeline/city/*.tbl.
-//   node src/sim/nav/build.mjs [--jobs 5]
+//   node src/sim/nav/build.mjs --city [--slice] [--jobs 5]
 // With --yard N it builds the test quarter N of src/sim/pursuit/yard.ts into build/yard-N.nav.bin instead.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { flag, readWorld, root, run } from '../../../tests/pursuit/node.mjs';
+import { flag, navFile, readWorld, region, root, run } from '../../../tests/pursuit/node.mjs';
 
-const yard = flag('yard', 0);
-const target = yard ? `${root}build/yard-${yard}.nav.bin` : `${root}public/assets/world/nav.bin`;
+const yard = process.argv.includes('--city') ? 0 : flag('yard', 1);
+const target = root + navFile();
 
 const prepare = async (load) => {
   if (yard) {
@@ -19,16 +19,21 @@ const prepare = async (load) => {
     world.addChunk('quarter', quarter.mesh, quarter.rods);
     return { world, build, bounds: quarter.bounds, cores: quarter.cores, ...build.survey(world, quarter.bounds) };
   }
-  const { loadCollision } = await load('/src/sim/nav/load.ts');
+  const { loadWorld } = await load('/src/sim/load.ts');
   const build = await load('/src/sim/nav/build.ts');
-  const { world, index } = await loadCollision(readWorld);
+  const only = region();
+  const { world, index } = await loadWorld(readWorld, only);
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
-  for (const c of index.chunks.filter((c) => c.collision)) {
+  for (const c of index.chunks.filter((c) => c.collision && c.kind !== 'backdrop' && c.kind !== 'water')) {
+    if (only && (c.max[0] < only.x[0] || c.min[0] > only.x[1] || c.max[2] < only.z[0] || c.min[2] > only.z[1])) continue;
     for (let k = 0; k < 3; k++) {
-      lo[k] = Math.min(lo[k], c.bounds[0][k]);
-      hi[k] = Math.max(hi[k], c.bounds[1][k]);
+      lo[k] = Math.min(lo[k], c.min[k]);
+      hi[k] = Math.max(hi[k], c.max[k]);
     }
+  }
+  if (only) {
+    [lo[0], hi[0], lo[2], hi[2]] = [Math.max(lo[0], only.x[0]), Math.min(hi[0], only.x[1]), Math.max(lo[2], only.z[0]), Math.min(hi[2], only.z[1])];
   }
   const bounds = { min: { x: lo[0], y: lo[1], z: lo[2] }, max: { x: hi[0], y: hi[1], z: hi[2] } };
   return { world, build, bounds, ...build.survey(world, bounds) };

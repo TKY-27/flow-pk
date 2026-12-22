@@ -16,13 +16,13 @@ await run(async (load) => {
         const here = await place(load);
         const log = (h, events) => {
           for (const e of events) {
-            if (['unit-body', 'footfall', 'hand', 'scrape', 'near-miss', 'verb', 'takeoff', 'impact', 'loose', 'sheet', 'speech-void', 'bump', 'landing', 'stumble'].includes(e.type)) continue;
+            if (['unit-body', 'footfall', 'hand', 'scrape', 'near-miss', 'takeoff', 'impact', 'loose', 'sheet', 'speech-void', 'bump', ...(has('body') ? [] : ['landing', 'stumble', 'verb'])].includes(e.type)) continue;
             const { type, tick, ...rest } = e;
             console.log((tick / 120).toFixed(1).padStart(6), type.padEnd(9), JSON.stringify(rest, (k, v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : ['impulse', 'normal', 'path'].includes(k) ? undefined : v)).slice(0, 190));
           }
         };
         const frames = has('frames') ? [] : undefined;
-        const r = runHunt(here, seed, difficulty, skill, flag('limit', 900), has('log') ? log : undefined, frames);
+        const r = runHunt(here, seed, difficulty, skill, flag('limit', 900), has('log') ? log : undefined, frames, has('peace'));
         if (frames) r.frames = frames;
         reports.push(r);
         const pc = (x) => `${(100 * x).toFixed(0)}%`;

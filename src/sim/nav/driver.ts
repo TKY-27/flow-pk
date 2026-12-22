@@ -102,6 +102,12 @@ export class Driver {
 
   /** The input for this tick at up to `pace` m/s. */
   frame(player: Player, pace: number): InputFrame {
+    const input = this.drive(player, pace);
+    if (this.state !== 'going') this.crossing = false;
+    return input;
+  }
+
+  private drive(player: Player, pace: number): InputFrame {
     const p = player.position;
     if (this.state !== 'going') return this.rest(player, null);
     this.t += DT;
@@ -162,7 +168,7 @@ export class Driver {
       if (stage.rim && turn < 0.97) exit = Math.min(exit, 2.4);
     }
     const limit = Math.sqrt(exit * exit + 2 * 4.5 * Math.max(0, far - 0.3));
-    let want = Math.min(pace, stage.tight ? 3.4 : pace, Math.max(stage.narrow ? 0.5 : 1.2, limit));
+    let want = Math.min(pace, stage.tight ? (stage.at.y < p.y - BODY.stand - 0.8 ? 2.6 : 3.2) : pace, Math.max(stage.narrow ? 0.5 : 1.2, limit));
     // Turning on the spot beats running in a circle.
     const yaw = yawOf(to);
     const same = v > 1.5 ? dot(norm(v3(player.velocity.x, 0, player.velocity.z)), norm(to)) : 1;
@@ -197,17 +203,24 @@ export class Driver {
 
     const feet = p.y - BODY.stand;
     const beyond = distH(p, stage.at);
-    if (mode === 'ground' && Math.abs(feet - stage.at.y) < 0.6 && (beyond < 0.9 || (along > link.gap + 0.2 && beyond < 3))) {
+    if (mode === 'ground' && Math.abs(feet - stage.at.y) < 0.6 && (beyond < 0.9 || (along > link.gap + 0.2 && beyond < (this.flown ? 9 : 3)))) {
       if (stage.narrow && lenH(v) > 0.6) {
         player.assist = SAFE;
         return { ...NO_INPUT, yaw: this.yaw };
       }
       this.advance();
-      return this.state === 'going' ? this.frame(player, pace) : this.rest(player, null);
+      return this.state === 'going' ? this.drive(player, pace) : this.rest(player, null);
     }
     // At the rim without speed: the moment for it has gone. Better to step back and think.
     this.balk = mode === 'ground' && along > -0.9 && lenH(v) < 0.8 && link.kind !== 'ladder' ? this.balk + DT : 0;
     if (this.balk > 0.55) this.state = 'lost';
+    // Beside the line of the run-up: get onto it first. A jump at a slant ends in the street.
+    const off = sub(p, mad(link.off, dir, along));
+    const aside = Math.hypot(off.x, off.z);
+    if (mode === 'ground' && !this.flown && aside > 0.75 && this.t < 5) {
+      this.balk = 0;
+      return this.walk(player, { at: mad(link.off, dir, Math.min(along - 0.4, -Math.min(1.2 + link.gap, 4))), cross: null, tight: true }, pace);
+    }
     const lowest = Math.min(link.off.y, stage.at.y);
     if ((mode === 'ground' && this.flown && feet < lowest - 0.9) || this.t > (link.kind === 'ladder' ? 14 : 7)) this.state = 'lost';
 

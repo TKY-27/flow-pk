@@ -48,10 +48,12 @@ export class Things {
   readonly panes: PaneSnapshot[] = [];
   private id = 1;
   private t = 0;
+  /** Cells that a pane or a lump of foam keeps closed, by its id. */
+  private readonly closed = new Map<number, number[]>();
 
   constructor(
     private readonly world: CollisionWorld,
-    map: NavMap,
+    private readonly map: NavMap,
     rng: Rng,
     layout: Layout,
   ) {
@@ -62,6 +64,9 @@ export class Things {
       const pane: PaneSnapshot = { id: this.id++, centre: { ...centre }, normal: { ...normal }, half: [half[0], half[1]], state: 'whole' };
       this.panes.push(pane);
       world.addChunk(`pane:${pane.id}`, quad(pane));
+      const [u] = axes(pane);
+      const foot = { ...centre, y: centre.y - half[1] };
+      this.closed.set(pane.id, map.grid.close(mad(foot, u, -1), mad(foot, u, 1), 0.45));
     }
     // Pots by the walls, pigeons on the edges: where people left them and where pigeons sit.
     const { grid } = map;
@@ -148,7 +153,18 @@ export class Things {
   private shatter(pane: PaneSnapshot, at: V3, impulse: V3, events: HuntEvent[], tick: number): void {
     pane.state = 'gone';
     this.world.removeChunk(`pane:${pane.id}`);
+    this.reopen(pane.id);
     events.push({ type: 'glass', tick, pane: pane.id, phase: 'break', at: { ...at }, impulse });
+  }
+  private reopen(id: number): void {
+    this.map.grid.open(this.closed.get(id) ?? []);
+    this.closed.delete(id);
+  }
+  /** Takes what this hunt put into the shared world and map out again. Call before a restart. */
+  dispose(): void {
+    for (const p of this.panes) if (p.state !== 'gone') this.world.removeChunk(`pane:${p.id}`);
+    for (const f of this.foam) this.world.removeChunk(`foam:${f.id}`);
+    for (const id of [...this.closed.keys()]) this.reopen(id);
   }
   private flush(b: BirdsSnapshot, events: HuntEvent[], tick: number): void {
     b.flown = true;
@@ -261,13 +277,17 @@ export class Things {
         f.built = f.radius;
         this.world.addChunk(`foam:${f.id}`, blob(f.position, f.radius, f.id));
       }
-      if (f.time >= 1) enter('set');
+      if (f.time >= 1) {
+        this.closed.set(f.id, this.map.grid.close(f.position, f.position, f.radius + 0.25));
+        enter('set');
+      }
       return;
     }
     if (f.phase === 'set') {
       f.time += DT / SET;
       if (f.time >= 1) {
         this.world.removeChunk(`foam:${f.id}`);
+        this.reopen(f.id);
         enter('crumble');
       }
       return;
