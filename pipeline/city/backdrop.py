@@ -377,16 +377,10 @@ def quarters() -> list[Builder]:
 
 
 def harbour() -> Builder:
-    """Quay, canal walls, marina, laid-up ferry, crane, and the mole with the pilot station."""
+    """Canal walls with their two bridges, and the marina. What a runner reaches is in `mole_harbour`."""
     b = Builder("bd_harbour", kind="backdrop")
     zq = 2.6
     rng = np.random.default_rng(9)
-    for x in np.arange(0, 1000, 20.0):  # quay wall in 20 m lengths: granite face, coping, fenders, bollards
-        with b.element():
-            g.box(b, x + 0.01, -0.9, -4, x + 19.99, 0.0, zq - 0.28, STONE, 0.02, "tbk")
-            g.box(b, x + 0.01, -1.0, zq - 0.28, x + 19.99, 0.45, zq + 0.02, STONE, 0.025, "b")
-        g.box(b, x + 4.8, -1.25, 0.1, x + 5.2, -0.9, zq - 0.3, DARK, 0.03, "k", chart=False)
-        g.lathe(b, [(0.28, 0), (0.24, 0.05), (0.17, 0.2), (0.17, 0.34), (0.27, 0.42), (0.27, 0.5), (0.1, 0.56), (0, 0.56)], DARK, x=x + 10, y=0.1, z=zq + 0.02)
     for s, xw in ((1, -45.0), (-1, 0.0)):  # canal embankments
         for y in np.arange(0, 700, 25.0):
             t = float(ground(0, y))
@@ -404,6 +398,30 @@ def harbour() -> Builder:
                 g.box(b, q - 0.7, y - 5.4, -4, q + 0.7, y + 5.4, t - 0.9, STONE, 0.05, "tb")
             for q in (y - 5.9, y + 5.9):
                 g.railing(b, [(-45, q, t), (0, q, t)], 1.05, "balusters", DARK, plates=False)
+    # Marina: pontoons with yachts, masts bare for the winter.
+    for i, x in enumerate(np.arange(90.0, 290.0, 34.0)):
+        g.box(b, x - 1.1, -74, 0.15, x + 1.1, -2, 0.62, DECK, 0.02, "b", lods=(0, 1, 2))
+        for y in np.arange(-70, -6, 6.2):
+            for s in (-1, 1):
+                if rng.random() < 0.82:
+                    yacht(b, x + s * 6.4, y, float(rng.uniform(6.5, 11.5)), 0 if s < 0 else 180, rng)
+    return b
+
+
+def mole_harbour() -> Builder:
+    """Where the run ends: quay, sheds' canopies, terminal gangway, crane, ferry, moorings, mole and pilot station."""
+    from .span import open_deck, tilt
+    from .traverse import structures
+
+    b = Builder("mole_harbour", kind="infra")
+    zq = 2.6
+    rng = np.random.default_rng(9)
+    for x in np.arange(0, 1000, 20.0):  # quay wall in 20 m lengths: granite face, coping, fenders, bollards
+        with b.element():
+            g.box(b, x + 0.01, -0.9, -4, x + 19.99, 0.0, zq - 0.28, STONE, 0.02, "tbk")
+            g.box(b, x + 0.01, -1.0, zq - 0.28, x + 19.99, 0.45, zq + 0.02, STONE, 0.025, "b")
+        g.box(b, x + 4.8, -1.25, 0.1, x + 5.2, -0.9, zq - 0.3, DARK, 0.03, "k", chart=False)
+        g.lathe(b, [(0.28, 0), (0.24, 0.05), (0.17, 0.2), (0.17, 0.34), (0.27, 0.42), (0.27, 0.5), (0.1, 0.56), (0, 0.56)], DARK, x=x + 10, y=0.1, z=zq + 0.02)
     # Mole: rubble core seen as armour blocks outside, a road inside, a wave wall between.
     x0, x1, y0, y1 = 630.0, 650.0, -240.0, 2.0
     with b.element():
@@ -437,14 +455,93 @@ def harbour() -> Builder:
     escape_stair(b, px - 9.0, py - 3.0, px - 6.6, py + 3.0, 3.0, [6.8, 10.6, 14.4, 18.2, 21.1, 24.0])
     g.railing(b, [(px - 6.4, py + 6.4, 24.0), (px + 6.4, py + 6.4, 24.0), (px + 6.4, py - 6.4, 24.0), (px - 6.4, py - 6.4, 24.0)], 0.5, "bars", WHITE, plates=False)
     ferry(b, 574.0, -17.0)
-    # Marina: pontoons with yachts, masts bare for the winter.
-    for i, x in enumerate(np.arange(90.0, 290.0, 34.0)):
-        g.box(b, x - 1.1, -74, 0.15, x + 1.1, -2, 0.62, DECK, 0.02, "b", lods=(0, 1, 2))
-        for y in np.arange(-70, -6, 6.2):
+    rows = {n.id: n for n in structures()}
+    for i in ("Q1", "Q2"):  # canopies over the rail tracks between the sheds
+        n = rows[i]
+        xa, ya, xb, yb = n.poly.bounds
+        with b.element():
+            g.slab(b, kit.box(xa, ya, xb, yb), n.hi - 0.14, n.hi, kit.MEMBRANE, side=ENAMEL, under=GALV, cell=2.0)
+            for y in np.arange(ya + 2, yb, 5.5):
+                g.beam(b, (xa, y, n.hi - 0.32), (xb, y, n.hi - 0.32), 0.12, 0.34, WHITE, 0.0)
+                for x in (xa + 0.4, xb - 0.4):
+                    g.tube(b, [(x, y, zq - 0.2), (x, y, n.hi - 0.45)], 0.1, WHITE)
+    n = rows["Q3"]  # terminal gangway, down to the wave wall
+    xa, ya, xb, yb = n.poly.bounds
+    L = yb - ya
+    with b.at((xa + xb) / 2 - 3.0, ya, 0, 90), b.at(0, 0, n.lo, R=tilt((n.hi - n.lo) / L)):
+        open_deck(b, float(np.hypot(L, n.hi - n.lo)), 3.0, "bars")
+    portal_crane(b, rows["Q7"], zq)
+    n = rows["Q8"]  # pilot boat's brow: a long ramp from the shed's gallery to a pontoon by the mole
+    xa, ya, xb, yb = n.poly.bounds
+    run = np.array([xb - 3.0 - (xa + 2.0), -(yb - ya - 3.0)])
+    L = float(np.hypot(*run))
+    with b.at(xa + 2.0, yb - 1.0, 0, float(np.degrees(np.arctan2(run[1], run[0])))), b.at(0, 0, n.hi, R=tilt((n.lo - n.hi) / L)):
+        open_deck(b, float(np.hypot(L, n.hi - n.lo)), 2.4, "bars")
+    with b.element():  # granite steps up to the wave wall
+        with b.at(633.4, 4.0, zq, -90):
+            g.stairs(b, 17, (5.6 - zq) / 17, 8.0 / 17, 3.2, STONE)
+    n = rows["Q10"]  # club restaurant: glass front to the water, awnings in, chairs stacked
+    base = kit.box(*n.poly.bounds)
+    for f in kit.ring_faces(b, base, zq - 0.6, n.hi + 0.35, RENDER, 0.2):
+        f.floors = [zq, n.hi]
+        k = max(2, int(f.len / 4.6))
+        for q in range(k):
+            f.opening((q + 0.5) * f.len / k, zq + 0.12, 3.6, 3.1, "shop", 0.2, sill=False, frame=DARK)
+            if f.side == "s":
+                f.awning((q + 0.5) * f.len / k - 1.7, (q + 0.5) * f.len / k + 1.7, zq + 3.6, 1.4)
+        f.close(arris=0)
+    g.slab(b, base.buffer(-0.02), n.hi - 0.25, n.hi, kit.MEMBRANE, cell=2.5)
+    inner = base.buffer(-0.2, join_style="mitre")
+    for f in kit.ring_faces(b, inner, n.hi, n.hi + 0.35, RENDER, 0.2, inward=True):
+        f.close(arris=0)
+    kit.coping(b, base.difference(inner), n.hi + 0.35, "precast")
+    for x, y, name in ((714.0, 24.0, "ahu"), (724.0, 40.0, "ac_twin"), (727.0, 40.0, "ac_twin"), (711.0, 46.0, "roof_fan"), (730.0, 22.0, "vent_pipe")):
+        b.prop(name, x, y, n.hi)
+    n = rows["Q11"]  # club moorings
+    xa, ya, xb, yb = n.poly.bounds
+    for x in np.arange(xa + 6, xb - 4, 15.0):
+        g.box(b, x - 1.0, ya, 0.2, x + 1.0, -0.6, 0.66, DECK, 0.02, "b", lods=(0, 1, 2))
+        for y in (ya + 4.0,):
             for s in (-1, 1):
-                if rng.random() < 0.82:
-                    yacht(b, x + s * 6.4, y, float(rng.uniform(6.5, 11.5)), 0 if s < 0 else 180, rng)
+                if rng.random() < 0.8:
+                    yacht(b, x + s * 5.4, y, float(rng.uniform(7.0, 10.5)), 0 if s < 0 else 180, rng)
+    g.box(b, xa, -2.2, 0.2, xb, -0.95, 0.66, DECK, 0.02, "b", lods=(0, 1, 2))
     return b
+
+
+def portal_crane(b, n, zq):
+    """Quay crane laid up with its jib raised: portal on four legs over the rails, machinery house, cabin, ladders."""
+    x0, y0, x1, y1 = n.poly.bounds
+    y0 = max(y0, 1.2)
+    top = n.hi
+    with b.element():
+        for x in (x0 + 0.8, x1 - 0.8):
+            for y in (y0 + 0.8, y1 - 0.8):
+                g.box(b, x - 0.45, y - 0.45, zq, x + 0.45, y + 0.45, top - 1.4, kit.COLOUR, 0.03, "b")
+                g.box(b, x - 0.9, y - 0.5, zq, x + 0.9, y + 0.5, zq + 0.8, DARK, 0.03, "b")
+            g.beam(b, (x, y0 + 0.8, (zq + top) / 2), (x, y1 - 0.8, (zq + top) / 2), 0.4, 0.6, kit.COLOUR, 0.02)
+        g.slab(b, kit.box(x0, y0, x1, y1), top - 1.4, top, GALV, side=kit.COLOUR, cell=3.0)
+    way = [(x0 + 0.2, y0 + 0.2, top), (x1 - 0.2, y0 + 0.2, top), (x1 - 0.2, y1 - 0.2, top), (x0 + 0.2, y1 - 0.2, top)]
+    g.railing(b, way, 1.05, "bars", GALV, plates=False)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    with b.element():
+        g.box(b, cx - 2.6, cy - 2.0, top + 0.5, cx + 2.6, cy + 5.0, top + 4.6, kit.COLOUR, 0.05)
+        g.lathe(b, [(1.7, 0), (1.7, 0.5)], DARK, x=cx, y=cy, z=top)
+        g.box(b, cx + 2.6, cy - 3.4, top + 1.6, cx + 4.4, cy - 1.0, top + 4.0, GLASS, 0, "", chart=False)
+        tip = np.array([cx, cy - 26.0, top + 27.0])
+        for s in (-1.3, 1.3):
+            a = np.array([cx + s, cy - 2.0, top + 2.0])
+            for up in (0.0, 1.5):
+                g.beam(b, a + (0, 0, up), tip + (0, 0, up * 0.2), 0.2, 0.2, kit.COLOUR, 0)
+            for k in range(14):
+                t0, t1 = k / 14, (k + 1) / 14
+                p, q = a + (tip - a) * t0, a + (tip - a) * t1
+                g.beam(b, p + (0, 0, 1.5 * (1 - t0) if k % 2 else 0), q + (0, 0, 0 if k % 2 else 1.5 * (1 - t1)), 0.09, 0.09, kit.COLOUR, 0, lods=(0, 1), chart=False)
+        g.beam(b, (cx, cy + 3.0, top + 4.6), (cx, cy + 1.0, top + 13.0), 0.35, 0.35, kit.COLOUR, 0)
+        g.tube(b, [(cx, cy + 1.0, top + 13.0), tip], 0.03, DARK, lods=(0, 1, 2))
+        g.tube(b, [tip, tip - (0, 0, 22.0)], 0.03, DARK, lods=(0, 1, 2))
+    with b.at(x0 + 1.6, y1 - 0.1, 0, 0):
+        g.ladder(b, zq, top, cage=True)
 
 
 def hull(b, L, W, D, mat, z=0.0):
@@ -542,4 +639,4 @@ def railway() -> Builder:
 
 
 QUARTERS = ("bd_west", "bd_west_far", "bd_east", "bd_east_far", "bd_suburbs")
-CHUNKS = {"bd_land": terrain, "bd_sea": sea, "bd_escarpment": escarpment, "bd_harbour": harbour, "bd_rail": railway}
+CHUNKS = {"bd_land": terrain, "bd_sea": sea, "bd_escarpment": escarpment, "bd_harbour": harbour, "mole_harbour": mole_harbour, "bd_rail": railway}

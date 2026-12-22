@@ -14,6 +14,8 @@ uv run python -m city.build       # everything in public/assets/world
 uv run python -m pytest geo city  # invariants
 uv run python -m city.verify      # built slice and exported files against the contract
 uv run python -m city.routes      # the runner's moves and stairs, measured on the collision mesh
+uv run python -m city.holes       # nobody who stands in the slice sees the sea below the street
+uv run python -m city.build --near --out ../build/world-dev   # private export, then ?scene=city&world=/build/world-dev
 uv run python -m city.traverse    # lines from start to landing sites, on the plan
 uv run python -m city.draw        # drawings in docs/city
 uv run python -m city.preview --random 6 --seed 3   # Cycles, unselected viewpoints
@@ -84,6 +86,18 @@ Heights follow the zone, a floor up or down. Wings depend on period: rear wings 
 **Interiors matter in four places.** Q16.1: the furnished fourth floor links the west terrace to the avenue, and its stair core is the only quick way from the lanes to a 34 m roof. Hotel Miramar: corridors on levels 1-4 pass through the slab. The car park decks. The Records Annex stair, at the start.
 
 These numbers prove the plan. In the slice, `city.routes` also measures 16 moves and 3 stair lines on the built collision mesh, and all are possible. The rest of the district has no such proof yet. Gate G3 needs it for every line, driven by bots.
+
+## Rules that the slice and the town share
+
+Learnt from the first critique (`docs/evidence/critique/g1-round1.md`). Each one is code, so a new block gets it for free.
+
+- **Dirt has an address.** Runs are decals placed by `marks.weather_wall` under sill ends, slab edges, moulding joints, coping joints and steel fixings. Vertex dirt (`geo/weather.py`) holds only broad things: corners, the splash at the foot, floors. A corner that is buried behind a moulding takes the value of its visible neighbours, or it bleeds a black wedge into the wall.
+- **One white per owner.** `House.tone` picks from the `[tint]` table in `materials.toml`, which runs from a fresh coat to one of thirty years. Age and upkeep decide most of it.
+- **Rooms wear differently.** A chunk of kind `interior` gets no rain. `marks.wear_room` adds chair backs, hands and mops; `fittings.fit_out` adds switches at real doors, sockets, call points, exit signs and pale patches where a cupboard stood.
+- **Every service ends in something.** `g.tube`, `g.pipe` and `kit.cable` record their ends, `fittings.close_ends` finishes them: a collared curb in a roof, a rose in a wall, a junction box or blank flange in the open.
+- **The ground is closed.** Each change of level has a stone edge (`streets.kerbs`), each open shutter a room (`kit.back_room`), each door leaf a dark sheet behind its joints. `city.holes` proves it.
+- **A window is a unit.** In the town, `Face.units` turns frames, sashes, sills, surrounds, shutters and guards into shared props named by their size. The wall keeps glass, collision and handholds. Only houses on the three lines, and those within a jump of them, have a finest level (`mass.fine_houses`); zones off the lines fold their units into the mesh.
+- **A crossing is walked.** `structures.tbl` rows `A > B` search a place where the span lands squarely on both roofs. `span.py` builds them, `House.landings` opens the parapets, `city.routes` walks every one.
 
 ## Budgets
 

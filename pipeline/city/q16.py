@@ -121,7 +121,7 @@ def q16_1(r: Building, everyone):
         g.box(b, 509.4, 298.16, z + 0.82, 511.08, 299.36, z + 0.85, GALV, 0.004)
         for y in (298.55, 298.95):
             g.box(b, 511.01, y - 0.12, z + 0.35, 511.02, y + 0.12, z + 0.65, DARK, 0, "l", lods=(0, 1), chart=False)
-    g.cable_tray(b, [(507.6, 302.6, z + 0.3), (507.6, 319.0, z + 0.3), (521.6, 319.0, z + 0.3), (521.6, 288.0, z + 0.3)], 0.3, foot=z, cables=7)
+    g.cable_tray(b, [(509.5, 298.7, z + 0.3), (507.6, 298.7, z + 0.3), (507.6, 319.0, z + 0.3), (521.6, 319.0, z + 0.3), (521.6, 288.0, z + 0.3)], 0.3, foot=z, cables=7)
     for x0, y0, x1, y1 in ((505.6, 302.0, 506.8, 320.4), (506.8, 319.4, 522.8, 320.4), (514.6, 306.4, 516.0, 319.4), (505.6, 288.0, 506.8, 294.6)):
         for i in range(int(max(x1 - x0, y1 - y0) / 1.5) + 1):
             if x1 - x0 > y1 - y0:
@@ -643,23 +643,25 @@ def site_edges(b, r, zs, void):
             b.prop("site_lamp", p[0], p[1], p[2])
     for k in (1, 2, 3, 4, 5):  # corridor walls of the hotel, further along on the lower floors
         z, done = zs[k], 6 - k
+        clay = RENDER if k == 1 else BRICK  # hollow brick; the plasterers have reached the first floor
         for y in (236.4, 238.2):
             run = 6.5 * done
-            f = kit.Face(b, (478.0, y), (478.0 + run, y), z, z + 3.24, RAW) if y < 237 else kit.Face(b, (478.0 + run, y), (478.0, y), z, z + 3.24, RAW)
+            f = kit.Face(b, (478.0, y), (478.0 + run, y), z, z + 3.24, clay) if y < 237 else kit.Face(b, (478.0 + run, y), (478.0, y), z, z + 3.24, clay)
             for s in np.arange(3.0, run - 1, 6.5):
                 f.opening(s, z + 0.01, 1.0, 2.1, "void", 0.14, sill=False)
             f.close(arris=0)
-            e = kit.Face(b, (478.0 + run, y + 0.14), (478.0, y + 0.14), z, z + 3.24, RAW) if y < 237 else kit.Face(b, (478.0, y - 0.14), (478.0 + run, y - 0.14), z, z + 3.24, RAW)
+            e = kit.Face(b, (478.0 + run, y + 0.14), (478.0, y + 0.14), z, z + 3.24, clay) if y < 237 else kit.Face(b, (478.0, y - 0.14), (478.0 + run, y - 0.14), z, z + 3.24, clay)
             for s in np.arange(3.0, run - 1, 6.5):
                 e.opening(run - s, z + 0.01, 1.0, 2.1, "void", 0.001, sill=False)
             e.close(arris=0)
         for i in range(int(done)):  # room walls, half height where the masons stopped
             x = 478.0 + 6.5 * (i + 1)
-            g.box(b, x - 0.07, 239.6 if i % 2 else 224.0, z, x + 0.07, 255.0 if i % 2 else 236.2, z + (3.24 if i < done - 1 else 1.4), RAW, 0.004, "b")
-    # Rubble chute down the south face.
-    for k in range(len(zs) - 2):
-        g.lathe(b, [(0.30, zs[k + 1] - 1.1), (0.42, zs[k + 1] + 0.95), (0.44, zs[k + 1] + 0.95), (0.32, zs[k + 1] - 1.15)], COLOUR, x=491.0, y=y0 - 0.6, sides=12, flat=0.2)
-        g.lathe(b, [(0.30, zs[k + 1] - 2.9), (0.40, zs[k + 1] - 1.2), (0.30, zs[k + 1] - 1.15)], COLOUR, x=491.0, y=y0 - 0.6, sides=12, flat=0.2)
+            g.box(b, x - 0.07, 239.6 if i % 2 else 224.0, z, x + 0.07, 255.0 if i % 2 else 236.2, z + (3.24 if i < done - 1 else 1.4), clay, 0.004, "b")
+    # Rubble chute down the south face, hung from the eighth floor into a skip's reach of the ground.
+    head = zs[-2] + 0.95
+    b.prop("chute_hopper", 491.0, y0 - 0.62, head, yaw=180)
+    for i in range(int(head - r.base - 1.6)):
+        b.prop("chute_section", 491.0, y0 - 0.62, head - 0.02 - i, yaw=float(rng.normal() * 5))
 
 
 def site_work(b, r, zs, X, Y, holes):
@@ -680,21 +682,26 @@ def site_work(b, r, zs, X, Y, holes):
                 return float(x), float(y)
 
     for k, z in enumerate(zs[1:-1], 1):
-        for _ in range(16):  # slurry, wheel tracks, shrinkage cracks
+        for _ in range(60):  # slurry, wheel tracks, shrinkage cracks
             x, y = spot()
             kind = ("puddle_stain", "crack_floor", "tyre_marks", "puddle_stain", "oil_stain")[int(rng.integers(5))]
-            marks.floor_mark(b, rng, kind, x, y, z + 0.004, opacity=rng.uniform(0.35, 0.85))
+            w, h = marks.SIZE[kind]
+            big = rng.uniform(1.0, 2.6) if kind != "crack_floor" else rng.uniform(0.9, 1.4)
+            marks.floor_mark(b, rng, kind, x, y, z + 0.004, w * big, h * big, opacity=rng.uniform(0.45, 1.0))
+        for _ in range(9):  # barrows come and go between the hoist and the work
+            marks.floor_mark(b, rng, "tyre_marks", 502.0 + rng.normal() * 1.6, rng.uniform(232.0, 258.0), z + 0.005, 4.2, 1.0, yaw=90 + float(rng.normal() * 9), opacity=rng.uniform(0.5, 1.0))
         for i in rng.choice(len(X), 5, replace=False):  # the surveyor writes beside the columns
             name = ("chalk_cross", "chalk_axis_c4", "chalk_datum", "chalk_level_n9")[int(rng.integers(3 if k < 8 else 4))]
             b.decal(name, (X[i] + 0.55, Y[i] - 0.1, z + 0.004), kit.UP, (0, 1, 0), (0.5, 0.35) if name != "chalk_cross" else (0.4, 0.4))
-        for _ in range(4):  # leads from the board to wherever someone was cutting
+        for _ in range(8):  # leads from the board to wherever someone was cutting
             x, y = spot(1.0)
-            n = 14
+            n = 26
             t = np.linspace(0, 1, n)[:, None]
-            q = np.array([x, y]) + t * np.array([rng.uniform(-9, 9), rng.uniform(-9, 9)]) + np.cumsum(rng.normal(0, 0.28, (n, 2)), 0)
+            end, bow = np.array([rng.uniform(-9, 9), rng.uniform(-9, 9)]), rng.normal(0, 0.9, (3, 2))
+            q = np.array([x, y]) + t * end + sum(bow[i] * np.sin(np.pi * (i + 1) * t) / (i + 1) for i in range(3))  # a lead lies in slow bends
             if clear.contains(shapely.LineString(q)):
                 g.tube(b, np.column_stack([q, np.full(n, z + 0.009)]), 0.008, (RUBBER, COLOUR)[k % 2], caps=False, lods=(0, 1), col=False, sides=4, service=False)
-        for _ in range(3):  # rubble swept into a heap
+        for _ in range(7):  # rubble swept into a heap
             x, y = spot(1.2)
             m = 46
             rad = np.abs(rng.normal(0, 0.42, m))
@@ -720,9 +727,9 @@ def site_work(b, r, zs, X, Y, holes):
             L, high = rng.uniform(2.4, 5.2), rng.choice([0.6, 1.0, 1.4, 2.2])
             along = rng.random() < 0.5
             half = (L / 2, 0.07) if along else (0.07, L / 2)
-            g.box(b, x - half[0], y - half[1], z, x + half[0], y + half[1], z + high, RAW, 0.004, "b")
+            g.box(b, x - half[0], y - half[1], z, x + half[0], y + half[1], z + high, BRICK, 0.004, "b")
             c = (x - half[0] * 0.4, y - 0.0) if along else (x, y - half[1] * 0.4)
-            g.box(b, c[0] - half[0] * 0.6, c[1] - half[1] * (1 if along else 0.6), z + high, c[0] + half[0] * 0.6, c[1] + half[1] * (1 if along else 0.6), z + high + 0.2, RAW, 0.004, "b")
+            g.box(b, c[0] - half[0] * 0.6, c[1] - half[1] * (1 if along else 0.6), z + high, c[0] + half[0] * 0.6, c[1] + half[1] * (1 if along else 0.6), z + high + 0.2, BRICK, 0.004, "b")
             b.prop("block_stack", x + (0 if along else 1.3), y + (1.3 if along else 0), z, yaw=float(rng.normal() * 8 + (0 if along else 90)))
             b.prop("bucket", x + 0.8, y - 0.9, z)
 
@@ -867,15 +874,11 @@ def scaffold(b, r, zs):
                 g.beam(b, f.pt(s + e, z + 0.06, G + 0.2), f.pt(s + e, z + lift + 1.0, G + 0.75), 0.03, 0.06, ALU, 0.002, lods=(0, 1), chart=False)
             for t in np.arange(0.12, 0.98, 0.1):
                 g.tube(b, [f.pt(s - 0.2, z + 0.06 + t * (lift + 0.94), G + 0.2 + 0.55 * t), f.pt(s + 0.2, z + 0.06 + t * (lift + 0.94), G + 0.2 + 0.55 * t)], 0.013, ALU, caps=False, lods=(0, 1), sides=5)
-        # Debris netting: two bays hung well, one torn loose.
-        from .props import sheet
-        for i0, i1, k0, k1, loose in ((8, 14, 6, 15, 0.0), (15, 18, 9, 15, 0.35), (1, 3, 11, 15, 0.1)):
-            if i1 >= len(S) or k1 > len(lifts):
-                continue
-            u, v = np.meshgrid(np.linspace(S[i0], S[i1], 9), np.linspace(0, 1, 10))
-            zz = lifts[k0] + (lifts[k1 - 1] - lifts[k0]) * (1 - v)
-            o = G + W + 0.09 + 0.05 * np.abs(np.sin(v * np.pi * (k1 - k0) / 2)) + loose * v**2 * np.sin(u * 1.7) ** 2
-            sheet(b, f.pt(u, zz, o), FABRIC, lods=(0, 1, 2), el=0.02)
+        # Debris netting, laced to the standards bay by bay and lift by lift.
+        for i0, i1, k0, k1 in ((8, 14, 6, 15), (15, 18, 9, 15), (1, 3, 11, 15)):
+            for i in range(i0, min(i1, len(S) - 1)):
+                for z in lifts[k0 + 1: k1]:
+                    f.prop("net_panel", (S[i] + S[i + 1]) / 2, z, G + W + 0.08)
 
 
 def crane(b, x, y, z0, h):

@@ -135,6 +135,10 @@ def boxes(b: Builder, C, H, mat, bevel=0.008, skip="", R=None, lods=None, col=Tr
             swap = hu > hv
             T = np.where(swap[..., None], T[..., ::-1], T)
         T = T + off[:, None]
+        if mat in BOARDS:  # a slat is cut from one board: no joint of the texture runs along it
+            wide = np.where(swap, hv, hu)
+            mid = np.where(swap, hv, hu + strip) + off[:, :1]
+            T[..., 0] += np.where(2 * wide < BOARDS[mat], (np.floor(mid / BOARDS[mat]) + 0.5) * BOARDS[mat] - mid, 0.0)
         slot = np.where(fc < 4, 0, fc - 3)
         N = np.broadcast_to(_FN[fn], (n, k, 3))
         if R is not None:
@@ -316,6 +320,9 @@ def fillet(path, r, steps=4):
     out.append(p[-1])
     return np.array(out)
 
+
+#: Width of one board in the timber textures, in metres.
+BOARDS = {MAT["timber_deck"]: 2.0 / 14, MAT["timber_oak"]: 1.6 / 12}
 
 #: Tubes of these materials are pipes and cables, whose ends must go somewhere.
 SERVICES = (MAT["plastic_white"], MAT["rubber_floor"], MAT["copper_patina"])

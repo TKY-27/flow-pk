@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from geo.check import collision_arrays, sample
-from geo.mesh import GLASS, Builder
+from geo.mesh import GLASS, MAT, Builder
 from geo.weather import Rays
 
 EYE = 1.62
@@ -20,7 +20,7 @@ def random_views(chunks: list[Builder], count: int, seed: int, region, roof_shar
             continue
         P, F, S = c
         tri.append(P[F])
-        up.append(~np.isin(S, list(GLASS)))
+        up.append(~np.isin(S, [*GLASS, MAT["ceiling_tile"]]))  # nor on top of a hung ceiling
         owner.append(np.full(len(F), k))
     T = np.concatenate(tri).astype(float)
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])

@@ -25,7 +25,7 @@ GALLERY = {"B1", "B2", "B4", "B5", "B9", "B11", "B15", "B17", "B18", "B19", "B21
 TRUSS = {"B12", "B16", "B22", "B24", "B26", "B27", "B28", "B30", "B33", "B38"}
 
 
-def _tilt(slope):
+def tilt(slope):
     a = np.arctan(slope)
     return np.array([[np.cos(a), 0, -np.sin(a)], [0, 1, 0], [np.sin(a), 0, np.cos(a)]])
 
@@ -147,7 +147,7 @@ def across(b: Builder, n: Node):
         if n.id[0] == "A":
             return arch(b, L, W, n.lo, n.hi)
         flat = L * np.hypot(1, slope)
-        with b.at(0, 0, n.lo, R=_tilt(slope)):
+        with b.at(0, 0, n.lo, R=tilt(slope)):
             if n.id in GALLERY:
                 old = n.id in ("B2", "B9", "B15", "B41")
                 gallery(b, flat, W, RENDER if old else ENAMEL, not old, 2.9)
@@ -298,7 +298,7 @@ def town_structures(name: str, everyone: dict[str, Building]) -> Builder:
             tall = y1 - y0 > x1 - x0
             L, W = (y1 - y0, x1 - x0) if tall else (x1 - x0, y1 - y0)
             # C and B35 come down to the quay, which lies south.
-            with b.at(*(((x0 + x1) / 2, y0, 0, 90) if tall else (x0, (y0 + y1) / 2, 0, 0))), b.at(0, 0, n.lo, R=_tilt((n.hi - n.lo) / L)):
+            with b.at(*(((x0 + x1) / 2, y0, 0, 90) if tall else (x0, (y0 + y1) / 2, 0, 0))), b.at(0, 0, n.lo, R=tilt((n.hi - n.lo) / L)):
                 run = float(np.hypot(L, n.hi - n.lo))
                 {"B24": truss, "B35": open_deck}.get(i, lambda b, a, c: gallery(b, a, c, ENAMEL, i == "B18", 2.4))(b, run, W)
         elif i == "C2":

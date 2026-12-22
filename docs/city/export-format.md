@@ -15,6 +15,9 @@ Everything is under `public/assets/world/`. All coordinates are runtime space: m
 | `chunks[]` | `id`, `kind` (`building`, `ground`, `infra`, `interior`, `backdrop`), `min`, `max`, `lods[]`, `collision`, `lightmap` (name), `lightmapRect` [x, y, w, h] in texels |
 | `chunks[].lods[]` | `file`, `tris`, `distance` in metres at which this level takes over. All levels of a chunk use the same lightmap charts. |
 | `decals[]` | As in `src/render/world.ts`: `name`, `pos` (centre), `normal`, `up`, `size`, `opacity`, `flip`. Placed by cause in `pipeline/city/marks.py`. |
+| `places` | Name -> `{pos, yaw}` for cameras and the start: `annex_drawer`, `annex_stair_foot`, `annex_landing`, `annex_roof_door`, `boiler_flue`. |
+| `doors[]` | `{kind: street, roof or room, pos, yaw, width, height}`. Doors that move also have `prop` (leaf along +X from its hinge) and `hinge`; their opening is empty in mesh and collision. |
+| `layout` | `lines[]` `{a, b}`: washing lines. `panes[]` `{centre, normal, half}`: clear glass a body can break. Panes are not in the static collision, so the game adds a collider for each. |
 | `signs[]` | Same layout, names from `build/textures/signs`. The renderer draws them. |
 | `props` | Name -> `lods[]` as above, optional `collision` |
 | `instances[]` | `prop`, `chunk`, `pos`, `yaw` (radians, about +Y), `tilt` [pitch, roll] in radians, `scale`, `rand` 0-1 |

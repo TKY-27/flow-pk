@@ -88,8 +88,17 @@ def kerbs(b: Builder, low, edge, top, width=0.2):
         g.sweep(b, kerb, np.column_stack([pts, ground(pts[:, 0], pts[:, 1])]), MAT["granite_kerb"])
 
 
+GROUND_TILE = 160.0
+
+
+def ground_tiles() -> dict[str, tuple[float, float, float, float]]:
+    """One chunk of ground per 160 m, so that a change under one block does not light the whole town again."""
+    return {f"ground_{i}{j}": (i * GROUND_TILE, j * GROUND_TILE, min((i + 1) * GROUND_TILE, 1000.0), min((j + 1) * GROUND_TILE, 700.0)) for i in range(7) for j in range(5)}
+
+
 def build_town_ground(name: str, buildings: list[Building], yards, without) -> Builder:
-    """Ground of the district outside the slice: bent carriageways with kerbs, lanes laid from wall to wall, squares, yards."""
+    """One tile of the ground outside the slice: bent carriageways with kerbs, lanes laid from wall to wall, squares, yards."""
+    tile = box(*ground_tiles()[name])
     b = Builder(name, 1755, "ground")
     b.far = True
     area = box(0, 0, 1000, 700).difference(box(*without))
@@ -103,11 +112,11 @@ def build_town_ground(name: str, buildings: list[Building], yards, without) -> B
     paved = open_.difference(asphalt).difference(green)
     lift = {MAT["asphalt"]: 0.0, MAT["calcada"]: KERB, MAT["soil"]: KERB + 0.05}
     for shape, mat in ((asphalt, MAT["asphalt"]), (paved.difference(unary_union([narrow, squares])), MAT["calcada"]), (narrow.intersection(paved), MAT["calcada"]), (squares.intersection(paved), MAT["calcada"]), (green, MAT["soil"])):
-        for part in shapely.get_parts(shape):
-            if part.geom_type == "Polygon" and part.area > 0.3:
+        for part in shapely.get_parts(shape.intersection(tile)):
+            if part.geom_type == "Polygon" and part.area > 0.05:
                 g.floor(b, part, mat, lambda x, y, d=lift[mat]: ground(x, y) + d, cell=30, band=0)
     kerb = [(-0.2, -0.2), (0, -0.2), (0, KERB), (-0.2, KERB)]
-    for line in shapely.get_parts(shapely.line_merge(asphalt.boundary.intersection(area.buffer(-0.05)))):
+    for line in shapely.get_parts(shapely.line_merge(asphalt.boundary.intersection(area.buffer(-0.05)).intersection(tile))):
         pts = np.asarray(shapely.simplify(line, 0.05).coords)
         if len(pts) < 2 or line.length < 1:
             continue

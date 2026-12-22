@@ -23,7 +23,7 @@ from geo.weather import Rays, triangles
 
 from . import backdrop, fittings, infra, marks, objects, plan, props, q01, q14, q15, q16, span, views
 from .mass import massing
-from .streets import build_ground, build_town_ground
+from .streets import build_ground, build_town_ground, ground_tiles
 from .viaduct import build_viaduct
 
 HERE = Path(__file__).parent
@@ -69,7 +69,7 @@ def recipes(everyone):
         return b
 
     out["ground_slice"] = (infra, streets)
-    out["ground_district"] = ("streets", lambda: build_town_ground("ground_district", all_, plan.yards(), GROUND_SLICE))
+    out |= {n: ("streets", lambda n=n: build_town_ground(n, all_, plan.yards(), GROUND_SLICE)) for n in ground_tiles()}
     v0, v1 = (plan.LINHA["x0"] + k * plan.LINHA["span"] for k in (16, 24))
     out["linha2_slice"] = ("viaduct", lambda: build_viaduct("linha2_slice", v0, v1))
     out["linha2_west"] = ("viaduct", lambda: far(build_viaduct("linha2_west", plan.LINHA["x0"], v0)))
@@ -247,12 +247,15 @@ def world_facts(chunks):
         review.append(span(x - 0.2, y - 0.2, z - views.EYE, x + 0.2, y + 0.2, z + 0.3))
     return dict(
         sliceSpawn=dict(pos=p(394, 320.6, 28.32), yaw=-90.0),
-        spawn=dict(pos=p(60, 430, 34.35), yaw=-90.0),
+        spawn=dict(pos=p(93.6, q01.DOOR_Y, 34.44), yaw=-90.0),  # first step out of the Annex
         landingSites=[dict(id="hospital", pos=p(860, 518, 50.0)), dict(id="pilot_tower", pos=p(640, -231, 24.0))],
-        # The renderer takes one volume for now. Rooms need their own once it takes more: q16_1 floor 4 and the stair.
-        probeVolumes=[dict(id="slice", spacing=2.5, **span(x0, y0, 5, x1, y1 + 14, 47))],
-        reflectionProbes=sorted([dict(id="roof", pos=p(442, 314, 28.5), **span(x0, y0, 5, x1, 326, 60)), dict(id="avenue", pos=p(452, 332, 10.5), **span(x0, 326, 8, x1, 353, 60)),
-                          dict(id="lane", pos=p(425.7, 285, 9.4), **span(424, 200, 6, 427.5, 326, 30)), dict(id="q16_1_floor4", pos=p(512, 302, 24.8), **span(489, 270, 23.2, 528, 324, 26.1))],
+        # Rooms and lanes only, with their faces on the inner walls: the bake adds zones and one reflection per block outdoors.
+        probeVolumes=[dict(id="q16_1_floor4", spacing=1.6, **span(489.32, 270.32, 23.26, 527.68, 323.68, 26.11)),
+                      dict(id="q16_1_stair", spacing=1.2, **span(q16.SHAFT[0], q16.SHAFT[1], 7.9, q16.SHAFT[2], q16.SHAFT[3], 34.06)),
+                      dict(id="annex_archive", spacing=1.5, **span(*q01.ROOM[:2], q01.FLOOR, *q01.ROOM[2:], q01.FLOOR + 2.6)),
+                      dict(id="annex_stair", spacing=1.5, **span(*q01.WELL[:2], q01.FLOOR, *q01.WELL[2:], 37.1))],
+        reflectionProbes=sorted([dict(id="lane", pos=p(425.7, 285, 9.4), **span(424, 200, 6, 427.5, 326, 30)), dict(id="q16_1_floor4", pos=p(512, 302, 24.8), **span(489, 270, 23.2, 528, 324, 26.1)),
+                          dict(id="annex_archive", pos=p(89.0, 403.0, q01.FLOOR + 1.5), **span(*q01.ROOM[:2], q01.FLOOR, *q01.ROOM[2:], q01.FLOOR + 2.6))],
                                 key=lambda r: float(np.prod(np.subtract(r["max"], r["min"])))),
         reviewArea=review,
     )
@@ -260,7 +263,7 @@ def world_facts(chunks):
 
 def town(b: Builder) -> bool:
     """Outside the slice: one texel per metre holds the bounce light, sun and shadow are drawn live."""
-    return b.far or b.units or b.kind == "backdrop" or b.name.startswith("span_")
+    return b.far or b.units or b.kind == "backdrop" or b.name.startswith(("span_", "mole_"))
 
 
 def export_world(out: Path, chunks, lib, soil, keys):

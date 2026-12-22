@@ -82,18 +82,34 @@ def masks(P, N, F, rays: Rays, soil: float, k: int = 24, reach: float = 2.5, sta
     t1 = np.cross(N, np.where(np.abs(N[:, 2:]) < 0.9, [[0, 0, 1.0]], [[1.0, 0, 0]]))
     t1 /= np.maximum(np.linalg.norm(t1, axis=1, keepdims=True), 1e-9)
     t2 = np.cross(N, t1)
-    occ = np.zeros(n)
+    occ, shut = np.zeros(n), np.zeros(n)
     for h in _hemisphere(k):
         t = rays.distance(S, h[0] * t1 + h[1] * t2 + h[2] * N, reach)
         occ += (1 - t / reach) ** 1.5
+        shut += t < 0.12
     ao = 1 - occ / k
+    # A corner buried under a moulding or below the pavement is never seen, but its darkness would bleed into the wall that
+    # is. It takes the mean of the visible corners it shares a triangle with.
+    hidden = shut > 0.6 * k
+    for _ in range(4):
+        if not hidden.any():
+            break
+        total, count = np.zeros(n), np.zeros(n)
+        for i, j in ((0, 1), (1, 2), (2, 0), (1, 0), (2, 1), (0, 2)):
+            seen = ~hidden[F[:, j]]
+            np.add.at(total, F[seen, i], ao[F[seen, j]])
+            np.add.at(count, F[seen, i], 1)
+        found = hidden & (count > 0)
+        ao[found] = total[found] / count[found]
+        hidden &= ~found
 
     down = np.tile([0, 0, -1.0], (n, 1))
     vertical = np.abs(N[:, 2]) < 0.5
     dirt = np.clip((1 - ao) * 0.75, 0, 0.7)
     V = np.nonzero(vertical)[0]
     if len(V):
-        ground = rays.distance(P[V] + N[V] * 0.05 + [0, 0, 0.01], down[V], 0.7)
+        # Rain splashes up from a floor or a pavement, not from a sill: the surface below must reach 0.4 m out from the wall.
+        ground = np.maximum(rays.distance(P[V] + N[V] * 0.05 + [0, 0, 0.01], down[V], 0.7), rays.distance(P[V] + N[V] * 0.4 + [0, 0, 0.01], down[V], 0.7))
         splash = 0.0 if indoor else 0.55 * np.clip(1 - ground / 0.7, 0, 1) ** 1.6
         dirt[V] = np.clip(dirt[V] * (0.05 if indoor else 0.3) + splash, 0, 1)
     flat = N[:, 2] > 0.5
