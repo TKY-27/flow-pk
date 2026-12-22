@@ -67,6 +67,22 @@ where the scene looked. A player who moves early takes over at once, and line 12
 **Skip** calls `finish(set, true)` and stops the dialogue. `set.playFov` is the angle of view of play, in the units of
 `camera.fov`. During a sequence the sound listens from your camera when `frame` returns true.
 
+## Loading and streaming
+
+`src/world/stream.ts` brings the city in. A **stack** is a chunk, or all copies of one prop on a chunk, with its levels. Workers
+fetch and pack them (`pack.worker.ts`); the renderer's pools grow. A coarse level is drawn from 0 m until its finer one has
+arrived, and finer ones are asked for 60 m ahead. `state().stream.late` counts levels that came while the camera already stood
+where they were due: any number above 0 is something a player could see appear.
+
+Order: title view and its surroundings, small textures (`textures/low`, 1.8 MB), sound; then the title; then collision,
+navigation, people and the coarse city behind the camera, which `Run` waits for; then full textures and the helicopter.
+`fetchAsset` reads `.gz` files in the production build (`world/`, `sky/`), written by `tools/play/dist.mjs --build`.
+
+## The same run everywhere
+
+The simulation, and `run`, `helicopter`, `course`, `dialogue`, `tutorial`, use `src/core/exact.ts` instead of `Math.sin` and its
+relatives, because Node and Chrome round those differently. A test looks for them. `tools/play/same.mjs` compares both.
+
 ## Commands
 
 ```sh
@@ -74,7 +90,42 @@ node src/sim/nav/bake.mjs --city --jobs 3        # after every change of collisi
 node tools/play/course.mjs                       # after every nav bake: plans start and landing sites
 node tools/play/headless.mjs --seeds 6 --difficulty easy,normal,hard --skill novice,average,expert --jobs 3
 node tools/play/full.mjs --port 5187 --runs 3 --shots build/play/full     # whole runs in Chrome, restarts, errors, memory
+node tools/play/person.mjs --port 5187           # title, intro, run, pause, focus loss, death, score with real keys
+node tools/play/hands.mjs --port 5187 --moves build/play/moves.json       # play by hand from pictures
+node tools/play/same.mjs --port 5187             # Node against the browser
+GPU_PRIORITY=3 tools/gpu-lock.sh node tools/play/moments.mjs --port 5187  # frame times at chosen moments
+node tools/play/dist.mjs --build                 # production build; then --measure for a cold start on a slow line
+uv run --project pipeline python tools/play/low_textures.py               # after pack_textures.py
 python3 -I tools/play/draft_lines.py             # silent stand-in for lines.json
 ```
 
 Scene parameters are listed at the top of `src/scenes/game.ts`.
+
+## Measured
+
+2026-12-22, M5, commit 36e3add unless noted. The course is a stand-in of 360 m (`course.json`, `planned: false`). Nothing here
+says anything about a run of 10 to 15 minutes.
+
+| What | Result | Command |
+|------|--------|---------|
+| Runs completed by bots | 40 of 63: Easy 71 %, Normal 67 %, Hard 52 % (7 seeds, three skills) | `headless.mjs`; every run: `docs/evidence/game/bots-2026-12-22.json` |
+| Length of a finished run | medians of 74 to 98 s | same |
+| Node and Chrome | identical in the four comparisons made, one after a restart | `same.mjs` |
+| GPU, 1080p High, six moments of runs | p95 7 to 11 ms in five, 16.7 in the sixth; worst 9 to 13, and 32 | `moments.mjs` under the lock, before the last render commits |
+| CPU, same moments, up to 4 people near | p95 2.7 to 8.3 ms, worst 13 | same |
+| Restart, from the command to the first tick | 136 to 162 ms, about 130 of them the wall closing | `full.mjs` |
+| Memory over 8 runs in one page | heap 37 to 40 MB, flattening; GPU pools about 670 MB | `full.mjs`, `moments.mjs` |
+| Cold start at 100 Mbit/s, 20 ms | title 12.8 s; in control 18.5 s, through the difficulty screen and with the intro skipped; 81 MB by then. One run, without the lock | `dist.mjs --measure` |
+| Whole build | 229 MB with both sound codecs; the budget is 220 | `dist.mjs --build` |
+
+## Open
+
+- The planned course needs collision, the mole and a new `nav.bin`. After an export: nav bake, `course.mjs`, `headless.mjs`. The
+  city lead announces it.
+- `nav.bin` was baked before the movement changes of 21:43 and later. It is not in git (11 MB): bake it on a fresh checkout.
+- Voices: the game takes `src/game/story/lines.json` as soon as it exists; `lines-draft.json` stands in. Loudspeaker lines are
+  played with the plain `world` treatment; the slap-back of `treatments` in lines.json is not wired.
+- "Drop the gun" in the controls does nothing: the simulation has no such action.
+- Interface sounds are a radio click. Panes and washing lines are wired (`layoutOf`) but not in an export yet.
+- `turn` plays over live play without a camera.
+- Not tried: a real gamepad, a person, headphones, Safari, Edge, another machine, the looks of Low and Medium.
