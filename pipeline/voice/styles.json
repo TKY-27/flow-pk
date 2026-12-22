@@ -1,6 +1,41 @@
 {
-  "about": "How each voice is performed and what a good take measures like. sps = syllables per second, range = pitch range in semitones, f0 = median pitch in Hz, sim = similarity to the cast clip, mos = DistillMOS floor. 'how' is the direction the speech model gets. Line entries override voice entries. 'take' pins a take by name.",
-  "default": { "engines": [{ "engine": "voxcpm", "takes": 5 }], "mos": 4.0, "sim": 0.55, "sps": [3.2, 5.6], "range": [4, 14], "f0": [60, 400] },
-  "voices": {},
-  "lines": {}
+  "about": "How each voice is performed and what a good take measures like. sps = syllables per second, range = pitch range in semitones, f0 = median pitch in Hz, sim = similarity to the cast clip, mos = DistillMOS floor, fall = the last sentence should not rise. 'how' is the direction the speech model gets. Later layers win: default, voices, contexts (by context or by treatment), lines. 'take' pins a take by name.",
+  "default": { "engines": [{ "engine": "voxcpm", "takes": 5 }], "mos": 4.1, "sim": 0.6, "sps": [3.4, 5.6], "range": [4, 13], "f0": [60, 400], "fall": true },
+  "voices": {
+    "handler.calm": { "how": "tired, dry, quiet, flat falling tone, unhurried", "sps": [3.5, 5.3], "range": [3, 11], "f0": [120, 170] },
+    "pilot.calm": { "how": "relaxed, warm, matter of fact, chatting on the radio", "sps": [3.8, 6.0], "range": [4, 14], "f0": [85, 145] },
+    "controller.calm": { "how": "gentle, courteous, unhurried, slight smile", "sps": [3.4, 5.0], "range": [4, 13], "f0": [80, 130] },
+    "net.calm": { "how": "level, quick, bored, professional radio dispatcher", "sps": [3.9, 6.0], "range": [3, 12], "f0": [165, 245] },
+    "mk.calm": { "how": "almost whispering, breath held, very still", "sps": [2.6, 4.8], "range": [2, 12], "f0": [70, 120], "mos": 4.0 },
+    "kp.calm": { "how": "casual, bored, technical, talking into a headset", "sps": [3.2, 5.8], "range": [4, 15], "f0": [160, 240] },
+    "w1.near": { "how": "weary, short of breath, talking to himself", "sps": [3.2, 5.5], "f0": [85, 150] },
+    "w2.near": { "how": "brisk, clipped, impatient", "sps": [3.8, 6.2], "f0": [165, 260] },
+    "w3.near": { "how": "nervous, hushed, talking quickly", "sps": [3.8, 6.4], "range": [5, 18], "f0": [120, 240], "fall": false },
+    "i1.near": { "how": "low, focused, breathless from running, clipped", "sps": [2.6, 5.6], "range": [3, 15], "f0": [90, 190], "mos": 3.8 },
+    "i2.near": { "how": "low, focused, breathless from running, clipped", "sps": [2.6, 5.6], "range": [3, 15], "f0": [140, 240], "mos": 3.8 },
+    "w1.shout": { "how": "shouting across a street, out of breath", "sps": [2.6, 5.4], "range": [4, 18], "f0": [230, 430], "mos": 3.4, "sim": 0.45, "fall": false },
+    "w2.shout": { "how": "shouting an order across a street", "sps": [2.6, 5.6], "range": [4, 18], "f0": [260, 460], "mos": 3.4, "sim": 0.45, "fall": false },
+    "w3.shout": { "how": "shouting in panic, out of breath, voice cracking", "sps": [2.8, 6.0], "range": [4, 20], "f0": [220, 430], "mos": 3.3, "sim": 0.45, "fall": false }
+  },
+  "contexts": {
+    "pa": { "how": "reading a public notice aloud, pleasant, clear, slow", "sps": [3.0, 4.6] },
+    "shot_at": { "how": "clipped, quick, alert, low voice", "sps": [4.0, 6.2] },
+    "marksman": { "how": "clipped, quick, alert, low voice", "sps": [4.0, 6.2] },
+    "drone": { "how": "clipped, quick, dry", "sps": [3.9, 6.0] },
+    "silence": { "how": "very quiet, close, careful, keeping still" },
+    "story_coat": { "how": "very quiet, slow, flat, reporting a fact", "sps": [3.0, 4.8] },
+    "fell": { "how": "quiet, waiting for an answer, careful", "sps": [2.4, 4.4] },
+    "too_late": { "how": "quiet, defeated, sorry", "sps": [2.8, 5.2] }
+  },
+  "lines": {
+    "intro.10": { "how": "warm, apologetic, asking a small favour of a colleague" },
+    "silence.01": { "how": "gentle, considerate, unhurried" },
+    "turn.02": { "how": "suddenly alert, flat, fast, tense", "f0": [90, 190], "sps": [3.6, 6.4] },
+    "turn.03": { "how": "tense, clipped, straining", "f0": [90, 200] },
+    "extraction.01": { "how": "out of breath, hauling someone aboard, relieved", "f0": [90, 200], "fall": false },
+    "extraction.05": { "how": "quiet, plain, unhurried, stating a number", "sps": [2.8, 4.8] },
+    "last_step.a": { "how": "shouting over an engine, urgent, reaching out", "f0": [130, 330], "mos": 3.5, "sim": 0.35, "fall": false },
+    "inside.d": { "how": "hushed, quiet, close" },
+    "waiting.e": { "how": "reluctant, serious, quiet" }
+  }
 }

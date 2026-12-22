@@ -34,9 +34,11 @@ def mood(line: dict) -> str:
 
 
 def style(line: dict) -> dict:
-    """Speaker defaults, then the mood, then the line's own override."""
+    """Default, voice, treatment, context, line: later layers win."""
     m = mood(line)
-    return STYLES["default"] | STYLES["voices"].get(m, {}) | STYLES["lines"].get(line["id"], {})
+    ctx = STYLES["contexts"]
+    return (STYLES["default"] | STYLES["voices"].get(m, {}) | ctx.get(line["attrs"].get("treat"), {})
+            | ctx.get(line["id"].split(".")[0], {}) | STYLES["lines"].get(line["id"], {}))
 
 
 def record(lines: list[dict], takes: int | None) -> None:

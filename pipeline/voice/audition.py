@@ -69,7 +69,7 @@ def synth(engine: str, phase: str) -> None:
     for role, spec in ROLES.items():
         lines = CLONE[role] if phase == "clone" else spec["lines"]
         for li, text in enumerate(lines):
-            for seed in (11, 12) if phase == "design" else (21, 22, 23):
+            for seed in (11, 12) if phase == "design" else (21, 22):
                 instruct = {"ming": spec["zh"], "zonos": spec["zonos"]}.get(engine, spec["desc"])
                 if engine == "ming":
                     from mlx_audio.tts.models.bailingmm.bailingmm import ming3_instruction

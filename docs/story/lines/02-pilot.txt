@@ -104,7 +104,7 @@ ja あと２分 | 過ぎたら俺も帰れない
 cn 两分钟 | 再晚我也回不去了
 tw 兩分鐘 | 再晚我也回不去了
 
-# last_step speaker=pilot prio=95 once=1
+# last_step speaker=pilot treat=shout prio=95 once=1
 @ The runner is within 12 m of the helicopter.
 - a  Close, off the radio, over the rotor.
 en Give me your hand. Your hand!
