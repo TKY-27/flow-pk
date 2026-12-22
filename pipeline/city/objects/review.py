@@ -4,7 +4,8 @@
     uv run python -m city.objects.review --all
     uv run python -m city.objects.review car_small --line 378.9,210,1.9,0 car_small car_van     also put a row of them there
 
-Then `node tools/shot.mjs --scene city --param world=/build/props-world ...`. A line is x, y in pipeline metres, step and yaw in degrees.
+Then `node tools/shot.mjs --scene city --param world=/build/props-world ...`. A line is x, y in pipeline metres, step and
+direction in degrees, then if wanted the height, its change per copy, and the turn of each copy against the line.
 """
 from __future__ import annotations
 
@@ -72,12 +73,13 @@ def main():
     keep.write_text(json.dumps(lines))
     from .. import plan
     for at, *row in lines:
-        x, y, step, yaw, *z = map(float, at.split(","))
+        x, y, step, yaw, *more = map(float, at.split(","))
+        z, dz, turn = (*more, *(None, 0.0, 0.0)[len(more):])
         c = np.radians(yaw)
         for k, n in enumerate(row):
             px, py = x + np.cos(c) * step * k, y + np.sin(c) * step * k
-            pos = ex.runtime(np.array([px, py, z[0] if z else float(plan.ground(px, py))]))
-            w["instances"].append(dict(prop=n, chunk="line", pos=pos.round(4).tolist(), yaw=round(float(c) - (np.pi / 2 if len(z) > 1 else 0), 4), scale=1.0, tilt=[0, 0], rand=round((k * .618 + .13) % 1, 4)))
+            pos = ex.runtime(np.array([px, py, float(plan.ground(px, py)) if z is None else z + dz * k]))
+            w["instances"].append(dict(prop=n, chunk="line", pos=pos.round(4).tolist(), yaw=round(float(c) + np.radians(turn), 4), scale=1.0, tilt=[0, 0], rand=round((k * .618 + .13) % 1, 4)))
     (OUT / "world.json").write_text(json.dumps(w, separators=(",", ":")))
 
 

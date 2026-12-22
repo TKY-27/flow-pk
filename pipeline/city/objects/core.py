@@ -352,7 +352,7 @@ class Thing:
         self.pieces: list[Piece] = []
         self.dirt = dirt or (lambda P, N, ao: 0.12 + 0.6 * (1 - ao))
         self.ground, self.last = ground, last
-        self.casts: list[Skin] = []
+        self.cards: list[dict] = []
 
     def add(self, k: Skin, mat, levels=(0, 1, 2, 3), wear=0.0, dirt=1.0, ao=None, rate=1.0, bend=0.5, hit=False, hit_error=0.012):
         if len(k.F):
@@ -369,12 +369,17 @@ class Thing:
         if two:
             self.b.hit(q.V, q.F[:, ::-1], m)
 
+    def card(self, name, pos, normal, up, size=None):
+        """Alpha-tested quad, see `cards`. `pos` is the middle of its lower edge."""
+        rt = lambda v: [round(float(q), 4) + 0.0 for q in (v[0], v[2], -v[1])]
+        self.cards.append(dict(name=name, pos=rt(pos), normal=rt(normal), up=rt(up), **({"size": [round(float(q), 4) for q in size]} if size else {})))
+
     def finish(self):
         b = self.b
         from geo.mesh import Layer
         n = len(self.errors)
         b.lods = [Layer() for _ in range(n)]
-        b.distances, b.own = tuple(self.distances), True
+        b.distances, b.own, b.cards = tuple(self.distances), True, self.cards
         solid = [p for p in self.pieces if 0 in p.levels and p.mat not in _CLEAR and p.ao != 1.0]  # films and lettering throw no shade
         tri = [reduce(p.skin, 0.002) for p in solid]
         T = np.concatenate([q.V[q.F] for q in tri]) if tri else np.zeros((0, 3, 3))

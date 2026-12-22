@@ -40,6 +40,7 @@ class Art:
     height: np.ndarray = field(init=False)
     rough: np.ndarray = field(init=False)
     metal: np.ndarray = field(init=False)
+    normal: np.ndarray | None = None  # overrides the slope of `height`
 
     def __post_init__(self):
         self.rgb = np.full((self.h, self.w, 3), .5)
@@ -117,6 +118,7 @@ class Art:
         gx, gy = np.gradient(self.height / self.mm, axis=1), -np.gradient(self.height / self.mm, axis=0)
         n = np.stack([-gx, -gy, np.ones_like(gx)], -1)
         n /= np.linalg.norm(n, axis=-1, keepdims=True)
+        n = n if self.normal is None else self.normal
         return np.clip(self.rgb, 0, 1), n, np.clip(self.rough, .04, 1), np.clip(self.metal, 0, 1)
 
 

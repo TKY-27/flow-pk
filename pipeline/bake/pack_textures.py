@@ -149,12 +149,12 @@ def pack_atlas(kind, page, size=4096, pad=8):
         rows, cols = np.clip(np.arange(-pad, h + pad), 0, h - 1), np.clip(np.arange(-pad, w + pad), 0, w - 1)
         rgb = np.sqrt(srgb_to_linear(a[..., :3] / 255)) * 255 + .5
         block = np.concatenate([rgb, a[..., 3:]], -1).astype("u1")[rows][:, cols]
-        if kind != "signs":  # stains fade out and leaves end in air; a sign keeps its edge
+        meta = json.loads((d / "meta.json").read_text())
+        if kind != "signs" and meta.get("anchor") != "panel":  # stains fade out and leaves end in air; a sign and a strip of netting keep their edge
             block[:pad, :, 3] = block[-pad:, :, 3] = 0
             block[:, :pad, 3] = block[:, -pad:, 3] = 0
         color[y:y + h + 2 * pad, x:x + w + 2 * pad] = block
         surface[y:y + h + 2 * pad, x:x + w + 2 * pad] = np.stack([n[..., 0], n[..., 1], o[..., 1]], -1)[rows][:, cols]
-        meta = json.loads((d / "meta.json").read_text())
         out[d.name] = dict(page=page, rect=[(x + pad) / size, (y + pad) / size, w / size, h / size], size=meta["size_m"], anchor=meta.get("anchor", "centre"), surface=meta.get("surface", "wall"))
     Image.fromarray(color).save(OUT / f"{page_name}.color.avif", quality=75 if kind == "decals" else 85, subsampling="4:4:4", speed=7)
     Image.fromarray(surface).save(OUT / f"{page_name}.surface.avif", quality=78, subsampling="4:4:4", speed=7)

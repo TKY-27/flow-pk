@@ -16,7 +16,7 @@ from pathlib import Path
 
 from geo.mesh import Builder
 
-from . import bikes, cars as v
+from . import bikes, roof, site, cars as v
 
 HERE = Path(__file__).parent
 CACHE = HERE.parents[2] / "build/cache/objects"
@@ -36,8 +36,45 @@ LIB = {
     "motorbike": bikes.motorbike,
     "bike": f(bikes.bicycle, basket=True),
     "bike_b": f(bikes.bicycle, basket=False, age=1.3),
+    "chute_section": site.chute_section,
+    "chute_section_b": f(site.chute_section, seed=5, oval=.012),
+    "chute_hopper": site.chute_hopper,
+    "net_panel": site.net_panel,
+    "net_panel_b": f(site.net_panel, belly=.17, seed=4),
+    "net_panel_c": f(site.net_panel, kind="torn", belly=.12, seed=8),
+    "ac_small": roof.condenser,
+    "ac_small_b": f(roof.condenser, style=1, age=1.2),
+    "ac_small_c": f(roof.condenser, w=.80, h=.56, d=.30, style=2, age=.6, body="enamel_white"),
+    "ac_old": f(roof.condenser, w=.82, h=.62, d=.31, style=1, age=1.5, old=True, cover=False),
+    "ac_twin": f(roof.condenser, w=.95, h=1.35, d=.35, fans=2, body="enamel_white"),
+    "ac_twin_b": f(roof.condenser, w=.95, h=1.35, d=.35, fans=2, style=1, age=1.3),
+    "roof_fan": roof.roof_fan,
+    "vent_pipe": roof.vent_pipe,
+    "vent_pipe_b": f(roof.vent_pipe, h=.48, cap=1),
+    "vent_pipe_c": f(roof.vent_pipe, h=.55, cap=2),
+    "pipe_curb": roof.pipe_curb,
+    "tank_round": roof.tank_round,
+    "tank_round_b": f(roof.tank_round, kind=1),
+    "solar_heater": roof.solar_heater,
+    "solar_heater_b": f(roof.solar_heater, plates=1),
+    "yagi": roof.yagi,
+    "yagi_b": f(roof.yagi, bent=True),
+    "dish": roof.dish,
+    "dish_b": f(roof.dish, r=.30, old=True),
+    "meter_box": roof.meter_box,
+    "meter_box_b": f(roof.meter_box, two=True),
 }
 VARIANTS = {
+    "ac_small": ("ac_small", "ac_small_b", "ac_small_c", "ac_small", "ac_old"),
+    "ac_twin": ("ac_twin", "ac_twin_b"),
+    "vent_pipe": ("vent_pipe", "vent_pipe_b", "vent_pipe_c"),
+    "tank_round": ("tank_round", "tank_round_b"),
+    "solar_heater": ("solar_heater", "solar_heater", "solar_heater_b"),
+    "yagi": ("yagi", "yagi_b"),
+    "dish": ("dish", "dish_b"),
+    "meter_box": ("meter_box", "meter_box_b"),
+    "chute_section": ("chute_section", "chute_section_b"),
+    "net_panel": ("net_panel", "net_panel_b", "net_panel", "net_panel_b", "net_panel_c"),
     "car_small": ("car_small", "car_small_b", "car_saloon", "car_small", "car_taxi", "car_council"),
     "car_van": ("car_van", "car_van_b", "lorry"),
     "scooter": ("scooter", "scooter_b", "scooter_c", "motorbike"),
