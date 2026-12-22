@@ -5,6 +5,7 @@
  *   show=fall       people shot in different places, falling, lying and getting up
  *   show=talk       faces close up, speaking and looking about
  *   show=crowd      count=14 people on the move, for cost
+ *   lod=0..3 forces one mesh level
  */
 import * as THREE from 'three/webgpu';
 import { Actor } from '../character/actor';
@@ -233,6 +234,8 @@ class PeopleScene implements AppScene {
     const t0 = performance.now();
     const eye = this.app.camera.position;
     for (const p of this.people) p.actor.unit(p.before, p.after, alpha, dt, eye);
+    const lod = this.app.params.get('lod');
+    if (lod) for (const p of this.people) p.actor.character.setLod(Number(lod));
     this.cost.push(performance.now() - t0);
     if (this.cost.length > 600) this.cost.shift();
   }

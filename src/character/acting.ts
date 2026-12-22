@@ -61,6 +61,7 @@ export class Acting {
   private armed = false;
   private readonly offset = { yaw: 0, pitch: 0 };
   private mine = false;
+  private rising = 0;
 
   constructor(private readonly motion: Motion) {
     motion.work = (side, shoulder, task) => this.hand(side, shoulder, task);
@@ -104,7 +105,6 @@ export class Acting {
     this.holds = s.holds;
     this.hurt = ramp(1 - s.health, 0.55, 0.9);
     this.motion.bias.lean = 7 * this.hurt;
-    this.step(dt);
   }
 
   /** Anybody else. */
@@ -136,13 +136,22 @@ export class Acting {
     const limps = u.gesture === 'limp' || u.wound === 'leftLeg' || u.wound === 'rightLeg';
     bias.lean = 44 * tired + (u.gesture === 'duck' ? 38 : 0) + (u.gesture === 'tackle' ? 46 * smooth(u.gestureTime * 3) : 0) + (u.gesture === 'swing' ? 14 * Math.sin(Math.PI * u.gestureTime) : 0) + (limps ? 7 : 0) - (aiming ? -5 : 0);
     bias.side = limps ? (u.wound === 'leftLeg' ? -1 : 1) * 7 * Math.max(0, Math.cos(2 * Math.PI * (u.body.phase - (u.wound === 'leftLeg' ? 0 : 0.5)))) : 0;
-    bias.sink = 0.42 * kneels + (u.gesture === 'duck' ? 0.22 : 0) + 0.06 * tired;
+    bias.direct = u.ragdoll !== null;
+    bias.sink = 0.49 * kneels + (u.gesture === 'duck' ? 0.22 : 0) + 0.06 * tired;
     bias.kneel = kneels;
+    // Up from the ground: hands and feet under the body first, then the legs.
+    const rising = u.ragdoll ? u.ragdoll.weight : 0;
+    this.rising = rising < 1 ? ramp(rising, 0.02, 0.5) : 0;
+    if (u.ragdoll) {
+      const crouch = ramp(rising, 0, 0.62);
+      bias.sink = 0.5 * crouch;
+      bias.lean = 52 * crouch;
+    }
     bias.twist = aiming && this.weapon === 'rifle' ? -32 : u.gesture === 'swing' ? 40 * curve([[0, 0], [0.35, -1], [0.6, 0.8], [1, 0]], u.gestureTime) : aiming ? -8 : 0;
-    this.step(dt);
   }
 
-  private step(dt: number): void {
+  /** Once per pose, after `runner` or `unit` if there is one. */
+  step(dt: number): void {
     this.time += dt;
     this.recoil *= Math.exp(-dt * 13);
     this.clutch = Math.max(0, this.clutch - dt / 2.6);
@@ -205,6 +214,20 @@ export class Acting {
       this.towards(task, a, shoulder, sign, FIST);
       want = 0.85 * clamp01(held.grip * 1.5);
       quick = 16;
+    }
+    if (this.rising > 0) {
+      // Pushes off the ground on both hands, for as long as they reach it.
+      const { p } = motion.pose;
+      forward.set(0, 0, -1).applyQuaternion(level);
+      right.set(1, 0, 0).applyQuaternion(level);
+      const ground = Math.min(p[motion.rig.legs.left.toes]!.y, p[motion.rig.legs.right.toes]!.y) - 0.03;
+      task.wrist.copy(neck).addScaledVector(forward, 0.12).addScaledVector(right, sign * 0.2).setY(ground + 0.075);
+      this.orient(task, c.copy(forward).addScaledVector(right, sign * 0.4).normalize(), b.set(0, -1, 0));
+      task.shape.set(OPEN);
+      this.bendElbow(task, task.wrist, neck, sign, 0.2);
+      task.weight = smooth(this.rising * 1.3);
+      this.weights[side].reset();
+      return;
     }
     if (want === 0) want = this.wounded(side, sign, task, chest, thigh);
     if (want === 0 && this.weapon !== 'none' && side === 'right') mixShape(motion.arms.right.shape, motion.arms.right.shape, this.weapon === 'baton' ? FIST : PISTOL, 1);

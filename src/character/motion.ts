@@ -12,7 +12,7 @@ import type { BodyPart } from '../sim/pursuit/contract';
 import type { V3 } from '../sim/vec';
 import { BODY, gait, RUN } from '../sim/tuning';
 import { aperture, applyShape, Grip, LOOSE, mixShape, newShape, OPEN, RUNNING, type Shape } from './hand';
-import { Carry, CarryTurn, clamp, clamp01, clampLength, DEG, ease, Follow1, frame, mix, Quaternion, ramp, reject, smooth, softLimit, Sway, Vector3, wrap, X, Y, Z } from './math';
+import { Carry, CarryTurn, clamp, clamp01, clampLength, DEG, drift, ease, Follow1, frame, mix, Quaternion, ramp, reject, smooth, softLimit, Sway, Vector3, wrap, X, Y, Z } from './math';
 import { type Air, airArm, airLeg, arm as armPose, type ArmPose, balanceArm, type Crossing, isVault, leg as legPose, type LegPose, newArm, newLeg, PLAIN, solePitch, standArm, type Style, swingArm, swingLeg, vaultArm, vaultLeg } from './poses';
 import { type ArmRig, jointIndex, type LegRig, PARENTS, Pose, type Rig, type Side, SIDES } from './rig';
 
@@ -162,7 +162,7 @@ export class Motion {
   /** Lets gestures.ts and the like move a hand after the movement has had its say. */
   work: ((side: Side, shoulder: Vector3, task: HandTask) => void) | null = null;
   /** Posture on top of the simulation's: degrees of lean forward, to the right and of twist; metres lower; 0..1 on one knee. */
-  readonly bias = { lean: 0, side: 0, twist: 0, sink: 0, kneel: 0 };
+  readonly bias = { lean: 0, side: 0, twist: 0, sink: 0, kneel: 0, /** Follow at once instead of easing. */ direct: false };
   private readonly biased = { lean: new Follow1(), side: new Follow1(), twist: new Follow1(), sink: new Follow1(), kneel: new Follow1() };
   private readonly flinch = new Sway(15, 0.42);
   private readonly kicking = { at: new Vector3(), t: 1, side: 'right' as Side };
@@ -180,6 +180,7 @@ export class Motion {
   /** Metres by which a running body is carried lower than the simulation's, so that the legs can reach out in front. */
   readonly sink = new Follow1();
   private readonly tall = new Follow1();
+  private readonly standing = new Follow1();
 
   constructor(readonly rig: Rig, private readonly world: CollisionWorld, readonly style: Style = PLAIN, private readonly firstPerson = false) {
     const legState = (side: Side): LegState => ({ ...limb(), free: newLeg(), rig: rig.legs[side], pin: new Vector3(), aim: new Vector3(), aimed: false, footing: null, yaw: 0, stance: 0, swing: 0, early: -1 });
@@ -368,14 +369,20 @@ export class Motion {
     const curl = this.bend.to(this.curl(s) * DEG, 16, dt);
     const breath = Math.sin(this.time * mix(1.6, 4.6, s.exertion)) * mix(0.6, 1.6, s.exertion) * DEG;
     const { bias, biased } = this;
-    const lean = biased.lean.to(bias.lean, 7, dt) * DEG;
+    const pace = bias.direct ? 60 : 7;
+    const lean = biased.lean.to(bias.lean, pace, dt) * DEG;
     const side = biased.side.to(bias.side, 9, dt) * DEG;
     const twist = biased.twist.to(bias.twist, 9, dt) * DEG;
+    biased.kneel.to(bias.kneel, 7, dt);
     const hurt = this.flinch.step(0, 0, 0, dt);
     attitude(trunk, s.yaw, s.torsoPitch + style.lean * DEG * striding + lean * 0.7, s.torsoRoll + side);
     this.level.setFromAxisAngle(Y, s.yaw + twist);
-    const pelvis = q[J.hips]!.copy(trunk).multiply(q1.setFromAxisAngle(X, curl * 0.55)).multiply(q1.setFromAxisAngle(Y, turn + hipTurn)).multiply(q1.setFromAxisAngle(Z, -drop));
-    const chest = q[J.chest]!.copy(trunk).multiply(q1.setFromAxisAngle(X, -curl * 0.45 + breath * 0.5 - lean * 0.3)).multiply(q1.setFromAxisAngle(Y, chestTurn + twist)).multiply(q1.setFromAxisAngle(Z, drop * 0.35));
+    // Nobody stands on two legs evenly: the weight wanders from one to the other, and the hip over it rises.
+    const rest = this.standing.to(s.mode === 'ground' && this.speed < 0.3 && s.stature > 0.9 ? 1 : 0, 3, dt);
+    const wander = drift(this.time * 0.055, style.seed);
+    const slouch = rest * clamp(wander * 2.2, -1, 1);
+    const pelvis = q[J.hips]!.copy(trunk).multiply(q1.setFromAxisAngle(X, curl * 0.55 - rest * (2 - 3 * style.bearing) * DEG)).multiply(q1.setFromAxisAngle(Y, turn + hipTurn + slouch * 4 * DEG)).multiply(q1.setFromAxisAngle(Z, -drop + slouch * 4.5 * DEG));
+    const chest = q[J.chest]!.copy(trunk).multiply(q1.setFromAxisAngle(X, -curl * 0.45 + breath * 0.5 - lean * 0.3)).multiply(q1.setFromAxisAngle(Y, chestTurn + twist)).multiply(q1.setFromAxisAngle(Z, drop * 0.35 - slouch * 2.6 * DEG));
     // The chest gives way towards what the hands cannot quite reach.
     const [ax, ay, az] = this.assist;
     t1.set(ax.to(this.wanted.x, 17, dt), ay.to(this.wanted.y, 17, dt), az.to(this.wanted.z, 17, dt));
@@ -410,7 +417,7 @@ export class Motion {
       eye.add(t2.copy(rig.offsets[from]!).applyQuaternion(q[parent]!));
       from = parent;
     }
-    const sink = this.sink.to(mix(0.03, 0.05, run) * striding, 7, dt) + biased.sink.to(bias.sink, 7, dt);
+    const sink = this.sink.to(mix(0.03, 0.05, run) * striding, 7, dt) + biased.sink.to(bias.sink, bias.direct ? 60 : 7, dt);
     const at = p[J.hips]!.set(s.eye.x, s.eye.y, s.eye.z);
     if (!this.firstPerson) {
       // Seen from outside, a lean moves the head and a tall person is tall.
@@ -421,6 +428,7 @@ export class Motion {
     }
     at.y -= sink;
     at.sub(eye);
+    at.addScaledVector(this.right, slouch * (this.firstPerson ? 0.012 : 0.034));
     p[J.root]!.copy(p[J.hips]!).sub(rig.offsets[J.hips]!);
     q[J.root]!.identity();
     for (const j of [...J.spine, J.chest, J.neck, J.head, J.jaw]) pose.place(rig, j);
@@ -597,7 +605,7 @@ export class Motion {
       l.aimed = false;
     } else if (w === 0) l.aimed = false;
     const kneel = this.biased.kneel.x;
-    if (kneel > 0.01 && side === 'right' && c.active) l.aim.addScaledVector(this.fwd, -0.4 * kneel);
+    if (kneel > 0.01 && side === 'right' && c.active) l.aim.addScaledVector(this.fwd, -0.52 * kneel).addScaledVector(this.right, 0.03 * kneel);
     if (w > 0) this.plant(l, s, contact ? (down && l.footing) || contact.normal : this.ground, hip, down, dt);
     // A leg that has run out of length pushes off before the simulation says so. Better than dragging the toe.
     const far = bound.distanceTo(hip) > (r.thighLength + r.calfLength) * 1.01;
@@ -769,6 +777,7 @@ export class Motion {
     if (wall) pitch = -14 * DEG;
     else if (stride) pitch = (down ? solePitch(l.stance, this.speed) : solePitch(0, this.speed)) * DEG;
     else if (s.verb === 'slide') pitch = 20 * DEG;
+    else if (this.biased.kneel.x > 0.01 && r.sign > 0) pitch = -62 * DEG * this.biased.kneel.x;
     else if (!down) pitch = -14 * DEG * clamp01(this.airTime * 5);
 
     const reach = r.thighLength + r.calfLength;
@@ -904,7 +913,7 @@ export class Motion {
     const foreDir = t3.copy(upperDir).multiplyScalar(Math.cos(elbow)).addScaledVector(front, Math.sin(elbow));
     const medial = t4.set(-r.sign, 0, 0).applyQuaternion(upper);
     // Turning the palm down from the handshake position, then bending the wrist.
-    medial.applyQuaternion(q4.setFromAxisAngle(foreDir, r.sign * f.palm * DEG));
+    medial.applyQuaternion(q4.setFromAxisAngle(foreDir, -r.sign * f.palm * DEG));
     const fingers = t5.copy(foreDir).multiplyScalar(Math.cos(f.wrist * DEG)).addScaledVector(medial, Math.sin(f.wrist * DEG));
     t6.crossVectors(foreDir, medial).multiplyScalar(-r.sign * Math.sin(f.thumb * DEG));
     fingers.add(t6);

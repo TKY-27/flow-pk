@@ -1,12 +1,17 @@
 /**
  * Motion test bed: a real character on the simulation.
  *   sit=NAME | seed=N&bot=1 | place=slice[&bot=1][&at=x,y,z,yaw] | take=PATH   where the motion comes from
+ *   place=slice draws the city under its even stand-in light; world=/assets/world once that is baked
+ *   place=block   the lit test block of the renderer, collision taken from its mesh
  *   who=noor     cam=fp|side|chase|front   dist=METRES   pitch=RADIANS (fixed gaze)   from=SECONDS (skips ahead)
+ *   gun=carry|aim|fire|reload   grabbed=1   health=0..1   strike=shove|disarm|slide|wall-kick (every 1.5 s)
  *   head=comfortable|authentic|motion_safe   fov=DEGREES   slow=0.25   nobody=1 (no character)   hud=1
  * The slice is drawn by the FlowPK renderer, the gym by plain three.js.
  */
 import * as THREE from 'three/webgpu';
-import { Actor, SHADOW_ONLY } from '../character/actor';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { Actor } from '../character/actor';
 import { CastLoader } from '../character/assets/cast';
 import type { App, AppScene } from '../core/app';
 import { InputDevices } from '../core/input';
@@ -19,10 +24,30 @@ import { buildGym, buildRandomGym } from '../sim/gym';
 import { loadWorld } from '../sim/load';
 import { Player } from '../sim/player';
 import { CuePlayer } from '../sim/replay';
+import type { RunnerSnapshot, StrikeKind } from '../sim/pursuit/contract';
 import { v3, type V3 } from '../sim/vec';
 import { greybox } from './gym';
 
 const SLICE = { x: [380, 550] as [number, number], z: [-345, -190] as [number, number] };
+
+/** Triangles of the test block, in world space. */
+async function blockMesh(): Promise<TriMesh> {
+  const file = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/assets/block/block.glb');
+  file.scene.updateMatrixWorld(true);
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const v = new THREE.Vector3();
+  file.scene.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const g = o.geometry as THREE.BufferGeometry;
+    const p = g.getAttribute('position');
+    const base = positions.length / 3;
+    for (let i = 0; i < p.count; i++) positions.push(...v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray());
+    const index = g.index;
+    for (let i = 0; i < (index ? index.count : p.count); i++) indices.push(base + (index ? index.getX(i) : i));
+  });
+  return { positions, indices, surfaces: new Uint8Array(indices.length / 3) };
+}
 
 class AnimScene implements AppScene {
   private app!: App;
@@ -64,7 +89,7 @@ class AnimScene implements AppScene {
         spawn = { x: x!, y: y!, z: z! };
         yaw = w ?? 0;
       }
-    } else {
+    } else if (params.get('place') !== 'block') {
       const random = seed ? buildRandomGym(seed) : null;
       const gym = random ?? buildGym();
       this.world.addChunk('gym', gym.mesh, gym.rods);
@@ -81,11 +106,19 @@ class AnimScene implements AppScene {
       yaw = situation.yaw ?? 0;
     }
 
-    if (slice && params.get('place') === 'slice') {
+    if (params.get('place') === 'block') {
+      meshes = [await blockMesh()];
+      this.world = new CollisionWorld();
+      this.world.addChunk('block', meshes[0]!);
+      const [x, y, z, w] = (params.get('at') ?? '404,18.02,-268,-1.6').split(',').map(Number);
+      spawn = { x: x!, y: y!, z: z! };
+      yaw = w!;
+    }
+    if (params.get('place') === 'slice' || params.get('place') === 'block') {
       const quality = { ...(QUALITY[(params.get('quality') ?? 'high') as keyof typeof QUALITY] ?? QUALITY.high) };
       if (params.has('auto')) quality.minScale = quality.scale;
       this.flow = await FlowRenderer.create(app, quality);
-      await this.flow.loadWorld('/assets/world');
+      await this.flow.loadWorld(params.get('place') === 'block' ? '/assets/block' : (params.get('world') ?? '/assets/world-stub'));
     } else this.plain(meshes);
 
     if (params.has('take')) {
@@ -135,7 +168,6 @@ class AnimScene implements AppScene {
     sun.castShadow = true;
     sun.shadow.mapSize.set(4096, 4096);
     Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 90 });
-    sun.shadow.camera.layers.enable(SHADOW_ONLY);
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.01;
     scene.add(sun, sun.target);
@@ -171,6 +203,7 @@ class AnimScene implements AppScene {
     this.dt = dt;
     this.devices?.poll();
     const slow = Number(this.app.params.get('slow') ?? 1);
+    this.act(dt * slow);
     this.actor.update(this.before, this.after, slow < 1 ? Math.min(1, this.slow + alpha * slow) : alpha, dt * slow);
     const s = this.actor.shown!;
     const { camera, params } = this.app;
@@ -195,6 +228,29 @@ class AnimScene implements AppScene {
     if (this.hud) this.hud.textContent = `${(s.tick / 120).toFixed(2)} s  ${s.mode}/${s.verb}  ${Math.hypot(s.velocity.x, s.velocity.z).toFixed(1)} m/s  phase ${s.phase.toFixed(2)}`;
   }
   private heading: THREE.Vector3 | null = null;
+
+  /** Gun, holds and blows as the hunt would report them. */
+  private act(dt: number): void {
+    const { params } = this.app;
+    const s = this.after;
+    const gun = params.get('gun');
+    const health = Number(params.get('health') ?? 1);
+    const strike = params.get('strike') as StrikeKind | null;
+    this.clock += dt;
+    const ahead = (far: number, up: number, side = 0): V3 => ({
+      x: s.eye.x - Math.sin(s.viewYaw) * far + Math.cos(s.viewYaw) * side, y: s.eye.y + up, z: s.eye.z - Math.cos(s.viewYaw) * far - Math.sin(s.viewYaw) * side,
+    });
+    if (strike && Math.floor((this.clock + 1.3) / 1.5) !== Math.floor((this.clock + 1.3 - dt) / 1.5)) this.actor.strike(strike, strike === 'shove' || strike === 'disarm' ? ahead(0.62, -0.3) : ahead(0.85, -0.75, 0.1));
+    if (gun === 'fire' && this.clock > 0.5 && this.clock % 0.6 < dt) this.actor.fire();
+    if (!gun && health === 1 && !params.has('grabbed')) return;
+    const runner: RunnerSnapshot = {
+      health, regenDelay: 0, suppression: 0, aimOffset: { yaw: 0, pitch: 0 }, kick: { yaw: 0, pitch: 0 }, exposure: 0,
+      gun: gun ? { rounds: 5, capacity: 8, spare: 1, reload: gun === 'reload' ? (this.clock / 1.9) % 1 : 0, raised: gun === 'aim' || gun === 'fire' ? Math.min(1, this.clock * 4) : 0 } : null,
+      holds: params.has('grabbed') ? [{ by: 1, kind: 'grab', at: ahead(0.24, -0.42, 0.12), grip: 1, secured: (this.clock / 3) % 1 }] : [],
+    };
+    this.actor.runner(runner, dt);
+  }
+  private clock = 0;
 
   render(): void {
     if (this.flow) this.flow.render(this.app.camera, this.dt);

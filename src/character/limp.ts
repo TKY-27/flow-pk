@@ -35,7 +35,8 @@ export class Limp {
     this.solve(doll.tone);
     const { pose, rig, arms } = this.motion;
     // Rotations are blended and the bones strung together again, so nobody changes length on the way up.
-    const w = doll.weight >= 1 ? 1 : ease(doll.weight);
+    // The animation below is already in a crouch by the time it takes over.
+    const w = doll.weight >= 1 ? 1 : ease((doll.weight - 0.3) / 0.7);
     pose.p[TRUNK.hips]!.lerp(this.root, w);
     pose.p[TRUNK.root]!.copy(pose.p[TRUNK.hips]!).sub(rig.offsets[TRUNK.hips]!);
     for (const j of DRIVEN) {

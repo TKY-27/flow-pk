@@ -38,8 +38,8 @@ const v1 = new Vector3();
 const v2 = new Vector3();
 const turned = new Quaternion();
 const tipped = new Quaternion();
-/** Meshes on this layer are drawn into shadow maps only: the player's own head. */
-export const SHADOW_ONLY = 1;
+/** For the player's own head: nothing in the picture, while shadow passes bring their own material and still see it. */
+const UNSEEN = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false });
 /** Beyond these distances a person gets the next coarser mesh, and is posed every second or fourth frame. */
 const NEAR = [9, 26, 60] as const;
 
@@ -87,7 +87,7 @@ export class Actor {
     this.group.scale.setScalar(scale);
     if (options.firstPerson) {
       this.group.traverse((o) => {
-        if (/^(head|hair)/.test(o.name) && 'isMesh' in o) o.layers.set(SHADOW_ONLY);
+        if (/^(head|hair)/.test(o.name) && 'isMesh' in o) (o as THREE.Mesh).material = UNSEEN;
       });
     }
   }
@@ -241,6 +241,7 @@ export class Actor {
 
   private pose(s: PlayerSnapshot, dt: number): void {
     this.shown = s;
+    this.acting.step(dt);
     this.motion.update(s, dt);
   }
 
