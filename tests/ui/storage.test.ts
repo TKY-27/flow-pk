@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bind, DEFAULT_BINDINGS, readBindings } from '../../src/ui/bindings';
 import type { RunResult } from '../../src/ui/contract';
 import { addRun, loadRuns, readRuns, saveRuns } from '../../src/ui/runs';
@@ -27,6 +27,10 @@ describe('language', () => {
 });
 
 describe('settings', () => {
+  /** The page may name its own language: /ja/ does, the plain address does not. */
+  const page = (lang?: string): unknown => vi.stubGlobal('document', { documentElement: { dataset: { page: lang } } });
+  beforeEach(() => void page());
+
   it('survive a reload', () => {
     storage();
     vi.stubGlobal('navigator', { languages: ['ja'] });
@@ -34,6 +38,13 @@ describe('settings', () => {
     const mine = { ...DEFAULTS, lang: 'zh-Hant', fov: 97, headMotion: 'safe', subtitles: false } as const;
     expect(saveSettings(mine)).toBe(true);
     expect(loadSettings()).toEqual(mine);
+  });
+
+  it('start in the language of the page the player opened', () => {
+    storage();
+    vi.stubGlobal('navigator', { languages: ['en'] });
+    page('ja');
+    expect(loadSettings().lang).toBe('ja');
   });
 
   it('keep what is valid and mend the rest', () => {
