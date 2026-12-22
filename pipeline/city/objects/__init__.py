@@ -16,7 +16,7 @@ from pathlib import Path
 
 from geo.mesh import Builder
 
-from . import cars as v
+from . import bikes, cars as v
 
 HERE = Path(__file__).parent
 CACHE = HERE.parents[2] / "build/cache/objects"
@@ -29,10 +29,19 @@ LIB = {
     "car_council": f(v.hatch, plate_no=4, paint="enamel_white", cover="steel", age=.9, blind=True, extra=v.council),
     "car_van": f(v.van, plate_no=5, paint="enamel_white", cover="steel", age=1.1),
     "car_van_b": f(v.van, plate_no=6, paint="enamel_white", age=.8, extra=v.bakery),
+    "lorry": bikes.lorry,
+    "scooter": f(bikes.scooter, old=False, plate_no=0),
+    "scooter_b": f(bikes.scooter, old=True, plate_no=1, age=1.2),
+    "scooter_c": f(bikes.scooter, old=False, plate_no=2, age=1.3, box_on=True),
+    "motorbike": bikes.motorbike,
+    "bike": f(bikes.bicycle, basket=True),
+    "bike_b": f(bikes.bicycle, basket=False, age=1.3),
 }
 VARIANTS = {
     "car_small": ("car_small", "car_small_b", "car_saloon", "car_small", "car_taxi", "car_council"),
-    "car_van": ("car_van", "car_van_b"),
+    "car_van": ("car_van", "car_van_b", "lorry"),
+    "scooter": ("scooter", "scooter_b", "scooter_c", "motorbike"),
+    "bike": ("bike", "bike_b"),
 }
 
 

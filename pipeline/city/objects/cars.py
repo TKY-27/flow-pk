@@ -91,9 +91,6 @@ class Model:
     lamp: list                  # one clear lamp, both sides
     bowls: tuple                # (y, z, radius) in metres
     lamp_box: tuple             # y0, z0, width, height in metres, for the far picture
-    tails: list
-    tail_box: tuple
-    tail_art: str
     waist: float
     seats: dict
     dash: tuple
@@ -101,6 +98,9 @@ class Model:
     mirrors: tuple
     handles: list
     plates: tuple               # front x, z; back x, z
+    tails: list | None = None
+    tail_box: tuple = ()
+    tail_art: str = ""
     back_glass: list = field(default_factory=list)
     grille: list | None = None
     blink: list | None = None
@@ -173,7 +173,8 @@ def car(b, m: Model, paint="car_paint", age=.8, plate_no=0, cloth="seat_grey", s
             t.add(_strip([(x0, z), (x1, z)], h, out, lambda x: sg * side(x, z), sg), "polymer_black", (0, 1, 2))
     fx, fz, bx, bz = m.plates
     plate(t, (fx, 0, fz), f"plate_{plate_no}")
-    plate(t, (bx, 0, bz), f"plate_{plate_no}", back=True)
+    if bz:
+        plate(t, (bx, 0, bz), f"plate_{plate_no}", back=True)
     for q in m.wipers:
         wiper(t, *q)
     wheels(t, c, style, cover)
@@ -199,6 +200,8 @@ def lamps(t: Thing, m: Model, k: Skin) -> Skin:
     if m.blink:
         a, k = part(k, area(m.blink, "Yz", 6, AHEAD(m.lamp_from - .05)), .0015)
         t.add(project(a, "indicator", (a.V[:, 0].min(), 0, a.V[:, 2].min()), (1.0, 0, 0), (0, 0, 1), (.40, np.ptp(a.V[:, 2]) + .01)), "sheet_vehicle", (0, 1, 2), ao=.9)
+    if not m.tails:
+        return k
     a, k = part(k, area(m.tails, "Yz", 12, BEHIND(m.tail_from)), .002)
     y0, z0, w, h = m.tail_box
     for sg in (1, -1):
@@ -298,7 +301,7 @@ SALOON = Model(
          roof=[(-1300, 1300), (-950, 1362), (-300, 1392), (100, 1388), (330, 1360), (520, 1318)],
          screen=[(880, 1035), (950, 952), (1120, 745), (1280, 545), (1390, 385), (1430, 320)], back=[(880, -1590), (960, -1510), (1120, -1350), (1290, -1175), (1400, -1050)],
          cabin=[(860, 800), (940, 780), (1100, 728), (1250, 672), (1350, 628), (1420, 590)], bow=(80, 60), glass_bow=(110, 90), corner=(110, 60, 38, 30),
-         bumper=((405, 515), 1500, -1560, 46), lip=7, arch=44),
+         bumper=((405, 515), 1690, -1650, 46), lip=7, arch=44),
     (-2260, -900, 100), (2260, 900, 1480),
     side_glass=[([(640, 948), (375, 1300), (-215, 1336), (-215, 948)], 20), ([(-290, 948), (-290, 1336), (-930, 1306), (-1215, 1040), (-1240, 948)], 24)],
     front_glass=([(-690, 928), (690, 928), (585, 1332), (-585, 1332)], 50), back_glass=[([(-650, 968), (650, 968), (545, 1306), (-545, 1306)], 50)],

@@ -429,6 +429,14 @@ def occlusion(k: Skin, rays: Rays, n=32, reach=0.9):
     for h in _hemisphere(n):
         t = rays.distance(S, h[0] * t1 + h[1] * t2 + h[2] * N, reach)
         occ += (1 - t / reach) ** 1.2
+    # Neighbours share a little: a step of a few millimetres must not break into dashes.
+    e = np.concatenate([k.F[:, [0, 1]], k.F[:, [1, 2]], k.F[:, [2, 0]]])
+    for _ in range(2):
+        m, c = occ.copy(), np.ones(len(occ))
+        for a, b in ((0, 1), (1, 0)):
+            np.add.at(m, e[:, a], occ[e[:, b]])
+            np.add.at(c, e[:, a], 1)
+        occ = m / c
     return np.clip(1 - occ / n, 0, 1)
 
 

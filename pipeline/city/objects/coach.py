@@ -85,7 +85,7 @@ def body(c: Body):
     R = c.wheel[0]
     wells = [lambda p, x=x: np.hypot(p[:, 0] - x, p[:, 2] - R + 8) - (R + c.arch) for x in c.axles]
     if c.lip:
-        f = s.raise_(f, lambda p: np.maximum(np.minimum(*(np.abs(w(p) - 11) - 11 for w in wells)), 400 - np.abs(p[:, 1])), c.lip, 4)
+        f = s.raise_(f, lambda p: np.maximum(np.min([np.abs(w(p) - 11) - 11 for w in wells], 0), 400 - np.abs(p[:, 1])), c.lip, 7)
     for at, radius, push in c.dents:
         f = s.warp(f, at, radius, push)
     deep = c.track - c.wheel[1] - 60
@@ -282,7 +282,7 @@ def handle(t: Thing, at, sg, mat="polymer_black"):
     x, y, z = at
     bar_ = s.join(s.box((0, 0, 0), (165, 13, 26), 6), s.box((-70, -10, 0), (22, 22, 22), 5), s.box((70, -10, 0), (22, 22, 22), 5), r=5)
     t.add(mesh(bar_, (-86, -24, -16), (86, 9, 16), 4, .5).moved((x, y + sg * .018, z), np.diag([1.0, sg, 1])), mat, (0, 1))
-    cup = lathe([(0, 0), (.06, .001), (.066, .003)], 18, axis="y").moved((x, y, z), np.diag([1.0, -sg if False else sg, .55]))
+    cup = lathe([(0, .0012), (.058, .0012)], 18, axis="y").moved((x, y, z), np.diag([1.0, sg, .5]))
     t.add(swatch(Skin(cup.V, np.tile([0, sg, 0.0], (len(cup.V), 1)), cup.F), "black"), "sheet_vehicle", (0,), ao=.35)
 
 
