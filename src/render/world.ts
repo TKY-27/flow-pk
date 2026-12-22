@@ -6,10 +6,12 @@ import { Matrix4, Vector3 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Bound, Gpu } from './gpu';
-import { fetchAsset } from './textures';
+import { CLUSTER_WORDS, instanceMatrix, pack, type Packed, place, type Triple, VERTEX_BYTES } from './pack';
+import { fetchAsset } from '../core/fetch';
 import cullCode from './wgsl/cull.wgsl?raw';
 
-export type Triple = [number, number, number];
+export { instanceMatrix, pack, type Packed, place, type Triple } from './pack';
+
 
 /** `pos` is the centre; `size` in metres defaults to the decal's own. */
 export interface PlacedDecal {
@@ -47,11 +49,6 @@ export interface LightFile {
   reflectionProbes: Record<string, { size: number }>;
 }
 
-const VERTEX_BYTES = 36;
-const CLUSTER_TRIANGLES = 128;
-const CLUSTER_WORDS = 16;
-const GLASS_FACADE = 28;
-const GLASS_CLEAR = 29;
 const DRAW_BYTES = 80;
 const VIEW_BYTES = 240;
 
@@ -80,165 +77,7 @@ export interface CullView {
   pyramid?: { viewProj: Matrix4; width: number; height: number; mips: number };
 }
 
-export interface Packed {
-  vertices: ArrayBuffer;
-  indices: Uint32Array;
-  clusters: ArrayBuffer;
-  anchor: Triple;
-  near: number;
-  far: number;
-}
-
-function octahedral(x: number, y: number, z: number): [number, number] {
-  const s = 1 / (Math.abs(x) + Math.abs(y) + Math.abs(z));
-  let u = x * s;
-  let v = y * s;
-  if (z < 0) {
-    const t = (1 - Math.abs(v)) * (u >= 0 ? 1 : -1);
-    v = (1 - Math.abs(u)) * (v >= 0 ? 1 : -1);
-    u = t;
-  }
-  return [u, v];
-}
-
-/** Turns one contract primitive into pool format. `anchor` is where LOD distance is measured from. */
-export function pack(
-  geometry: import('three').BufferGeometry, matrix: Matrix4, lightmap: number, vertexBase: number, indexBase: number,
-  anchor: Vector3, near: number, far: number, part = 0,
-): Packed {
-  geometry.applyMatrix4(matrix);
-  const attribute = (name: string) => {
-    const a = geometry.getAttribute(name);
-    if (!a) throw new Error(`Chunk mesh lacks ${name}; see the static world contract in docs/ARCHITECTURE.md`);
-    return a;
-  };
-  const [p, n, uv, uv1, mat, color] = ['position', 'normal', 'uv', 'uv1', '_mat', 'color'].map(attribute) as [
-    ReturnType<typeof attribute>, ReturnType<typeof attribute>, ReturnType<typeof attribute>, ReturnType<typeof attribute>, ReturnType<typeof attribute>, ReturnType<typeof attribute>];
-  const count = p.count;
-  const vertices = new ArrayBuffer(count * VERTEX_BYTES);
-  const f32 = new Float32Array(vertices);
-  const i16 = new Int16Array(vertices);
-  const u16 = new Uint16Array(vertices);
-  const u8 = new Uint8Array(vertices);
-  for (let i = 0; i < count; i++) {
-    const w = i * 9;
-    f32[w] = p.getX(i);
-    f32[w + 1] = p.getY(i);
-    f32[w + 2] = p.getZ(i);
-    const o = octahedral(n.getX(i), n.getY(i), n.getZ(i));
-    i16[w * 2 + 6] = Math.round(o[0] * 32767);
-    i16[w * 2 + 7] = Math.round(o[1] * 32767);
-    f32[w + 4] = uv.getX(i);
-    f32[w + 5] = uv.getY(i);
-    u16[w * 2 + 12] = Math.round(uv1.getX(i) * 65535);
-    u16[w * 2 + 13] = Math.round(uv1.getY(i) * 65535);
-    u8[w * 4 + 28] = Math.round(color.getX(i) * 255);
-    u8[w * 4 + 29] = Math.round(color.getY(i) * 255);
-    u8[w * 4 + 30] = Math.round(color.getZ(i) * 255);
-    u8[w * 4 + 31] = Math.round(color.getW(i) * 255);
-    u8[w * 4 + 32] = mat.getX(i);
-    u8[w * 4 + 33] = lightmap;
-    u16[w * 2 + 17] = part;
-  }
-
-  const index = geometry.getIndex();
-  if (!index) throw new Error('Chunk mesh must be indexed');
-  const src = index.array;
-  const triangles = src.length / 3;
-  const bin = (t: number): number => {
-    const m = mat.getX(src[t * 3] as number);
-    return m === GLASS_FACADE ? 1 : m === GLASS_CLEAR ? 2 : 0;
-  };
-  const ranges: [number, number][] = [];
-  for (let start = 0; start < triangles; ) {
-    let end = start + 1;
-    const b = bin(start);
-    while (end < triangles && end - start < CLUSTER_TRIANGLES && bin(end) === b) end++;
-    ranges.push([start, end]);
-    start = end;
-  }
-  const indices = new Uint32Array(src.length);
-  for (let i = 0; i < src.length; i++) indices[i] = (src[i] as number) + vertexBase;
-  const clusters = new ArrayBuffer(ranges.length * CLUSTER_WORDS * 4);
-  const cf = new Float32Array(clusters);
-  const cu = new Uint32Array(clusters);
-  ranges.forEach(([start, end], c) => {
-    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, ax = 0, ay = 0, az = 0;
-    const normals: number[] = [];
-    for (let t = start; t < end; t++) {
-      const [a, b, d] = [src[t * 3] as number * 9, src[t * 3 + 1] as number * 9, src[t * 3 + 2] as number * 9];
-      const P = (v: number, k: number): number => f32[v + k] as number;
-      for (const v of [a, b, d]) {
-        x0 = Math.min(x0, P(v, 0)); y0 = Math.min(y0, P(v, 1)); z0 = Math.min(z0, P(v, 2));
-        x1 = Math.max(x1, P(v, 0)); y1 = Math.max(y1, P(v, 1)); z1 = Math.max(z1, P(v, 2));
-      }
-      const ux = P(b, 0) - P(a, 0), uy = P(b, 1) - P(a, 1), uz = P(b, 2) - P(a, 2);
-      const vx = P(d, 0) - P(a, 0), vy = P(d, 1) - P(a, 1), vz = P(d, 2) - P(a, 2);
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      const l = Math.hypot(nx, ny, nz);
-      if (l < 1e-12) continue;
-      normals.push(nx / l, ny / l, nz / l);
-      ax += nx / l; ay += ny / l; az += nz / l;
-    }
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    let radius = 0;
-    for (let i = start * 3; i < end * 3; i++) {
-      const v = (src[i] as number) * 9;
-      radius = Math.max(radius, Math.hypot((f32[v] as number) - cx, (f32[v + 1] as number) - cy, (f32[v + 2] as number) - cz));
-    }
-    const l = Math.hypot(ax, ay, az) || 1;
-    ax /= l; ay /= l; az /= l;
-    let narrow = 1;
-    for (let i = 0; i < normals.length; i += 3) narrow = Math.min(narrow, ax * (normals[i] as number) + ay * (normals[i + 1] as number) + az * (normals[i + 2] as number));
-    const o = c * CLUSTER_WORDS;
-    cf.set([cx, cy, cz, radius, ax, ay, az, narrow > 0.1 ? Math.sqrt(1 - narrow * narrow) : 2, anchor.x, anchor.y, anchor.z, 0], o);
-    cu.set([indexBase + start * 3, (end - start) * 3, bin(start), Math.min(65535, Math.round(near)) | (Math.min(65535, Math.round(far)) << 16)], o + 12);
-  });
-  return { vertices, indices, clusters, anchor: anchor.toArray(), near, far };
-}
-
-/** Placement of a prop, as docs/city/export-format.md defines it. */
-export function instanceMatrix(it: { pos: Triple; yaw?: number; tilt?: [number, number]; scale?: number }): Matrix4 {
-  const [pitch, roll] = it.tilt ?? [0, 0];
-  const s = it.scale ?? 1;
-  return new Matrix4().makeTranslation(...it.pos).multiply(new Matrix4().makeRotationY(it.yaw ?? 0)).multiply(new Matrix4().makeRotationZ(-roll)).multiply(new Matrix4().makeRotationX(pitch)).multiply(new Matrix4().makeScale(s, s, s));
-}
-
-/** A placed copy of a packed prop: moves positions, normals, culling bounds and the LOD anchor. */
-export function place(p: Packed, m: Matrix4, rand: number | undefined, vertexShift: number, indexBase: number, part = 0): Packed {
-  const e = m.elements;
-  const scale = Math.hypot(e[0]!, e[1]!, e[2]!);
-  const point = (x: number, y: number, z: number): [number, number, number] => [e[0]! * x + e[4]! * y + e[8]! * z + e[12]!, e[1]! * x + e[5]! * y + e[9]! * z + e[13]!, e[2]! * x + e[6]! * y + e[10]! * z + e[14]!];
-  const direction = (x: number, y: number, z: number): [number, number, number] => [(e[0]! * x + e[4]! * y + e[8]! * z) / scale, (e[1]! * x + e[5]! * y + e[9]! * z) / scale, (e[2]! * x + e[6]! * y + e[10]! * z) / scale];
-  const vertices = p.vertices.slice(0);
-  const f32 = new Float32Array(vertices);
-  const i16 = new Int16Array(vertices);
-  const u8 = new Uint8Array(vertices);
-  const u16 = new Uint16Array(vertices);
-  for (let w = 0; w < f32.length; w += VERTEX_BYTES / 4) {
-    f32.set(point(f32[w]!, f32[w + 1]!, f32[w + 2]!), w);
-    const u = i16[w * 2 + 6]! / 32767;
-    const v = i16[w * 2 + 7]! / 32767;
-    const z = 1 - Math.abs(u) - Math.abs(v);
-    const t = Math.max(-z, 0);
-    const o = octahedral(...direction(u + (u >= 0 ? -t : t), v + (v >= 0 ? -t : t), z));
-    i16[w * 2 + 6] = Math.round(o[0] * 32767);
-    i16[w * 2 + 7] = Math.round(o[1] * 32767);
-    u16[w * 2 + 17] = part;
-    if (rand !== undefined) u8[w * 4 + 30] = Math.round(rand * 255);
-  }
-  const clusters = p.clusters.slice(0);
-  const cf = new Float32Array(clusters);
-  const cu = new Uint32Array(clusters);
-  for (let o = 0; o < cf.length; o += CLUSTER_WORDS) {
-    cf.set(point(cf[o]!, cf[o + 1]!, cf[o + 2]!), o);
-    cf[o + 3]! *= scale;
-    cf.set(direction(cf[o + 4]!, cf[o + 5]!, cf[o + 6]!), o + 4);
-    cf.set([e[12]!, e[13]!, e[14]!], o + 8);
-    cu[o + 12]! += indexBase;
-  }
-  return { vertices, indices: p.indices.map((i) => i + vertexShift), clusters, anchor: [e[12]!, e[13]!, e[14]!], near: p.near, far: p.far };
-}
+const packRange = (near: number, far: number): number => (Math.min(65535, Math.round(near)) | (Math.min(65535, Math.round(far)) << 16)) >>> 0;
 
 export class World {
   file: WorldFile | null = null;
@@ -268,7 +107,7 @@ export class World {
   private statsBusy = false;
   private readonly module: GPUShaderModule;
   private pipelines: Record<'reset' | 'resetLate' | 'cull' | 'cullLate' | 'finish' | 'copy', GPUComputePipeline> | null = null;
-  private readonly views = new Map<string, { buffer: GPUBuffer; group: Bound; pyramid: GPUTextureView }>();
+  private readonly views = new Map<string, { buffer: GPUBuffer; group: Bound; pyramid: GPUTextureView | null }>();
   private readonly noPyramid: GPUTextureView;
 
   constructor(private readonly gpu: Gpu) {
@@ -287,8 +126,6 @@ export class World {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const lightmapIds = Object.keys(file.lightmaps);
     const parts: Packed[] = [];
-    let vertexBase = 0;
-    let indexBase = 0;
     let done = 0;
     const total = file.chunks.reduce((s, c) => s + c.lods.length, 0) + [...new Set(file.instances?.map((i) => i.prop))].reduce((s, p) => s + (file.props?.[p]?.lods.length ?? 0), 0);
     const read = async (name: string): Promise<{ geometry: import('three').BufferGeometry; matrix: Matrix4 }[]> => {
@@ -302,12 +139,6 @@ export class World {
       onProgress?.(++done, total);
       return meshes;
     };
-    const push = (p: Packed): void => {
-      if (parts.length > 65535) throw new Error('More than 65,536 chunk and prop levels; the vertex format holds 16 bits');
-      parts.push(p);
-      vertexBase += p.vertices.byteLength / VERTEX_BYTES;
-      indexBase += p.indices.length;
-    };
     // Fetch and decode everything at once, then pack in file order so buffers do not depend on network timing.
     const chunkMeshes = file.chunks.map((c) => Promise.all(c.lods.map((lod) => read(lod.file))));
     for (const [index, chunk] of file.chunks.entries()) {
@@ -317,7 +148,7 @@ export class World {
       const meshes = await chunkMeshes[index]!;
       chunk.lods.forEach((lod, i) => {
         for (const { geometry, matrix } of meshes[i]!) {
-          push(pack(geometry, matrix.clone().premultiply(move), lightmapIds.indexOf(chunk.lightmap), vertexBase, indexBase, anchor, i === 0 ? 0 : lod.distance, chunk.lods[i + 1]?.distance ?? 65535, parts.length));
+          parts.push(pack(geometry, matrix.clone().premultiply(move), lightmapIds.indexOf(chunk.lightmap), 0, 0, anchor, i === 0 ? 0 : lod.distance, chunk.lods[i + 1]?.distance ?? 65535));
           geometry.dispose();
         }
       });
@@ -333,47 +164,123 @@ export class World {
         for (const { geometry, matrix } of (await meshes)[i]!) {
           const local = pack(geometry, matrix, 0, 0, 0, new Vector3(), i === 0 ? 0 : lod.distance, lods[i + 1]?.distance ?? 65535);
           for (const it of instances) {
-            push(place(local, instanceMatrix(it), it.rand, vertexBase, indexBase, parts.length));
+            parts.push(place(local, instanceMatrix(it), it.rand, 0, 0));
           }
           geometry.dispose();
         }
       }
     }
-    const join = (label: string, buffers: (ArrayBuffer | Uint32Array)[], usage: GPUBufferUsageFlags): GPUBuffer => {
-      const size = buffers.reduce((s, b) => s + b.byteLength, 0);
-      const out = this.gpu.buffer(label, size, usage);
-      let offset = 0;
-      for (const b of buffers) {
-        this.gpu.device.queue.writeBuffer(out, offset, b instanceof Uint32Array ? (b.buffer as ArrayBuffer) : b, 0, b.byteLength);
-        offset += b.byteLength;
-      }
-      return out;
-    };
+    this.clear();
+    this.append(parts);
+  }
+
+  // Pools ------------------------------------------------------------------------------------------------------------
+
+  private readonly used = { vertices: 0, indices: 0, clusters: 0, parts: 0 };
+  private readonly bins = [0, 0, 0];
+  /** What the cluster pool and the part table hold, kept here because distances change when finer levels arrive. */
+  private mirror = new Uint32Array(0);
+  private table = new Float32Array(0);
+  /** First cluster of every part. */
+  private starts: number[] = [];
+
+  private clear(): void {
     for (const b of [this.vertices, this.indices, this.clusters, this.output, this.survivors, this.rejected]) b?.destroy();
-    this.vertices = join('world vertices', parts.map((p) => p.vertices), GPUBufferUsage.VERTEX);
-    this.indices = join('world indices', parts.map((p) => p.indices), GPUBufferUsage.STORAGE);
-    this.clusters = join('world clusters', parts.map((p) => p.clusters), GPUBufferUsage.STORAGE);
-    this.clusterCount = parts.reduce((s, p) => s + p.clusters.byteLength, 0) / (CLUSTER_WORDS * 4);
-    this.triangles = indexBase / 3;
-    const sizes = [0, 0, 0];
-    for (const p of parts) {
-      const u = new Uint32Array(p.clusters);
-      for (let i = 0; i < u.length; i += CLUSTER_WORDS) sizes[u[i + 14] as number]! += u[i + 13] as number;
+    this.vertices = this.indices = this.clusters = this.output = this.survivors = this.rejected = null;
+    Object.assign(this.used, { vertices: 0, indices: 0, clusters: 0, parts: 0 });
+    this.bins.fill(0);
+    this.starts = [];
+    this.table = new Float32Array(65536 * 4);
+    this.parts ??= this.gpu.buffer('LOD parts', this.table.byteLength, GPUBufferUsage.STORAGE);
+  }
+
+  /** Starts an empty city that `append` fills. */
+  open(file: WorldFile): void {
+    this.file = file;
+    file.chunks = file.chunks.filter((c) => c.kind !== 'water');
+    this.clear();
+  }
+
+  /** A buffer that can hold `bytes`, with the content of the old one. */
+  private room(old: GPUBuffer | null, label: string, bytes: number, usage: GPUBufferUsageFlags, keep: number): GPUBuffer {
+    if (old && old.size >= bytes) return old;
+    const next = this.gpu.buffer(label, old ? Math.max(bytes, old.size * 1.4) : bytes, usage | GPUBufferUsage.COPY_SRC);
+    if (old && keep > 0) {
+      const encoder = this.gpu.device.createCommandEncoder({ label: `grow ${label}` });
+      encoder.copyBufferToBuffer(old, 0, next, 0, keep);
+      this.gpu.device.queue.submit([encoder.finish()]);
     }
-    this.hasClearGlass = sizes[2]! > 0;
+    old?.destroy();
+    for (const v of this.views.values()) v.pyramid = null; // their bind groups hold the old one
+    return next;
+  }
+
+  /** Adds packed levels, each numbered from zero, to the pools. Returns the number of the first part. */
+  append(parts: readonly Packed[]): number {
+    const { used, bins, gpu } = this;
+    const { queue } = gpu.device;
+    const first = used.parts;
+    if (first + parts.length > 65536) throw new Error('More than 65,536 chunk and prop levels; the vertex format holds 16 bits');
+    const sum = (f: (p: Packed) => number): number => parts.reduce((n, p) => n + f(p), 0);
+    const [v, i, c] = [sum((p) => p.vertices.byteLength), sum((p) => p.indices.length), sum((p) => p.clusters.byteLength / (CLUSTER_WORDS * 4))];
+    this.vertices = this.room(this.vertices, 'world vertices', used.vertices * VERTEX_BYTES + v, GPUBufferUsage.VERTEX, used.vertices * VERTEX_BYTES);
+    this.indices = this.room(this.indices, 'world indices', (used.indices + i) * 4, GPUBufferUsage.STORAGE, used.indices * 4);
+    this.clusters = this.room(this.clusters, 'world clusters', (used.clusters + c) * CLUSTER_WORDS * 4, GPUBufferUsage.STORAGE, used.clusters * CLUSTER_WORDS * 4);
+    if (this.mirror.length < (used.clusters + c) * CLUSTER_WORDS) {
+      const more = new Uint32Array(Math.ceil((used.clusters + c) * CLUSTER_WORDS * 1.4));
+      more.set(this.mirror);
+      this.mirror = more;
+    }
+    const ranges = new Uint32Array(this.table.buffer);
+    for (const p of parts) {
+      const u16 = new Uint16Array(p.vertices);
+      for (let w = 17; w < u16.length; w += VERTEX_BYTES / 2) u16[w] = used.parts;
+      for (let k = 0; k < p.indices.length; k++) p.indices[k]! += used.vertices;
+      const u = new Uint32Array(p.clusters);
+      for (let o = 0; o < u.length; o += CLUSTER_WORDS) {
+        u[o + 12]! += used.indices;
+        bins[u[o + 14]!]! += u[o + 13]!;
+      }
+      queue.writeBuffer(this.vertices, used.vertices * VERTEX_BYTES, p.vertices);
+      queue.writeBuffer(this.indices, used.indices * 4, p.indices.buffer as ArrayBuffer, p.indices.byteOffset, p.indices.byteLength);
+      queue.writeBuffer(this.clusters, used.clusters * CLUSTER_WORDS * 4, p.clusters);
+      this.mirror.set(u, used.clusters * CLUSTER_WORDS);
+      this.table.set(p.anchor, used.parts * 4);
+      ranges[used.parts * 4 + 3] = packRange(p.near, p.far);
+      this.starts.push(used.clusters);
+      used.vertices += p.vertices.byteLength / VERTEX_BYTES;
+      used.indices += p.indices.length;
+      used.clusters += u.length / CLUSTER_WORDS;
+      used.parts++;
+    }
+    if (parts.length > 0) queue.writeBuffer(this.parts!, first * 16, this.table, first * 4, parts.length * 4);
+    this.clusterCount = used.clusters;
+    this.triangles = used.indices / 3;
+    this.hasClearGlass = bins[2]! > 0;
     // Clusters between two LODs go to a fourth bin. It can hold half of the opaque world, far more than ever dissolves at once.
-    this.binStart = [0, sizes[0]!, sizes[0]! + sizes[1]!, indexBase];
-    const table = new Float32Array(parts.length * 4);
-    parts.forEach((p, i) => {
-      table.set(p.anchor, i * 4);
-      new Uint32Array(table.buffer)[i * 4 + 3] = Math.min(65535, Math.round(p.near)) | (Math.min(65535, Math.round(p.far)) << 16);
-    });
-    this.parts?.destroy();
-    this.parts = this.gpu.upload('LOD parts', table, GPUBufferUsage.STORAGE);
-    this.output = this.gpu.buffer('visible indices', (indexBase + sizes[0]! / 2) * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.INDEX);
-    this.survivors = this.gpu.buffer('visible clusters', this.clusterCount * 8, GPUBufferUsage.STORAGE);
-    this.rejected = this.gpu.buffer('hidden clusters', this.clusterCount * 4, GPUBufferUsage.STORAGE);
-    this.views.clear();
+    this.binStart = [0, bins[0]!, bins[0]! + bins[1]!, used.indices];
+    this.output = this.room(this.output, 'visible indices', (used.indices + bins[0]! / 2) * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.INDEX, 0);
+    this.survivors = this.room(this.survivors, 'visible clusters', used.clusters * 8, GPUBufferUsage.STORAGE, 0);
+    this.rejected = this.room(this.rejected, 'hidden clusters', used.clusters * 4, GPUBufferUsage.STORAGE, 0);
+    return first;
+  }
+
+  /** Changes the distances between which `count` parts from `first` on are drawn. */
+  setRange(first: number, count: number, near: number, far: number): void {
+    const range = packRange(near, far);
+    const from = this.starts[first]!;
+    const to = this.starts[first + count] ?? this.used.clusters;
+    for (let c = from; c < to; c++) this.mirror[c * CLUSTER_WORDS + 15] = range;
+    const ranges = new Uint32Array(this.table.buffer);
+    for (let p = first; p < first + count; p++) ranges[p * 4 + 3] = range;
+    const { queue } = this.gpu.device;
+    queue.writeBuffer(this.clusters!, from * CLUSTER_WORDS * 4, this.mirror, from * CLUSTER_WORDS, (to - from) * CLUSTER_WORDS);
+    queue.writeBuffer(this.parts!, first * 16, this.table, first * 4, count * 4);
+  }
+
+  /** Bytes the pools take on the GPU. */
+  get bytes(): number {
+    return [this.vertices, this.indices, this.clusters, this.output, this.survivors, this.rejected].reduce((n, b) => n + (b?.size ?? 0), 0);
   }
 
   private view(name: string, pyramid: GPUTextureView): { buffer: GPUBuffer; group: Bound } {

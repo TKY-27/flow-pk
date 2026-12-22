@@ -21,6 +21,7 @@ import { DIFFICULTIES, type Difficulty, type DifficultyFacts, type LoadStage, ty
 import { FlowUi } from '../ui/index';
 import type { Settings } from '../ui/settings';
 import { districtOf, soundSources, streetLevel } from '../world/places';
+import { Streamer } from '../world/stream';
 import { Controls } from './controls';
 import type { Course } from './course';
 import { Dialogue, type Memory, type Script, type Spoken } from './dialogue';
@@ -90,6 +91,7 @@ export class Game implements UiHost {
   private readonly controls: Controls;
   private props!: Props;
   private senses!: Senses;
+  private streamer!: Streamer;
   private cast!: CastLoader;
   private dialogue: Dialogue | null = null;
   private tutorial!: Tutorial;
@@ -148,7 +150,7 @@ export class Game implements UiHost {
     };
     const json = async <T>(path: string): Promise<T> => JSON.parse(new TextDecoder().decode(await get(path))) as T;
     const scripts = import.meta.glob<{ default: Script }>(['./story/lines.json', './lines-draft.json']);
-    const body = Promise.all([loadWorld(get), get('nav.bin'), json<Course>('course.json'), (scripts['./story/lines.json'] ?? scripts['./lines-draft.json'])!()]);
+    const body = Promise.all([loadWorld(get), get('nav.bin'), (scripts['./story/lines.json'] ?? scripts['./lines-draft.json'])!()]);
     const sound = AudioEngine.create().catch((error: unknown) => {
       console.warn('No sound', error);
       return null;
@@ -156,11 +158,13 @@ export class Game implements UiHost {
 
     this.flow = await FlowRenderer.create(app, qualityOf(ui.settings, this.auto));
     mark('renderer');
-    await this.flow.loadWorld(options.world, progress('city'));
+    const course = await json<Course>('course.json');
+    this.streamer = new Streamer((message) => console.warn(message));
+    await this.flow.loadWorld(options.world, progress('city'), 0, this.streamer.first([course.spawn]));
     ui.event({ type: 'loading', stage: 'light', done: 1 });
     mark('city');
 
-    const [loaded, nav, course, script] = await body;
+    const [loaded, nav, script] = await body;
     this.world = loaded.world;
     this.index = loaded.index;
     this.map = loadNav(nav).map;
@@ -684,6 +688,7 @@ export class Game implements UiHost {
   }
 
   render(): void {
+    if (this.flow && this.state !== 'loading') this.streamer.update(this.app.camera.position, 1 / 60);
     if (this.flow && this.state !== 'loading') this.flow.render(this.app.camera, this.dt);
   }
 
@@ -700,6 +705,7 @@ export class Game implements UiHost {
         dialogue: this.dialogue?.state(), result: run.outcome ? run.result() : null,
       }),
       audio: this.audio?.state(),
+      stream: this.streamer?.state(),
     };
   }
 
@@ -707,6 +713,7 @@ export class Game implements UiHost {
     this.end();
     this.off.abort();
     this.controls.dispose();
+    this.streamer.dispose();
     this.ui.dispose();
   }
 }

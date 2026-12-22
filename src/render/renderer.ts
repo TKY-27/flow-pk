@@ -4,11 +4,12 @@
  */
 import * as THREE from 'three/webgpu';
 import type { App, GpuTimer } from '../core/app';
+import { fetchAsset } from '../core/fetch';
 import { Gpu, type Bound } from './gpu';
 import { DynamicPass } from './dynamic';
 import { Effects } from './effects';
 import { MOVING_SIZE, SunShadows } from './shadows';
-import { TextureLoader, fetchAsset, noiseTexture, type DecalKind, type MaterialSet } from './textures';
+import { TextureLoader, noiseTexture, type DecalKind, type MaterialSet } from './textures';
 import { World, frustumPlanes, instanceMatrix, worldVertexLayout, type LightFile, type PlacedDecal, type WorldFile } from './world';
 import aoCode from './wgsl/ao.wgsl?raw';
 import cameraCode from './wgsl/camera.wgsl?raw';
@@ -112,6 +113,9 @@ interface Targets {
   bloomUp: GPUTexture[];
   grid: [GPUTexture, GPUTexture];
 }
+
+/** Fills the world with meshes. The default loads everything; src/world/stream.ts loads what the view needs. */
+export type MeshLoader = (world: World, base: string, file: WorldFile, onProgress?: (done: number, total: number) => void) => Promise<void>;
 
 export class FlowRenderer {
   readonly gpu: Gpu;
@@ -227,7 +231,7 @@ export class FlowRenderer {
   }
 
   /** Loads a world folder: world.json, chunk meshes, lightmaps, probes. Replaces the current one. */
-  async loadWorld(base: string, onProgress?: (done: number, total: number) => void, copies = 0): Promise<void> {
+  async loadWorld(base: string, onProgress?: (done: number, total: number) => void, copies = 0, meshes: MeshLoader = (world, ...rest) => world.load(...rest)): Promise<void> {
     const file = (await (await fetchAsset(`${base}/world.json`)).json()) as WorldFile;
     const light = await fetchAsset(`${base}/light.json`).then(async (r) => (await r.json()) as LightFile, (error: unknown) => {
       console.warn(`${error instanceof Error ? error.message : String(error)}. Showing flat placeholder light; see "Bake" in docs/render.md.`);
@@ -237,7 +241,7 @@ export class FlowRenderer {
     const widest = file.chunks.toSorted((a, b) => b.max[0] - b.min[0] - (a.max[0] - a.min[0]))[0];
     for (let i = 1; i <= copies && widest; i++) file.chunks.push({ ...widest, id: `${widest.id}-${i}`, offset: [i * 1700, 0, 0] });
     const ids = Object.keys(file.lightmaps);
-    await Promise.all([this.world.load(base, file, onProgress), light ? this.loadLight(base, file, light, ids) : this.placeholderLight(ids.length)]);
+    await Promise.all([meshes(this.world, base, file, onProgress), light ? this.loadLight(base, file, light, ids) : this.placeholderLight(ids.length)]);
     this.setLight(file);
     this.shadows.invalidate();
     this.cut = true;

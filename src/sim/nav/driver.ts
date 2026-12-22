@@ -283,7 +283,8 @@ export class Driver {
     const feet = p.y - BODY.stand;
     const beyond = distH(p, stage.at);
     // A step of half a metre is only behind somebody who stands on it.
-    const level = link.gap < 0.8 && Math.abs(link.rise) < 0.9 ? Math.abs(link.rise) * 0.5 : 0.6;
+    const step = Math.abs(link.rise);
+    const level = link.gap < 0.8 && step > 0.4 && step < 0.9 ? step * 0.5 : 0.6;
     if (mode === 'ground' && Math.abs(feet - stage.at.y) < level && (beyond < 0.9 || (along > link.gap + 0.2 && beyond < (this.flown ? 9 : 3)))) {
       if (stage.narrow && lenH(v) > 0.6) {
         player.assist = SAFE;
