@@ -3,6 +3,9 @@ import { installAutomation } from './core/automation';
 
 const scenes = import.meta.glob<{ default: AppScene }>('./scenes/*.ts');
 
+// The loading screen shows for the game and for ?scene=ui. Other scenes start bare.
+const loading = document.getElementById('boot')?.hidden === false ? import('./ui/boot') : null;
+
 async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const name = params.get('scene') ?? 'game';
@@ -20,5 +23,6 @@ async function boot(): Promise<void> {
 
 boot().catch((error: unknown) => {
   console.error(error);
+  void loading?.then((ui) => ui.boot.fail(ui.explain(error)));
   document.documentElement.dataset.error = error instanceof Error ? error.message : String(error);
 });

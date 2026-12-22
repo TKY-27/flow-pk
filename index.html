@@ -8,10 +8,38 @@
     <style>
       html, body { margin: 0; height: 100%; background: #0b0d0f; overflow: hidden; }
       #app, #app > canvas { position: fixed; inset: 0; display: block; }
+      /* The loading screen, painted before any script. Words, progress and failures come from src/ui/boot.ts. */
+      #boot { --u: clamp(.8px, min(100vw / 1920, 100vh / 1080), 2.2px); --done: 0; position: fixed; inset: 0; z-index: 20; background: #e8eaec; color: #12181c; }
+      #boot[hidden] { display: none; }
+      #boot > .logo { position: absolute; left: calc(72 * var(--u)); top: calc(72 * var(--u)); width: calc(360 * var(--u)); fill: currentColor; }
+      #boot > .city { position: absolute; left: 0; bottom: 0; width: 100%; height: 42%; }
+      #boot .drawn { clip-path: inset(0 calc(100% - var(--done) * 100%) 0 0); transition: clip-path .5s cubic-bezier(.2, .8, .2, 1); }
     </style>
+    <link rel="preload" href="/assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <div id="app"></div>
+    <div id="boot" hidden>
+      <svg class="logo" viewBox="0 0 694 194" role="img" aria-label="FlowPK">
+        <symbol id="logo" viewBox="0 0 694 194">
+          <path d="M0 0H88V26H26V62H76V88H26V150H0ZM104 0H130V150H104Z" />
+          <path d="M201 44a54 54 0 1 1 0 108 54 54 0 0 1 0-108Zm0 26a28 28 0 1 0 0 56 28 28 0 0 0 0-56Z" />
+          <path d="M260 46H288L307 112 326 46H350L369 112 388 46H416L383 150H356L338 90 320 150H293Z" />
+          <path fill-rule="evenodd" d="M452 44H506A47 47 0 0 1 506 138H478V194H452ZM478 69V113H504A22 22 0 0 0 504 69Z" />
+          <path d="M572 44H598V106L656 44H690L628 109 694 194H661L609 128 598 140V194H572Z" />
+        </symbol>
+        <use href="#logo" />
+      </svg>
+      <!-- Alvar in section, west to east through the Records Annex. Drawn by tools/ui/map.py. -->
+      <svg class="city" viewBox="0 -44 1000 44" preserveAspectRatio="none" aria-hidden="true">
+        <defs><path id="skyline" d="M0 -9.9H20V-34.4H96V-9.9H100V-32H140V-28.5H142V-9.9H146V-30.1H190V-9.9H208V-20.3H262V-9.9H266V-18.4H270V-21.7H274V-25H278V-28.3H310V-25H312V-9.9H316V-26.7H372V-9.9H386V-29.7H436V-9.9H440V-20.5H474V-9.9H478V-28.2H514V-9.9H518V-26.9H548V-25H566V-27.6H660V-9.9H664V-29.5H704V-9.9H708V-33.3H742V-9.9H760V-30.1H806V-9.9H812V-29.5H816V-33.3H860V-29.5H862V-9.9H866V-28.7H930V-9.9H944V-24.4H992V-9.9H1000V0H0Z" /></defs>
+        <use href="#skyline" fill="#12181c" fill-opacity=".1" /><use class="drawn" href="#skyline" fill="#12181c" />
+      </svg>
+    </div>
+    <script>
+      // Test scenes of other subsystems start without the loading screen.
+      if (['game', 'ui', null].includes(new URLSearchParams(location.search).get('scene'))) document.getElementById('boot').hidden = false;
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
