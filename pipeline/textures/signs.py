@@ -100,10 +100,14 @@ def finish(name, b, kind, seed, thickness=0.0, alpha=None, surface="wall", wear=
     x, y = np.meshgrid((np.arange(w) + 0.5) * tile.px, (np.arange(h) + 0.5) * tile.px)
     edge = np.minimum(np.minimum(x, b.w - x), np.minimum(y, b.h - y))
     ink = np.abs(a - a[h // 2, 2]).sum(-1).clip(0, 1)
+    if kind == "brass":
+        ink = smooth(0.1, 0.5, ink)
     height = tile.zeros()[:h, :w]
     metal = np.zeros((h, w), np.float32)
     alpha = np.ones((h, w), np.float32) if alpha is None else alpha(a)
     rng = tile.rng("wear")
+    if kind == "enamel":
+        wear *= rng.uniform(0.15, 1.1)  # some plates were replaced last year
     dust = cut(0.5 + 0.3 * tile.noise("dust", 15, 500, 1.7)).clip(0, 1) * 0.22 * wear + 0.25 * wear * smooth(5, 0, edge)
     if kind == "enamel":
         # vitreous enamel: domed, glossy; chips at the fixings and rim go to black oxide, then rust
@@ -113,7 +117,7 @@ def finish(name, b, kind, seed, thickness=0.0, alpha=None, surface="wall", wear=
         near = [(8, 8), (b.w - 8, 8), (8, b.h - 8), (b.w - 8, b.h - 8)]
         hx, hy = np.array(near).T
         cx, cy = np.r_[cx % b.w, hx + rng.normal(0, 2, 4)], np.r_[cy % b.h, hy + rng.normal(0, 2, 4)]
-        pull = np.r_[power_radii(rng, m, 0.5, 5, 2.4), rng.uniform(3, 6.5, 4)]
+        pull = np.r_[power_radii(rng, m, 0.5, 5, 2.4), rng.uniform(1.5, 6.5, 4) * wear]
         chip = cut(spots(tile, cx, cy, pull, rng, wobble=0.16)) + 0.12 * cut(tile.noise("chip", 1.5, 8, 1))
         a = mix(a, rgb("2c2a2b"), smooth(1.05, 0.98, chip))
         a = mix(a, rgb("7d4526"), smooth(0.78, 0.60, chip))
@@ -127,7 +131,7 @@ def finish(name, b, kind, seed, thickness=0.0, alpha=None, surface="wall", wear=
     elif kind == "brass":
         brushed = cut(tile.noise("brush", 0.6, 6, 0.6, stretch=50))
         tarnish = smooth(-0.6, 1.6, cut(tile.noise("tarnish", 10, 300, 1.7)) + 1.4 * smooth(9, 0, edge))
-        a = mix(mix(rgb("b08d4f"), rgb("6f5531"), tarnish * 0.8) * (1 + 0.04 * brushed)[..., None], rgb("1f1a14"), ink)
+        a = mix(mix(rgb("b08d4f"), rgb("6f5531"), tarnish * 0.45) * (1 + 0.04 * brushed)[..., None], rgb("1f1a14"), ink)
         height = -0.35 * ink + 0.004 * brushed
         rough = 0.30 + 0.25 * tarnish + 0.4 * ink
         metal = (1 - ink) * (1 - 0.35 * tarnish)

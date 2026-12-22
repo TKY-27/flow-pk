@@ -50,20 +50,20 @@ def galvanised(tile, name):
     along = r * np.cos(a - sector)
     fern = np.sin((along - arm * 0.9) * 2 * np.pi / 1.15 + tile.noise("jitter", 2, 8, 1) * 0.9) * smooth(0.0, 0.5, arm)
     tone = rng.normal(0, 1, count)[who]
-    fresh = smooth(1.2, -0.9, tile.noise("aged", 40, 900, 1.8))
+    fresh = 0.45 + 0.55 * smooth(1.8, -1.4, tile.noise("aged", 150, 1000, 2.0))
     h = tile.noise("pull", 120, 1000, 2.3) * 0.25 + tile.noise("drain", 14, 160, 2.0, stretch=3, angle=90) * 0.035 + fern * 0.0035
     tilt = np.stack([rng.normal(0, 0.006, count), rng.normal(0, 0.006, count)])
     h = h + (tilt[0][who] * u + tilt[1][who] * v) * 0.35
     # wet storage stain and carbonate run-off
     runs = weep(tile, "stain", h, 700, (60, 700), 1.6, 160)
-    wet = smooth(1.5, 2.4, tile.noise("wet", 6, 260, 1.5) + 0.5 * runs)
-    dust = 0.35 * runs + 0.25 * rank(tile.noise("dust", 60, 1000, 1.9))
+    wet = smooth(2.3, 3.2, tile.noise("wet", 6, 200, 1.5) + 0.7 * runs)
+    dust = 0.28 * runs + 0.14 * rank(tile.noise("dust", 60, 1000, 1.9))
     bright = 1 + (0.085 * tone + 0.045 * fern) * (0.35 + 0.65 * fresh)
     colour = rgb("bfc2c4") * bright[..., None]
-    colour = mix(colour, rgb("a3a5a5"), (1 - fresh) * 0.6)
+    colour = mix(colour, rgb("a3a5a5"), (1 - fresh) * 0.5)
     colour = mix(colour, rgb("dcdcd6"), 0.75 * wet)
     colour = mix(colour, rgb("8b867b"), 0.28 * dust)
-    rough = 0.40 + 0.055 * tone * fresh + 0.15 * (1 - fresh) + 0.35 * wet + 0.12 * dust + 0.02 * fern
+    rough = 0.31 + 0.055 * tone * fresh + 0.14 * (1 - fresh) + 0.35 * wet + 0.12 * dust + 0.02 * fern
     return write(name, tile, np.clip(colour, 0.05, 0.9), h, np.clip(rough, 0.24, 0.95), np.clip(0.97 - 0.8 * wet - 0.25 * dust, 0, 1), reach=10, res=1024)
 
 
