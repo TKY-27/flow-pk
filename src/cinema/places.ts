@@ -23,8 +23,8 @@ export const PLACES = {
   /** Shot 3. The threshold of the house door. `yaw` is the way the door faces. */
   amoras_door: p(386, 5.9, -199.6, WEST),
   /** Shot 4. The deck of the metro over the avenue, and the head of the line of coaches. `yaw` looks along them. */
-  coaches_view: p(757.2, 16.6, -345, 0),
-  coaches: p(756.4, 9.4, -372, 0),
+  coaches_view: p(752.3, 16.6, -344.4, 0),
+  coaches: p(755.2, 8.66, -380, 0),
   /** Shot 5. In front of the archive window; `yaw` looks out of it. */
   annex_drawer: p(89, 28.48, -400.95, Math.PI),
   boiler_flue: p(90.4, 33.2, -380),

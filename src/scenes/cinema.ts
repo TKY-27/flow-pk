@@ -23,6 +23,7 @@ import { DT, type InputFrame, NO_INPUT } from '../sim/contract';
 import { loadWorld } from '../sim/load';
 import { v3 } from '../sim/vec';
 import { loadNav } from '../sim/nav/file';
+import { Player } from '../sim/player';
 import { DEFAULTS } from '../ui/settings';
 
 interface Command {
@@ -105,6 +106,15 @@ const scene: AppScene = {
       const right = 2.7;
       app.camera.position.set(at.x + Math.cos(yaw) * right, at.y + 1.64, at.z - Math.sin(yaw) * right);
       app.camera.rotation.set(-0.08, yaw + Math.PI / 2 - 0.2, 0, 'YXZ');
+    }
+    if (name === 'failure') {
+      // As play leaves it: the runner on the roof of the annex, looking east.
+      run.player.become(new Player(world, { at: v3(93.6, 34.5, -411.3), yaw: -Math.PI / 2 }));
+      for (let i = 0; i < 60; i++) run.player.step({ ...NO_INPUT, yaw: -Math.PI / 2, pitch: -0.2 });
+      run.after = { ...run.after, player: run.player.snapshot() };
+      run.before = run.after;
+      app.camera.position.set(93.6, 36.1, -411.3);
+      app.camera.rotation.set(-0.2, -Math.PI / 2, 0, 'YXZ');
     }
     stage = new Stage(() => ({ set, clear: () => {} }));
     const make = SEQUENCES[name];

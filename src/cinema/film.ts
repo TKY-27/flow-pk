@@ -63,6 +63,8 @@ export interface Shot {
   optics?: Partial<Optics>;
   /** The simulation of the run goes on underneath. */
   live?: boolean;
+  /** Seconds of black at the start. */
+  black?: number;
   /** The runner's body plays a part in this shot, so the game leaves it alone. */
   own?: boolean;
 }
@@ -213,6 +215,7 @@ export class Film implements Sequence {
     const shot = this.shot!;
     const own = t - shot.at;
     const take = this.takes[this.current];
+    if (shot.black !== undefined) set!.flow.optics.fade = own < shot.black ? 1 : 0;
     const camera = set!.camera;
     if (take) this.look(take.at(own), camera, set!.flow);
     const near = take ? Math.tan((camera.fov * Math.PI) / 360) / PLAY_LENS : 1;
