@@ -1,0 +1,29 @@
+Second render pass, 2026-12-22. 1920x1080 output, High, Apple M5, tools/perf.mjs under the GPU lock. Milliseconds of GPU time.
+Other tracks kept the machine at a load of 19 to 37; one run at p95 17.7 did not repeat and three later ones agree within 0.6.
+
+                                   before (8a30d98 to 58e8722)       after (4eb1765)
+City, --random 20 --seed 1         p50 8.0  p95 worst 15.6           p50 8.6  p95 worst 15.7     (17 of 20 views under 12)
+World of 60,000 copies, 6 views    does not load                     p50 9.0  p95 worst 10.6
+  same with 12,000 copies          p50 8.4  p95 worst 9.7            -
+Game, live, average bot, seed 3    p50 9.6  p95 12.0                 p50 10.7  p95 13.1 to 13.7  (three runs)
+Frame interval, 60 Hz, 14 s        not measured                      p95 16.8  p99 16.8, 5 late frames, all in the first 5 s
+
+Where the 1.1 ms in the game went: drawing the world +0.6 (vertices are fetched in the shader), culling +0.2, the cloth pass of
+another track +0.55, less for the widest shadow cascade.
+
+Memory of the static world on the GPU, and JavaScript heap after loading
+City, everything loaded            729 MB, heap 1083 MB              333 MB, heap 127 MB
+12,000 copies, 11.7 M triangles    2089 MB, heap 1815 MB             -
+60,000 copies, 11.7 M triangles    does not load                     921 MB, heap 340 MB
+Game, streamed, 12 s into a run    642 MB                            303 MB
+Game in the 60,000 world           -                                 753 MB
+
+Commands
+  python3 -I pipeline/bake/stress.py                      writes build/stress (60,000 copies, 11.7 M triangles at the finest level)
+  tools/gpu-lock.sh node tools/perf.mjs --scene city --random 20 --seed 1 --seconds 1 --passes
+  tools/gpu-lock.sh node tools/perf.mjs --scene city --param world=/build/stress --random 6 --seed 1 --seconds 1 --passes
+  tools/gpu-lock.sh node tools/perf.mjs --scene game --live --param start=normal --param seed=3 --param bot=average --param skip=5 --seconds 14 --passes
+
+The critic's frame interval of 24.7 ms: tools/perf.mjs measures without vsync, on a machine other jobs were using. At 60 Hz the
+interval is steady. Pool growth, streaming, uploads and garbage did not coincide with late frames. What did, in the first five
+seconds only, was the change from small to full textures (33 to 50 ms, three times).

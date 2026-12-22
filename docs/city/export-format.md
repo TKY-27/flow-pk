@@ -9,7 +9,7 @@ Everything is under `public/assets/world/`. All coordinates are runtime space: m
 |-----|---------|
 | `version` | 1 |
 | `lightmaps` | `lm0`, `lm1`, ... -> `size` in texels |
-| `probeVolumes`, `reflectionProbes`, `reviewArea` | As in `src/render/world.ts`. The bake reads the first two; random review viewpoints use the third. One probe volume for now. Reflection probes run from the smallest box to the largest. |
+| `probeVolumes`, `reflectionProbes`, `reviewArea` | As in `src/render/world.ts`. The bake reads the first two; random review viewpoints use the third. List only rooms, lanes and other places that need their own: the bake adds outdoor zones and one reflection per block. Any order, up to 1,000 zones and 300 reflections. |
 | `spawn`, `sliceSpawn` | `pos` (feet), `yaw` in degrees, runtime convention (0 looks north, positive turns left) |
 | `landingSites` | `id`, `pos` |
 | `chunks[]` | `id`, `kind` (`building`, `ground`, `infra`, `interior`, `backdrop`), `min`, `max`, `lods[]`, `collision`, `lightmap` (name), `lightmapRect` [x, y, w, h] in texels |
@@ -39,6 +39,8 @@ Props are instanced on the GPU: a mesh is stored once, a copy costs 96 bytes.
 | Triangles of one chunk at LOD0 | 80,000. Split larger buildings where a joint would be. | one chunk is one upload, one LOD decision |
 | Extent of one chunk | 1,000 m at 1/2048 m, 32 km at 1/64 m | positions have 21 bits per axis |
 | Texture coordinates of one level | 128 m of range at 2 mm. Longer surfaces lose precision, so restart the coordinate at a joint. | 16 bits |
+| Lightmap region of one chunk | 2,048 x 2,048 texels. Page numbers and rects may change with every export; the light stays valid while the chunk and everything within 40 m stay the same. | light is stored per chunk |
+| Lightmap in total | about 50 s of baking and 0.6 MB per million texels at full quality. Plan 4 texels per metre for the district: 26 pages, 60 MB, 1.5 h (calculated). | delivery budget |
 | One view, after LOD and frustum | 262,144 clusters and 5 M triangles. More is left out, with a warning in the console. | fixed buffers |
 
 Rules for props:
