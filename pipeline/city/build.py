@@ -15,12 +15,13 @@ import time
 from pathlib import Path
 
 import numpy as np
+import shapely
 
 from geo import export as ex
 from geo.mesh import NO_CHART, Builder
 from geo.weather import Rays, triangles
 
-from . import backdrop, infra, marks, plan, props, q01, q14, q15, q16, span, views
+from . import backdrop, fittings, infra, marks, objects, plan, props, q01, q14, q15, q16, span, views
 from .mass import massing
 from .streets import build_ground, build_town_ground
 from .viaduct import build_viaduct
@@ -79,7 +80,7 @@ def recipes(everyone):
 
 
 # --- caching -----------------------------------------------------------------------------------------------------------------
-_COMMON = ("kit.py", "house.py", "facades.py", "marks.py", "plan.py", "fabric.py", "grow.py", "buildings.tbl", "district.tbl", "parts.tbl", "structures.tbl", "traverse.py")
+_COMMON = ("kit.py", "house.py", "facades.py", "marks.py", "fittings.py", "plan.py", "fabric.py", "grow.py", "buildings.tbl", "district.tbl", "parts.tbl", "structures.tbl", "traverse.py")
 
 
 def _digest(*parts) -> str:
@@ -110,7 +111,12 @@ def _build_one(job):
     if _todo is None:
         _todo = recipes({b.id: b for b in plan.load()})
     b = _todo[name][1]()
-    if not b.far and b.kind == "building":
+    if b.kind != "backdrop" and not b.far:
+        fittings.close_ends(b)
+    if b.kind == "interior":
+        fittings.fit_out(b)
+        marks.apply(b, 1.0, 1986)
+    elif not b.far and b.kind == "building":
         r = next(r for r in plan.load() if r.chunk == name)
         marks.apply(b, r.soil, r.year)
     elif name == "ground_slice":
@@ -121,6 +127,15 @@ def _build_one(job):
     tmp.write_bytes(pickle.dumps(b, protocol=5))
     tmp.rename(path)
     return name
+
+
+def around(region, margin=45.0) -> set[str]:
+    """Chunks of the houses within `margin` of a rectangle, and everything that is not a house."""
+    town = plan.load()
+    x0, y0, x1, y1 = region
+    block = shapely.box(x0 - margin, y0 - margin, x1 + margin, y1 + margin)
+    away = {r.chunk for r in town} - {r.chunk for r in town if r.poly.intersects(block) or r.floors > 20}
+    return set(recipes({r.id: r for r in town})) - away
 
 
 def assemble(names: set[str] | None = None, dev: bool = False) -> tuple[list[Builder], dict[str, Builder], dict[str, float], dict[str, str]]:
@@ -156,6 +171,9 @@ def assemble(names: set[str] | None = None, dev: bool = False) -> tuple[list[Bui
             if old != f:
                 old.unlink()
     chunks = [trim(pickle.loads(f.read_bytes())) for f in files.values()]
+    for b in chunks:  # one placed name stands for several makes and ages
+        for i in b.instances:
+            i["prop"] = objects.pick(i["prop"], i["rand"])
     return chunks, props.build_props({i["prop"] for b in chunks for i in b.instances}), {r.chunk: r.soil for r in everyone.values()}, keys
 
 
@@ -169,7 +187,7 @@ def nearby(chunks: list[Builder], lib: dict[str, Builder]):
         from geo.weather import instance_matrix
 
         for i in b.instances:
-            if not i["prop"].startswith(("cloth", "tree", "shrub", "grass", "vine", "pot_")):
+            if not i["prop"].startswith(("unit-", "guard-", "cloth", "tree", "shrub", "grass", "vine", "pot_")):
                 R, p = instance_matrix(i)
                 parts.append((triangles(lib[i["prop"]], 1) @ R.T + p).astype(np.float32))
         t = np.concatenate(parts)
@@ -240,21 +258,27 @@ def world_facts(chunks):
     )
 
 
+def town(b: Builder) -> bool:
+    """Outside the slice: one texel per metre holds the bounce light, sun and shadow are drawn live."""
+    return b.far or b.units or b.kind == "backdrop" or b.name.startswith("span_")
+
+
 def export_world(out: Path, chunks, lib, soil, keys):
     """Pack the lightmap, write every changed file, then world.json and rods.json."""
     for sub in ("chunks", "collision", "props"):
         (out / sub).mkdir(parents=True, exist_ok=True)
     # Eight texels per metre near the player, about one in the distance.
-    regions = [ex.pack_charts([(w, h, d * (0.13 if b.far or b.kind == "backdrop" else 1.0)) for w, h, d in b.charts]) for b in chunks]
-    where, pages = ex.pack_pages([r[1] for r in regions], [not b.far and b.kind not in ("backdrop", "water") for b in chunks])
+    regions = [ex.pack_charts([(w, h, d * (0.13 if town(b) else 1.0)) for w, h, d in b.charts]) for b in chunks]
+    where, pages = ex.pack_pages([r[1] for r in regions], [not town(b) and b.kind != "water" for b in chunks])
     for b in lib.values():
         for layer in b.lods:
             layer.parts = [(*q[:5], np.full_like(q[5], NO_CHART), *q[6:]) for q in layer.parts]
     code = _digest(HERE.parent / "geo/export.py", HERE.parent / "geo/weather.py", HERE.parent / "geo/mesh.py")
     record = CACHE / "export.json"
     old = json.loads(record.read_text()) if record.exists() and out == OUT else {}
-    lib_key = _digest(code, HERE / "props.py", HERE / "kit.py", HERE / "infra.py")
-    world_key = _digest(*sorted(keys.values()), lib_key)  # neighbours cast occlusion, so any changed chunk can matter
+    lib_key = _digest(code, HERE / "fittings.py", HERE / "props.py", HERE / "kit.py", HERE / "infra.py")
+    prop_key = lambda name: _digest(code, objects.key(name)) if name in objects.LIB else lib_key
+    world_key = _digest(*sorted(keys.values()), lib_key, *sorted(prop_key(n) for n in objects.LIB))  # neighbours cast occlusion, so any changed chunk can matter
     jobs, results, new = [], {}, {}
     for b, (place, size), (page, x, y), occ in zip(chunks, regions, where, nearby(chunks, lib)):
         near = _digest(code, keys[b.name], place.tobytes().hex() if len(place) < 4 else hashlib.sha1(place.tobytes()).hexdigest(), page, x, y, len(occ), hashlib.sha1(occ.tobytes()).hexdigest())
@@ -265,10 +289,10 @@ def export_world(out: Path, chunks, lib, soil, keys):
         jobs.append((b.name, near, ("chunks", str(out), b, soil.get(b.name, 1.0), place, np.array([x, y]), None if b.kind in ("backdrop", "water") else occ)))
     for name, b in lib.items():
         hit = old.get(f"prop:{name}")
-        if hit and hit["key"] == lib_key and all((out / f).exists() for f in hit["files"]):
+        if hit and hit["key"] == prop_key(name) and all((out / f).exists() for f in hit["files"]):
             results[f"prop:{name}"] = new[f"prop:{name}"] = hit
         else:
-            jobs.append((f"prop:{name}", lib_key, ("props", str(out), b, 1.0, np.zeros((0, 4)), np.zeros(2), triangles(b))))
+            jobs.append((f"prop:{name}", prop_key(name), ("props", str(out), b, 1.0, np.zeros((0, 4)), np.zeros(2), triangles(b))))
     if jobs:
         with mp.get_context("spawn").Pool(WORKERS) as pool:
             for (name, key, _), r in zip(jobs, pool.imap(_export_one, [j[2] for j in jobs])):
@@ -282,11 +306,14 @@ def export_world(out: Path, chunks, lib, soil, keys):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--near", action="store_true", help="only the slice, its neighbours and the backdrop: for a private --out")
     ap.add_argument("--dev", action="store_true", help="reuse older builds of distant chunks; never for a release")
     a = ap.parse_args()
     CACHE.mkdir(parents=True, exist_ok=True)
     t = time.time()
-    chunks, lib, soil, keys = assemble(dev=a.dev)
+    if a.near and a.out == OUT:
+        ap.error("--near leaves houses out, so it needs an --out of its own")
+    chunks, lib, soil, keys = assemble(around(plan.SLICE, 90.0) if a.near else None, dev=a.dev)
     print(f"geometry {time.time() - t:.1f} s", flush=True)
     t = time.time()
     stats = export_world(a.out, chunks, lib, soil, keys)

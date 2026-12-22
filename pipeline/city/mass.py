@@ -40,7 +40,8 @@ def massing(chunk: str, houses: list[Building], everyone: dict[str, Building]) -
                 b.lods[0].add(F - base, *rest)
                 base += len(rest[0])
     b.far = zone_far
-    fold_units(b, everyone)
+    if zone_far:
+        fold_units(b)
     return b
 
 
@@ -59,38 +60,29 @@ def fine_houses() -> frozenset[str]:
     return frozenset(r.id for r in load() if r.poly.intersects(near))
 
 
-def fold_units(b: Builder, everyone):
-    """Melt the joinery units into the chunk: whole ones where a runner can stand before them, light ones elsewhere.
-
-    shortcut: every copy is stored, because the renderer takes about 12,000 instances. Drop this call once it draws real instances.
-    """
+def fold_units(b: Builder):
+    """Melt the joinery units of a far zone into its mesh, frames and shut blinds only. Near zones keep them as instances:
+    the renderer is tested to 60,000 copies, and all windows of the town would be twice that."""
     units = collections.defaultdict(list)
     for i in b.instances:
         if i["prop"].startswith(("unit-", "guard-")):
             units[i["prop"]].append(i)
     b.instances = [i for i in b.instances if i["prop"] not in units]
-    floors = [(p, z) for r in everyone.values() for p, z, _ in r.regions()]
-    tree = shapely.STRtree([p for p, _ in floors])
-    level = np.array([z for _, z in floors])
     for name, copies in units.items():
         lib = Builder(name, kind="prop")
         kit.unit(lib, name)
+        a = lib.lods[2].arrays()
+        if not a:
+            continue
         M = [instance_matrix(i) for i in copies]
         R, t, el = np.stack([m[0] for m in M]), np.stack([m[1] for m in M]), np.array([i["rand"] for i in copies])
-        who, floor = tree.query(shapely.points(t[:, :2]), predicate="dwithin", distance=7.0)
-        near = np.zeros(len(copies), bool)
-        near[who[np.abs(t[who, 2] - 1.0 - level[floor]) < 2.5]] = True
-        for lod, source, some in ((0, 0, near), (0, 1, ~near), (1, 2, np.full(len(copies), True))):
-            a = lib.lods[source].arrays()
-            if not a or not some.any() or (b.far and lod == 0):
-                continue
-            F, P, N, T, L, C, col, m = a
-            k, n = int(some.sum()), len(P)
-            rep = lambda q: np.tile(q, (k,) + (1,) * (q.ndim - 1))
-            col = rep(col)
-            col[:, 1] = np.repeat(el[some], n)
-            b.lods[lod].add((F[None] + n * np.arange(k)[:, None, None]).reshape(-1, 3), (np.einsum("kij,nj->kni", R[some], P) + t[some, None]).reshape(-1, 3).astype(np.float32),
-                            np.einsum("kij,nj->kni", R[some], N).reshape(-1, 3).astype(np.float32), rep(T), rep(L), np.full(k * n, NO_CHART, C.dtype), col, rep(m))
+        F, P, N, T, L, C, col, m = a
+        k, n = len(copies), len(P)
+        rep = lambda q: np.tile(q, (k,) + (1,) * (q.ndim - 1))
+        col = rep(col)
+        col[:, 1] = np.repeat(el, n)
+        b.lods[1].add((F[None] + n * np.arange(k)[:, None, None]).reshape(-1, 3), (np.einsum("kij,nj->kni", R, P) + t[:, None]).reshape(-1, 3).astype(np.float32),
+                      np.einsum("kij,nj->kni", R, N).reshape(-1, 3).astype(np.float32), rep(T), rep(L), np.full(k * n, NO_CHART, C.dtype), col, rep(m))
 
 
 def one_house(r: Building, everyone: dict[str, Building], b: Builder):
@@ -106,6 +98,9 @@ def one_house(r: Building, everyone: dict[str, Building], b: Builder):
     h.close()
     b.small_props = True
     for i, roof in enumerate(h.roofs):
+        if r.floors > 20 and i == 0:
+            crown(h, roof)
+            continue
         dress_roof(h, roof, i, kind, rng)
     sweeps_ladders(h, everyone)
 
@@ -181,17 +176,71 @@ def front(h: House, f, rng):
 
 
 def curtain(h, f):
-    """Coated curtain wall: panes in 1.5 m modules between slim caps, a darker spandrel at every slab."""
-    r = h.r
-    n = max(1, int(round(f.len / 1.5)))
-    w = f.len / n
+    """Office front that reads from afar in this order: floors, structure, corners, plant levels, panes.
+
+    A white band stands proud at every slab, piers follow the 9 m steel frame, corners are closed, plant floors are louvred.
+    Between them runs one ribbon of glass per bay. All of a floor belongs to one tenant, so its rooms share one look.
+    """
+    r, b = h.r, h.b
     lv = h.levels(f, 0)
-    q = (np.arange(n) + 0.0) * w
+    if not lv:
+        return
+    count = max(1, int(round((f.len - 2.4) / 9.0)))
+    X = np.linspace(1.2, f.len - 1.2, count + 1)
+    plant = {r.floors // 2, r.floors - 1} if r.floors > 12 else {r.floors - 1} if r.floors > 6 else set()
+    z0, z1 = r.level(lv[0]), f.top
+    with b.element(h.tone):
+        for a, c in ((0.0, 1.2), (f.len - 1.2, f.len)):  # corner piers
+            f.block(a, c, z0, z1, 0, 0.34, ENAMEL, 0.02, "kb", lods=(0, 1, 2))
+        f.blocks(X[1:-1] - 0.28, X[1:-1] + 0.28, z0, z1, 0, 0.42, ENAMEL, 0.015, "kb", lods=(0, 1, 2))
     for k in lv:
         z, hh = r.level(k), r.level(k + 1) - r.level(k)
-        g.panes(h.b, f.pt(q + 0.03, np.full(n, z + 0.35), 0.16), f.d, w - 0.06, hh - 0.38, GLASS, lods=(0, 1, 2), floor=z, storey=hh, room=6.0)
-        f.block(0, f.len, z - 0.02, z + 0.33, 0, 0.15, DARK, 0, "k", lods=(0, 1, 2), chart=False)
-    f.blocks(np.append(q, f.len) - 0.03, np.append(q, f.len) + 0.03, r.level(lv[0]), f.top, 0.1, 0.24, ALU, 0, "k", lods=(0, 1), chart=False)
+        with b.element(h.tone):
+            f.block(1.2, f.len - 1.2, z + hh - 0.42, z + hh + 0.63 if k + 1 < r.floors else z + hh, 0, 0.3, ENAMEL, 0.012, "k", lods=(0, 1, 2))
+        lo, hi = z + (0.1 if k == 0 else 0.63), z + hh - 0.42
+        if k in plant:
+            n = int((hi - lo) / 0.32)
+            f.block(1.2, f.len - 1.2, lo, hi, 0, 0.05, DARK, 0, "k", lods=(0, 1, 2), chart=False)
+            zz = lo + (np.arange(n) + 0.5) * (hi - lo) / n
+            f.blocks(np.full(n, 1.2), f.len - 1.2, zz - 0.05, zz + 0.05, 0.05, 0.2, GALV, 0, "klr", lods=(0, 1, 2), chart=False)
+            continue
+        el = (h.tone * 7 + k * 0.618) % 1
+        g.panes(b, f.pt(X[:-1], np.full(count, lo), 0.1), f.d, np.diff(X), hi - lo, GLASS, lods=(0, 1, 2), el=el, floor=z, storey=hh, room=9.0)
+        for a, c in zip(X[:-1], X[1:]):
+            m = max(2, int(round((c - a) / 1.5)))
+            q = a + np.arange(1, m) * (c - a) / m
+            f.blocks(q - 0.03, q + 0.03, lo, hi, 0.1, 0.17, ALU, 0, "ktb", lods=(0, 1), chart=False)
+
+
+def crown(h, roof):
+    """Top of the tower: a screen of white blades around the plant, held by a ring beam, with masts and a cleaning crane."""
+    b, z = h.b, roof.z
+    edge = roof.region.buffer(-0.25, join_style="mitre")
+    x0, y0, x1, y1 = edge.bounds
+    high = z + 6.4
+    with b.element(h.tone):
+        for f in kit.ring_faces(b, edge, z, high, ENAMEL):
+            n = int(f.len / 0.9)
+            s = (np.arange(n) + 0.5) * f.len / n
+            f.blocks(s - 0.06, s + 0.06, z, high - 0.5, -0.5, 0.1, ENAMEL, 0, "b", lods=(0, 1, 2), chart=False)
+            for zz in (z + 2.6, high - 0.5):
+                f.block(0, f.len, zz, zz + 0.5, -0.5, 0.2, ENAMEL, 0.01, "", lods=(0, 1, 2))
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    core = kit.box(cx - 8, cy - 6, cx + 8, cy + 6)
+    for f in kit.ring_faces(b, core, z, z + 5.2, RENDER, h.tone):
+        for i in range(3):
+            f.opening((i + 0.5) * f.len / 3, z + 1.0, f.len / 3 - 1.0, 3.0, "louvre", 0.14, sill=False, frame=GALV)
+        f.close(arris=0)
+    g.slab(b, core, z + 5.2, z + 5.5, RAW)
+    for x, y, top in ((cx - 6, cy - 4, 17.0), (cx + 5, cy + 4, 11.0)):
+        g.tube(b, [(x, y, z + 5.5), (x, y, z + top)], 0.09, WHITE, lods=(0, 1, 2))
+        g.tube(b, [(x, y, z + top), (x, y, z + top + 3.0)], 0.035, WHITE, lods=(0, 1, 2))
+        for a in np.arange(6.5, top, 1.4):
+            g.box(b, x - 0.45, y - 0.05, z + a, x + 0.45, y + 0.05, z + a + 0.5, ENAMEL, 0, "", lods=(0, 1), chart=False)
+    with b.element():  # window cleaners' crane, parked
+        g.box(b, x1 - 7.5, y0 + 2.0, z, x1 - 5.0, y0 + 4.2, z + 2.2, GALV, 0.02, "b")
+        g.beam(b, (x1 - 6.2, y0 + 3.1, z + 2.2), (x1 - 6.2, y0 + 3.1, z + 7.2), 0.4, 0.4, GALV, 0)
+        g.beam(b, (x1 - 6.2, y0 + 3.1, z + 7.0), (x1 - 0.4, y0 + 1.0, z + 8.2), 0.3, 0.35, GALV, 0)
 
 
 def dress_roof(h: House, roof, i, kind, rng):

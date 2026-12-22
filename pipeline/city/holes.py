@@ -9,7 +9,7 @@ from __future__ import annotations
 import sys
 
 import numpy as np
-from shapely.geometry import Point, box
+from shapely.geometry import Point
 
 from geo.export import collision_arrays
 from geo.mesh import MAT
@@ -101,10 +101,7 @@ def main() -> int:
     region = tuple(map(float, sys.argv[1].split(","))) if len(sys.argv) > 1 else build.GROUND_SLICE
     x0, y0, x1, y1 = region
     town = plan.load()
-    block = box(x0 - 45, y0 - 45, x1 + 45, y1 + 45)
-    away = {r.chunk for r in town} - {r.chunk for r in town if r.poly.intersects(block)}
-    names = [n for n in build.recipes({r.id: r for r in town}) if n not in away and not n.startswith("bd_")]
-    chunks, lib, *_ = build.assemble(set(names))
+    chunks, lib, *_ = build.assemble({n for n in build.around(region) if not n.startswith("bd_")})
     near = []
     for b in chunks:
         a = b.finest().arrays()

@@ -317,7 +317,11 @@ def fillet(path, r, steps=4):
     return np.array(out)
 
 
-def tube(b: Builder, path, r, mat, bend=None, caps=True, lods=None, col=True, el=None, steps=4, sides=None):
+#: Tubes of these materials are pipes and cables, whose ends must go somewhere.
+SERVICES = (MAT["plastic_white"], MAT["rubber_floor"], MAT["copper_patina"])
+
+
+def tube(b: Builder, path, r, mat, bend=None, caps=True, lods=None, col=True, el=None, steps=4, sides=None, service=None):
     """Round member along a path. Straight runs that a hand can close around are also exported as rods."""
     raw = np.asarray(path, float)
     p = fillet(raw, bend, 2 if b.units else steps) if bend else raw
@@ -331,6 +335,11 @@ def tube(b: Builder, path, r, mat, bend=None, caps=True, lods=None, col=True, el
     for i, t in enumerate(tan):
         x = unit(x - (x @ t) * t)
         fr[i] = x, np.cross(t, x)
+    if service is None:
+        service = mat in SERVICES
+    if service:
+        b.end(p[0], -d[0], r)
+        b.end(p[-1], d[-1], r)
     lods = lods_for(total, 2.2 * r) if lods is None else lods
     if b.units:  # thin members end sooner in the town
         lods = [k for k in lods if r >= (0.0, 0.018, 0.06)[k]]
@@ -796,7 +805,7 @@ def pipe(b: Builder, path, r, mat, bend=None, flange=2.8, hanger=2.0, foot=None,
     path = np.asarray(path, float)
     bend = 1.6 * r + 0.03 if bend is None else bend
     with b.element(b.el):
-        tube(b, path, r, mat, bend)
+        tube(b, path, r, mat, bend, service=True)
         for a, c in zip(path[:-1], path[1:]):
             run = np.linalg.norm(c - a)
             if run < 4 * bend:
@@ -804,7 +813,7 @@ def pipe(b: Builder, path, r, mat, bend=None, flange=2.8, hanger=2.0, foot=None,
             d = (c - a) / run
             if collar:
                 for s in np.arange(bend + 0.05, run - bend, flange):
-                    tube(b, [a + d * s, a + d * (s + 0.02 + 0.25 * r)], r * 1.22 + 0.004, mat, lods=(0,), col=False)
+                    tube(b, [a + d * s, a + d * (s + 0.02 + 0.25 * r)], r * 1.22 + 0.004, mat, lods=(0,), col=False, service=False)
             if foot is not None and abs(d[2]) < 0.1:
                 for s in np.arange(min(0.6, run / 2), run, hanger):
                     p = a + d * s

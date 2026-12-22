@@ -143,7 +143,7 @@ def annex_inside(r: Building, everyone):
     b.density = 1.5
     x0, y0, x1, y1 = WELL
     z, zr = FLOOR, r.top
-    tone = 0.45
+    tone = 0.8
     lx0, ly0, lx1, ly1 = LIFT
 
     def walls(poly, lo, hi, mat, spots=None):

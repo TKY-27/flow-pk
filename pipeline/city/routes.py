@@ -56,8 +56,8 @@ def measure(rays: Rays, a, c) -> dict:
         best = max(best, gap)
     gap = best * L / (len(t) - 1)
     idx = np.nonzero(low)[0]
-    before = h[: idx[0]] if len(idx) else h[: len(h) // 2]
-    after = h[idx[-1] + 1:] if len(idx) else h[len(h) // 2:]
+    before = h[: max(idx[0], 1)] if len(idx) else h[: len(h) // 2]
+    after = h[min(idx[-1] + 1, len(h) - 1):] if len(idx) else h[len(h) // 2:]
     edge0, edge1 = float(before.max()), float(after.max())
     # Feet leave from the near coping and have to clear the far one.
     move = traverse.move(gap, edge1 - edge0 if gap > 0.7 else z1 - z0)

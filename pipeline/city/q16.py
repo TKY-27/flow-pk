@@ -7,7 +7,7 @@ import shapely
 from geo import shapes as g
 from geo.mesh import MAT, Builder
 
-from . import kit
+from . import fittings, kit
 from .house import House, rect
 from .kit import ALU, BRICK, CLEAR, COLOUR, DARK, DECK, ENAMEL, FABRIC, GALV, GLASS, MEMBRANE, OAK, PRECAST, RAW, RENDER, RUST, SCREED, STONE, WHITE
 from .plan import Building, ground
@@ -106,9 +106,21 @@ def q16_1(r: Building, everyone):
         g.duct(b, [(514.8, y, z + 1.0), (516.6, y, z + 1.0), (516.6, 285.4 if y > 292 else 286.6, z + 1.0)], 0.8, 0.7, foot=z)
     g.duct(b, [(516.9, 285.2, z + 1.0), (510.1, 285.2, z + 1.0)], 0.9, 0.8, foot=z)
     g.duct(b, [(519.6, 280.9, z + 1.0), (519.6, 279.2, z + 1.0), (509.0, 279.2, z + 1.0), (509.0, 282.9, z + 1.0)], 0.7, 0.6, foot=z)
+    # Chilled water: flow and return of both chillers go into the riser under a sheet-metal hood, each with its valve.
     for i, x in enumerate((511.75, 512.65, 517.95, 518.85)):
-        g.pipe(b, [(x, 307.7, z + 0.42), (x, 304.4 - 0.32 * i, z + 0.42), (509.2, 304.4 - 0.32 * i, z + 0.42), (509.2, 300.6 - 0.05 * i, z + 0.42), (508.7, 300.6 - 0.05 * i, z + 0.05)] if i < 1 else
-               [(x, 307.7, z + 0.42 + 0.0 * i), (x, 304.4 - 0.32 * i, z + 0.42), (510.0 + 0.32 * i, 304.4 - 0.32 * i, z + 0.42), (510.0 + 0.32 * i, 299.4, z + 0.42), (510.0 + 0.32 * i, 299.2, z + 0.02)], 0.085, GALV, foot=z)
+        px = 509.72 + 0.34 * i
+        g.pipe(b, [(x, 307.7, z + 0.42), (x, 304.6 - 0.34 * i, z + 0.42), (px, 304.6 - 0.34 * i, z + 0.42), (px, 299.24, z + 0.42)], 0.085, GALV, foot=z)
+        with b.element(), b.at(px, 300.5 + 0.18 * (i % 2), z + 0.42):
+            g.box(b, -0.07, -0.05, 0.05, 0.07, 0.05, 0.16, DARK, 0.01, lods=(0, 1), chart=False)
+            g.tube(b, [(0, 0, 0.15), (0, 0, 0.29)], 0.012, GALV, lods=(0,), col=False)
+            a = np.linspace(0, 2 * np.pi, 13)
+            g.tube(b, np.column_stack([0.085 * np.cos(a), 0.085 * np.sin(a), 0 * a + 0.285]), 0.009, COLOUR, lods=(0, 1), col=False, sides=5)
+    with b.element():
+        g.box(b, 509.42, 298.2, z, 511.06, 299.3, z + 0.12, MEMBRANE, 0.012, "b")
+        g.box(b, 509.47, 298.25, z + 0.12, 511.01, 299.25, z + 0.82, GALV, 0.006, "b")
+        g.box(b, 509.4, 298.16, z + 0.82, 511.08, 299.36, z + 0.85, GALV, 0.004)
+        for y in (298.55, 298.95):
+            g.box(b, 511.01, y - 0.12, z + 0.35, 511.02, y + 0.12, z + 0.65, DARK, 0, "l", lods=(0, 1), chart=False)
     g.cable_tray(b, [(507.6, 302.6, z + 0.3), (507.6, 319.0, z + 0.3), (521.6, 319.0, z + 0.3), (521.6, 288.0, z + 0.3)], 0.3, foot=z, cables=7)
     for x0, y0, x1, y1 in ((505.6, 302.0, 506.8, 320.4), (506.8, 319.4, 522.8, 320.4), (514.6, 306.4, 516.0, 319.4), (505.6, 288.0, 506.8, 294.6)):
         for i in range(int(max(x1 - x0, y1 - y0) / 1.5) + 1):
@@ -219,7 +231,7 @@ def q16_1_inside(r: Building, everyone):
     z0, zf, zr = float(ground(0, 323.4)) + 0.13, r.level(FLOOR), r.top  # the lobby lies level with the avenue
     x0, y0, x1, y1 = SHAFT
     H = 2.85  # finished ceiling
-    tone = 0.5
+    tone = 0.9  # painted years ago, see plasterboard in [tint]
 
     def room(poly, z, h, wall, openings=(), skip=()):
         """Inner faces of a room; openings are (x, y, width, height above the floor, sill)."""
@@ -330,7 +342,10 @@ def q16_1_inside(r: Building, everyone):
     for x, y in columns:
         if area.contains(shapely.Point(x, y)):
             with b.element():
-                g.box(b, x - 0.28, y - 0.28, zf, x + 0.28, y + 0.28, zf + H, BOARD, 0.012, "tb")
+                g.box(b, x - 0.28, y - 0.28, zf, x + 0.28, y + 0.28, zf + H, BOARD, 0.012, "tb", el=0.9)
+            for i, (nx, ny) in enumerate(((0, -1), (1, 0), (0, 1), (-1, 0))):  # chairs and trolleys go round them
+                if (int(x) + int(y) + i) % 3:
+                    b.decal("hand_grime_" + "ab"[i % 2], (x + nx * 0.283, y + ny * 0.283, zf + 0.74 + 0.04 * i), (nx, ny, 0), kit.UP, (0.5, 0.16 + 0.05 * (i % 3)), 0.35 + 0.1 * i)
     skirting(b, core, zf, 0.09, [(503.2, 301.4, 1.1)], inward=False)
     furnish(b, zf, H, area)
     return b
@@ -513,6 +528,7 @@ def furnish(b, z, H, area):
             p = shapely.Point(x, y)
             if area.buffer(-0.5).contains(p):
                 b.prop("ceiling_light", x, y, z + H, yaw=0)
+    fittings.ceiling(b, area, z + H, 3.0, 491.4, 272.0)
 
 
 # --- Obra 17 -------------------------------------------------------------------------------------------------------------------
@@ -579,6 +595,7 @@ def q16_2(r: Building, everyone):
                 g.box(b, xa - 1.4, sy + (m - 1) * 0.28, a + m * rise - 0.16, xa + 1.4, cy1 - 0.3, a + m * rise, RAW, 0.008)
                 g.box(b, xa - 1.4, cy0 + 0.3, c - 0.16, xa + 1.4, sy, c, RAW, 0.008)
     site_edges(b, r, zs, void)
+    site_work(b, r, zs, X, Y, [*cores, void])
     top_deck(b, r, zs, X, Y, cores)
     scaffold(b, r, zs)
     crane(b, 512.1, 209.6, r.base, 62.0)
@@ -643,6 +660,87 @@ def site_edges(b, r, zs, void):
     for k in range(len(zs) - 2):
         g.lathe(b, [(0.30, zs[k + 1] - 1.1), (0.42, zs[k + 1] + 0.95), (0.44, zs[k + 1] + 0.95), (0.32, zs[k + 1] - 1.15)], COLOUR, x=491.0, y=y0 - 0.6, sides=12, flat=0.2)
         g.lathe(b, [(0.30, zs[k + 1] - 2.9), (0.40, zs[k + 1] - 1.2), (0.30, zs[k + 1] - 1.15)], COLOUR, x=491.0, y=y0 - 0.6, sides=12, flat=0.2)
+
+
+def site_work(b, r, zs, X, Y, holes):
+    """What each floor is waiting for. Walls rise on 1 to 5, shores carry the young slabs of 6 to 8, and everywhere lies what
+    the last shift left: leads, rubble swept together, a tower on wheels, chalk on the slab, dried slurry."""
+    from . import marks
+
+    x0, y0, x1, y1 = r.rect
+    rng = np.random.default_rng(1917)
+    keep = shapely.unary_union([shapely.buffer(h, 1.2) for h in holes] + [rect(498.4, 252.0, 505.6, y1)])  # the way to the hoist
+    clear = rect(x0 + 1.5, y0 + 1.5, x1 - 1.5, y1 - 1.5).difference(keep)
+    shapely.prepare(clear)
+
+    def spot(m=0.0):
+        while True:
+            x, y = rng.uniform(x0 + 2, x1 - 2), rng.uniform(y0 + 2, y1 - 2)
+            if clear.contains(shapely.Point(x, y).buffer(m) if m else shapely.Point(x, y)):
+                return float(x), float(y)
+
+    for k, z in enumerate(zs[1:-1], 1):
+        for _ in range(16):  # slurry, wheel tracks, shrinkage cracks
+            x, y = spot()
+            kind = ("puddle_stain", "crack_floor", "tyre_marks", "puddle_stain", "oil_stain")[int(rng.integers(5))]
+            marks.floor_mark(b, rng, kind, x, y, z + 0.004, opacity=rng.uniform(0.35, 0.85))
+        for i in rng.choice(len(X), 5, replace=False):  # the surveyor writes beside the columns
+            name = ("chalk_cross", "chalk_axis_c4", "chalk_datum", "chalk_level_n9")[int(rng.integers(3 if k < 8 else 4))]
+            b.decal(name, (X[i] + 0.55, Y[i] - 0.1, z + 0.004), kit.UP, (0, 1, 0), (0.5, 0.35) if name != "chalk_cross" else (0.4, 0.4))
+        for _ in range(4):  # leads from the board to wherever someone was cutting
+            x, y = spot(1.0)
+            n = 14
+            t = np.linspace(0, 1, n)[:, None]
+            q = np.array([x, y]) + t * np.array([rng.uniform(-9, 9), rng.uniform(-9, 9)]) + np.cumsum(rng.normal(0, 0.28, (n, 2)), 0)
+            if clear.contains(shapely.LineString(q)):
+                g.tube(b, np.column_stack([q, np.full(n, z + 0.009)]), 0.008, (RUBBER, COLOUR)[k % 2], caps=False, lods=(0, 1), col=False, sides=4, service=False)
+        for _ in range(3):  # rubble swept into a heap
+            x, y = spot(1.2)
+            m = 46
+            rad = np.abs(rng.normal(0, 0.42, m))
+            ang = rng.uniform(0, 6.3, m)
+            H = rng.uniform(0.02, 0.09, (m, 3)) * (1.4, 1.0, 0.7)
+            C = np.column_stack([x + rad * np.cos(ang), y + rad * np.sin(ang), z + H[:, 2] + np.clip(0.24 - rad * 0.4, 0, 1) * rng.random(m)])
+            a = rng.uniform(0, 6.3, m)
+            R = np.stack([np.stack([np.cos(a), -np.sin(a), 0 * a], 1), np.stack([np.sin(a), np.cos(a), 0 * a], 1), np.tile([0, 0, 1.0], (m, 1))], 1)
+            g.boxes(b, C, H, (BRICK, RAW)[int(rng.integers(2))], 0, "b", R=R, lods=(0, 1), col=False, chart=False)
+            b.prop("broom", x + 0.9, y, z, yaw=float(rng.uniform(0, 360)))
+        if k in (2, 3, 5, 6):  # tower on wheels under a ceiling somebody is drilling
+            x, y = spot(2.0)
+            with b.at(x, y, z, float(rng.uniform(0, 90))):
+                rolling_tower(b, 2.0)
+        if k >= 6:  # shores under slabs younger than four weeks, closer the younger
+            step = {6: 5.0, 7: 3.4, 8: 2.2}[k]
+            for x in np.arange(x0 + 4, x1 - 3, step):
+                for y in np.arange(y0 + 4, y1 - 3, step):
+                    if clear.contains(shapely.Point(x, y)) and rng.random() < 0.8 and np.hypot(X - x, Y - y).min() > 0.8:
+                        b.prop("prop_jack", x + rng.normal() * 0.06, y + rng.normal() * 0.06, z, yaw=float(rng.uniform(0, 360)))
+        for _ in range({1: 9, 2: 8, 3: 8, 4: 6, 5: 5}.get(k, 0)):  # bays of blockwork, raised as far as the mortar lasted
+            x, y = spot(3.0)
+            L, high = rng.uniform(2.4, 5.2), rng.choice([0.6, 1.0, 1.4, 2.2])
+            along = rng.random() < 0.5
+            half = (L / 2, 0.07) if along else (0.07, L / 2)
+            g.box(b, x - half[0], y - half[1], z, x + half[0], y + half[1], z + high, RAW, 0.004, "b")
+            c = (x - half[0] * 0.4, y - 0.0) if along else (x, y - half[1] * 0.4)
+            g.box(b, c[0] - half[0] * 0.6, c[1] - half[1] * (1 if along else 0.6), z + high, c[0] + half[0] * 0.6, c[1] + half[1] * (1 if along else 0.6), z + high + 0.2, RAW, 0.004, "b")
+            b.prop("block_stack", x + (0 if along else 1.3), y + (1.3 if along else 0), z, yaw=float(rng.normal() * 8 + (0 if along else 90)))
+            b.prop("bucket", x + 0.8, y - 0.9, z)
+
+
+def rolling_tower(b, h):
+    """Aluminium tower 1.9 x 0.8 m on castors, one platform, braces, an open rail."""
+    with b.element():
+        for x in (-0.95, 0.95):
+            for y in (-0.4, 0.4):
+                g.tube(b, [(x, y, 0.16), (x, y, h + 1.05)], 0.024, ALU, lods=(0, 1, 2))
+                g.lathe(b, [(0.0, -0.03), (0.075, -0.03), (0.075, 0.03), (0.0, 0.03)], RUBBER, sides=10, x=x, y=y, z=0.08, lods=(0, 1))
+            for z in np.arange(0.45, h + 1.0, 0.45):
+                g.tube(b, [(x, -0.4, z), (x, 0.4, z)], 0.018, ALU, caps=False, lods=(0, 1))
+        for y in (-0.4, 0.4):
+            g.tube(b, [(-0.95, y, 0.4), (0.95, y, h - 0.1)], 0.016, ALU, caps=False, lods=(0, 1))
+            for z in (h + 0.5, h + 1.0):
+                g.tube(b, [(-0.95, y, z), (0.95, y, z)], 0.018, ALU, caps=False, lods=(0, 1))
+        g.box(b, -0.93, -0.36, h - 0.03, 0.93, 0.36, h, PLY, 0.004)
 
 
 def top_deck(b, r, zs, X, Y, cores):

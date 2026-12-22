@@ -113,10 +113,11 @@ def apply(b: Builder, soil: float, year: int):
     for f in b.walls:
         if f.mat == GLASS:
             continue
-        weather_wall(f, soil, year, rng)
+        own = soil if f.soil is None else f.soil
+        weather_wall(f, own, year if f.year is None else f.year, rng)
         for s, z in f.weeps:
-            if rng.random() < 0.45 * soil:
-                rust(f, rng, s, z - 0.02, min(1.0, 0.4 + 0.5 * rng.random() * soil))
+            if rng.random() < 0.45 * own:
+                rust(f, rng, s, z - 0.02, min(1.0, 0.4 + 0.5 * rng.random() * own))
     for poly, z, kind in b.surfaces:
         weather_roof(b, poly, z, kind, soil, rng)
     b.walls, b.surfaces = [], []

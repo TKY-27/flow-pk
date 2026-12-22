@@ -73,6 +73,7 @@ class House:
                         guard = False
                     f = kit.Face(self.b, a, c, low, top + (h if guard else 0.0), self.mat if mat is None else mat, self.tone)
                     f.region, f.street, f.party, f.top = i, inner is None and party_z is None, party_z, top
+                    f.soil, f.year = r.soil, r.year
                     f.floors = [r.level(k) for k in range(r.floors + 1)]
                     f.base = low if inner is not None else float(ground(0, m.y))
                     if self.b.units:

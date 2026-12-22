@@ -75,6 +75,8 @@ class Builder:
         #: Named places, doors, washing lines and breakable panes, for the game rather than the picture.
         self.facts: list[tuple] = []
         self.surfaces: list[tuple] = []
+        #: Open ends of pipes, ducts and cables (point, direction out of the end, radius), for `city.fittings.close_ends`.
+        self.ends: list[tuple] = []
         #: Far chunks are never seen from nearby and carry no LOD0. `small_props` off drops people's clutter.
         self.far, self.small_props = False, True
         #: Joinery as shared props named by their size, see `city.kit.unit`. For the town, where windows repeat by the thousand.
@@ -156,6 +158,9 @@ class Builder:
         S = np.full(len(F), int(mat), np.uint8)
         self.col.parts.append((F + self.col.count, P.astype(np.float32), S, np.full(len(F), infill)))
         self.col.count += len(P)
+
+    def end(self, p, d, r: float):
+        self.ends.append(((self.R @ np.asarray(p, float) + self.t).tolist(), (self.R @ np.asarray(d, float)).tolist(), float(r)))
 
     def rod(self, a, b, r: float, mat: int):
         a, b = (np.asarray(p, float) @ self.R.T + self.t for p in (a, b))

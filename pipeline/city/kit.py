@@ -31,6 +31,9 @@ class Face:
         self.d = np.array([*(self.q - self.p) / self.len, 0.0])
         self.n = np.array([self.d[1], -self.d[0], 0.0])
         self.el, self.holes, self.fill = el, [], []
+        #: Dirt multiplier and year of the house, where a chunk holds several.
+        self.soil: float | None = None
+        self.year: int | None = None
         #: Floor levels behind the wall, for the rooms that show through coated glass.
         self.floors: list[float] = []
         #: What the weathering pass needs to know. A house sets the first three for its own walls.

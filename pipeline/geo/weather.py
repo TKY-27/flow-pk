@@ -75,10 +75,10 @@ def masks(P, N, F, rays: Rays, soil: float, k: int = 24, reach: float = 2.5, sta
     for j in range(3):
         np.add.at(acc, F[:, j], cen)
         np.add.at(cnt, F[:, j], 1)
-    # Sample a little inside the face, so one buried corner does not darken a whole panel.
+    # Sample well inside the face, so one buried corner, or the sill beside it, does not darken a whole panel.
     to = acc / np.maximum(cnt, 1)[:, None] - P
     ln = np.linalg.norm(to, axis=1, keepdims=True)
-    S = P + to * np.minimum(0.25, 0.12 / np.maximum(ln, 1e-6)) + N * 0.012
+    S = P + to * np.minimum(0.25, 0.35 / np.maximum(ln, 1e-6)) + N * 0.012
     t1 = np.cross(N, np.where(np.abs(N[:, 2:]) < 0.9, [[0, 0, 1.0]], [[1.0, 0, 0]]))
     t1 /= np.maximum(np.linalg.norm(t1, axis=1, keepdims=True), 1e-9)
     t2 = np.cross(N, t1)
