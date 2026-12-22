@@ -22,9 +22,8 @@ export class People {
 
   constructor(private readonly cast: CastLoader, private readonly world: CollisionWorld) {}
 
-  async load(onProgress: (done: number, total: number) => void): Promise<void> {
+  async load(): Promise<void> {
     const kinds = Object.keys(POOL) as HumanKind[];
-    let done = 0;
     await Promise.all(kinds.map(async (kind) => {
       const first = await this.cast.load(kind);
       for (let i = 0; i < POOL[kind]; i++) {
@@ -34,7 +33,6 @@ export class People {
         this.group.add(actor.group);
         this.free[kind].push(actor);
       }
-      onProgress(++done, kinds.length);
     }));
   }
 

@@ -22,11 +22,9 @@ if (args.build) {
   if (r.status) process.exit(r.status);
   for (const test of ['block', 'world-stub']) await rm(join(dist, 'assets', test), { recursive: true, force: true });
   const zip = promisify(gzip);
-  // Hashed files of the build itself are fetched by their own name; hosts compress scripts and styles.
-  const own = new Set(await readdir(join(root, 'public/assets')));
+  // The same rule as `fetchAsset` in src/core/fetch.ts.
   for (const f of await files()) {
-    const top = f.slice(join(dist, 'assets/').length).split('/')[0];
-    if (!f.startsWith(join(dist, 'assets/')) || !own.has(top) || !/\.(glb|bin|json)$/.test(f)) continue;
+    if (!/^assets\/(world|sky)\/.*\.(glb|bin|json)$/.test(f.slice(dist.length + 1))) continue;
     await writeFile(`${f}.gz`, await zip(await readFile(f), { level: 9 }));
     await rm(f);
   }
@@ -80,15 +78,19 @@ if (args.measure) {
     const since = () => ((performance.now() - began) / 1000).toFixed(1);
     await page.goto(`http://127.0.0.1:${server.address().port}/?auto=0&set=lang:en`);
     await page.waitForFunction(() => document.querySelector('.ui[data-screen]') || document.documentElement.dataset.error, null, { timeout: 180000 });
+    log.push(['/TITLE', 0]);
     const title = { s: since(), MB: (bytes / 1e6).toFixed(1) };
     await page.keyboard.press('Enter');
     await page.waitForTimeout(150);
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => window.__game?.run?.hunt.tick > 0, null, { timeout: 30000 });
-    console.log(`at ${args.mbit ?? 100} Mbit/s and ${latency} ms, cold: title after ${title.s} s and ${title.MB} MB; simulation running after ${since()} s`);
+    await page.waitForFunction(() => window.__game?.run, null, { timeout: 12000 }).catch(async (e) => { console.log(await page.evaluate(() => ({ screen: document.querySelector('.ui')?.dataset.screen, phase: window.__game?.ui.phase, state: window.__game?.state, error: document.documentElement.dataset.error })), errors.slice(0, 5)); await page.screenshot({ path: 'build/play/dist.jpg', type: 'jpeg' }); throw e; });
+    await page.keyboard.down('Space'); // skips the intro
+    await page.waitForFunction(() => window.__game.run.hunt.tick > 0 && !window.__game.stage.active, null, { timeout: 30000 });
+    await page.keyboard.up('Space');
+    console.log(`at ${args.mbit ?? 100} Mbit/s and ${latency} ms, cold: title after ${title.s} s and ${title.MB} MB; in control after ${since()} s`);
     console.log('stages, ms:', JSON.stringify(await page.evaluate(() => window.__flow.state().timing)));
     const group = {};
-    for (const [p, n] of log) { const k = p.split('/').slice(1, 3).join('/').replace(/\/[^/]*\.\w+$/, '/build'); group[k] = (group[k] ?? 0) + n; }
+    for (const [p, n] of log) { const k = /\/(chunks|props|textures\/low|collision)\//.exec(p) ? p.replace(/.*\/(chunks|props|low|collision)\/.*?(\.lod\d)?(\.\w+)*$/, '$1$2') : /world\/.*(avif|probes|reflection|scale)/.test(p) ? 'light' : p.split('/').slice(1, 3).join('/').replace(/\/[^/]*\.\w+$/, '/build'); group[k] = (group[k] ?? 0) + n; }
     console.log('requested by now:', Object.entries(group).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / 1e6).toFixed(1)}`).join(', '));
     console.log(errors.length ? [...new Set(errors)].slice(0, 5) : 'no errors');
   } finally {

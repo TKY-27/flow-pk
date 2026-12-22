@@ -202,15 +202,10 @@ export class FlowRenderer {
   private async init(quick: boolean): Promise<void> {
     const { gpu } = this;
     const { device } = gpu;
-    const get = async (path: string): Promise<Response> => {
-      const res = await fetch(path);
-      if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
-      return res;
-    };
-    this.sky = (await (await get('/assets/sky/sky.json')).json()) as SkyFile;
+    this.sky = (await (await fetchAsset('/assets/sky/sky.json')).json()) as SkyFile;
     const [skyData, airData, materials] = await Promise.all([
-      get('/assets/sky/sky.bin').then((r) => r.arrayBuffer()),
-      get('/assets/sky/aerial.bin').then((r) => r.arrayBuffer()),
+      fetchAsset('/assets/sky/sky.bin').then((r) => r.arrayBuffer()),
+      fetchAsset('/assets/sky/aerial.bin').then((r) => r.arrayBuffer()),
       this.textures.materials('/assets/textures', this.quality.textureScale, quick),
     ]);
     const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;

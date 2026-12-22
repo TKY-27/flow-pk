@@ -46,6 +46,17 @@ export function away(s: Pick<Stack, 'min' | 'max'>, p: V3): number {
   return Math.hypot(d(p.x, s.min[0], s.max[0]), d(p.y, s.min[1], s.max[1]), d(p.z, s.min[2], s.max[2]));
 }
 
+/** Whether any of a stack may stand in a picture of up to 118 degrees. Generous: the box counts as a ball. */
+export function inView(s: Pick<Stack, 'min' | 'max'>, view: { pos: Triple; yaw: number }): boolean {
+  const x = (s.min[0] + s.max[0]) / 2 - view.pos[0];
+  const z = (s.min[2] + s.max[2]) / 2 - view.pos[2];
+  const d = Math.hypot(x, z);
+  const r = Math.hypot(s.max[0] - s.min[0], s.max[2] - s.min[2]) / 2;
+  if (d < r + 1) return true;
+  const off = Math.abs(Math.atan2(-x, -z) - view.yaw) % (2 * Math.PI);
+  return Math.min(off, 2 * Math.PI - off) < 1.1 + Math.asin(r / d);
+}
+
 /** Distances between which each level that has arrived is drawn, so that together they cover everything once. */
 export function ranges(s: Pick<Stack, 'levels' | 'parts'>): ([number, number] | null)[] {
   const here = s.levels.map((_, i) => i).filter((i) => s.parts[i]);
@@ -80,8 +91,11 @@ export class Streamer {
 
   constructor(private readonly onError: (message: string) => void) {}
 
-  /** The first load, in the shape of the renderer's `MeshLoader`. `eyes` are the places the first pictures are taken from. */
-  readonly first = (eyes: readonly V3[]) => async (world: World, base: string, file: WorldFile, onProgress?: (done: number, total: number) => void): Promise<void> => {
+  /** Everything has at least its coarsest level. Play waits for it. */
+  coarse: Promise<unknown> = Promise.resolve();
+
+  /** The first load, in the shape of the renderer's `MeshLoader`. `eyes` are places to have complete around, `view` is the first picture. */
+  readonly first = (eyes: readonly V3[], view: { pos: Triple; yaw: number }) => async (world: World, base: string, file: WorldFile, onProgress?: (done: number, total: number) => void): Promise<void> => {
     this.world = world;
     this.base = base;
     world.open(file);
@@ -90,13 +104,16 @@ export class Streamer {
     for (const w of this.workers) w.onmessage = ({ data }: MessageEvent<Done>) => this.receive(data);
     this.eye = eyes[0]!;
     const now: Promise<void>[] = [];
+    const behind: { stack: Stack; level: number; near: number }[] = [];
     let done = 0;
     for (const stack of this.stacks) {
       const near = Math.min(...eyes.map((e) => away(stack, e)));
-      stack.levels.forEach((level, i) => {
-        const coarsest = i === stack.levels.length - 1 && (!stack.instances || near < SMALL);
-        const due = near < (stack.levels[i + 1]?.distance ?? Infinity) + 25 && (i > 0 || stack.levels.length > 1 || !stack.instances) && near < SMALL;
-        if (coarsest || due) now.push(this.ask(stack, i).then(() => onProgress?.(++done, now.length)));
+      const seen = near < 160 || inView(stack, view);
+      stack.levels.forEach((_, i) => {
+        const until = stack.levels[i + 1]?.distance;
+        if (until === undefined ? stack.instances && near > SMALL : near > until + 25) return;
+        if (seen) now.push(this.ask(stack, i).then(() => onProgress?.(++done, now.length)));
+        else behind.push({ stack, level: i, near });
       });
     }
     let waiting = true;
@@ -110,6 +127,7 @@ export class Streamer {
     this.take(Infinity);
     if (this.failed) throw new Error('fetch of a part of the city failed');
     this.late = 0;
+    this.coarse = Promise.all(behind.sort((a, b) => a.near - b.near).map((b) => this.ask(b.stack, b.level)));
   };
 
   private ask(stack: Stack, level: number): Promise<void> {

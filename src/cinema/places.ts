@@ -2,6 +2,7 @@
  * Where the films are shot. `places` in world.json wins, so that the city can move them; until a place is exported, a
  * stand-in from the finished slice is used. Runtime space, yaw in radians: 0 looks north, positive turns left.
  */
+import { fetchAsset } from '../core/fetch';
 import type { V3 } from '../sim/vec';
 
 export interface Place {
@@ -31,7 +32,7 @@ export type PlaceName = keyof typeof PLACES;
 export type Places = Readonly<Record<PlaceName, Place>>;
 
 export async function loadPlaces(url = '/assets/world/world.json'): Promise<Places> {
-  const file = (await (await fetch(url)).json()) as { places?: Record<string, { pos: [number, number, number]; yaw: number }> };
+  const file = (await (await fetchAsset(url)).json()) as { places?: Record<string, { pos: [number, number, number]; yaw: number }> };
   const out: Record<string, Place> = { ...PLACES };
   for (const [name, { pos, yaw }] of Object.entries(file.places ?? {})) out[name] = { pos: { x: pos[0], y: pos[1], z: pos[2] }, yaw };
   return out as Places;

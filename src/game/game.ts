@@ -6,7 +6,7 @@ import * as THREE from 'three/webgpu';
 import { AudioEngine } from '../audio';
 import { Actor } from '../character/actor';
 import { CastLoader } from '../character/assets/cast';
-import type { App } from '../core/app';
+import type { App, View } from '../core/app';
 import { fetchAsset } from '../core/fetch';
 import { FlowRenderer } from '../render/renderer';
 import { DT, type InputFrame, NO_INPUT } from '../sim/contract';
@@ -19,6 +19,7 @@ import { type ActionFrame, NO_ACTION } from '../sim/pursuit/contract';
 import { RULES } from '../sim/pursuit/rules';
 import { dist, distH, dot, lenH, norm, sub, v3, type V3 } from '../sim/vec';
 import { DIFFICULTIES, type Difficulty, type DifficultyFacts, type LoadStage, type Projected, type PursuerView, type RunnerInfo, type UiCommand, type UiFrame, type UiHost } from '../ui/contract';
+import { explain } from '../ui/boot';
 import { FlowUi } from '../ui/index';
 import type { Settings } from '../ui/settings';
 import { districtOf, layoutOf, soundSources, streetLevel } from '../world/places';
@@ -147,7 +148,6 @@ export class Game implements UiHost {
     const get = async (path: string): Promise<ArrayBuffer> => (await fetchAsset(`${DATA}/${path}`)).arrayBuffer();
     const json = async <T>(path: string): Promise<T> => JSON.parse(new TextDecoder().decode(await get(path))) as T;
     const scripts = import.meta.glob<{ default: Script }>(['./story/lines.json', './lines-draft.json']);
-    const body = Promise.all([loadWorld(get), get('nav.bin'), (scripts['./story/lines.json'] ?? scripts['./lines-draft.json'])!()]);
     const sound = AudioEngine.create().catch((error: unknown) => {
       console.warn('No sound', error);
       return null;
@@ -155,41 +155,49 @@ export class Game implements UiHost {
 
     this.flow = await FlowRenderer.create(app, qualityOf(ui.settings, this.auto), true);
     mark('renderer');
-    const course = await json<Course>('course.json');
+    this.course = await json<Course>('course.json');
     this.streamer = new Streamer((message) => console.warn(message));
-    await this.flow.loadWorld(options.world, progress('city'), 0, this.streamer.first([course.spawn]));
+    await this.flow.loadWorld(options.world, progress('city'), 0, this.streamer.first([this.course.spawn], this.titleView()));
     ui.event({ type: 'loading', stage: 'light', done: 1 });
     mark('city');
-
-    const [loaded, nav, script] = await body;
-    this.world = loaded.world;
-    this.index = loaded.index;
-    this.map = loadNav(nav).map;
-    this.course = course;
-    this.script = script.default;
-    this.district = districtOf(this.index);
-    this.street = streetLevel(this.map);
-    mark('collision');
-
-    this.cast = new CastLoader(app.renderer);
-    this.people = new People(this.cast, this.world);
-    await Promise.all([this.people.load(progress('people')), this.people.wear(this.memoryRunner())]);
-    this.props = new Props();
-    this.people.group.visible = this.props.group.visible = false;
-    this.flow.dynamic.add(this.people.group, this.props.group);
-    mark('people');
-
     this.audio = await sound;
-    this.audio?.setWorld(this.world, soundSources(this.index));
     this.senses = new Senses(this.audio, this.flow);
     this.apply(ui.settings);
+    ui.event({ type: 'loading', stage: 'people', done: 1 });
     ui.event({ type: 'loading', stage: 'sound', done: 1 });
-    mark('sound');
+    mark('title');
     this.toTitle();
     ui.event({ type: 'ready' });
-    this.props.load(this.flow).then(() => mark('helicopter'), (error: unknown) => console.warn('No helicopter model.', error));
-    void this.flow.textures.finish().then(() => mark('textures'), (error: unknown) => console.warn('The small textures stay.', error));
+
+    // The title stands. Whoever presses Run now waits for this behind the wall.
+    this.ready = (async () => {
+      const [loaded, nav, script] = await Promise.all([loadWorld(get), get('nav.bin'), (scripts['./story/lines.json'] ?? scripts['./lines-draft.json'])!()]);
+      this.world = loaded.world;
+      this.index = loaded.index;
+      this.map = loadNav(nav).map;
+      this.script = script.default;
+      this.district = districtOf(this.index);
+      this.street = streetLevel(this.map);
+      this.audio?.setWorld(this.world, soundSources(this.index));
+      this.standing = new Player(this.world, { at: this.course.spawn }).snapshot();
+      mark('collision');
+      this.cast = new CastLoader(app.renderer);
+      this.people = new People(this.cast, this.world);
+      await this.people.wear(this.memoryRunner());
+      await Promise.all([this.people.load(), this.streamer.coarse]);
+      this.props = new Props();
+      this.people.group.visible = this.props.group.visible = false;
+      this.flow.dynamic.add(this.people.group, this.props.group);
+      mark('ready');
+      this.props.load(this.flow).then(() => mark('helicopter'), (error: unknown) => console.warn('No helicopter model.', error));
+      void this.flow.textures.finish().then(() => mark('textures'), (error: unknown) => console.warn('The small textures stay.', error));
+    })();
+    this.ready.catch((error: unknown) => {
+      console.error(error);
+      ui.event({ type: 'failed', reason: explain(error) });
+    });
   }
+  private ready!: Promise<void>;
 
   private memoryRunner(): string {
     const stored = this.ui.memory.runner;
@@ -267,7 +275,7 @@ export class Game implements UiHost {
     this.state = 'title';
     this.controls.active = false;
     this.release();
-    this.people.group.visible = this.props.group.visible = false;
+    if (this.props) this.people.group.visible = this.props.group.visible = false;
     this.app.loop.timeScale = 1;
     this.flow.resetHistory();
     this.audio?.setMix('menu');
@@ -278,6 +286,7 @@ export class Game implements UiHost {
 
   /** Puts everything back to the first tick of a new run. */
   private async start(difficulty: Difficulty, runner: string, again = false): Promise<void> {
+    await this.ready;
     this.began = performance.now();
     const { ui } = this;
     this.end();
@@ -477,6 +486,8 @@ export class Game implements UiHost {
 
   private async showRunner(id: string | null): Promise<void> {
     this.wanted = id;
+    await this.ready;
+    if (this.wanted !== id) return;
     if (!id) return this.unpose();
     if (this.pose?.id === id) return;
     const actor = await Actor.create(this.cast, id, this.world, { seed: 5 });
@@ -616,7 +627,6 @@ export class Game implements UiHost {
   /** The city by itself: a long slow look from a roof, or the runner who is being chosen. */
   private title(dt: number): void {
     const { camera } = this.app;
-    const { spawn, yaw } = this.course;
     if (this.pose) {
       const { actor, player } = this.pose;
       const s = player.snapshot();
@@ -628,16 +638,18 @@ export class Game implements UiHost {
       camera.position.set(s.com.x + f.x * 2.9 - right.x * 0.95, s.com.y + 0.3, s.com.z + f.z * 2.9 - right.z * 0.95);
       camera.rotation.set(-0.06, a + Math.PI, 0, 'YXZ');
     } else {
-      const drift = Math.sin(this.clock * 0.02);
-      camera.position.set(spawn.x - 6 + drift * 1.5, spawn.y + 5.2, spawn.z + 7 + drift);
-      camera.rotation.set(-0.1, yaw + 0.28 + drift * 0.05, 0, 'YXZ');
+      const { pos, yaw: look, pitch } = this.titleView();
+      camera.position.set(...pos);
+      camera.rotation.set(pitch, look, 0, 'YXZ');
     }
     camera.updateMatrixWorld();
-    this.audio?.update({ dt, player: this.standIn(), timeScale: 1, camera: { position: camera.position, yaw: camera.rotation.y, pitch: camera.rotation.x } });
+    if (this.standing) this.audio?.update({ dt, player: this.standing, timeScale: 1, camera: { position: camera.position, yaw: camera.rotation.y, pitch: camera.rotation.x } });
   }
   private standing: ReturnType<Player['snapshot']> | null = null;
-  private standIn(): ReturnType<Player['snapshot']> {
-    return (this.standing ??= new Player(this.world, { at: this.course.spawn }).snapshot());
+  private titleView(): View {
+    const { spawn, yaw } = this.course;
+    const drift = Math.sin(this.clock * 0.02);
+    return { pos: [spawn.x - 6 + drift * 1.5, spawn.y + 5.2, spawn.z + 7 + drift], yaw: yaw + 0.28 + drift * 0.05, pitch: -0.1 };
   }
 
   private finish(real: number, run: Run | null): void {
