@@ -49,7 +49,9 @@ export class Stride implements ModeRun {
   private beam: V3 | null = null;
   private nextGround = true;
   private asked = false;
+  /** Time without getting anywhere in the air, and where that began. */
   private wedged = 0;
+  private mark: V3 = v3(Infinity, 0, 0);
   /** Height of the previous foothold. */
   private lastY = Infinity;
 
@@ -278,7 +280,8 @@ export class Stride implements ModeRun {
     if (step < 0.5 || left < 0.3) return;
     const steps = Math.max(1, Math.round(left / step));
     const freedom = b.assist.stride * 2;
-    const fit = clamp(left / (steps * step), 1 - freedom, 1 + freedom);
+    // Anyone can chop a step. Stretching one is limited.
+    const fit = clamp(left / (steps * step), 0.5, 1 + freedom);
     this.flightTime = clamp(fit * (this.contactTime + this.flightTime) - this.contactTime, 0.05, 0.25);
     if (steps === 1) this.leg = Math.min(this.leg, 0.93);
   }
@@ -436,13 +439,15 @@ export class Stride implements ModeRun {
     const a = b.wishSpeed > 0 && !this.aim ? mul(want, air) : v3();
     const delta = add(mul(b.v, DT), v3(0.5 * a.x * DT * DT, -0.5 * G * DT * DT, 0.5 * a.z * DT * DT));
     b.v = add(b.v, v3(a.x * DT, -G * DT, a.z * DT));
-    const before = b.p;
     const hit = b.move(delta);
     b.apex = Math.max(b.apex, b.p.y);
     // Wedged in a crack with the feet on nothing: brace against the sides and work the way out.
-    this.wedged = hit && dist(before, b.p) < 0.002 ? this.wedged + DT : 0;
+    if (dist(this.mark, b.p) > 0.06) {
+      this.mark = b.p;
+      this.wedged = 0;
+    } else this.wedged += DT;
     if (this.wedged === 0 && (b.low || b.thin) && b.fits(b.p, false, 0.9)) b.low = b.thin = false;
-    if (this.wedged > 0.12) {
+    if (this.wedged > 0.2 && len(b.v) < 1.5) {
       // Fold up and turn sideways: a crack that holds the shoulders may let the body through.
       b.low = b.thin = true;
       b.v = b.wishSpeed > 0 ? add(mul(b.wish, 1.1), v3(0, 1.7, 0)) : v3();

@@ -110,7 +110,8 @@ export class Hang implements ModeRun {
     const limb = s < 0 ? 'leftHand' : 'rightHand';
     if ((!hold || dist(hold.point, b.p) > BODY.reach + 0.1) && b.contacts[limb].active) return false;
     b.lift(limb);
-    b.touch(limb, hold ? hold.point : this.ledge.point, hold ? hold.normal : UP, this.ledge.surface, 0.48);
+    const near = hold ?? b.world.closest(this.ledge.point, 0.1);
+    b.touch(limb, near ? near.point : this.ledge.point, hold ? hold.normal : UP, this.ledge.surface, 0.48);
     b.handEvent(limb, 'grab', 0.6);
     return true;
   }

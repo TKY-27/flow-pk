@@ -97,6 +97,7 @@ class GymScene implements AppScene {
     };
     start();
     this.restart = start;
+    this.waiting = this.driver !== null && params.has('auto');
     if (!this.driver && !params.has('auto')) {
       this.devices = new InputDevices(renderer.domElement);
       this.devices.state.yaw = this.spawnYaw;
@@ -111,8 +112,13 @@ class GymScene implements AppScene {
   }
   private sun!: THREE.DirectionalLight;
   private restart: () => void = () => {};
+  private waiting = false;
 
   fixed(): void {
+    // Under automation the live loop runs until the first recorded frame. Scripts start with that frame instead,
+    // so the same command always records the same run.
+    if (this.waiting && this.app.loop.running) return;
+    this.waiting = false;
     const raw = this.driver ? this.driver(this.player) : this.devices ? this.devices.state.frame(Loop.STEP) : this.scripted;
     const input = this.pitch === null ? raw : { ...raw, pitch: this.pitch };
     this.player.step(input);

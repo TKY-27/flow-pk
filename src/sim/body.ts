@@ -251,7 +251,12 @@ export class Body {
   hull(p: V3 = this.p): [V3, V3] {
     if (this.low) return [{ ...p, y: p.y - 0.02 }, { ...p, y: p.y + 0.2 }];
     const s = clamp01((this.stature.value - 0.5) / 0.5);
-    return [{ ...p, y: p.y + lerp(-0.1, BODY.hullLow, s) }, { ...p, y: p.y + lerp(0.3, BODY.hullHigh, s) }];
+    const top = p.y + lerp(0.3, BODY.hullHigh, s);
+    let low = p.y + lerp(-0.1, BODY.hullLow, s);
+    // Hips stay above the feet that carry them, or a deep landing would ride up the edge it stands on.
+    const { leftFoot, rightFoot } = this.contacts;
+    for (const f of [leftFoot, rightFoot]) if (f.active && f.normal.y > 0.5) low = Math.max(low, f.point.y + BODY.radius + 0.12);
+    return [{ ...p, y: Math.min(low, top - 0.15) }, { ...p, y: top }];
   }
 
   /**

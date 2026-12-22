@@ -203,8 +203,9 @@ export function survey(b: Body, from: Launch): Option[] {
   if (rungs) options.push({ name: 'ladder', score: 2.7, wait: distH(rungs.rungs[0] as V3, b.p) > 0.85 ? distH(rungs.rungs[0] as V3, b.p) - 0.6 : undefined, make: () => climbOn(b, rungs) });
 
   const edge = ahead.edge;
-  const strideLength = speed * (from.contactTime + 0.14);
-  const early = edge !== null && from.nextGround && edge - strideLength > 0.12;
+  // The soonest next foothold: finish this stance, a chopped step, and the foot lands ahead of the body.
+  const chop = speed * (from.fresh * from.contactTime + 0.055) + Math.min(0.5, speed * 0.065);
+  const early = edge !== null && from.nextGround && !from.standing && edge - chop > 0.08;
   if (early) options.push({ name: 'jump at the edge', score: 2.2, wait: edge - 0.12, make: () => null });
   const flights = leaps(b, from, dir, edge);
   for (const l of flights) {

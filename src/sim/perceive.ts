@@ -261,6 +261,8 @@ export interface Arc {
 
 /** Leg length available at touchdown after a flight: feet reach down but are not locked straight. */
 export const LAND_LEG = 0.92;
+/** Feet can be tucked this far under the body and still take a landing. Closer than that, the shins hit the edge. */
+export const LAND_TUCK = 0.6;
 
 /** Flies the body ballistically and reports what it meets first. The live flight uses the same tests. */
 export function fly(world: CollisionWorld, p0: V3, v0: V3, tMax: number, dt = 0.05): Arc {
@@ -271,7 +273,8 @@ export function fly(world: CollisionWorld, p0: V3, v0: V3, tMax: number, dt = 0.
     const q = { x: p.x + v.x * dt, y: p.y + v.y * dt - 0.5 * G * dt * dt, z: p.z + v.z * dt };
     const move = sub(q, p);
     const wall = world.sweep({ ...p, y: p.y - 0.12 }, { ...p, y: p.y + 0.45 }, BODY.radius, move);
-    if (wall && wall.normal.y < 0.6) {
+    // The torso arriving before the feet is a crash, whatever way the surface faces.
+    if (wall) {
       const f = wall.dist / (len(move) || 1);
       return {
         kind: 'wall',
@@ -288,8 +291,9 @@ export function fly(world: CollisionWorld, p0: V3, v0: V3, tMax: number, dt = 0.
     if (v.y < 0.4) {
       const lead = clamp(lenH(v) * 0.05, 0, 0.35);
       for (const s of [lead, 0]) {
-        const foot = footAt(world, p.x + h.x * s, p.z + h.z * s, p.y - 0.15, p.y - LAND_LEG);
-        if (foot && foot.normal.y > 0.6) {
+        const foot = footAt(world, p.x + h.x * s, p.z + h.z * s, p.y - LAND_TUCK + 0.05, p.y - LAND_LEG);
+        // Ground seen from inside a slab is no ground: the leg must be able to get there.
+        if (foot && foot.normal.y > 0.6 && world.clear(p, { ...foot.point, y: foot.point.y + 0.08 })) {
           return { kind: 'land', time: t + dt, com: p, velocity: v, point: foot.point, normal: foot.normal, surface: foot.surface };
         }
       }

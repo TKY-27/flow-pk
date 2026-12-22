@@ -1,6 +1,5 @@
 import { type Body, Spring } from './body';
 import { DT, type HeadProfile, type Mode, type PlayerSnapshot } from './contract';
-import { BODY } from './tuning';
 import { clamp, clamp01, lerp, mad, yawRight } from './vec';
 
 const DEG = Math.PI / 180;
@@ -57,11 +56,19 @@ export class Head {
     const size = striding ? clamp01((b.speed - 0.6) / 2.2) : 0;
     const stride = 2 * Math.PI * b.phase;
     const nod = 1.35 * Math.cos(2 * stride) + 0.16 * Math.cos(4 * stride) + 0.95 * Math.cos(stride);
+    // No two steps nod alike, and strikes rattle the head a little. Sizes make the angular rates of a jog match
+    // raw footage. Nothing here moves at 0.2 to 0.4 Hz, the band that makes people sick.
+    const t = b.tick * DT;
+    const wave = (hz: number, degrees: number, phase: number): number => degrees * Math.sin(2 * Math.PI * hz * t + phase);
+    const vary = 1 + wave(1.13, 0.2, 1);
+    const shakePitch = wave(1.37, 0.45, 0) + wave(5.1, 0.34, 2) + wave(7.3, 0.27, 4);
+    const shakeYaw = wave(1.9, 0.55, 3) + wave(5.7, 0.4, 5);
+    const shakeRoll = wave(2.3, 0.5, 1) + wave(4.9, 0.48, 4) + wave(7.7, 0.38, 2);
     // The standard gives no measured phase for pan and roll. Roll leans over the stance foot.
     const ease = Math.min(1, DT * 60);
-    this.pitch += (nod * size * DEG - this.pitch) * ease;
-    this.yaw += (1.75 * Math.sin(stride) * size * DEG - this.yaw) * ease;
-    this.roll += (-1.1 * Math.cos(stride) * size * DEG - this.roll) * ease;
+    this.pitch += ((nod * vary + shakePitch) * size * DEG - this.pitch) * ease;
+    this.yaw += ((1.75 * Math.sin(stride) + shakeYaw) * size * DEG - this.yaw) * ease;
+    this.roll += ((shakeRoll - 1.1 * Math.cos(stride)) * size * DEG - this.roll) * ease;
 
     const { impact } = b.landed;
     const deep = b.input.pitch > -0.25 ? 0 : clamp01((impact - 5) / 2);
@@ -83,5 +90,3 @@ export class Head {
     };
   }
 }
-
-export const EYE_HEIGHT = BODY.stand + BODY.eye;

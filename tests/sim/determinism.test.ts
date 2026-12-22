@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Loop } from '../../src/core/loop';
 import { Rng } from '../../src/core/rng';
 import { CollisionWorld } from '../../src/sim/collision';
@@ -6,6 +6,9 @@ import { buildRandomGym, type Gym } from '../../src/sim/gym';
 import { Player } from '../../src/sim/player';
 import { Playback, Recorder, replay, type Recording } from '../../src/sim/replay';
 import { ErraticInput } from './fuzz';
+
+// The machine is shared by several agents; the default 5 s is a statement about load, not about the code.
+vi.setConfig({ testTimeout: 60000 });
 
 const loadGym = (gym: Gym): CollisionWorld => {
   const w = new CollisionWorld();

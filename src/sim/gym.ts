@@ -116,6 +116,8 @@ export function buildGym(): Gym & { situations: Situation[] } {
   };
 
   lane('sprint', ['run', 'sprint'], 5, () => ({ cues: [{ input: GO }, { t: 3.5, input: { moveY: 0, sprint: false } }] }));
+  // Long enough to measure the head of a steady run with tools/reference/motion.
+  lane('steady-run', ['run'], 9, () => ({ floor: [[2, -60]], cues: [{ input: JOG }] }));
   lane('steps', ['sprint'], 6, (c) => {
     g.stairs(c - 2, c + 2, -9, 0, 9, 0.17, 0.3);
     g.block(c - 2, c + 2, 0, 1.53, -11.7, -16);

@@ -5,7 +5,7 @@ import { fallTime, push, riseSpeed, type Segment, type State, withinStrength } f
 import { type Ahead, type Arc, fly, footAt, LAND_LEG, room } from './perceive';
 import { type Aim, Stride } from './stride';
 import { surfaceProps } from './surfaces';
-import { FALL, G, JUMP } from './tuning';
+import { FALL, G, JUMP, RUN } from './tuning';
 import { add, clamp, clamp01, distH, dot, lenH, lerp, mad, mul, norm, sub, v3, yawOf, type V3 } from './vec';
 
 /** The foot a take-off would push from. */
@@ -85,8 +85,11 @@ export function speeds(b: Body, from: Launch): number[] {
   const v = b.speed;
   if (from.standing || v < 2.2) return [2.6, 2, 3.1, 1.5, JUMP.broad].map((s) => Math.min(s, v + JUMP.broad) * b.can.power);
   const s = b.assist.stride;
-  return [0.96, 0.96 + s, 0.96 - s, 0.8, 0.65].map((k) => v * k);
+  return [0.96, 0.96 + gain(b), 0.96 - s, 0.8, 0.65].map((k) => v * k);
 }
+
+/** Share of speed the last step can still add. A jogger can surge into a jump; at full sprint nothing is left. */
+const gain = (b: Body): number => b.assist.stride * clamp01((RUN.sprint - 0.4 - b.speed) / 3.5) + 0.02;
 
 /** How far a take-off may turn away from the present direction of travel, radians. */
 export const turnLimit = (b: Body): number => (b.speed < 1.5 ? Math.PI : b.assist.aim + 0.5 / b.speed);
@@ -257,7 +260,7 @@ export function jump(b: Body, from: Launch, leap: Leap, ahead: Ahead): Option {
         const nudge = clamp(lack / arc.time, -1, 1) * Math.min(1, b.assist.stride * 10);
         const limit = b.assist.stride * Math.max(speed, 2.5);
         if (nudge !== 0) {
-          const s = lenH(toe.state.v) + clamp(nudge, -limit, limit);
+          const s = lenH(toe.state.v) + clamp(nudge, -limit, Math.min(limit, (gain(b) + 0.02) * speed));
           const better = pushOff(b, from, mul(dir, s), toe.state.v.y);
           if (better) toe = better;
         }

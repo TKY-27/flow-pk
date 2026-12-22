@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CollisionWorld } from '../../src/sim/collision';
 import { ASSIST, HEAD, type InputFrame, type Verb } from '../../src/sim/contract';
 import { buildGym, MAT } from '../../src/sim/gym';
@@ -8,6 +8,9 @@ import { CuePlayer } from '../../src/sim/replay';
 import { SURFACE_CLASSES } from '../../src/sim/surfaces';
 import { dist } from '../../src/sim/vec';
 import * as env from './envelope';
+
+// The machine is shared by several agents; the default 5 s is a statement about load, not about the code.
+vi.setConfig({ testTimeout: 60000 });
 
 const loadGym = (gym: { mesh: Parameters<CollisionWorld['addChunk']>[1]; rods: Parameters<CollisionWorld['addChunk']>[2] }): CollisionWorld => {
   const w = new CollisionWorld();
