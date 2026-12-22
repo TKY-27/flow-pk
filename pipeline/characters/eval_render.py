@@ -23,8 +23,7 @@ def load(path: str):
     elif p.endswith(".fbx"):
         bpy.ops.import_scene.fbx(filepath=path)
     elif p.endswith(".obj"):
-        bpy.ops.wm.obj_import(filepath=path, forward_axis="Y", up_axis="Z")
-        wire_scan_texture(path, [o for o in bpy.data.objects if o not in before])
+        bpy.ops.wm.obj_import(filepath=path)
     elif p.endswith(".blend"):
         with bpy.data.libraries.load(path) as (src, dst):
             dst.objects = src.objects
@@ -34,24 +33,6 @@ def load(path: str):
     new = [o for o in bpy.data.objects if o not in before]
     bpy.context.view_layer.update()
     return new
-
-
-def wire_scan_texture(path, objs):
-    """HSRD scans ship an OBJ without an MTL next to `*diffuse.png`."""
-    tex = next(iter(sorted(Path(path).parent.glob("*diffuse.*"))), None)
-    if not tex:
-        return
-    m = bpy.data.materials.new(tex.stem)
-    m.use_nodes = True
-    t = m.node_tree
-    b = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
-    b.inputs["Roughness"].default_value = 0.7
-    i = t.nodes.new("ShaderNodeTexImage")
-    i.image = bpy.data.images.load(str(tex.resolve()))
-    t.links.new(i.outputs["Color"], b.inputs["Base Color"])
-    for o in objs:
-        o.data.materials.clear()
-        o.data.materials.append(m)
 
 
 def bounds(objs):
