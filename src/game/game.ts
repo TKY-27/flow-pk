@@ -525,7 +525,9 @@ export class Game implements UiHost {
     if (this.pilot && !this.driven) return this.pilot.frame();
     if (this.scripted) {
       const { fire = false, aim = false, strike = false, use = false, reload = false, drop = false, ...input } = this.scripted;
-      return { input: { ...this.last, ...input }, action: { fire, aim, strike, use, reload, drop } };
+      const wish = { ...this.last, ...input };
+      // Hands on the runner pull the view of a scripted player round as they do with anybody's.
+      return { input: { ...wish, ...(run && grasped(run.hunt, run.hunt.view)) }, action: { fire, aim, strike, use, reload, drop } };
     }
     const gun = run!.hunt.gun;
     const own = this.controls.frame(DT, gun.held, gun.rounds === 0);

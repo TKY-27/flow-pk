@@ -27,6 +27,8 @@ export class Director {
   /** 0 calm .. 1 as much as anybody can take. */
   stress = 0;
   private phaseT = 0;
+  /** Waves that have ended. */
+  private waves = 0;
   private restFor = 0;
   private readonly arrivals: Arrival[] = [];
   private nextAt = 0;
@@ -57,7 +59,8 @@ export class Director {
     this.phaseT += dt;
     // What presses on somebody who runs: eyes, steps behind, a dot on the chest, hands, wounds.
     const seers = h.units.filter((u) => u.able && u.sees);
-    const close = seers.filter((u) => u.intent !== 'post' && dist(u.com, h.player.position) < 18).length;
+    // Those who have been told to hold back do not press, however near they stand.
+    const close = seers.filter((u) => u.intent !== 'post' && u.order?.kind !== 'hide' && dist(u.com, h.player.position) < 18).length;
     const aimed = h.units.some((u) => u.laser !== null || (u.intent === 'shoot' && u.sees));
     const eyes = seers.length + h.kestrels.filter((k) => k.sees).length;
     const rise = Math.min(3, close) * 0.05 + (aimed ? 0.03 : 0) + (h.holds.length > 0 ? 0.15 : 0) + (h.runnerHealth.value < 0.4 ? 0.03 : 0);
@@ -76,20 +79,23 @@ export class Director {
     const { h } = this;
     const d = h.rules.director;
     const weak = h.runnerHealth.value < 0.35 && !d.merciless;
+    // The first wave shows who they are. The later ones mean it.
+    const long = this.waves === 0 ? 0.6 : 1;
     const turn = (phase: Director['phase']): void => {
       this.phase = phase;
       this.phaseT = 0;
       if (phase !== 'rest') return;
+      this.waves++;
       this.restFor = h.rng.range(d.rest[0], d.rest[1]) * (h.act === 3 ? 0.55 : 1);
       // A new wave has to earn its peak again.
       this.stress = Math.min(this.stress, 0.35);
       // Half a minute at a sprint is what lungs have. Whoever looks back sees them bent over their knees.
-      for (const u of h.units) if (u.able && u.order?.kind === 'press' && u.intent !== 'grapple') u.breath = Math.min(u.breath, h.rng.range(0.03, 0.25));
+      for (const u of h.units) if (u.able && u.intent !== 'post' && u.intent !== 'grapple' && dist(u.com, h.player.position) < 22) u.breath = Math.min(u.breath, h.rng.range(0, 0.12));
     };
     if (this.phase === 'rest' && this.phaseT > this.restFor && !weak) turn('build');
-    else if (this.phase === 'build' && (this.stress > 0.55 || (this.phaseT > 22 && h.net.alarm === 'contact'))) turn('peak');
+    else if (this.phase === 'build' && (this.stress > 0.55 || (this.phaseT > 20 * long && h.net.alarm === 'contact'))) turn('peak');
     else if (this.phase === 'build' && this.phaseT > 60) turn('rest');
-    else if (this.phase === 'peak' && h.holds.length === 0 && (this.phaseT > d.peak || weak || (this.stress < 0.15 && this.phaseT > 12))) turn('rest');
+    else if (this.phase === 'peak' && h.holds.length === 0 && (this.phaseT > d.peak * long || weak || (this.stress < 0.15 && this.phaseT > 12))) turn('rest');
     // First they run along, then they close in, then they let go and get into place for the next time.
     h.net.hold = this.phase === 'rest' && h.net.heardAt >= 0;
     h.net.pressers = this.phase === 'peak' ? h.rules.guns : 1;
@@ -200,6 +206,39 @@ export class Director {
     }
   }
 
+  /** The tiles of the way that a runner who knows the city would take from here, with the seconds to each. */
+  private way(): { k: number; t: number }[] {
+    const { h } = this;
+    const { map } = h;
+    if (h.tick - this.wayAt < 90) return this.wayNow;
+    this.wayAt = h.tick;
+    this.wayNow = [];
+    const from = map.locate(mad(h.player.position, h.player.velocity, 0.6));
+    const to = map.grid.near(h.goal.position, 3, 2, 2);
+    if (from < 0 || to < 0) return this.wayNow;
+    const route = map.route(from, to, RUNNER, undefined, (tile) => (map.centre[tile]!.y < h.streetY(map.centre[tile]!) + 2.5 ? 3.5 : 1));
+    const { time } = map.flood(from, RUNNER, 30);
+    this.wayNow = (route ?? []).map((x) => ({ k: x.cluster, t: time[x.cluster]! })).filter((x) => Number.isFinite(x.t));
+    return this.wayNow;
+  }
+  private wayAt = -1e9;
+  private wayNow: { k: number; t: number }[] = [];
+
+  /** Roofs and floors around a tile of the way, `near` to `far` metres from it, best first by how well a figure would read there. */
+  private around(k: number, out: { k: number; v: number; from: V3; on: number }[], on: number, near: number, far: number): void {
+    const { h } = this;
+    const { map } = h;
+    const from = map.centre[k]!;
+    for (let i = 0; i < map.count; i++) {
+      const c = map.centre[i]!;
+      if (Math.abs(c.x - from.x) > far || Math.abs(c.z - from.z) > far || map.size[i]! < 12) continue;
+      const d = distH(c, from);
+      const rise = c.y - from.y;
+      if (d < near || d > far || rise < -5 || rise > 8 || c.y < h.streetY(c) + 3) continue;
+      out.push({ k: i, on, from, v: 1 - Math.abs(d - 20) * 0.03 + (rise > -1 ? 0.25 : 0) + 0.3 * this.aheadOf(c) + h.rng.next() * 0.5 });
+    }
+  }
+
   /**
    * People who have been at their posts all day, along the way that is still ahead. They are put there while the place is
    * out of sight and far off, never closer than somebody could have been noticed, and know only what the radio tells them.
@@ -215,20 +254,29 @@ export class Director {
     if (ahead.length >= wanted) return;
     const kind = runners < Math.ceil(h.rules.interceptors[act] * 0.6) ? 'interceptor' : 'warden';
     const { map } = h;
-    const left = distH(p, h.goal.position);
-    const doors = new Set(h.doors.map((c) => map.of[c]!));
+    const way = this.way();
+    const good: { k: number; v: number; from: V3; on: number }[] = [];
+    // Quiet means that nobody stands on the piece of the way that belongs to it.
+    const quiet = this.phase === 'rest' && h.net.heardAt >= 0 ? this.restFor - this.phaseT + 3 : 0;
+    for (const t of [11, 16, 22, 27]) {
+      if (t < quiet) continue;
+      const on = way.find((x) => x.t >= t);
+      const from = way.find((x) => x.t >= t - 4);
+      if (!on || !from) continue;
+      this.around(from.k, good, on.k, 12, 40);
+    }
+    good.sort((a, b) => b.v - a.v || a.k - b.k);
     let best = -1;
-    let value = -Infinity;
-    for (let k = 0; k < map.count; k++) {
-      const c = map.centre[k]!;
-      const d = distH(c, p);
-      if (d < 62 || d > 150 || map.size[k]! < 16 || !map.grid.sky[map.rep[k]!] || c.y < h.streetY(c) + 4) continue;
-      const on = this.aheadOf(c);
-      if (on < 0.4 || distH(c, h.goal.position) > left) continue;
-      const v = on - Math.abs(d - 85) * 0.008 + (kind === 'warden' && doors.has(k) ? 0.6 : 0) + h.rng.next() * 0.7;
-      if (v <= value || h.units.some((u) => distH(u.com, c) < 22) || h.shown(map.grid.at(map.rep[k]!))) continue;
-      value = v;
-      best = map.rep[k]!;
+    let tried = 0;
+    for (const g of good) {
+      const at = map.grid.at(map.rep[g.k]!);
+      if (distH(at, p) < 35 || h.units.some((u) => distH(u.com, at) < 16)) continue;
+      if (++tried > 24) break;
+      // Out of sight now, and in the picture when the runner gets there.
+      if (h.shown(at) || !h.world.clear({ ...g.from, y: g.from.y + 1.6 }, { ...at, y: at.y + 1.4 })) continue;
+      if (kind === 'interceptor' && map.eta(map.rep[g.k]!, map.rep[g.on]!, INTERCEPTOR) > 9) continue;
+      best = map.rep[g.k]!;
+      break;
     }
     if (best < 0) return;
     h.join(kind, best, 'post', 0);
@@ -353,15 +401,12 @@ export class Director {
     const mover = kind === 'warden' ? WARDEN : INTERCEPTOR;
     const from = map.locate(mad(p, v, 0.8));
     if (from < 0) return null;
-    const most = h.rules.director.ahead ? 1 : 0.6;
-    const good: { k: number; v: number }[] = [];
-    for (let k = 0; k < map.count; k++) {
-      const c = map.centre[k]!;
-      const d = distH(c, p);
-      if (d < 18 || d > 62 || Math.abs(c.y - p.y) > 9 || map.size[k]! < 16 || !map.grid.sky[map.rep[k]!]) continue;
-      const ahead = this.aheadOf(c);
-      if (ahead < -0.1 || ahead > most) continue;
-      good.push({ k, v: 0.5 * ahead - Math.abs(d - 34) * 0.018 - Math.abs(c.y - p.y) * 0.03 + h.rng.next() * 0.6 });
+    const good: { k: number; v: number; from: V3; on: number }[] = [];
+    const next = this.way();
+    // On an ordinary day they come from beside and behind. A service that works out ways comes from in front.
+    for (const t of h.rules.director.ahead ? [8, 13] : [4, 9]) {
+      const on = next.find((x) => x.t >= t);
+      if (on) this.around(on.k, good, on.k, 10, 45);
     }
     good.sort((a, b) => b.v - a.v || a.k - b.k);
     const way = map.flood(from, RUNNER, 16);
@@ -370,7 +415,8 @@ export class Director {
     let best: { cell: number; seconds: number; door: V3 } | null = null;
     let value = -Infinity;
     for (const { k, v } of good) {
-      if (h.shown(map.grid.at(map.rep[k]!))) continue;
+      const at = map.grid.at(map.rep[k]!);
+      if (distH(at, p) < 18 || h.shown(at)) continue;
       if (++tried > 5) break;
       const { time, order } = map.flood(map.rep[k]!, mover, 26);
       const door = order.find((q) => doors.has(q));
@@ -430,6 +476,10 @@ export class Director {
         a.door = null;
       }
       if (a.due > h.tick) continue;
+      if (this.phase === 'rest' && h.net.heardAt >= 0 && this.phaseT < this.restFor - 3) {
+        a.due = h.tick + secs(Math.max(0.5, this.restFor - this.phaseT - 2));
+        continue;
+      }
       if (a.kind === 'kestrel') {
         this.arrivals.splice(i, 1);
         const at = this.sky();

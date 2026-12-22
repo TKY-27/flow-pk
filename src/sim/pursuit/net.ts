@@ -230,18 +230,18 @@ export class Net {
         }
       }
       // Told to let go: out of sight, and ahead if that can be done.
-      if (held && mine < 5) {
+      if (held && mine < 5 && !this.hold) {
         this.order(u, 'press', here, tick, 3);
         press++;
         continue;
       }
       if (this.hold && !(u.sees && mine < 1.5 && press < 1)) {
-        const cell = o?.kind === 'hide' ? o.cell : this.hide(u, f, now, taken);
-        if (cell >= 0) {
-          this.order(u, 'hide', cell, tick, 6);
-          taken.push(this.map.grid.at(cell));
-          continue;
-        }
+        const keep = o?.kind === 'hide' && distH(this.map.grid.at(o.cell), now) > 11;
+        const cell = keep ? o.cell : this.hide(u, f, now, taken);
+        // Nowhere to go means staying where one is.
+        this.order(u, 'hide', cell >= 0 ? cell : Math.max(0, this.map.locate(u.com)), tick, 6);
+        taken.push(this.map.grid.at((u.order as Order).cell));
+        continue;
       }
       // While pressure builds, runners go alongside before anybody goes straight in.
       if (!this.hold && !warden && beside < this.flankers && mine > 1.5) {

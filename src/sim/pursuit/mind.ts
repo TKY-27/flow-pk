@@ -31,6 +31,7 @@ export function think(h: Hunt, u: Unit): void {
   else if (u.kind === 'interceptor') u.target = null;
   if (h.holderOf(u.id)) {
     u.intent = 'grapple';
+    if (t) u.lookAt = mad(t.at, { x: 0, y: 1, z: 0 }, 0.6);
     return;
   }
   if (u.resting > 0) {
@@ -51,7 +52,7 @@ export function think(h: Hunt, u: Unit): void {
     if (!u.driver.crossing) u.halt();
     return;
   }
-  if (h.net.hold && u.order?.kind === 'hide' && t && dist(u.com, t.at) > 7) {
+  if (h.net.hold && u.order?.kind === 'hide' && u.diving <= 0) {
     obey(h, u, t);
     return;
   }
@@ -102,6 +103,11 @@ function chase(h: Hunt, u: Unit, t: Track): void {
   const level = Math.abs(p.y - t.at.y) < 1.1;
   if (u.intent === 'cut' && d > 8 && u.order) {
     if (u.goal !== u.order.cell) u.goTo(u.order.cell);
+    return;
+  }
+  // Arm's length is near enough. From here on it is up to the hands.
+  if (d < 1.15 && level && lenH(t.velocity) < 2.5 && !u.driver.crossing) {
+    u.halt();
     return;
   }
   const to = lead(u, t);
@@ -324,6 +330,11 @@ function obey(h: Hunt, u: Unit, t: Track | null): void {
       u.intent = u.arrived ? 'cover' : 'cut';
       if (!same && !u.arrived) u.goTo(o.cell);
       if (t) u.lookAt = t.at;
+      if (u.arrived && u.sees && u.gesture === 'none' && h.tick >= u.signAt) {
+        // In the open after all. They let the runner know that they are only waiting.
+        u.signAt = h.tick + secs(u.rng.range(2, 4));
+        u.act(u.rng.next() < 0.5 ? 'radio' : 'point', 1.4);
+      }
       break;
     case 'watch':
       u.intent = u.arrived ? 'cover' : 'cut';

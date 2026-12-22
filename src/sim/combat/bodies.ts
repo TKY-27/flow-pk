@@ -9,10 +9,10 @@ const VAULTS: ReadonlySet<Verb> = new Set(['speed-vault', 'kong', 'dash-vault', 
 /** Impulse in kg m/s that takes most people off their feet, and one after which they stay down. */
 const TOPPLE = 150;
 const FELL = 330;
-/** Metres between the middles of two people: chests touch, faces do not share one place. */
-const ROOM = 0.64;
+/** Metres between the middles of two people who stand or walk: heads lean forward, and a face closer than this fills the picture. */
+const ROOM = 0.92;
 /** The same for somebody who holds on: an arm's length. */
-const ARM = 0.8;
+const ARM = 0.85;
 /** Distance at which running into somebody is a collision. */
 const TOUCH = 0.72;
 

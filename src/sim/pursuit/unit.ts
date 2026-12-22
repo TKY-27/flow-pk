@@ -488,7 +488,7 @@ export class Unit {
       gesture: this.gesture,
       gestureTime: this.gestureFor > 0 && this.gesture !== 'none' ? clamp01(this.gestureT / this.gestureFor) : 0,
       body: this.player.snapshot(),
-      gaze: { ...this.gaze },
+      gaze: mad(this.eye, this.gaze, 12),
       target: this.target && { ...this.target },
       weapon: this.weapon,
       alert: this.alert,

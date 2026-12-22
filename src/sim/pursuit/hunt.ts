@@ -417,7 +417,7 @@ export class Hunt {
   /** Hands go out for the runner. A quarter of a second later they close, on cloth or on air. */
   grab(u: Unit): boolean {
     if (this.outcome || this.holds.filter((h) => h.kind === 'grab').length >= 2) return false;
-    u.busy = 1.1;
+    u.busy = 0.9;
     u.act('reach', 0.55);
     this.reaches.push({ unit: u, due: this.tick + 32 });
     return true;
@@ -442,7 +442,8 @@ export class Hunt {
     if (dist(u.com, p.position) > 1.35) return false;
     const rel = len(sub(p.velocity, u.velocity));
     const slippery = p.mode === 'slide' || p.verb === 'roll' ? 0.85 : p.mode === 'air' || p.mode === 'path' ? 0.5 : 0;
-    const chance = clamp(1.05 - rel * 0.13 - slippery, 0.04, 0.95) * (0.7 + 0.3 * u.breath);
+    // Nobody misses somebody who stands there. Speed is what saves a runner.
+    const chance = clamp(1.25 - rel * 0.155 - slippery, 0.04, 1) * (rel < 1.6 ? 1 : 0.7 + 0.3 * u.breath);
     if (u.rng.next() > chance) return false;
     const at = mad(p.position, v3(0, 1, 0), 0.3);
     this.holds.push(new Hold(u.id, 'grab', at, (u.kind === 'interceptor' ? 1 : 0.8) * (0.6 + 0.4 * u.breath), this.view.yaw));

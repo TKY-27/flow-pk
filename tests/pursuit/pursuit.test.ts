@@ -264,7 +264,7 @@ describe('bodies', () => {
         h.drain();
         if (u.state === 'up' && u.diving <= 0 && h.player.mode === 'ground') least = Math.min(least, Math.hypot(u.com.x - p.x, u.com.z - p.z));
       }
-      expect(least).toBeGreaterThan(0.55);
+      expect(least).toBeGreaterThan(0.6);
     }
   });
 
@@ -285,6 +285,16 @@ describe('bodies', () => {
     expect(end - start).toBeGreaterThan(0.75 * 120);
     expect(end - start).toBeLessThan(2.5 * 120);
     expect(lowest).toBeGreaterThan(9.3);
+  });
+
+  it('eyes that see the runner are drawn looking at the runner', () => {
+    const h = smallHunt(v3(20, 9, 9), WEST, 6);
+    const u = join(h, 'warden', v3(13, 9, 9), EAST);
+    run(h, 1.5, { yaw: WEST });
+    const s = u.snapshot();
+    const to = (p: V3): number => Math.atan2(p.x - s.body.eye.x, p.z - s.body.eye.z);
+    expect(u.sees).toBe(true);
+    expect(Math.abs(to(s.gaze) - to(h.player.eye))).toBeLessThan(0.25);
   });
 
   it('somebody who hears running steps behind turns round in time', () => {

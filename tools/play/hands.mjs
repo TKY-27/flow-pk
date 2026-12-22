@@ -31,6 +31,8 @@ try {
     window.__burst = async (m, draw) => {
       const { for: seconds = 0.5, turn = 0, pitch = -4, ...held } = m;
       const ticks = Math.round(seconds * 120);
+      // Somebody may have pulled the view round in the meantime.
+      if (g.run.hunt.holds.length || g.run.hunt.freed) yaw = g.run.hunt.view.yaw;
       const from = yaw;
       for (let i = 0; i < ticks; i++) {
         yaw = from + ((turn * Math.PI) / 180) * Math.min(1, (i + 1) / Math.min(ticks, 40));

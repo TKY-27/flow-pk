@@ -84,7 +84,7 @@ export interface UnitSnapshot {
   gestureTime: number;
   /** The same contract as the player: verb, phase, contacts, eye. Animate it with the same code. */
   body: PlayerSnapshot;
-  /** Where the eyes are pointed. */
+  /** The point in the world at which the eyes look. */
   gaze: V3;
   /** Where the weapon or the reaching hand is pointed. Null when the hands are free. */
   target: V3 | null;
