@@ -210,6 +210,7 @@ class AnimScene implements AppScene {
     this.actor.update(this.before, this.after, slow < 1 ? Math.min(1, this.slow + alpha * slow) : alpha, dt * slow);
     const s = this.actor.shown!;
     const { camera, params } = this.app;
+    if (params.has('wear')) this.actor.character.wear.marks.fromArray(params.get('wear')!.split(',').map(Number)); // sweat,dust,chalk,scrapes
     if (params.has('lod')) this.actor.character.setLod(Number(params.get('lod')));
     if (this.cam === 'fp') this.actor.camera(camera);
     else {

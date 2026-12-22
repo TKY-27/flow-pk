@@ -2,7 +2,10 @@
 
 uv run --project pipeline --with torch python -I pipeline/characters/build.py ID [ID ...]
 """
+import hashlib
+import inspect
 import json
+import pickle
 import sys
 import tomllib
 from pathlib import Path
@@ -13,13 +16,15 @@ from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import atlas  # noqa: E402
+import face as features  # noqa: E402
 import glb  # noqa: E402
+import hair as strands  # noqa: E402
 import rig  # noqa: E402
 import wardrobe  # noqa: E402
 from fit import regions, vertex_normals  # noqa: E402
-from gltf_in import read_mhclo, read_obj  # noqa: E402
 from hand_bake import rest_hands  # noqa: E402
 from mhr import ROOT, Mhr  # noqa: E402
+from wrap import face_vertices  # noqa: E402
 
 # MHR's 72 expression vectors, named by what they were measured to move, combined into the shapes the game needs.
 FACE = {
@@ -47,7 +52,7 @@ class Body:
         for k, v in spec.get("shape", {}).items():
             shape[int(k)] = v
         if "face" in spec:  # MHR identity weights 20 to 39 shape the head
-            shape[20:40] = torch.tensor(np.random.default_rng(spec["face"]).normal(0, 1.7, 20)) * spec.get("face_amount", 0.85)
+            shape[20:40] = torch.tensor(np.random.default_rng(spec["face"]).normal(0, 1.7, 20)) * spec.get("face_amount", 0.6)
         with torch.no_grad():
             v, _ = m(p, shape)
         v = v.numpy()
@@ -63,16 +68,26 @@ class Body:
         self.joints[1:, 1] -= ground
         with torch.no_grad():
             T = m.skeleton(p)[0].numpy()
+        self.rest_joints = np.array([m.skeleton(torch.zeros(204, dtype=torch.float64))[0].numpy()[m.index[src]] if src else [0, 0, 0] for _, _, src in rig.TABLE])
+        self.head_scale = self.grow * 2 ** spec.get("scales", {}).get("head", 0.0)
+        self.lash = spec.get("lash", 1.0)
         self.joints_cm = np.array([T[m.index[src]] if src else [0, 0, 0] for _, _, src in rig.TABLE])
         self.n = vertex_normals(self.v, m.faces)
         self.w = rig.fold_weights(m, m.si.numpy(), m.sw.numpy())
         self.reg = regions(m)
         self.px, self.block = atlas.to_pixels(m.uv, m.uv_faces)
 
-    def skin(self, keep_vertex, name="skin"):
+    def expression(self, name):
+        """Offsets of all body vertices under a face shape, runtime metres."""
+        S = self.m.shapes[45:].numpy()
+        return rig.to_runtime(sum(S[k] * w for k, w in FACE[name].items())) * self.grow
+
+    def skin(self, keep_vertex, name="skin", cut=()):
         """The exposed skin as a render mesh. `keep_vertex`: which body vertices are not covered by clothes."""
         m = self.m
-        use = np.where((self.block >= 0) & keep_vertex[m.faces].all(1))[0]
+        use = (self.block >= 0) & keep_vertex[m.faces].all(1)
+        use[list(cut)] = False
+        use = np.where(use)[0]
         f, px = m.faces[use], self.px[use]
         T, sign = atlas.tangents(self.v, f, px, self.n)
         corner = np.concatenate([f.reshape(-1, 1), np.round(px.reshape(-1, 2) * 8)], 1).astype(np.int64)
@@ -80,15 +95,8 @@ class Body:
         at = f.reshape(-1)[first]
         t = np.concatenate([T.reshape(-1, 3)[first], np.repeat(sign, 3)[first][:, None]], 1)
         uv = px.reshape(-1, 2)[first] / [atlas.W, atlas.H]
-        c = np.stack([self.thin()[at], np.ones(len(at)), np.ones(len(at)), np.ones(len(at))], 1)
+        c = np.stack([self.touch()[at], np.ones(len(at)), np.ones(len(at)), np.ones(len(at))], 1)
         shapes = self.face_shapes(at) if name == "head" else {}
-        if shapes:
-            # MHR has no mouth cavity: opening the jaw stretches a few tiny triangles between the lips. Blue marks them dark.
-            tri = inv.reshape(-1, 3)
-            size = lambda x: np.linalg.norm(np.cross(x[tri[:, 1]] - x[tri[:, 0]], x[tri[:, 2]] - x[tri[:, 0]]), axis=1)  # noqa: E731
-            v0 = self.v[at]
-            grown = size(v0 + shapes["jawOpen"]) / np.maximum(size(v0), 1e-9)
-            c[np.unique(tri[grown > 7]), 2] = 0
         return glb.Mesh(name, "skin", self.v[at], self.n[at], inv.reshape(-1, 3), uv, self.w[at], t, c, shapes)
 
     def face_shapes(self, mesh_at):
@@ -100,17 +108,23 @@ class Body:
             out[name] = rig.to_runtime(d) * self.grow
         return out
 
-    def thin(self):
-        """How much light can cross here: 1 at finger webs, ears and nostrils, 0 on thick flesh. From the distance to the far side."""
-        if not hasattr(self, "_thin"):
-            import trimesh
-            tm = trimesh.Trimesh(self.v, self.m.faces, process=False)
-            o = self.v - self.n * 2e-4
-            hit, ray, _ = tm.ray.intersects_location(o, -self.n, multiple_hits=False)
-            d = np.full(len(self.v), 0.2)
-            d[ray] = np.linalg.norm(hit - o[ray], axis=1)
-            self._thin = np.exp(-d / 0.011)
-        return self._thin
+    def touch(self):
+        """Where hands meet the world: 1 on the palm, 0 on the knuckles, 0.5 elsewhere."""
+        out = np.full(len(self.v), 0.5)
+        hand = self.reg["hand"]
+        for side in ("left", "right"):
+            w, i, p, thumb = (self.joints[rig.INDEX[side + q]] for q in ("Hand", "Index1", "Pinky1", "Thumb3"))
+            up = np.cross(i - w, p - w)
+            up /= np.linalg.norm(up)
+            if np.dot(thumb - (i + p + w) / 3, up) < 0:  # the thumb lies towards the palm
+                up = -up
+            mine = hand * ((self.v[:, 0] * np.sign(w[0])) > 0)
+            inside = (self.n * up).sum(1)
+            out += 0.5 * mine * np.clip(inside * 1.6, 0, 1)
+            ends = [self.joints[rig.INDEX[f"{side}{f}{k}"]] for f in ("Index", "Middle", "Ring", "Pinky") for k in (1, 2)]
+            d = np.min([np.linalg.norm(self.v - e, axis=1) for e in ends], 0)
+            out -= 0.5 * mine * np.clip(-inside * 2, 0, 1) * np.exp(-(d / 0.0155) ** 4)
+        return out.clip(0, 1)
 
 
 def ambient(v, n, solid_v, solid_f, rays=48, reach=0.35):
@@ -223,27 +237,20 @@ def shoes(b, spec, lift):
     return out
 
 
-def hair(b, spec):
-    """A MakeHuman hairstyle on the cast body's head. It was modelled on the MakeHuman base, which MHR has been wrapped onto,
-    so the difference between that wrap and this body carries it over."""
-    folder = next((ROOT / "vendor-eval/makehuman").glob(f"*/*/{spec['hair']}"))
-    v, vt, f, ft = read_obj(next(folder.glob("*.obj")))
-    bound = read_mhclo(next(folder.glob("*.mhclo")), read_obj(ROOT / "vendor-eval/makehuman/base.obj")[0])
-    assert len(bound) == len(v), (len(bound), len(v))
-    v = bound
-    corner, inv = np.unique(np.stack([f.ravel(), ft.ravel()], 1), axis=0, return_inverse=True)
-    v, uv, f = v[corner[:, 0]] * 10, vt[corner[:, 1]], inv.reshape(-1, 3)
-    z = np.load(BUILD / "wraps/makehuman.npz")
-    head = b.reg["head"][z["idx"]] > 0.6
-    src, dst = z["posed"][head], b.cm[z["idx"][head]]
-    d, k = cKDTree(src).query(v, k=60, workers=3)
-    w = 1 / (d + 0.6) ** 2
-    w /= w.sum(1, keepdims=True)
-    v = v + ((dst - src)[k] * w[..., None]).sum(1)
-    skin = wardrobe.Skin(b.cm, b.cn)
-    h, n, _ = skin.above(v)
-    v = v + n * np.where((h < 0.25) & (h > -3), 0.25 - h, 0)[:, None]
-    return v, f, np.stack([uv[:, 0], 1 - uv[:, 1]], 1)
+def hair(b, spec, head):
+    """The hairstyle on every level of detail. Also darkens the scalp of `head` where hair grows."""
+    s = strands.Scalp(b.v, b.m.faces, b.v[face_vertices(b.m)[0]])
+    style = strands.STYLES[spec["hair"]]
+    cover = strands.smooth(1.0, 9.0, s.inside(head.v, style)) * (np.abs(head.v[:, 0] - s.c[0]) < 0.092 * b.grow / 0.95)
+    head.c[:, 2] = np.minimum(head.c[:, 2], 1 - style.get("scalp", 0.86) * cover)
+    groups = strands.grow(s, style, np.random.default_rng(11))
+    levels = []
+    for keep in (1.0, 0.17, 0.05, 0.02):
+        v, n, f, uv, c = strands.ribbons(groups, keep, np.random.default_rng(12))
+        w = np.zeros((len(v), len(rig.NAMES)))
+        w[:, rig.INDEX["head"]] = 1
+        levels.append(glb.Mesh("hair", "hair", v, n, f, uv, w, None, c))
+    return levels
 
 
 # Where rigid gear sits: joint it follows, offset from that joint (cm: x to the wearer's left, y up, z forward), size, yaw.
@@ -314,17 +321,18 @@ def garments(b, spec):
             raw.v, moved = raw.v + [0, *piece["shift"]], piece["shift"]
         else:
             raw, moved = wardrobe.settle(raw, donor, wardrobe.KIT[piece["cut"]][2] != 0)
-        raw = wardrobe.unline(raw, donor, piece.get("lining", 2.2))
+        raw = wardrobe.unline(raw, donor, piece.get("lining", 2.2), level=piece.get("overlap", 0.5))
         v, w = donor.dress(raw, b.cm)
         if piece.get("cinch"):
             v = wardrobe.cinch(v, raw.f, skin, piece["cinch"])
         v, lift = wardrobe.clear(v, skin, piece.get("gap", 0.35 + 0.55 * depth))
-        shell, hidden = wardrobe.outer(v, wardrobe.trim(v, raw.f, raw.v), skin)
+        shell, hidden = wardrobe.outer(v, wardrobe.trim(v, raw.f, raw.v), skin, level=piece.get("overlap", 0.5))
         v, shell, holes = wardrobe.patch(v, shell)
         if len(v) > len(w):  # patches take their weights from the cloth around them
             w = np.concatenate([w, w[cKDTree(v[: len(w)]).query(v[len(w):], k=6)[1]].mean(1)])
         used, inv = np.unique(shell, return_inverse=True)
         v, w, raw.f = v[used], w[used], inv.reshape(-1, 3)
+        v = wardrobe.even(v, raw.f)
         print(f"  {piece['cut']}: {len(raw.f)} triangles, settled by {np.round(moved, 1)}, largest lift {lift:.1f} cm, {hidden:.1%} hidden inside, {holes} holes closed")
         for k, (inner, vi, fi, wi) in enumerate(done):
             vi = wardrobe.press((vi, fi), v, skin)
@@ -333,16 +341,11 @@ def garments(b, spec):
     return done
 
 
-def build(name):
-    spec = CAST["character"][name]
-    b = Body(spec)
-    lift = 2.4 if spec.get("shoes") else 0.0  # sole thickness, cm
+LEVELS = ((0.20, 0.4, 0.24), (0.065, 0.12, 0.08), (0.017, 0.03, 0.02))  # share kept of skin, of moving clothes, of gear
 
-    def place(cm):
-        return rig.to_runtime(cm + [0, lift, 0]) * b.grow - [0, b.ground, 0]
 
-    b.v = b.v + [0, lift * 0.01 * b.grow, 0]
-    b.joints[1:, 1] += lift * 0.01 * b.grow
+def dress(b, name, spec, place, lift):
+    """Clothes, gear and shoes on all levels of detail, and what they hide. The slow part of a build, see `dressed`."""
     worn = garments(b, spec)
     feet = shoes(b, spec, lift) if spec.get("shoes") else []
     if spec.get("balaclava"):
@@ -367,17 +370,10 @@ def build(name):
     # Inside the shoe there is nothing to see, and a bare foot is wider than a last.
     sock = shin & (b.v[:, 1] > (lift + 5.5) * 0.01 * b.grow) if feet else shin
     shoe_line = shin & ~sock
-    bare = grow_mask(~covered & ~shin, b.m.faces, 3) & ~shoe_line
-    face = b.reg["head"] > 0.35
-    skin, head = b.skin(bare & ~face), b.skin(grow_mask(face, b.m.faces, 1) & bare, "head")
-
+    bare = grow_mask(~covered & ~shin, b.m.faces, 9) & ~shoe_line
     solid_v = np.concatenate([b.v] + [v for v, _ in pieces + carried])
     off = np.cumsum([len(b.v)] + [len(v) for v, _ in pieces + carried])
     solid_f = np.concatenate([b.m.faces] + [f + o for (_, f), o in zip(pieces + carried, off)])
-    for q in (skin, head):
-        q.c[:, 1] = ambient(q.v, q.n, solid_v, solid_f)
-
-    lod0 = [glb.simplify(skin, 34000), glb.simplify(head, 14000)]
     budget = spec.get("triangles", {})
     cloth = []
     for i, ((piece, cm, f, w), (v, _)) in enumerate(zip(worn, pieces)):
@@ -411,45 +407,80 @@ def build(name):
             hard, w = hard[src], w[src]
             c = np.stack([ambient(v, n, solid_v, solid_f, rays=24), np.full(len(v), (len(worn) + 3) / 15), ridges(v, n), np.ones(len(v))], 1)
             cloth.append(glb.simplify(glb.Mesh("cloth", "cloth", v, n, f, np.zeros((len(v), 2)), w, None, c), 5000))
-    if cloth:
-        lod0.append(glb.merge(cloth))
+    clothes = [glb.merge(cloth)] if cloth else []
+    shod = []
     if feet and textured:
         parts = []
         for (cm, f, uv, w), (v, _) in zip(feet, pieces[len(worn):]):
             n = vertex_normals(v, wardrobe.weld_map(v)[f])[wardrobe.weld_map(v)]
             c = np.stack([ambient(v, n, solid_v, solid_f), np.ones(len(v)), np.ones(len(v)), np.ones(len(v))], 1)
             parts.append(glb.simplify(glb.Mesh("shoes", "shoes", v, n, f, uv, w, None, c), 5000, 0.3))
-        lod0.append(glb.merge(parts))
-    if spec.get("hair"):
-        cm, f, uv = hair(b, spec)
-        v = place(cm)
-        # Shade hair as one volume: normals lean away from the middle of the head.
-        middle = v.mean(0) * [1, 0, 1] + [0, b.joints[rig.INDEX["head"]][1] + 0.08, 0]
-        n = vertex_normals(v, f)
-        round_ = (v - middle) / np.linalg.norm(v - middle, axis=1, keepdims=True)
-        n = np.where((n * round_).sum(1, keepdims=True) < 0, -n, n) * 0.55 + round_ * 0.45
-        n /= np.linalg.norm(n, axis=1, keepdims=True)
-        w = np.zeros((len(v), len(rig.NAMES)))
-        w[:, rig.INDEX["head"]] = 1
-        c = np.stack([ambient(v, n, np.concatenate([solid_v, v]), np.concatenate([solid_f, f + len(solid_v)]), reach=0.12), *np.ones((3, len(v)))], 1)
-        lod0.append(glb.Mesh("hair", "hair", v, n, f, uv, w, None, c))
-
-    lods = [lod0]
-    for share, soft, gear in ((0.20, 0.4, 0.24), (0.065, 0.12, 0.08), (0.017, 0.03, 0.02)):
+        shod = [glb.merge(parts)]
+    for share, soft, gear in LEVELS if cloth else ():
         # Clothes that move need enough vertices to fold, so they are thinned less, piece by piece. Gear falls apart before that.
         keep = lambda k: share if name in RUNNERS else soft if k < len(worn) and worn[k][0]["cut"] in wardrobe.KIT else gear  # noqa: E731, B023
-        far = [glb.merge([glb.simplify(q, max(60, int(len(q.f) * keep(k)))) for k, q in enumerate(cloth)])] if cloth else []
-        lods.append([glb.simplify(q, max(60, int(len(q.f) * share))) for q in lod0 if q.name != "cloth"] + far)
-    textures = {"skin": f"skin-{spec['skin']}.ktx2"} | ({"shoes": f"{spec['shoes']}-{spec['shoe_colour']}.ktx2"} if feet and textured else {})
+        clothes.append(glb.merge([glb.simplify(q, max(60, int(len(q.f) * keep(k)))) for k, q in enumerate(cloth)]))
+    return dict(pieces=[q for q, *_ in worn], clothes=clothes, shoes=shod, bare=bare, solid=(solid_v, solid_f))
+
+
+def dressed(b, name, spec, place, lift):
+    """`dress`, remembered on disk until its inputs or its code change."""
+    own = "".join(inspect.getsource(q) for q in (dress, garments, play, ambient, ridges, covered_by, shoes, mounted, balaclava, Body.__init__))
+    code = own + Path(wardrobe.__file__).read_text() + Path(glb.__file__).read_text() + json.dumps([{k: v for k, v in spec.items() if k not in ("face", "face_amount", "hair", "hair_tint", "skin", "lash")}, name, MOUNT], default=str)
+    file = BUILD / "wraps/dressed" / f"{name}-{hashlib.sha1(code.encode()).hexdigest()[:12]}.pickle"
+    if file.exists():
+        return pickle.loads(file.read_bytes())
+    out = dress(b, name, spec, place, lift)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    for stale in file.parent.glob(f"{name}-*.pickle"):
+        stale.unlink()
+    file.write_bytes(pickle.dumps(out))
+    return out
+
+
+def build(name):
+    spec = CAST["character"][name]
+    spec = {k: v for k, v in (CAST["character"][spec["like"]] | spec if "like" in spec else spec).items() if v is not False}
+    b = Body(spec)
+    lift = 2.4 if spec.get("shoes") else 0.0  # sole thickness, cm
+
+    def place(cm):
+        return rig.to_runtime(cm + [0, lift, 0]) * b.grow - [0, b.ground, 0]
+
+    b.v = b.v + [0, lift * 0.01 * b.grow, 0]
+    b.joints[1:, 1] += lift * 0.01 * b.grow
+    d = dressed(b, name, spec, place, lift)
+    bare, (solid_v, solid_f) = d["bare"], d["solid"]
+    face = b.reg["head"] > 0.35
+    lens, lips = features.lens_faces(b), features.mouth_faces(b)
+    skin, head = b.skin(bare & ~face), b.skin(grow_mask(face, b.m.faces, 1) & bare, "head", np.concatenate([*lens.values(), lips]))
+
+    for q in (skin, head):
+        q.c[:, 1] = ambient(q.v, q.n, solid_v, solid_f)
+    head, centres, lashes = features.open_eyes(head, b, {side: features.loop_of(b.m.faces[t]) for side, t in lens.items()})
+    # A balaclava covers the mouth, so there is nothing to open and nothing to see behind it.
+    head, lip = (head, None) if spec.get("balaclava") else features.open_mouth(head, b, features.loop_of(b.m.faces[lips]))
+    for side, c in centres.items():  # eyes turn about their own middle
+        b.joints[rig.INDEX[side]] = c
+    lids = features.lid_lines(b, lens, centres)
+
+    locks = hair(b, spec, head) if spec.get("hair") else []
+    head = features.sew(glb.simplify(head, 17000), lashes)
+    fixed = [glb.simplify(skin, 34000 if name in RUNNERS else 14000), head, glb.simplify(features.parts(b, centres, lip), 7000)] + d["shoes"]
+    lods = [fixed + d["clothes"][:1] + locks[:1]]
+    for k, (share, _, _) in enumerate(LEVELS):
+        share *= 1 if name in RUNNERS else 0.8  # gear and moving clothes need their triangles more than bare skin does
+        lods.append([glb.simplify(q, max(60, int(len(q.f) * (0.13 if q.name == "headparts" else share)))) for q in fixed if q.name != "headparts" or k == 0] + d["clothes"][k + 1:k + 2] + locks[k + 1:k + 2])
+    textures = {"skin": f"skin-{spec['skin']}.ktx2"} | ({"shoes": f"{spec['shoes']}-{spec['shoe_colour']}.ktx2"} if d["shoes"] else {})
     if spec.get("hair"):
-        textures["hair"] = f"hair-{spec['hair']}.ktx2"
-    cloths = [dict(kind=p["cloth"], colour=p["colour"]) for p, *_ in worn] + [dict(kind="knit", colour=spec.get("sock", [0.05, 0.05, 0.055]))]
+        textures["hair"] = "hair-strands.avif"
+    cloths = [dict(kind=p["cloth"], colour=p["colour"]) for p in d["pieces"]] + [dict(kind="knit", colour=spec.get("sock", [0.05, 0.05, 0.055]))]
     # Fixed palette slots after the garments: sock, gear cloth, straps and plastic, boot leather.
     cloths += [dict(kind="nylon", colour=spec.get("gear_colour", [0.02] * 3)), dict(kind="plastic", colour=spec.get("strap_colour", [0.01] * 3)),
                dict(kind="leather", colour=spec.get("boot_colour", [0.012, 0.012, 0.013]))]
-    size = glb.write(OUT / f"{name}.glb", b.joints, lods, dict(height=float(b.v[:, 1].max()), textures=textures, cloths=cloths, hair=spec.get("hair_tint", CAST["skin"][spec["skin"]]["hair_colour"])))
+    size = glb.write(OUT / f"{name}.glb", b.joints, lods, dict(height=float(b.v[:, 1].max()), textures=textures, cloths=cloths, lids=lids, hair=spec.get("hair_tint", CAST["skin"][spec["skin"]]["hair_colour"]), iris=CAST["skin"][spec["skin"]].get("eyes", [0.10, 0.055, 0.025])))
     print(f"{name}: {size / 1e6:.2f} MB, height {b.v[:, 1].max():.2f} m, triangles per LOD", [sum(len(q.f) for q in lod) for lod in lods],
-          {q.name: len(q.f) for q in lod0})
+          {q.name: len(q.f) for q in lods[0]})
 
 
 def main():

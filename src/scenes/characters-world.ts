@@ -1,5 +1,7 @@
 /**
  * The cast in the real renderer, on the baked block's roof: lightmaps, probes, deferred sun, camera optics.
+ * ?wear=sweat,dust,chalk,scrapes, 0 to 1 each
+ * ?face=jawOpen:0.5,smile  ?gaze=sideways,up in radians
  * ?cast=a,b,c  ?pose=stand|sprint|hang|aim|roll  ?who=a (first-person hands)  ?optics=plain
  */
 import * as THREE from 'three/webgpu';
@@ -42,9 +44,9 @@ const scene: AppScene = {
     const ids = (p.get('cast') ?? 'ines,noor,tomas,kenji,warden,interceptor,marksman').split(',');
     const pose = p.get('pose') ?? 'stand';
 
-    // A loose group facing the afternoon sun, south-west.
+    // A loose group with the afternoon sun in its back; ?turn=180 faces it, 140 has it from the side.
     const middle = at(411.5, 259.5, ROOF);
-    const facing = THREE.MathUtils.degToRad(180 - 215);
+    const facing = THREE.MathUtils.degToRad(180 - 215 + Number(p.get('turn') ?? 0));
     const toward = new THREE.Vector3(-Math.sin(facing), 0, -Math.cos(facing));
     const across = new THREE.Vector3(-toward.z, 0, toward.x);
     for (const [i, id] of ids.entries()) {
@@ -58,6 +60,18 @@ const scene: AppScene = {
       c.settleShoulders();
       c.update();
       const eye = c.group.position.clone().addScaledVector(toward, 0.85).add(new THREE.Vector3(0, c.height - 0.12, 0));
+      const [turn = 0, lift = 0] = (p.get('gaze') ?? '0,0').split(',').map(Number);
+      for (const side of ['leftEye', 'rightEye']) c.joint(side).rotation.set(lift, turn, 0, 'YXZ');
+      if (p.has('wear')) c.wear.marks.fromArray(p.get('wear')!.split(',').map(Number));
+      const face = p.get('face');
+      if (face) c.setFace(Object.fromEntries(face.split(',').map((f) => [f.split(':')[0]!, Number(f.split(':')[1] ?? 1)])));
+      // Close views aim at the middle between the eyes: `side` and `ahead` in metres from there.
+      const eyes = c.group.position.clone().add(new THREE.Vector3(0, c.height - 0.115, 0)).addScaledVector(toward, 0.08);
+      for (const [name, side, ahead, up, fov] of [['eyes', -0.1, 0.34, 0, 26], ['mouth', 0.08, 0.3, -0.06, 24], ['profile', 0.8, 0.12, 0, 26], ['half', 0.42, 0.62, 0.02, 30], ['behind', 0.35, -0.75, 0.05, 32]] as const) {
+        const from = eyes.clone().addScaledVector(across, side).addScaledVector(toward, ahead).setY(eyes.y + up);
+        const to = eyes.clone().setY(eyes.y + (name === 'mouth' ? -0.065 : 0)).sub(from).normalize();
+        views.push({ name: `${id}-${name}`, pos: from.toArray() as [number, number, number], yaw: Math.atan2(-to.x, -to.z), pitch: Math.asin(to.y), fov });
+      }
       views.push({ name: `${id}-face`, pos: eye.toArray() as [number, number, number], yaw: facing + Math.PI, pitch: 0, fov: 36 });
     }
     for (const d of DISTANCES) {

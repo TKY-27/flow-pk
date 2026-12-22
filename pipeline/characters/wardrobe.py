@@ -404,7 +404,19 @@ class Donor:
         return rest + D, Wr / Wr.sum(1, keepdims=True)
 
 
-def unline(raw, donor, depth=2.2, rounds=3):
+def spread_over(mark, v, f, rounds=14, level=0.5):
+    """The marked triangles, with their outline drawn smoothly over the cloth instead of jumping from triangle to triangle.
+    A higher `level` keeps a margin of them, so that cloth reaches under the band that is sewn over it."""
+    n = len(v)
+    count = np.maximum(np.bincount(f.ravel(), minlength=n), 1)
+    x = np.bincount(f.ravel(), np.repeat(mark.astype(float), 3), n) / count
+    A = neighbours(n, f)
+    for _ in range(rounds):
+        x = 0.5 * x + 0.5 * (A @ x)
+    return x[f].mean(1) > level
+
+
+def unline(raw, donor, depth=2.2, rounds=3, level=0.5):
     """Drop every triangle that another layer of the garment covers from outside: linings, hem allowances, pocket backs.
     Done on the donor, where the layers are still in order; fitting to a wider hip can lift two layers to one height.
     A layer only counts when it faces the same way: a sleeve facing the ribs is a neighbour, not a cover."""
@@ -422,7 +434,7 @@ def unline(raw, donor, depth=2.2, rounds=3):
     loc, ray, _ = trimesh.Trimesh(v, f, process=False).ray.intersects_location(c + n * 0.02, n, multiple_hits=False)
     inner = np.zeros(len(f), bool)
     inner[ray[np.linalg.norm(loc - c[ray], axis=1) < 6]] = True
-    f = f[~(inner & ((fn * n).sum(1) < 0.1))]
+    f = f[~spread_over(inner & ((fn * n).sum(1) < 0.1), v, f)]
     points = np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4]]) / np.array([[3], [6], [6], [6]])
     for _ in range(rounds):
         _, n, _ = skin.above(v[f].mean(1), k=12)
@@ -433,14 +445,14 @@ def unline(raw, donor, depth=2.2, rounds=3):
             loc, ray, tri = tm.ray.intersects_location(p + n * 0.02, n, multiple_hits=False)
             ok = (np.linalg.norm(loc - p[ray], axis=1) < depth) & ((n[tri] * n[ray]).sum(1) > 0.3)
             hits[ray[ok]] += 1
-        f = f[hits < 2]
+        f = f[~spread_over(hits >= 2, v, f, level=level)]
         lab = components(len(v), f)
         f = f[np.bincount(lab)[lab] > 200]
     raw.v, raw.f = compact(v, f)
     return raw
 
 
-def outer(v, f, skin, rays=36, reach=9.0, least=0.3):
+def outer(v, f, skin, rays=36, reach=9.0, least=0.3, level=0.5):
     """Drop what hides behind the rest of its own garment: scraps of lining that `unline` could not tell from cloth, because
     only part of them is covered. Judged by how much of the outside each triangle sees."""
     import trimesh
@@ -457,9 +469,7 @@ def outer(v, f, skin, rays=36, reach=9.0, least=0.3):
         out = np.ones(len(f))
         out[idx[np.linalg.norm(loc - c[idx], axis=1) < reach]] = 0
         seen += out / rays
-    vis = np.zeros(len(v))
-    np.maximum.at(vis, f.ravel(), np.repeat(seen, 3))
-    keep = (seen > least) | (vis[f].min(1) > least + 0.25)
+    keep = ~spread_over(seen <= least, v, f, level=level)
     f = f[keep]
     lab = components(len(v), f)
     return f[np.bincount(lab)[lab] > 600], 1 - keep.mean()
@@ -513,6 +523,33 @@ def patch(v, f, longest=26.0):
         for _ in range(30):
             v = np.where(move[:, None], A @ v, v)
     return v, f, closed
+
+
+def even(v, f, rounds=24, shortest=26.0):
+    """Smooth ragged hems: every long open outline is relaxed along itself, and the cloth next to it follows."""
+    d = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    _, inv, count = np.unique(np.sort(d, 1), axis=0, return_inverse=True, return_counts=True)
+    e = d[count[inv.reshape(-1)] == 1]
+    if not len(e):
+        return v
+    n = len(v)
+    A = sp.coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr()
+    lab = connected_components(A, directed=False)[1]
+    length = np.bincount(lab[e[:, 0]], np.linalg.norm(v[e[:, 0]] - v[e[:, 1]], axis=1), lab.max() + 1)
+    rim_ = np.zeros(n, bool)
+    rim_[np.unique(e)] = True
+    rim_ &= length[lab] > shortest
+    A = sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
+    x = v.copy()
+    for k in range(rounds):  # a plain average would shrink a cuff, so every second step gives some back
+        x = np.where(rim_[:, None], x + (0.55 if k % 2 == 0 else -0.50) * (A @ x - x), x)
+    for _ in range(4):
+        x = np.where(rim_[:, None], x + 0.5 * (A @ x - x), x)
+    move, B = x - v, neighbours(n, f)
+    spread = move.copy()
+    for _ in range(10):
+        spread = np.where(rim_[:, None], move, 0.9 * (B @ spread))
+    return v + spread
 
 
 def trim(v, f, before):

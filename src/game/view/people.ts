@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { Actor } from '../../character/actor';
 import { type CastLoader, Character } from '../../character/assets/cast';
+import { PEOPLE } from '../../character/assets/people';
 import type { CollisionWorld } from '../../sim/collision';
 import type { GameEvent, HumanKind } from '../../sim/pursuit/contract';
 import type { V3 } from '../../sim/vec';
@@ -25,9 +26,10 @@ export class People {
   async load(): Promise<void> {
     const kinds = Object.keys(POOL) as HumanKind[];
     await Promise.all(kinds.map(async (kind) => {
-      const first = await this.cast.load(kind);
+      const everybody = await Promise.all(PEOPLE[kind].map((id) => this.cast.load(id)));
       for (let i = 0; i < POOL[kind]; i++) {
-        const copy = i === 0 ? first : new Character(kind, SkeletonUtils.clone(first.group) as THREE.Group, first.height);
+        const first = everybody[i % everybody.length]!;
+        const copy = i < everybody.length ? first : new Character(first.id, SkeletonUtils.clone(first.group) as THREE.Group, first.height);
         const actor = new Actor(copy, this.world, { seed: 1 + i + 10 * kinds.indexOf(kind) });
         actor.group.visible = false;
         this.group.add(actor.group);

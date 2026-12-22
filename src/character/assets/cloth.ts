@@ -25,6 +25,21 @@ const G = 9.81;
 /** A steady breeze off the sea; at a run the runner's own speed is most of the wind. */
 const BREEZE = new THREE.Vector3(2.1, 0, -1.8);
 
+/** Hair in the terms of cloth (see `play` in pipeline/characters/build.py): blue in its vertex colour is how freely it swings. */
+function hairPacking(normal: Float32Array, color: Float32Array): Float32Array {
+  const out = new Float32Array((normal.length / 3) * 2);
+  for (let i = 0; i < out.length / 2; i++) {
+    const [x, y, z] = [normal[i * 3]!, normal[i * 3 + 1]!, normal[i * 3 + 2]!];
+    const l = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
+    const fold = (a: number, b: number): number => (y < 0 ? (1 - Math.abs(b / l)) * (a < 0 ? -1 : 1) : a / l);
+    const byte = (v: number): number => Math.round(Math.min(1, Math.max(0, v)) * 255);
+    const free = color[i * 4 + 2]!;
+    out[i * 2] = (byte(fold(x, z) * 0.5 + 0.5) * 256 + byte(free * 0.65)) / 65535;
+    out[i * 2 + 1] = (byte(fold(z, x) * 0.5 + 0.5) * 256 + byte(free)) / 65535;
+  }
+  return out;
+}
+
 /** Preparing takes a tenth of a second per body, which would show as a hitch, so another thread does it. */
 let worker: Worker | null = null;
 const waiting = new Map<number, (answer: ClothAnswer) => void>();
@@ -155,24 +170,28 @@ export class ClothSolver {
   }
 
   /** Cuts the loose cloth out of a skinned mesh, once per geometry. Bodies made from it afterwards find it in `userData.cloth`. */
-  async prepare(geometry: THREE.BufferGeometry, ease: readonly number[]): Promise<void> {
+  async prepare(geometry: THREE.BufferGeometry, ease: readonly number[], hair = false): Promise<void> {
     const read = (name: string, size: number): Float32Array => {
       const a = geometry.getAttribute(name);
       const out = new Float32Array(a.count * size);
       for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) out[i * size + k] = a.getComponent(i, k);
       return out;
     };
-    const data = await cut({ position: read('position', 3), normal: read('normal', 3), uv: read('uv', 2), joints: read('skinIndex', 4), weights: read('skinWeight', 4), color: read('color', 4), index: geometry.index!.array }, ease);
+    const normal = read('normal', 3);
+    const data = await cut({ position: read('position', 3), normal, uv: hair ? hairPacking(normal, read('color', 4)) : read('uv', 2), joints: read('skinIndex', 4), weights: read('skinWeight', 4), color: read('color', 4), index: geometry.index!.array }, ease);
     if (!data) return;
     const loose = new THREE.BufferGeometry();
-    const pick = (name: string): THREE.BufferAttribute => {
+    const pick = (name: string, size = 4): THREE.BufferAttribute => {
       const a = geometry.getAttribute(name) as THREE.BufferAttribute;
       const Type = a.array.constructor as new (n: number) => Int16Array;
-      const out = new THREE.BufferAttribute(new Type(data.from.length * 4), 4, a.normalized);
-      data.from.forEach((v, i) => out.setXYZW(i, a.getX(v), a.getY(v), a.getZ(v), a.itemSize > 3 ? a.getW(v) : 0));
+      const out = new THREE.BufferAttribute(new Type(data.from.length * size), size, a.normalized);
+      data.from.forEach((v, i) => {
+        for (let k = 0; k < size; k++) out.setComponent(i, k, k < a.itemSize ? a.getComponent(v, k) : 0);
+      });
       return out;
     };
     loose.setAttribute('color', pick('color'));
+    if (hair) loose.setAttribute('uv', pick('uv', 2));
     loose.setAttribute('rest', pick('position'));
     loose.setAttribute('restNormal', pick('normal'));
     loose.setIndex(new THREE.BufferAttribute(data.index, 1));
@@ -308,7 +327,7 @@ export class Cloth {
     geometry.setAttribute('was', new THREE.BufferAttribute(new Float32Array(this.count * 3), 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(new Int16Array(this.count * 4), 4, true));
     const mesh = (this.mesh = new THREE.Mesh(geometry, material));
-    mesh.name = 'cloth loose';
+    mesh.name = `${skinned.name.startsWith('hair') ? 'hair' : 'cloth'} loose`;
     mesh.frustumCulled = false;
     mesh.castShadow = mesh.receiveShadow = true;
     // Vertices come out in world axes around the feet, so only the place of the person is left for the matrix.
@@ -375,7 +394,8 @@ export class Cloth {
     f[8] = fresh ? TICK : dt / steps;
     u[9] = this.parity;
     f[10] = scale;
-    f[11] = 0.9;
+    // A lock of hair is far heavier for its surface than a shirt.
+    f[11] = this.mesh.name.startsWith('hair') ? 0.22 : 0.9;
     u.set([this.model.base, this.gpu!.state * SECTIONS, fresh ? 1 : 0, 0], 12);
     const { thighs } = this;
     thighs.copyWithin(16, 0, 16);

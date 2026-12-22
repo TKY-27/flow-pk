@@ -64,6 +64,7 @@ export class Actor {
   private held: { kind: PropKind; mesh: THREE.Group } | null = null;
   private readonly order: THREE.Object3D[];
   private skipped = 0;
+  private holding = 0;
   private frames: number;
   private readonly pain = { value: 0 };
 
@@ -84,6 +85,7 @@ export class Actor {
     this.limp = new Limp(this.motion);
     this.face = new Face(seed * 97 + 5);
     this.frames = seed;
+    character.wash(options.firstPerson ? 0 : options.seed);
     this.group.scale.setScalar(scale);
     if (options.firstPerson) {
       this.group.traverse((o) => {
@@ -106,6 +108,10 @@ export class Actor {
   }
 
   show(s: PlayerSnapshot, dt: number): void {
+    // Holds that begin in this frame leave lime on the palms; a body on the ground takes its dust along.
+    const holding = +s.contacts.leftHand.active + +s.contacts.rightHand.active;
+    this.character.toil(dt, s.exertion, Math.max(0, holding - this.holding), Math.abs(s.torsoPitch) > 1.2 ? dt : 0);
+    this.holding = holding;
     this.pose(s, dt);
     this.write(dt);
   }
@@ -183,6 +189,7 @@ export class Actor {
   hit(part: BodyPart | null, impulse: V3): void {
     this.acting.jolt(part, impulse);
     this.pain.value = 1;
+    this.character.toil(0, 0, 0, 0.6, Math.min(1, Math.hypot(impulse.x, impulse.y, impulse.z) / 6));
   }
   /** Shots of the player; those of units come with their gesture. */
   fire(): void {
@@ -253,7 +260,13 @@ export class Actor {
     this.pain.value *= Math.exp(-dt / 1.2);
     const local = gaze ? v2.copy(gaze).applyQuaternion(turned.copy(motion.pose.q[TRUNK.head]!).invert()) : null;
     face.update(dt, local, clamp01(effort), alarm, this.pain.value);
-    character.setFace(face.weights);
+    // Lids ride on the bulge of the cornea: they follow the eyes down and open when these look up.
+    const lower = clamp(-face.eyes.pitch * 1.1, 0, 0.45);
+    const w = face.weights;
+    character.setFace({
+      ...w, blinkLeft: 1 - (1 - (w.blinkLeft ?? 0)) * (1 - lower), blinkRight: 1 - (1 - (w.blinkRight ?? 0)) * (1 - lower),
+      eyesWide: Math.max(w.eyesWide ?? 0, clamp(face.eyes.pitch * 1.2, 0, 0.4)),
+    });
     const eyes = turned.setFromAxisAngle(Y, face.eyes.yaw).multiply(tipped.setFromAxisAngle(X, face.eyes.pitch));
     for (const j of TRUNK.eyes) this.order[j]!.quaternion.copy(eyes);
   }

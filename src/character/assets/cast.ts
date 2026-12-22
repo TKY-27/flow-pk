@@ -10,9 +10,9 @@ import transcoderScript from 'three/examples/jsm/libs/basis/basis_transcoder.js?
 import transcoderWasm from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
 import { Cloth, type ClothModel, ClothSolver } from './cloth';
 import skeleton from './skeleton.json';
-import { CLOTH, characterMaterial, type Look, type TextureSource } from './materials';
+import { CLOTH, type Wear, characterMaterial, type Look, type TextureSource } from './materials';
 
-const files = import.meta.glob<string>(['./*.{glb,ktx2,avif}', '!./skin-detail.ktx2'], { query: '?url', import: 'default', eager: true });
+const files = import.meta.glob<string>(['./*.{glb,ktx2,avif}', '!./skin-detail.ktx2', '!./hair-*.ktx2'], { query: '?url', import: 'default', eager: true });
 
 /** URL of a shipped character file by bare name, such as `skin-olive.ktx2`. */
 function fileUrl(name: string): string {
@@ -43,6 +43,9 @@ const axes = new Map<string, JointAxes>(
   Object.entries(skeleton.axes).map(([name, a]) => [name, { bone: new THREE.Vector3().fromArray(a.bone), flex: new THREE.Vector3().fromArray(a.flex) }]),
 );
 
+/** The body model has its eyes wide open; a person at rest covers the top of the iris. */
+const rested = (blink = 0): number => 0.13 + 0.87 * blink;
+
 const twist = new THREE.Quaternion();
 const identity = new THREE.Quaternion();
 const total = new THREE.Quaternion();
@@ -63,8 +66,10 @@ export class Character {
   private readonly lods: THREE.Object3D[] = [];
   private readonly rolls: Roll[] = [];
   /** Moving clothes by level of detail. The far levels have none. */
-  private readonly clothes: (Cloth | undefined)[] = [];
+  private readonly clothes: Cloth[][] = [];
   private level = -1;
+  /** Sweat, dust, chalk, scrapes. Grows by `toil`, starts anew with `wash`. */
+  readonly wear: Wear = { marks: new THREE.Vector4(), shade: 1 };
 
   constructor(readonly id: string, root: THREE.Group, height: number) {
     this.group = root;
@@ -79,21 +84,24 @@ export class Character {
       if (!lod) break;
       this.lods.push(lod);
       // A copied body brings meshes that show the clothes of the one it was copied from.
-      for (const old of lod.children.filter((c) => c.name === 'cloth loose')) old.removeFromParent();
+      for (const old of lod.children.filter((c) => c.name.endsWith(' loose'))) old.removeFromParent();
+      this.clothes[i] = [];
       for (const mesh of lod.children as THREE.SkinnedMesh[]) {
-        const wear = mesh.geometry.userData.wear as Wear | undefined;
+        const wear = mesh.geometry.userData.tailor as Tailor | undefined;
         const model = mesh.geometry.userData.cloth as ClothModel | undefined;
         if (!wear || !model) continue;
-        this.clothes[i] = new Cloth(wear.solver, model, mesh, wear.material);
+        this.clothes[i]!.push(new Cloth(wear.solver, model, mesh, wear.material));
         mesh.visible = mesh.geometry.index!.count > 0;
       }
-      if (this.clothes[i]) lod.add(this.clothes[i]!.mesh);
+      for (const c of this.clothes[i]!) lod.add(c.mesh);
     }
     for (const [name, [driver, share]] of Object.entries(skeleton.rolls) as [string, [string, number]][]) {
       // Hands and feet twist about the bone that ends in them, arms and thighs about their own.
       const about = driver.replace('Hand', 'Forearm').replace('Foot', 'Calf');
       this.rolls.push({ joint: this.joint(name), driver: this.joint(driver), axis: this.axes(about).bone, share });
     }
+    root.traverse((o) => void (o.userData.wear = this.wear));
+    this.setFace({});
     this.setLod(0);
   }
 
@@ -119,7 +127,26 @@ export class Character {
     if (next === this.level) return;
     this.level = next;
     this.lods.forEach((lod, i) => (lod.visible = i === next));
-    if (this.clothes[next]) this.clothes[next].fresh = true;
+    for (const c of this.clothes[next]!) c.fresh = true;
+  }
+
+  /**
+   * What `dt` seconds of effort (0..1) leave behind. `hands`: how many hands have just taken hold of something; `rolled`: seconds
+   * of body on the ground; `scraped`: how hard skin met stone, 0..1.
+   */
+  toil(dt: number, effort: number, hands = 0, rolled = 0, scraped = 0): void {
+    const m = this.wear.marks;
+    m.x = THREE.MathUtils.clamp(m.x + dt * (effort * effort * 0.011 - 0.0025), 0, 1);
+    m.y = Math.min(1, m.y + rolled * 0.22);
+    m.z = Math.min(1, m.z + hands * 0.055 * (1 - m.z));
+    m.w = Math.min(1, m.w + scraped * 0.4 + hands * 0.006);
+  }
+
+  /** Clean again, or as worn as `seed` says: people who have been on duty since the morning are not spotless. */
+  wash(seed = 0): void {
+    const roll = (k: number): number => Math.abs(Math.sin(seed * 127.1 + k * 311.7) * 43758.5453) % 1;
+    this.wear.marks.set(seed ? 0.15 * roll(1) : 0, seed ? 0.45 * roll(2) ** 2 : 0, seed ? 0.2 * roll(3) : 0, 0);
+    this.wear.shade = seed ? 0.8 + 0.45 * roll(4) : 1;
   }
 
   /** Meshes by name on one level, for example to hide `head` in first person. */
@@ -128,11 +155,14 @@ export class Character {
   }
 
   /** Sets face shapes by name, 0..1, for example `{ blinkLeft: 1, jawOpen: 0.4 }`. Names not given return to rest. */
-  setFace(weights: Record<string, number>): void {
+  setFace(weights: Readonly<Record<string, number>>): void {
     for (let level = 0; level < 2; level++) {
-      const head = this.mesh('head', level) as THREE.SkinnedMesh | undefined;
-      if (!head?.morphTargetDictionary || !head.morphTargetInfluences) continue;
-      for (const [name, i] of Object.entries(head.morphTargetDictionary)) head.morphTargetInfluences[i] = weights[name] ?? 0;
+      for (const part of ['head', 'headparts']) {
+        const mesh = this.mesh(part, level) as THREE.SkinnedMesh | undefined;
+        if (!mesh?.morphTargetDictionary || !mesh.morphTargetInfluences) continue;
+        for (const [name, i] of Object.entries(mesh.morphTargetDictionary)) mesh.morphTargetInfluences[i] = name.startsWith('blink') ? rested(weights[name]) : (weights[name] ?? 0);
+        mesh.userData.blink = rested(weights.blinkLeft);
+      }
     }
   }
 
@@ -168,19 +198,19 @@ export class Character {
       if (r.share < 0) r.joint.quaternion.copy(twist).invert();
       else r.joint.quaternion.slerpQuaternions(identity, twist, r.share);
     }
-    this.clothes[this.level]?.step(dt);
+    for (const c of this.clothes[this.level]!) c.step(dt);
     // Drawing need not walk through all the bones, unless a hand holds something.
     this.joint('root').visible = HANDS.some((h) => this.joint(h).children.some((c) => !(c instanceof THREE.Bone)));
   }
 
   /** Frees what this body alone holds on the GPU. */
   dispose(): void {
-    this.clothes.forEach((c) => c?.dispose());
+    this.clothes.flat().forEach((c) => c.dispose());
   }
 }
 
 /** What the geometry of clothes carries for every body that wears them. */
-interface Wear {
+interface Tailor {
   solver: ClothSolver;
   material: THREE.Material;
 }
@@ -207,6 +237,7 @@ export class CastLoader {
     if (!t) {
       t = (name.endsWith('.avif') ? image(fileUrl(name)) : this.ktx2.loadAsync(fileUrl(name))).then((texture) => {
         texture.anisotropy = 8;
+        if (name.startsWith('cloth')) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
         return texture as THREE.Texture;
       });
       this.textures.set(name, t);
@@ -227,9 +258,10 @@ export class CastLoader {
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false; // the rest-pose bounds say nothing about a posed body
       jobs.push(material.then((m) => void (o.material = m)));
-      if (name === 'cloth' && MOVING_LEVELS.test(o.parent?.name ?? '')) {
-        jobs.push(characterMaterial('loose', extras, this.texture).then((m) => void (o.geometry.userData.wear = { solver: this.solver, material: m } satisfies Wear)));
-        jobs.push(this.solver.prepare(o.geometry, extras.cloths.map((c) => CLOTH[c.kind].ease)));
+      if ((name === 'cloth' || name === 'hair') && MOVING_LEVELS.test(o.parent?.name ?? '')) {
+        const hair = name === 'hair';
+        jobs.push(characterMaterial(hair ? 'loose hair' : 'loose', extras, this.texture).then((m) => void (o.geometry.userData.tailor = { solver: this.solver, material: m } satisfies Tailor)));
+        jobs.push(this.solver.prepare(o.geometry, extras.cloths.map((c) => CLOTH[c.kind].ease), hair));
       }
     });
     await Promise.all(jobs);

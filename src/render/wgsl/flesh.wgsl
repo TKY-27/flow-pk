@@ -89,7 +89,7 @@ fn skinLight(px: vec2i, p: vec3f, n: vec3f, V: vec3f, albedo: vec3f, rough: f32,
     let broad = min(rough * rough * 1.6 + .0024, 1.);
     let tight = min(rough * rough * .45 + .0024, 1.);
     var spec = distributionGGX(nh, broad) * visibilityGGX(nl, nv, broad) * .72 + distributionGGX(nh, tight) * visibilityGGX(nl, nv, tight) * .28;
-    spec = spec * f + wet * distributionGGX(nh, .022) * visibilityGGX(nl, nv, .022) * f * .7;
+    spec = spec * f + wet * distributionGGX(nh, .022) * visibilityGGX(nl, nv, .022) * f * .35;
     out += vec3f(min(spec, 60.) * nl * lit);
   }
   return Flesh(out * F.sunE, soft);
@@ -100,7 +100,7 @@ fn strandOf(n: vec3f, kind: f32) -> vec3f {
   let s = select(-1., 1., n.z >= 0.);
   let a = -1. / (s + n.z);
   let b = n.x * n.y * a;
-  let phi = (kind - .5) * 2. * PI;
+  let phi = (kind - .504) / .494 * 2. * PI;
   return vec3f(1. + s * n.x * n.x * a, s * b, -s * n.x) * cos(phi) + vec3f(b, s + n.y * n.y * a, -n.y) * sin(phi);
 }
 fn bell(width: f32, x: f32) -> f32 { return exp(-.5 * x * x / (width * width)) / (sqrt(2. * PI) * width); }

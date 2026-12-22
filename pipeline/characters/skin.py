@@ -305,7 +305,7 @@ def tone(tx, spec):
     dark = smooth(0.35, 0.08, lum)
     # In footage of runners the hands are redder and darker than the forearms, most of all at the fingers and knuckles.
     flush = (0.55 * smooth(0.15, 0.95, hand) + 0.45 * smooth(0.1, 0.9, finger_weight(tx)))[:, None]
-    rgb = rgb * (1 - flush * np.array([0.05, 0.24, 0.25]) * (1 - 0.6 * dark))
+    rgb = rgb * (1 - flush * np.array([0.05, 0.16, 0.16]) * (1 - 0.6 * dark))
 
     _, height = tx.hand_maps()
     nail, along = tx.nails()
@@ -343,6 +343,14 @@ def tone(tx, spec):
     rgb = rgb * (1 - nail[:, None]) + plate * nail[:, None]
     rim = tx.blur(nail, 3) * (1 - nail)
     rgb = rgb * (1 - 0.45 * rim[:, None] * np.array([0.5, 0.8, 0.85]))
+
+    # The photographs behind the sources are more colourful than skin is. Bring the median to a measured kind of tone: the two
+    # skin patches of the common colour chart are (.54, .305, .223) and (.171, .084, .058).
+    # Face, arms and hands separately, because the sources disagree with themselves; hands are a little darker and redder.
+    want, share, gain = np.array(spec["tone"]), {"hand": hand, "face": face * (1 - hand), "arm": (1 - face) * (1 - hand)}, 0
+    for part, w in share.items():
+        gain = gain + w[:, None] * want * ([0.94, 0.86, 0.86] if part == "hand" else 1) / np.median(rgb[w > 0.9], 0)
+    rgb = rgb * gain / sum(share.values())[:, None]
 
     if spec.get("arm_hair", 0):
         along_arm = np.where(tx.P[:, :1] > 0, 1, -1) * np.array([[0.75, 0, 0]]) + np.array([[0, -0.6, 0.35]])
@@ -388,33 +396,18 @@ def eye_texels(tx):
         yield near, inside, tx.P[near, :2] - c[:2], ring
 
 
-def paint_eyes(tx, rgb, spec):
-    iris_colour = np.array(spec.get("eyes", [0.10, 0.055, 0.025]))
+def paint_lids(tx, rgb, spec):
+    """A thin red edge and the dark feet of the lashes. The eye itself is geometry, see face.py."""
     for near, inside, off, ring in eye_texels(tx):
-        r = np.linalg.norm(off, axis=1)
-        ang = np.arctan2(off[:, 1], off[:, 0])
-        white = np.array([0.58, 0.52, 0.48]) * (1 + 0.05 * noise3(tx.P[near], 0.35, 91)[:, None])
-        # The white reddens towards the corners and darkens under the lid.
-        corner = smooth(0.7, 1.5, np.abs(off[:, 0]))[:, None]
-        white = white * (1 - corner * np.array([0.12, 0.42, 0.42]))
-        fibre = 0.75 + 0.35 * np.sin(ang * 23 + 3 * np.sin(ang * 7)) * np.sin(ang * 41 + 1.3)
-        ring_t = np.clip(r / 0.59, 0, 1)
-        iris = iris_colour[None] * (fibre * (0.75 + 0.9 * (1 - ring_t) ** 1.5))[:, None]
-        iris = iris * (1 - 0.8 * smooth(0.82, 1.0, ring_t))[:, None]
-        k = 1 - smooth(0.555, 0.62, r)[:, None]
-        ball = white * (1 - k) + iris * k
-        pupil = 1 - smooth(0.17, 0.205, r)[:, None]
-        ball = ball * (1 - pupil) + 0.004 * pupil
-        upper = smooth(0.32, 0.0, inside) * smooth(-0.1, 0.35, off[:, 1])
-        ball = ball * (1 - 0.6 * upper[:, None])
-        t = smooth(-0.015, 0.03, inside)[:, None]
-        rgb[near] = rgb[near] * (1 - t) + ball * t
-        # Wet pink rim, then the dark line of the upper lashes.
-        lid = np.exp(-((inside + 0.035) / 0.035) ** 2)[:, None]
-        rgb[near] = rgb[near] * (1 - 0.35 * lid * np.array([0.2, 0.6, 0.55]))
+        # The source has make-up and shade baked in around the eye: bring it back towards the skin beside it.
+        beside = np.median(rgb[near[(inside < -0.7) & (inside > -1.3)]], 0)
+        close = (0.85 * smooth(-0.75, -0.2, inside))[:, None]
+        rgb[near] = rgb[near] * (1 - close) + beside * [0.96, 0.90, 0.90] * close
+        lid = np.exp(-((inside + 0.03) / 0.04) ** 2)[:, None]
+        rgb[near] = rgb[near] * (1 - 0.22 * lid * np.array([0.1, 0.55, 0.5]))
         above = smooth(-0.15, 0.2, off[:, 1])
-        lash = np.exp(-((inside + 0.03) / 0.045) ** 2) * above
-        rgb[near] = rgb[near] * (1 - spec.get("lashes", 0.75) * lash[:, None])
+        lash = np.exp(-((inside + 0.02) / 0.03) ** 2) * (0.25 + 0.75 * above)
+        rgb[near] = rgb[near] * (1 - 0.5 * spec.get("lashes", 0.75) * lash[:, None])
     return rgb
 
 
@@ -432,12 +425,14 @@ def paint_face(tx, rgb, spec):
         near = np.where(np.linalg.norm(tx.P - mid.mean(0), axis=1) < 4)[0]
         d, k = cKDTree(mid).query(tx.P[near])
         mask = np.zeros(len(tx.t))
-        mask[near] = smooth(0.62, 0.35, d / width[k]) * face[near]
+        mask[near] = smooth(0.46, 0.12, d / width[k]) * face[near]
         flow = np.zeros((len(tx.t), 3))
         flow[near] = np.sign(tx.P[near, :1]) * np.array([[1.0, 0, 0]]) + np.array([[0, 0.45, -0.2]])
-        hair = strokes(tx, mask, 330 * spec.get("brows", 1.0), 5.5, 1, 71, flow, 0.25)
-        rgb = rgb * (1 - 0.8 * hair[:, None]) + c * 0.8 * hair[:, None]
-    rgb = paint_eyes(tx, rgb, spec)
+        hair = strokes(tx, mask, 190 * spec.get("brows", 1.0), 5.0, 1, 71, flow, 0.3)
+        under = 0.22 * tx.blur(mask, 6)[:, None]
+        rgb = rgb * (1 - under) + (rgb * 0.25 + c * 0.75) * under
+        rgb = rgb * (1 - 0.72 * hair[:, None]) + c * 0.72 * hair[:, None]
+    rgb = paint_lids(tx, rgb, spec)
     if spec.get("stubble", 0):
         nose, chin, mouth = lm[1], lm[152], lm[13]
         y, x, zc = tx.P[:, 1], np.abs(tx.P[:, 0]), tx.P[:, 2]
