@@ -5,7 +5,7 @@
 # intro scene=1 prio=100
 @ Shot by shot in docs/story/script.md. Skippable at any point; skipping lands on the same frame of the hand-over.
 ~ 2.2
-- 01 controller  Public address, heard across several streets. A pleasant man reading a pleasant notice. No menace at all. He has done this before.
+- 01 controller treat=pa  Public address, heard across several streets. A pleasant man reading a pleasant notice. No menace at all. He has done this before.
 en Good afternoon. / The scheduled maintenance has begun. | Telephones will return / at eighteen hundred. | Please remain at home. / There is nothing you need to do.
 ja 市民の皆様 こんにちは / 定期保守を開始いたしました | 電話は18時に復旧いたします | どうぞご自宅でお過ごしください / していただくことは ございません
 cn 各位市民 下午好 / 例行维护现已开始 | 电话将于18点恢复 | 请留在家中 / 您无需做任何事
@@ -208,7 +208,7 @@ tw 4114人
 # failure scene=1 prio=100
 @ First failed run of a session, any cause, after the matching line from "caught", "fell" or "too_late". Later failures skip to restart.
 ~ 1.5
-- 01 controller  Public address over the whole city, same tone as the opening. A little pleased, as if a train were on time.
+- 01 controller treat=pa  Public address over the whole city, same tone as the opening. A little pleased, as if a train were on time.
 en Good afternoon. / The maintenance has finished early. | Your telephones have been restored. | Thank you for remaining at home.
 ja 市民の皆様 こんにちは / 保守は早めに完了いたしました | 電話は復旧しております | ご自宅でお過ごしいただき / ありがとうございました
 cn 各位市民 下午好 / 维护工作已提前完成 | 电话现已恢复 | 感谢您留在家中

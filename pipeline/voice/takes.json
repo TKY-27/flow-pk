@@ -1,0 +1,847 @@
+{
+ "caught.a": {
+  "take": "qwen-clone.controller.calm.a.2",
+  "of": 4,
+  "points": 0.87,
+  "why": {
+   "mos": 0.7,
+   "pace": 0.07,
+   "range": 0.1
+  },
+  "text": "Thank you. That is everything.",
+  "sim": 0.718,
+  "mos": 3.82,
+  "wer": 0.0,
+  "asr": "Thank you. That is everything.",
+  "sps": 5.06,
+  "f0_med": 110.4,
+  "f0_range": 13.4,
+  "f0_final": -4.0,
+  "en_range": 23.9,
+  "hnr": 8.2,
+  "pauses": [
+   [
+    0.77,
+    0.37
+   ]
+  ],
+  "speech": 1.58
+ },
+ "caught.b": {
+  "take": "qwen-clone.controller.calm.a.2",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "Mind the film, please. Then see to the colleague.",
+  "sim": 0.801,
+  "mos": 4.39,
+  "wer": 0.0,
+  "asr": "Mind the film, please, then see to the colleague.",
+  "sps": 4.12,
+  "f0_med": 111.5,
+  "f0_range": 10.3,
+  "f0_final": -3.8,
+  "en_range": 21.3,
+  "hnr": 10.7,
+  "pauses": [
+   [
+    1.52,
+    0.26
+   ]
+  ],
+  "speech": 2.43
+ },
+ "caught.c": {
+  "take": "qwen-clone.controller.calm.a.4",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "There. It was a long way to come.",
+  "sim": 0.786,
+  "mos": 4.2,
+  "wer": 0.0,
+  "asr": "There, it was a long way to come.",
+  "sps": 3.77,
+  "f0_med": 102.5,
+  "f0_range": 8.6,
+  "f0_final": -3.0,
+  "en_range": 26.3,
+  "hnr": 9.7,
+  "pauses": [
+   [
+    0.35,
+    0.49
+   ]
+  ],
+  "speech": 2.12
+ },
+ "extraction.03": {
+  "take": "qwen-clone.controller.calm.a.2",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "Helicopter over the harbour, this is Alvar. Good afternoon. For the record, how many have you on board?",
+  "sim": 0.834,
+  "mos": 4.58,
+  "wer": 0.0,
+  "asr": "Helicopter over the harbour. This is Alvar. Good afternoon. For the record, how many have you on board?",
+  "sps": 4.93,
+  "f0_med": 93.2,
+  "f0_range": 9.7,
+  "f0_final": -3.2,
+  "en_range": 21.8,
+  "hnr": 11.2,
+  "pauses": [
+   [
+    1.98,
+    0.58
+   ],
+   [
+    3.61,
+    0.51
+   ],
+   [
+    4.95,
+    0.6
+   ],
+   [
+    6.34,
+    0.21
+   ]
+  ],
+  "speech": 5.68
+ },
+ "failure.01": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "Good afternoon. The maintenance has finished early. Your telephones have been restored. Thank you for remaining at home.",
+  "sim": 0.844,
+  "mos": 4.56,
+  "wer": 0.0,
+  "asr": "Good afternoon. The maintenance has finished early. Your telephones have been restored. Thank you for remaining at home.",
+  "sps": 4.96,
+  "f0_med": 92.4,
+  "f0_range": 10.1,
+  "f0_final": -2.9,
+  "en_range": 21.2,
+  "hnr": 11.5,
+  "pauses": [
+   [
+    1.48,
+    0.69
+   ],
+   [
+    3.93,
+    0.49
+   ],
+   [
+    6.24,
+    0.59
+   ]
+  ],
+  "speech": 6.45
+ },
+ "intro.01": {
+  "take": "qwen-clone.controller.calm.a.3",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "Good afternoon. The scheduled maintenance has begun. Telephones will return at eighteen hundred. Please remain at home. There is nothing you need to do.",
+  "sim": 0.816,
+  "mos": 4.38,
+  "wer": 0.0,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "sps": 4.74,
+  "f0_med": 99.6,
+  "f0_range": 9.7,
+  "f0_final": -2.3,
+  "en_range": 17.8,
+  "hnr": 12.2,
+  "pauses": [
+   [
+    1.13,
+    0.24
+   ],
+   [
+    3.35,
+    0.25
+   ],
+   [
+    6.07,
+    0.45
+   ],
+   [
+    7.86,
+    0.23
+   ]
+  ],
+  "speech": 8.23
+ },
+ "intro.10": {
+  "take": "qwen-clone.controller.calm.a.3",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "Would the colleague in Records please come down? You have left a drawer open.",
+  "sim": 0.794,
+  "mos": 4.46,
+  "wer": 0.0,
+  "asr": "Would the colleague in records please come down? You have left a drawer open.",
+  "sps": 4.4,
+  "f0_med": 112.8,
+  "f0_range": 11.5,
+  "f0_final": -2.7,
+  "en_range": 19.5,
+  "hnr": 11.0,
+  "pauses": [
+   [
+    2.76,
+    0.34
+   ]
+  ],
+  "speech": 4.09
+ },
+ "last_word.a": {
+  "take": "qwen-clone.controller.calm.a.3",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "There is nothing at the end of that wall. It is only a wall.",
+  "sim": 0.78,
+  "mos": 4.14,
+  "wer": 0.0,
+  "asr": "There is nothing at the end of that wall. It is only a wall.",
+  "sps": 4.71,
+  "f0_med": 100.1,
+  "f0_range": 10.2,
+  "f0_final": -3.8,
+  "en_range": 23.6,
+  "hnr": 13.3,
+  "pauses": [
+   [
+    2.55,
+    0.32
+   ]
+  ],
+  "speech": 3.4
+ },
+ "lost_sight.a": {
+  "take": "qwen-clone.controller.calm.a.2",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "We seem to have lost sight of you. Are you well?",
+  "sim": 0.756,
+  "mos": 4.61,
+  "wer": 0.0,
+  "asr": "We seem to have lost sight of you. Are you well?",
+  "sps": 4.47,
+  "f0_med": 101.8,
+  "f0_range": 11.3,
+  "f0_final": -6.0,
+  "en_range": 22.1,
+  "hnr": 9.4,
+  "pauses": [
+   [
+    2.2,
+    0.59
+   ]
+  ],
+  "speech": 2.46
+ },
+ "marksman_near.a": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "There is a marksman above you. He would much rather you came down by the stairs.",
+  "sim": 0.793,
+  "mos": 4.67,
+  "wer": 0.0,
+  "asr": "There is a marksman above you. He would much rather you came down by the stairs.",
+  "sps": 4.69,
+  "f0_med": 96.2,
+  "f0_range": 10.5,
+  "f0_final": -3.4,
+  "en_range": 19.9,
+  "hnr": 10.0,
+  "pauses": [
+   [
+    1.87,
+    0.34
+   ]
+  ],
+  "speech": 4.05
+ },
+ "on_channel.a": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "Good afternoon. I hope you do not mind my joining you. Eleven years in Records, and not one day of sick leave.",
+  "sim": 0.788,
+  "mos": 4.38,
+  "wer": 0.0,
+  "asr": "Good afternoon. I hope you do not mind my joining you. Eleven years in records and not one day of sick leave.",
+  "sps": 4.35,
+  "f0_med": 106.4,
+  "f0_range": 10.3,
+  "f0_final": -2.4,
+  "en_range": 21.5,
+  "hnr": 12.6,
+  "pauses": [
+   [
+    3.3,
+    0.27
+   ],
+   [
+    5.2,
+    0.2
+   ]
+  ],
+  "speech": 6.43
+ },
+ "pa_city.a": {
+  "take": "qwen-clone.controller.calm.a.4",
+  "of": 4,
+  "points": 0.64,
+  "why": {
+   "pace": 0.64
+  },
+  "text": "The maintenance is proceeding normally. Thank you for remaining at home.",
+  "sim": 0.828,
+  "mos": 4.42,
+  "wer": 0.0,
+  "asr": "The maintenance is proceeding normally. Thank you for remaining at home.",
+  "sps": 5.11,
+  "f0_med": 94.7,
+  "f0_range": 10.5,
+  "f0_final": -3.9,
+  "en_range": 20.0,
+  "hnr": 13.6,
+  "pauses": [
+   [
+    2.41,
+    0.34
+   ]
+  ],
+  "speech": 3.72
+ },
+ "pa_city.b": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "If an officer calls at your door, please have your identity card ready. And a coat.",
+  "sim": 0.764,
+  "mos": 4.3,
+  "wer": 0.0,
+  "asr": "If an officer calls at your door, please have your identity card ready. And a coat.",
+  "sps": 4.25,
+  "f0_med": 102.3,
+  "f0_range": 11.7,
+  "f0_final": -0.4,
+  "en_range": 23.4,
+  "hnr": 8.6,
+  "pauses": [
+   [
+    4.46,
+    0.39
+   ]
+  ],
+  "speech": 5.18
+ },
+ "pa_city.c": {
+  "take": "qwen-clone.controller.calm.a.3",
+  "of": 4,
+  "points": 0.1,
+  "why": {
+   "pace": 0.1
+  },
+  "text": "Some residents will be offered transport this afternoon. There is no charge.",
+  "sim": 0.817,
+  "mos": 4.61,
+  "wer": 0.0,
+  "asr": "Some residents will be offered transport this afternoon. There is no charge.",
+  "sps": 4.68,
+  "f0_med": 87.9,
+  "f0_range": 10.9,
+  "f0_final": -3.1,
+  "en_range": 26.2,
+  "hnr": 8.6,
+  "pauses": [
+   [
+    3.58,
+    0.44
+   ]
+  ],
+  "speech": 4.06
+ },
+ "pa_city.d": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.25,
+  "why": {
+   "pace": 0.25
+  },
+  "text": "If a member of your household is called for, please do not hold dinner.",
+  "sim": 0.828,
+  "mos": 4.66,
+  "wer": 0.0,
+  "asr": "If a member of your household is called for, please do not hold dinner.",
+  "sps": 4.8,
+  "f0_med": 93.0,
+  "f0_range": 7.0,
+  "f0_final": -2.5,
+  "en_range": 21.8,
+  "hnr": 10.9,
+  "pauses": [
+   [
+    2.7,
+    0.47
+   ]
+  ],
+  "speech": 3.96
+ },
+ "pa_city.e": {
+  "take": "qwen-clone.controller.calm.a.2",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "You may hear footsteps on your roof. This is a contractor.",
+  "sim": 0.793,
+  "mos": 4.51,
+  "wer": 0.0,
+  "asr": "You may hear footsteps on your roof. This is a contractor.",
+  "sps": 4.55,
+  "f0_med": 110.4,
+  "f0_range": 11.8,
+  "f0_final": -6.0,
+  "en_range": 24.4,
+  "hnr": 10.1,
+  "pauses": [
+   [
+    2.43,
+    0.27
+   ]
+  ],
+  "speech": 3.08
+ },
+ "pa_city.f": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.2,
+  "why": {
+   "pace": 0.2
+  },
+  "text": "Telephones will return at eighteen hundred. We know how much you rely on them.",
+  "sim": 0.831,
+  "mos": 4.32,
+  "wer": 0.0,
+  "asr": "Telephones will return at 1800. We know how much you rely on them.",
+  "sps": 4.76,
+  "f0_med": 100.1,
+  "f0_range": 9.9,
+  "f0_final": -0.7,
+  "en_range": 24.9,
+  "hnr": 11.3,
+  "pauses": [
+   [
+    2.83,
+    0.34
+   ],
+   [
+    5.14,
+    0.22
+   ]
+  ],
+  "speech": 4.41
+ },
+ "pa_runner.a": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "If you see a person on the roofs, please do not call out to them. They may fall.",
+  "sim": 0.825,
+  "mos": 4.62,
+  "wer": 0.0,
+  "asr": "If you see a person on the roofs, please do not call out to them. They may fall.",
+  "sps": 4.36,
+  "f0_med": 94.5,
+  "f0_range": 11.4,
+  "f0_final": -3.4,
+  "en_range": 26.3,
+  "hnr": 11.8,
+  "pauses": [
+   [
+    2.29,
+    0.35
+   ],
+   [
+    4.34,
+    0.51
+   ]
+  ],
+  "speech": 4.36
+ },
+ "pa_runner.b": {
+  "take": "qwen-clone.controller.calm.a.2",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "To our colleague on the roofs. Your post is still open. Nobody has filled in the form.",
+  "sim": 0.838,
+  "mos": 4.58,
+  "wer": 0.0,
+  "asr": "to our colleague on the roofs. Your post is still open. Nobody has filled in the form.",
+  "sps": 4.56,
+  "f0_med": 92.7,
+  "f0_range": 11.9,
+  "f0_final": -1.6,
+  "en_range": 23.0,
+  "hnr": 11.3,
+  "pauses": [
+   [
+    1.5,
+    0.48
+   ],
+   [
+    3.47,
+    0.29
+   ]
+  ],
+  "speech": 4.82
+ },
+ "pa_runner.c": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "The edges up there are not maintained. Do come down.",
+  "sim": 0.834,
+  "mos": 4.55,
+  "wer": 0.0,
+  "asr": "The edges up there are not maintained. Do come down.",
+  "sps": 4.06,
+  "f0_med": 90.4,
+  "f0_range": 12.9,
+  "f0_final": -3.1,
+  "en_range": 22.7,
+  "hnr": 9.4,
+  "pauses": [
+   [
+    1.59,
+    0.26
+   ],
+   [
+    3.03,
+    0.56
+   ]
+  ],
+  "speech": 3.2
+ },
+ "regret_shots.a": {
+  "take": "qwen-clone.controller.calm.a.2",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "I have asked them to aim low. They are not always able to.",
+  "sim": 0.82,
+  "mos": 4.44,
+  "wer": 0.0,
+  "asr": "I have asked them to aim low. They are not always able to.",
+  "sps": 4.23,
+  "f0_med": 103.3,
+  "f0_range": 10.9,
+  "f0_final": -3.1,
+  "en_range": 20.8,
+  "hnr": 12.8,
+  "pauses": [
+   [
+    2.11,
+    0.65
+   ]
+  ],
+  "speech": 3.78
+ },
+ "silence.01": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.24,
+  "why": {
+   "words": 0.24
+  },
+  "text": "Your friend the inspector lives in the Roo-a dash Amor-ash. The fourth floor, I believe. Someone has gone up to see that she is comfortable.",
+  "sim": 0.763,
+  "mos": 4.6,
+  "wer": 0.04,
+  "asr": "Your friend, the inspector, lives in the Rua das Amoris, the fourth floor, I believe. Someone has gone up to see that she is comfortable.",
+  "sps": 4.96,
+  "f0_med": 104.1,
+  "f0_range": 11.4,
+  "f0_final": -7.2,
+  "en_range": 21.8,
+  "hnr": 10.5,
+  "pauses": [
+   [
+    3.88,
+    0.47
+   ],
+   [
+    5.67,
+    0.63
+   ]
+  ],
+  "speech": 7.26
+ },
+ "standing_still.a": {
+  "take": "qwen-clone.controller.calm.a.2",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "You have stopped. Do stay just there.",
+  "sim": 0.718,
+  "mos": 4.63,
+  "wer": 0.0,
+  "asr": "You have stopped. Do stay just there.",
+  "sps": 3.54,
+  "f0_med": 97.8,
+  "f0_range": 11.3,
+  "f0_final": -4.1,
+  "en_range": 20.0,
+  "hnr": 5.8,
+  "pauses": [
+   [
+    1.21,
+    0.37
+   ]
+  ],
+  "speech": 2.26
+ },
+ "talk.a": {
+  "take": "qwen-clone.controller.calm.a.3",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "You have a film we have not finished with. That is all this is.",
+  "sim": 0.828,
+  "mos": 4.39,
+  "wer": 0.0,
+  "asr": "You have a film we have not finished with. That is all this is.",
+  "sps": 4.91,
+  "f0_med": 101.2,
+  "f0_range": 10.0,
+  "f0_final": -5.6,
+  "en_range": 26.8,
+  "hnr": 9.6,
+  "pauses": [
+   [
+    2.7,
+    0.36
+   ]
+  ],
+  "speech": 3.26
+ },
+ "talk.b": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "You typed some of those names yourself. I have the drawer here. You were very neat.",
+  "sim": 0.785,
+  "mos": 4.4,
+  "wer": 0.0,
+  "asr": "You typed some of those names yourself. I have the drawer here. You were very neat.",
+  "sps": 4.76,
+  "f0_med": 101.4,
+  "f0_range": 10.2,
+  "f0_final": -3.4,
+  "en_range": 22.3,
+  "hnr": 10.5,
+  "pauses": [
+   [
+    2.51,
+    0.25
+   ],
+   [
+    4.01,
+    0.6
+   ]
+  ],
+  "speech": 4.41
+ },
+ "talk.c": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "The first coaches have left. They are quite comfortable.",
+  "sim": 0.772,
+  "mos": 4.15,
+  "wer": 0.0,
+  "asr": "The first coaches have left. They are quite comfortable.",
+  "sps": 4.55,
+  "f0_med": 97.4,
+  "f0_range": 10.0,
+  "f0_final": -4.4,
+  "en_range": 21.9,
+  "hnr": 8.2,
+  "pauses": [
+   [
+    1.7,
+    0.37
+   ]
+  ],
+  "speech": 2.86
+ },
+ "to_units.a": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "The roof teams may go up now. Politely, please.",
+  "sim": 0.829,
+  "mos": 4.53,
+  "wer": 0.0,
+  "asr": "The roof teams may go up now, politely please.",
+  "sps": 4.07,
+  "f0_med": 92.4,
+  "f0_range": 10.8,
+  "f0_final": -4.8,
+  "en_range": 19.4,
+  "hnr": 10.5,
+  "pauses": [
+   [
+    2.16,
+    0.43
+   ]
+  ],
+  "speech": 2.95
+ },
+ "to_units.b": {
+  "take": "qwen-clone.controller.calm.a.2",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "Would you put someone on the high buildings, please.",
+  "sim": 0.79,
+  "mos": 4.14,
+  "wer": 0.0,
+  "asr": "Would you put someone on the high buildings, please?",
+  "sps": 4.33,
+  "f0_med": 95.8,
+  "f0_range": 8.2,
+  "f0_final": -3.3,
+  "en_range": 21.0,
+  "hnr": 10.2,
+  "pauses": [
+   [
+    2.86,
+    0.45
+   ]
+  ],
+  "speech": 2.54
+ },
+ "to_units.c": {
+  "take": "qwen-clone.controller.calm.a.2",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "Close the doors ahead of them, please. The foam will do.",
+  "sim": 0.756,
+  "mos": 4.44,
+  "wer": 0.0,
+  "asr": "Close the doors ahead of them, please. The foam will do.",
+  "sps": 4.08,
+  "f0_med": 87.3,
+  "f0_range": 8.0,
+  "f0_final": -2.1,
+  "en_range": 21.5,
+  "hnr": 12.5,
+  "pauses": [
+   [
+    1.85,
+    0.43
+   ]
+  ],
+  "speech": 2.94
+ },
+ "to_units.d": {
+  "take": "qwen-clone.controller.calm.a.1",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "Do we have an aircraft spare? A small one.",
+  "sim": 0.712,
+  "mos": 4.49,
+  "wer": 0.0,
+  "asr": "Do we have an aircraft spare? A small one.",
+  "sps": 4.2,
+  "f0_med": 108.3,
+  "f0_range": 12.4,
+  "f0_final": -2.4,
+  "en_range": 20.2,
+  "hnr": 9.7,
+  "pauses": [
+   [
+    1.79,
+    0.58
+   ]
+  ],
+  "speech": 2.38
+ },
+ "to_units.e": {
+  "take": "qwen-clone.controller.calm.a.2",
+  "of": 4,
+  "points": 0.0,
+  "why": {},
+  "text": "The film is not to get wet. The colleague matters less.",
+  "sim": 0.799,
+  "mos": 4.5,
+  "wer": 0.0,
+  "asr": "The film is not to get wet. The colleague matters less.",
+  "sps": 4.18,
+  "f0_med": 118.5,
+  "f0_range": 11.0,
+  "f0_final": -2.7,
+  "en_range": 22.3,
+  "hnr": 8.1,
+  "pauses": [
+   [
+    2.15,
+    0.29
+   ]
+  ],
+  "speech": 3.11
+ },
+ "turn.09": {
+  "take": "qwen-clone.controller.calm.a.2",
+  "of": 4,
+  "points": 0.52,
+  "why": {
+   "words": 0.37,
+   "pace": 0.15
+  },
+  "text": "I do apologise about the helicopter. One cannot have that sort of thing at a hospital.",
+  "sim": 0.758,
+  "mos": 4.63,
+  "wer": 0.062,
+  "asr": "I do apologize about the helicopter. One cannot have that sort of thing at a hospital.",
+  "sps": 5.12,
+  "f0_med": 99.9,
+  "f0_range": 11.7,
+  "f0_final": -2.0,
+  "en_range": 25.9,
+  "hnr": 8.2,
+  "pauses": [
+   [
+    2.8,
+    0.38
+   ]
+  ],
+  "speech": 5.08
+ }
+}

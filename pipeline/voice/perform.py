@@ -103,7 +103,9 @@ def badness(m: dict, st: dict, home: np.ndarray, line: dict) -> tuple[float, dic
     want = len(line["text"]["en"]) - 1
     out["pauses"] = 0.5 * max(0, want - len(m["pauses"])) + sum(max(0, p[1] - 1.4) for p in m["pauses"])
     out["artefacts"] = 0.15 * min(m["clicks"], 10) + 200 * m["clip"] + max(0.0, m["hnr"] - 21) * 0.2
-    return round(sum(out.values()), 2), {k: round(v, 2) for k, v in out.items() if v > 0.02}
+    # Several takes are often free of faults. Between those, prefer predicted quality and closeness to the cast voice.
+    taste = 0.2 * (5 - m["mos"]) + 0.5 * (1 - float(np.dot(m["emb"], home)))
+    return round(sum(out.values()) + taste, 2), {k: round(v, 2) for k, v in out.items() if v > 0.02}
 
 
 def judge(lines: list[dict]) -> None:

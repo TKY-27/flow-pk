@@ -63,6 +63,12 @@ def compress(x, threshold_db, ratio, attack=0.004, release=0.12):
     return x * gain
 
 
+def limit(x, drive):
+    """Soft clipping that touches only the peaks: speech at unit RMS passes, +9 dB and above is rounded off."""
+    knee = 2.8 / drive
+    return np.tanh(x / knee) * knee
+
+
 def unit(x):
     return x / (np.sqrt(np.mean(x**2)) + 1e-9)
 
@@ -120,13 +126,13 @@ def fm_link(x, rng, lo, hi, noise_db, tail_ms, wear):
     x = band(x, lo, hi)
     x = peak(peak(x, 1900, 4, 0.9), 750, -2, 1.0)
     x = unit(compress(x, -6, 4.0))
-    x = np.tanh(x * wear) / wear
+    x = band(limit(x, wear), lo, hi)  # transmitters filter after the limiter, or they would splatter
     n = len(x)
     # Received noise is louder in the gaps and pushed down under speech, as a limiter-discriminator receiver does.
     env = np.sqrt(np.convolve(x**2, np.ones(2400) / 2400, "same"))
     hiss = band(rng.standard_normal(n), lo, hi + 300)
     flutter = 1 + 0.25 * np.interp(np.arange(n), np.linspace(0, n, max(4, n // 9000)), rng.standard_normal(max(4, n // 9000)))
-    y = x + unit(hiss) * 10 ** (noise_db / 20) * flutter / (1 + 2.0 * env)
+    y = band(x + unit(hiss) * 10 ** (noise_db / 20) * flutter / (1 + 2.0 * env), lo * 0.8, hi)
     ramp = int(0.006 * SR)
     y[:ramp] *= np.linspace(0, 1, ramp)
     thump = np.exp(-np.arange(1400) / 260) * np.sin(2 * np.pi * 190 * np.arange(1400) / SR) * 0.35
@@ -134,6 +140,7 @@ def fm_link(x, rng, lo, hi, noise_db, tail_ms, wear):
     tail = band(rng.standard_normal(int(tail_ms / 1000 * SR)), 500, hi + 300)
     tail = unit(tail) * 0.42 * np.exp(-np.arange(len(tail)) / (len(tail) * 0.75))
     tail[-240:] *= np.linspace(1, 0, 240)
+    tail = band(np.pad(tail, 480), lo * 0.8, hi)[480:-480]
     return np.concatenate([y, tail]), pre / SR
 
 
@@ -164,14 +171,14 @@ def apply(x: np.ndarray, treat: str, seed: int) -> tuple[np.ndarray, float]:
         fade = int(0.04 * SR)
         y[:fade] *= np.linspace(0, 1, fade)
         y[-fade:] *= np.linspace(1, 0, fade)
-        return np.tanh(y * 0.8), pre / SR
+        return limit(y, 1.0), pre / SR
     if treat == "intrude":
         return digital(room(x, rng, rt=0.35, wet_db=-24), rng, 12, 180, 3900, ([1180, 1180], 32, 0.16, 26), None)
     if treat == "net":
         return digital(x, rng, 8, 340, 3300, None, ([910], 45, 0.13))
     if treat == "clip":
         y, d = digital(room(x, rng, rt=0.35, wet_db=-24), rng, 8, 420, 3600, None, ([910], 45, 0.10))
-        return np.tanh(peak(y, 1500, 5, 1.5) * 1.3), d
+        return band(limit(peak(y, 1500, 5, 1.5), 1.5), 380, 5200, 2), d
     if treat == "guard":
         return fm_link(x, rng, 380, 2600, noise_db=-22, tail_ms=70, wear=1.8)
     if treat in RUNTIME:
