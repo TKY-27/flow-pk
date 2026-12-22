@@ -41,7 +41,8 @@ struct Material {
 @group(0) @binding(24) var leafColor: texture_2d_array<f32>;
 @group(0) @binding(25) var leafNormal: texture_2d_array<f32>;
 @group(0) @binding(26) var leafSurface: texture_2d_array<f32>;
-@group(0) @binding(27) var<storage, read> cards: array<Decal>;  // pos: stem; up.w: random
+@group(0) @binding(28) var zoneCells: texture_3d<u32>;
+@group(0) @binding(27) var<storage, read> cards: array<Decal>;  // pos: stem; up.w: random, or -1 for a stretched panel such as netting, which neither thins out nor sways
 struct Decal { pos: vec4f, right: vec4f, up: vec4f, rect: vec4f }  // w: width, height, opacity + 2 x atlas page
 
 struct VOut {
@@ -176,7 +177,7 @@ struct Baked { e: vec3f, dir: vec2f, sun: f32 }
 fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32, instance: u32) -> Baked {
   if (uv1.x + uv1.y <= 0.) {
     let q = p + n * .25;
-    let v = sampleProbes(&zones, probes, smooth_, q, n);
+    let v = sampleProbes(&zones, zoneCells, probes, smooth_, q, n);
     var far = vec4f(lightScale[1].rgb * (.62 + .38 * n.y) + lightScale[2].rgb * (.5 - .5 * n.y), 1.);
     if ((gInstances[instance].flags & 2u) != 0u) {
       let side = select(vec3u(0u), vec3u(1u), n < vec3f(0.));
@@ -188,7 +189,10 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32, instance: u32) -> Baked {
   }
   let l = textureSampleLevel(lightmaps, smooth_, uv1, layer, 0.).rgb;
   let d = textureSampleLevel(lightDirs, smooth_, uv1, layer, 0.).rgb;
-  return Baked(l * l * textureSampleLevel(lightPeak, smooth_, uv1, layer, 0.).x, (d.xy - .5) * 3., d.z);
+  // The scale belongs to this tile alone: keep between the centres of its outer cells, as finish.py does.
+  let t = gInstances[instance].cube[7];
+  let q = clamp(uv1 * 128., vec2f(f32(t & 255u), f32((t >> 8u) & 255u)) + .5, vec2f(f32((t >> 16u) & 255u), f32(t >> 24u)) - .5) / 128.;
+  return Baked(l * l * textureSampleLevel(lightPeak, smooth_, q, layer, 0.).x, (d.xy - .5) * 3., d.z);
 }
 
 @fragment fn fs(v: VOut) -> GBuffer { return surface(v); }
@@ -270,12 +274,12 @@ fn surface(v: VOut) -> GBuffer {
   }
 
   // Dirt: thin vertical runs on walls, blotches and ponding on flat surfaces, amount from the vertex channel.
-  let wall = saturate(1. - abs(N.y) * 1.4);
+  let wall = saturate(1. - abs(N.y) * 1.4) * f32((gInstances[v.ids.w].flags & 4u) == 0u);  // no rain runs down a wall indoors
   let run = textureSampleLevel(noise, aniso, vec2f(v.uv.x * .83, v.uv.y * .017) + v.color.b, 0.).x * .45 + textureSampleLevel(noise, aniso, vec2f(v.uv.x * 3.7, v.uv.y * .031), 0.).y * .35
           + textureSampleLevel(noise, aniso, v.uv * vec2f(1.3, .9), 0.).x * .2;
   let blot = textureSampleLevel(noise, aniso, v.uv * .11, 0.).x * .5 + textureSampleLevel(noise, aniso, v.uv * .53, 0.).y * .3 + textureSampleLevel(noise, aniso, v.uv * 2.1, 0.).x * .2;
   let pattern = mix(blot, run, wall);
-  let dirt = smoothstep(.72 - v.color.g * .42, 1.08 - v.color.g * .42, pattern + .12 * (1. - t.mask)) * saturate(v.color.g * 1.3) * m.streak;
+  let dirt = smoothstep(.72 - v.color.g * .42, 1.08 - v.color.g * .42, pattern + .12 * (1. - t.mask)) * saturate(v.color.g * 1.3) * m.streak * select(1., .3, (gInstances[v.ids.w].flags & 4u) != 0u);
   albedo *= mix(vec3f(1.), vec3f(.55, .51, .455), dirt * .62);
   rough = mix(rough, .93, dirt * .5);
   // Edges: worn and chalky where the bevel catches hands and weather.
@@ -288,7 +292,7 @@ fn surface(v: VOut) -> GBuffer {
   rough = filterRoughness(clamp(rough, .04, 1.), n, dpdx(n), dpdy(n));
 
   let metal = select(m.metal, m.metal * t.mask, (flags & 2u) != 0u);
-  let micro = select(t.mask, 1., (flags & 2u) != 0u) * mix(1., v.color.a, .6);
+  let micro = select(t.mask, 1., (flags & 2u) != 0u) * mix(1., v.color.a, select(.6, 1., v.uv1.x + v.uv1.y <= 0.));  // a lightmap holds most of the occlusion already
   let b = baked(v.pos, N, v.uv1, v.ids.y, v.ids.w);
   let tb = lightmapFrame(N);
   let shape = clamp(dot(N, n) + dot(b.dir, vec2f(dot(tb[0], n), dot(tb[1], n))), .08, 2.2);
@@ -439,18 +443,19 @@ struct CardOut { @builtin(position) clip: vec4f, @location(0) pos: vec3f, @locat
   let corner = vec2f(f32(i & 1u), f32((i >> 1u) & 1u));
   // Far trees keep fewer, larger cards, so the crown holds its density at a fraction of the cost.
   let far = distance(F.cam, d.pos.xyz) * F.flags.z / 45.;
-  let kept = clamp(1. / max(far, 1.), .12, 1.);
+  let rigid = d.up.w < 0.;
+  let kept = select(clamp(1. / max(far, 1.), .12, 1.), 1., rigid);
   var o: CardOut;
   if (d.up.w > kept) { o.clip = vec4f(0., 0., -1., 1.); return o; }
   let grow = inverseSqrt(kept);
-  let sway = .012 * corner.y * vec3f(sin(F.time * 1.7 + d.pos.x * 2.1 + d.up.w * 9.), 0., cos(F.time * 1.3 + d.pos.z * 1.9 + d.up.w * 7.));
+  let sway = select(.012, 0., rigid) * corner.y * vec3f(sin(F.time * 1.7 + d.pos.x * 2.1 + d.up.w * 9.), 0., cos(F.time * 1.3 + d.pos.z * 1.9 + d.up.w * 7.));
   let p = d.pos.xyz + d.right.xyz * (corner.x - .5) * d.pos.w * grow + d.up.xyz * corner.y * d.right.w * grow + sway;
   o.clip = F.rasterProj * vec4f(p, 1.);
   o.pos = p;
   o.uv = d.rect.xy + corner * d.rect.zw;
   o.normal = cross(d.right.xyz, d.up.xyz);
   o.right = d.right.xyz;
-  o.look = vec2f(d.up.w, 0.);
+  o.look = vec2f(select(d.up.w, .5, rigid), f32(rigid));
   return o;
 }
 @fragment fn fsCard(v: CardOut, @builtin(front_facing) front: bool) -> GBuffer {
@@ -458,12 +463,14 @@ struct CardOut { @builtin(position) clip: vec4f, @location(0) pos: vec3f, @locat
   let s = textureSample(leafSurface, aniso, v.uv, 0u);
   let t = textureSample(leafNormal, aniso, v.uv, 0u).xy * 2. - 1.;
   // Coverage sharpened to about a pixel; the rest dithers and temporal accumulation smooths it.
-  let a = saturate((s.y - .5) / max(fwidth(s.y), .06) + .5);
+  let sharp = saturate((s.y - .5) / max(fwidth(s.y), .06) + .5);
   let N = select(-v.normal, v.normal, front);
   let up = cross(N, v.right);
   let n = normalize(v.right * t.x + up * t.y + N * sqrt(saturate(1. - dot(t, t))));
   let b = baked(v.pos, n, vec2f(0.), 0u, 0u);
-  if (a < .15 + .7 * ign(v.clip.xy, F.index)) { discard; }
+  // A net that is half open stays half open.
+  let turn_ = ign(v.clip.xy, F.index);
+  if (select(sharp - .15 - .7 * turn_, s.y - turn_, v.look.y > .5) < 0.) { discard; }
   let albedo = c.rgb * c.rgb * (.82 + .36 * v.look.x);
   return encode(albedo, 0., n, max(s.x, .35), 0., b.e, b.sun, .8, 1., .5);
 }

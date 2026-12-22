@@ -1,10 +1,11 @@
-"""Path-traced light for one world folder. Runs inside Blender:
+"""Path-traced light for the blocks that plan.py lists. Runs inside Blender, from world.sh:
 
-blender -b --factory-startup --python-exit-code 1 -P pipeline/bake/bake.py -- <world dir> <out dir> [--quality draft|final] [--only lightmaps,probes,reflections | none] [--pages lm0,lm1] [--spp N]
+blender -b --factory-startup --python-exit-code 1 -P pipeline/bake/bake.py -- <frozen world dir> <job dir> <raw dir> [seconds]
 
-Writes linear float32 .npy files that finish.py denoises, repairs and encodes. Irradiance is stored divided by pi, so it is
-the radiance of a white Lambertian surface. The sun reaches a texel only after at least one bounce; its direct light is a
-separate visibility pass.
+Takes one block after the other until its turn is over; a block that is done is skipped, so the next turn goes on where this one
+stopped. Writes linear float32 .npy files that finish.py denoises, repairs and encodes. Irradiance is stored divided by pi, so it is
+the radiance of a white Lambertian surface. The sun reaches a texel only after at least one bounce; its direct light is a separate
+visibility pass.
 """
 import json
 import pathlib
@@ -17,14 +18,13 @@ import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 # Blender brings its own numpy; only the meshopt decoder comes from the project environment, so that goes last.
 sys.path += [str(p) for p in pathlib.Path(__file__).resolve().parents[1].glob(f".venv/lib/python{sys.version_info.major}.{sys.version_info.minor}/site-packages")]
-from matlib import ROOT, lightmap_frame, table
+from matlib import ROOT, lightmap_frame, table, tint_numbers
 from meshkit import read_glb
 
 argv = sys.argv[sys.argv.index("--") + 1:]
-WORLD, OUT = pathlib.Path(argv[0]), pathlib.Path(argv[1])
-DRAFT = "draft" in argv
-ONLY = argv[argv.index("--only") + 1].split(",") if "--only" in argv else ["lightmaps", "probes", "reflections"]
-PAGES = argv[argv.index("--pages") + 1].split(",") if "--pages" in argv else None
+WORLD, JOBS, OUT = (pathlib.Path(a) for a in argv[:3])
+TURN, START = float(argv[3]) if len(argv) > 3 else 480.0, time.time()
+DRAFT = False  # each job says
 OUT.mkdir(parents=True, exist_ok=True)
 world = json.loads((WORLD / "world.json").read_text())
 sky = json.loads((ROOT / "public/assets/sky/sky.json").read_text())
@@ -47,7 +47,7 @@ cy.use_adaptive_sampling = False
 cy.use_denoising = False
 cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces = 8, 8, 3, 2
 cy.caustics_reflective = cy.caustics_refractive = False
-cy.sample_clamp_indirect = 0 if not DRAFT else 20
+cy.sample_clamp_indirect = 0
 cy.seed = 1755
 scene.render.bake.use_clear = False
 scene.render.bake.margin = 0
@@ -110,7 +110,15 @@ def material(row):
     col = (*row["albedo"], 1)
     normal = node(t, "ShaderNodeAttribute", attribute_name="bn")
     dif = node(t, "ShaderNodeBsdfDiffuse")
-    dif.inputs["Color"].default_value = col
+    if row["tints"]:
+        paint = node(t, "ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+        paint.inputs["Factor"].default_value = 1
+        a, b = (s for s in paint.inputs if s.type == "RGBA")
+        a.default_value = col
+        t.links.new(node(t, "ShaderNodeAttribute", attribute_name="tint").outputs["Color"], b)
+        t.links.new(next(s for s in paint.outputs if s.type == "RGBA"), dif.inputs["Color"])
+    else:
+        dif.inputs["Color"].default_value = col
     t.links.new(normal.outputs["Vector"], dif.inputs["Normal"])
     shader = dif
     glass = row["surface"] == "glass"
@@ -148,6 +156,10 @@ def material(row):
 
 
 materials = [material(r) for r in mats]
+PAINT = np.ones((len(mats), max(1, *(len(r["tints"]) for r in mats)), 4), "f4")
+for i, r in enumerate(mats):
+    if r["tints"]:
+        PAINT[i, :len(r["tints"]), :3] = r["tints"]
 
 
 def build(name, g):
@@ -167,6 +179,9 @@ def build(name, g):
     me.update(calc_edges=True)
     me.polygons.foreach_set("use_smooth", np.ones(nt, bool))
     me.normals_split_custom_set_from_vertices(g["normal"])
+    # Always there: a missing attribute reads as black, and a black surface bakes no light.
+    k = tint_numbers(mats, g["mat"], g["color"][:, 2]) if "color" in g else 0
+    me.attributes.new("tint", "FLOAT_COLOR", "POINT").data.foreach_set("color", PAINT[g["mat"], k].ravel())
     bn = me.attributes.new("bn", "FLOAT_VECTOR", "POINT")
     bn.data.foreach_set("vector", g["normal"].ravel())
     ob = bpy.data.objects.new(name, me)
@@ -213,139 +228,220 @@ def prop_matrix(i):
     m = Matrix.Translation(i["pos"]) @ Matrix.Rotation(i.get("yaw", 0), 4, "Y") @ Matrix.Rotation(-roll, 4, "Z") @ Matrix.Rotation(pitch, 4, "X") @ Matrix.Scale(i.get("scale", 1), 4)
     return to @ m @ to.inverted()
 
-
+# --- The world ---------------------------------------------------------------------------------
+FULL = 160.0  # metres around a block in which everything is there in full; beyond it chunks are coarse and props are left out
 t0 = time.time()
-world["chunks"] = [c for c in world["chunks"] if c.get("kind") != "water"]  # the sea is drawn by the renderer
-chunks = {c["id"]: read_glb(WORLD / c["lods"][0]["file"]) for c in world["chunks"]}
-
-
-def merged(parts):
-    """One mesh per lightmap page: Blender syncs the whole scene once per baked object, which costs more than the light."""
-    base = np.cumsum([0] + [len(g["position"]) for g in parts[:-1]])
-    out = {k: np.concatenate([g[k] for g in parts]) for k in ("position", "normal", "uv1", "mat")}
-    return out | dict(index=np.concatenate([g["index"] + b for g, b in zip(parts, base)]).astype("u4"))
-
-
-pages = {}
+page_of = {c["id"]: world["lightmaps"][c["lightmap"]]["size"] for c in world["chunks"]}
+chunks = {}
 for c in world["chunks"]:
-    pages.setdefault(c["lightmap"], []).append(chunks[c["id"]])
-pages = {k: merged(v) for k, v in pages.items()}
-objects = {k: build(k, g) for k, g in pages.items()}
-props = {k: build(f"prop {k}", read_glb(WORLD / v["lods"][0]["file"])) for k, v in world.get("props", {}).items()}
-for i in world.get("instances", []):
+    if c.get("kind") == "water":  # the sea is drawn by the renderer
+        continue
+    g = read_glb(WORLD / c["lods"][0]["file"])
+    full = build(c["id"], g)
+    coarse = build(f"{c['id']} coarse", read_glb(WORLD / c["lods"][-1]["file"])) if len(c["lods"]) > 1 else full
+    chunks[c["id"]] = dict(g=g, full=full, coarse=coarse, lo=np.array(c["min"]), hi=np.array(c["max"]))
+props, extent = {}, {}
+for k, v in world.get("props", {}).items():
+    g = read_glb(WORLD / v["lods"][0]["file"])
+    # Copies share one mesh here, so a prop whose hue its copies choose wears the middle one.
+    g["color"] = g["color"] * (1, 1, 0, 1) + (0, 0, .5, 0)
+    props[k] = build(f"prop {k}", g)
+    lo, hi = g["position"].min(0), g["position"].max(0)
+    extent[k] = np.array([[x, y, z, 1] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+placed = world.get("instances", [])
+copies = []
+for i in placed:
     o = bpy.data.objects.new(i["prop"], props[i["prop"]].data)
     o.matrix_world = prop_matrix(i)
     scene.collection.objects.link(o)
+    copies.append(o)
+at = np.array([i["pos"] for i in placed], float).reshape(-1, 3)
 for o in props.values():
     bpy.data.objects.remove(o)
-print(f"scene built in {time.time() - t0:.1f} s: {len(chunks)} chunks, {len(world.get('instances', []))} prop instances", flush=True)
+print(f"scene built in {time.time() - t0:.1f} s: {len(chunks)} chunks, {len(placed)} prop instances", flush=True)
 TILT = np.radians(40)
+AXES = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], float)  # runtime axes
 
-if "lightmaps" in ONLY:
-    for page, info in world["lightmaps"].items():
-        if page not in pages or not pages[page]["uv1"].any() or (PAGES and page not in PAGES):
-            continue
-        near = any(c.get("kind") != "backdrop" for c in world["chunks"] if c["lightmap"] == page)
-        ob, size, normal = objects[page], info["size"], pages[page]["normal"]
-        obs, aim = [ob], lambda f: set_normals(ob, f(normal))
-        spp = int(argv[argv.index("--spp") + 1]) if "--spp" in argv else (64 if DRAFT else 1024) if near else (32 if DRAFT else 128)
-        res = {"irradiance": bake(obs, size, size, spp, f"{page} irradiance")}
-        if near:
-            for k in range(3):
-                a = k * 2 * np.pi / 3
 
-                def tilted(n):
-                    T, B = (to_bl(v) for v in lightmap_frame(to_rt(n)))
-                    return n * np.cos(TILT) + (T * np.cos(a) + B * np.sin(a)) * np.sin(TILT)
-                aim(tilted)
-                res[f"tilt{k}"] = bake(obs, size, size, spp // 4, f"{page} tilt {k}").mean(-1)
-        # Visibility of the sun disc: the receiver's shading normal points at the sun, everything else is off.
+def show(lo, hi, hide=()):
+    """Leaves in the scene what lights a box: full detail within FULL, coarse chunks beyond."""
+    for name, c in chunks.items():
+        gap = np.maximum(np.maximum(c["lo"] - hi, lo - c["hi"]), 0)
+        near = np.hypot(gap[0], gap[2]) < FULL
+        for o in {c["full"], c["coarse"]}:
+            o.hide_render = name in hide or o is not (c["full"] if near else c["coarse"])
+            o.hide_viewport = o.hide_render
+    if len(at):
+        far = np.maximum(np.maximum(at - hi, lo - at), 0)
+        for o, d in zip(copies, np.hypot(far[:, 0], far[:, 2])):
+            o.hide_render = o.hide_viewport = bool(d >= FULL)
+
+
+class only_sun:
+    """The sun disc alone, seen without bounces: what a surface that faces the sun receives is its visibility."""
+
+    def __enter__(self):
         t = lamp.node_tree
         t.links.remove(next(l for l in t.links if l.to_socket == em.inputs["Strength"]))
         em.inputs["Color"].default_value, em.inputs["Strength"].default_value = (1, 1, 1, 1), np.pi
         bg.inputs["Strength"].default_value, cy.max_bounces = 0, 0
-        aim(lambda n: np.tile(SUN, (len(n), 1)))
-        res["sun"] = bake(obs, size, size, 64, f"{page} sun visibility").mean(-1)
-        lamp.energy, cy.max_bounces = 0, 1
-        aim(lambda n: n)
-        set_look(False)
-        res["inside"] = bake(obs, size, size, 24, f"{page} leak test").mean(-1)
-        set_look(True)
-        cy.max_bounces, lamp.energy, bg.inputs["Strength"].default_value = 8, 1, 1
-        em.inputs["Color"].default_value = (e[0] / max(e), e[1] / max(e), e[2] / max(e), 1)
-        t.links.new(gain.outputs[0], em.inputs["Strength"])
-        for k, v in res.items():
-            np.save(OUT / f"{page}-{k}.npy", v.astype("f4"))
 
-if "probes" in ONLY:
-    # Each probe is six millimetre-sized quads, invisible to rays, whose texels receive light along the six axes.
-    axes = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], float)  # runtime axes
-    for v in world["probeVolumes"]:
-        lo, hi, s = np.array(v["min"], float), np.array(v["max"], float), v["spacing"]
-        dims = np.maximum(2, np.round((hi - lo) / s).astype(int) + 1)
-        zz, yy, xx = np.meshgrid(*[np.linspace(lo[a], hi[a], dims[a]) for a in (2, 1, 0)], indexing="ij")
-        pts = np.stack([xx, yy, zz], -1).reshape(-1, 3)
-        k = len(pts)
-        W_, H_ = 6 * dims[0], dims[1] * dims[2]
-        P, N, UV = [], [], []
-        ix, iy, iz = np.tile(np.arange(dims[0]), dims[1] * dims[2]), np.tile(np.repeat(np.arange(dims[1]), dims[0]), dims[2]), np.repeat(np.arange(dims[2]), dims[0] * dims[1])
-        for a, n in enumerate(axes):
-            u = np.roll(n, 1)
-            b = np.cross(n, u)
-            for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-                P.append(pts + (u * x + b * y) * .0005)
-                N.append(np.tile(n, (k, 1)))
-                UV.append(np.stack([(ix + a * dims[0] + .5 + x * .5) / W_, (iz * dims[1] + iy + .5 + y * .5) / H_], 1))
-        P, N, UV = np.stack(P, 1).reshape(-1, 3), np.stack(N, 1).reshape(-1, 3), np.stack(UV, 1).reshape(-1, 2)
-        q = np.arange(k * 6)[:, None] * 4
-        idx = np.concatenate([q + (0, 1, 2), q + (0, 2, 3)]).astype("u4")
-        ob = build("probes", dict(position=to_bl(P).astype("f4"), normal=to_bl(N).astype("f4"), uv1=UV.astype("f4"), mat=np.zeros(len(P), "u1"), index=idx))
-        for f in ("diffuse", "glossy", "transmission", "volume_scatter", "shadow"):
-            setattr(ob, f"visible_{f}", False)
-        out = {"irradiance": bake([ob], W_, H_, 128 if DRAFT else 1024, f"probe volume {v['id']} {dims.tolist()}")}
-        t = lamp.node_tree
-        t.links.remove(next(l for l in t.links if l.to_socket == em.inputs["Strength"]))
-        em.inputs["Color"].default_value, em.inputs["Strength"].default_value = (1, 1, 1, 1), np.pi
-        bg.inputs["Strength"].default_value, cy.max_bounces = 0, 0
-        set_normals(ob, np.tile(SUN, (len(P), 1)))
-        out["sun"] = bake([ob], W_, H_, 64, "probe sun visibility").mean(-1)
-        lamp.energy, cy.max_bounces = 0, 1
-        set_normals(ob, to_bl(N))
-        set_look(False)
-        out["inside"] = bake([ob], W_, H_, 64, "probe leak test").mean(-1)
-        set_look(True)
-        cy.max_bounces, lamp.energy, bg.inputs["Strength"].default_value = 8, 1, 1
+    def __exit__(self, *_):
+        cy.max_bounces, bg.inputs["Strength"].default_value = 8, 1
         em.inputs["Color"].default_value = (e[0] / max(e), e[1] / max(e), e[2] / max(e), 1)
-        t.links.new(gain.outputs[0], em.inputs["Strength"])
-        for key, a in out.items():
-            np.save(OUT / f"probes-{v['id']}-{key}.npy", a.astype("f4"))
-        bpy.data.objects.remove(ob)
+        lamp.node_tree.links.new(gain.outputs[0], em.inputs["Strength"])
 
-if "reflections" in ONLY:
-    cam = bpy.data.cameras.new("probe")
-    cam.type = "PANO"
-    cam.panorama_type = "EQUIRECTANGULAR" if hasattr(cam, "panorama_type") else None
-    cam.clip_start, cam.clip_end = .01, 30000
-    co = bpy.data.objects.new("probe", cam)
-    scene.collection.objects.link(co)
-    scene.camera = co
-    co.rotation_euler = (np.pi / 2, 0, -np.pi / 2)  # centre of the image looks along +X, like the sky map
-    r = scene.render
-    r.resolution_x, r.resolution_y, r.resolution_percentage = 1024, 512, 100
-    r.image_settings.file_format, r.image_settings.color_depth, r.image_settings.color_mode = "OPEN_EXR", "32", "RGB"
-    scene.view_settings.view_transform = "Raw"
-    cy.samples, cy.use_denoising = 32 if DRAFT else 192, True
+
+class only_backs:
+    """Everything black, backs of surfaces glowing: a texel that sees them lies inside geometry."""
+
+    def __enter__(self):
+        lamp.energy, cy.max_bounces, bg.inputs["Strength"].default_value = 0, 1, 0
+        set_look(False)
+
+    def __exit__(self, *_):
+        set_look(True)
+        lamp.energy, cy.max_bounces, bg.inputs["Strength"].default_value = 1, 8, 1
+
+
+def sheet_light(sheet, tiles):
+    """All passes for the chunks of one sheet, merged into one object: Blender syncs the scene once per baked object, which costs more than the light."""
+    w, h = sheet["width"], sheet["height"]
+    parts = []
+    for t in sheet["tiles"]:
+        g, own = chunks[t["id"]]["g"], tiles[t["id"]]
+        uv = g["uv1"] * own["page"] + (np.array([t["x"], t["y"]]) - own["rect"])
+        parts.append(g | dict(uv1=np.where(g["uv1"].any(1, keepdims=True), uv / (w, h), 0).astype("f4")))
+    base = np.cumsum([0] + [len(g["position"]) for g in parts[:-1]])
+    g = {k: np.concatenate([p[k] for p in parts]) for k in ("position", "normal", "uv1", "mat", "color")}
+    ob = build("sheet", g | dict(index=np.concatenate([p["index"] + b for p, b in zip(parts, base)]).astype("u4")))
+    normal, fine = g["normal"], sheet["fine"]
+    spp = (64 if DRAFT else 1024) if fine else (32 if DRAFT else 256)
+    res = {"irradiance": bake([ob], w, h, spp, "irradiance")}
+    for k in range(3):
+        a = k * 2 * np.pi / 3
+        T, B = (to_bl(v) for v in lightmap_frame(to_rt(normal)))
+        set_normals(ob, normal * np.cos(TILT) + (T * np.cos(a) + B * np.sin(a)) * np.sin(TILT))
+        res[f"tilt{k}"] = bake([ob], w, h, spp // 4, f"tilt {k}").mean(-1)
+    with only_sun():  # the receiver's shading normal points at the sun
+        set_normals(ob, np.tile(SUN, (len(normal), 1)))
+        res["sun"] = bake([ob], w, h, 64, "sun visibility").mean(-1)
+    with only_backs():
+        set_normals(ob, normal)
+        res["inside"] = bake([ob], w, h, 24, "leak test").mean(-1)
+    mesh = ob.data
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(mesh)
+    return res
+
+
+def point_light(P, N):
+    """Light arriving at points in space from the side they face, runtime axes. Each point is a millimetre-sized quad, invisible to rays, that owns one texel."""
+    n, w = len(P), 1024
+    h = -(-n // w)
+    u = np.where(np.abs(N[:, :1]) > .7, [[0., 1, 0]], [[1., 0, 0]])
+    b = np.cross(N, u)
+    x, y = np.arange(n) % w, np.arange(n) // w
+    corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    pos = np.stack([P + (u * i + b * j) * .0005 for i, j in corners], 1).reshape(-1, 3)
+    uv = np.stack([np.stack([(x + .5 + i * .5) / w, (y + .5 + j * .5) / h], 1) for i, j in corners], 1).reshape(-1, 2)
+    q = np.arange(n)[:, None] * 4
+    nn = np.repeat(N, 4, 0)
+    turned = np.sign(np.einsum("ij,ij->i", np.cross(u, b), N))[0]
+    order = ((0, 1, 2), (0, 2, 3)) if turned > 0 else ((0, 2, 1), (0, 3, 2))
+    idx = np.concatenate([q + o for o in order]).astype("u4")
+    ob = build("points", dict(position=to_bl(pos).astype("f4"), normal=to_bl(nn).astype("f4"), uv1=uv.astype("f4"), mat=np.zeros(len(pos), "u1"), index=idx))
+    for f in ("diffuse", "glossy", "transmission", "volume_scatter", "shadow"):
+        setattr(ob, f"visible_{f}", False)
+    out = {"irradiance": bake([ob], w, h, 128 if DRAFT else 1024, f"{n} points")}
+    with only_sun():
+        set_normals(ob, np.tile(SUN, (len(pos), 1)))
+        out["sun"] = bake([ob], w, h, 64, "points, sun visibility").mean(-1)
+    with only_backs():
+        set_normals(ob, to_bl(nn))
+        out["inside"] = bake([ob], w, h, 64, "points, leak test").mean(-1)
+    mesh = ob.data
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(mesh)
+    return {k: v.reshape(w * h, -1)[:n] for k, v in out.items()}
+
+
+def reflection(p):
+    """The whole view from one place, as an equirectangular image whose centre looks along +X, like the sky map."""
+    if "probe" not in bpy.data.objects:
+        cam = bpy.data.cameras.new("probe")
+        cam.type = "PANO"
+        cam.panorama_type = "EQUIRECTANGULAR"
+        cam.clip_start, cam.clip_end = .01, 30000
+        co = bpy.data.objects.new("probe", cam)
+        scene.collection.objects.link(co)
+        scene.camera = co
+        co.rotation_euler = (np.pi / 2, 0, -np.pi / 2)
+        r = scene.render
+        r.resolution_x, r.resolution_y, r.resolution_percentage = 1024, 512, 100
+        r.image_settings.file_format, r.image_settings.color_depth, r.image_settings.color_mode = "OPEN_EXR", "32", "RGB"
+        scene.view_settings.view_transform = "Raw"
+    x, y, z = p["pos"]
+    bpy.data.objects["probe"].location = (x, -z, y)
+    path = str(OUT / "reflection.exr")
+    scene.render.filepath = path
     # Camera rays have depth 0, so sunlit walls would lose the sun: open the gate while rendering.
     gate.inputs[1].default_value = -1
-    for p in world["reflectionProbes"]:
-        x, y, z = p["pos"]
-        co.location = (x, -z, y)
-        r.filepath = str(OUT / f"reflection-{p['id']}.exr")
-        t0 = time.time()
-        bpy.ops.render.render(write_still=True)
-        im = bpy.data.images.load(r.filepath)
-        a = np.empty(1024 * 512 * 4, "f4")
-        im.pixels.foreach_get(a)
-        np.save(OUT / f"reflection-{p['id']}.npy", a.reshape(512, 1024, 4)[..., :3])
-        print(f"  reflection {p['id']} in {time.time() - t0:.1f} s", flush=True)
-print("bake finished", flush=True)
+    cy.samples, cy.use_denoising = 32 if DRAFT else 192, True
+    bpy.ops.render.render(write_still=True)
+    gate.inputs[1].default_value, cy.use_denoising = 1.5, False
+    im = bpy.data.images.load(path)
+    a = np.empty(1024 * 512 * 4, "f4")
+    im.pixels.foreach_get(a)
+    bpy.data.images.remove(im)
+    return a.reshape(512, 1024, 4)[..., :3].copy()
+
+
+def zone_points(z):
+    """Every probe of a zone looking six ways, in the order axis, z, y, x."""
+    lo, hi, d = np.array(z["min"], float), np.array(z["max"], float), z["dims"]
+    zz, yy, xx = np.meshgrid(*[np.linspace(lo[a], hi[a], d[a]) for a in (2, 1, 0)], indexing="ij")
+    p = np.stack([xx, yy, zz], -1).reshape(-1, 3)
+    return np.tile(p, (6, 1)), np.repeat(AXES, len(p), 0)
+
+
+def copy_points(n):
+    """The six sides of the box around one copy of a prop, 5 cm outside."""
+    i = placed[n]
+    q = (np.array(prop_matrix(i)) @ extent[i["prop"]].T).T[:, :3]
+    q = to_rt(q)
+    lo, hi = q.min(0), q.max(0)
+    return (lo + hi) / 2 + AXES * ((hi - lo) / 2 + .05), AXES
+
+
+baked = 0
+for path in sorted(JOBS.glob("*.json")):
+    if baked and time.time() - START > TURN:
+        break
+    job = json.loads(path.read_text())
+    out = OUT / path.stem
+    if (out / "done").exists():
+        continue
+    DRAFT = job["draft"]
+    out.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    print(f"block {path.stem}", flush=True)
+    tiles = {t["id"]: t for t in job["tiles"]}
+    inside = [t["id"] for t in job["tiles"]]
+    boxes = [(chunks[n]["lo"], chunks[n]["hi"]) for n in inside] + [(np.array(z["min"]), np.array(z["max"])) for z in job["zones"]] + [(np.array(p["pos"]),) * 2 for p in job["reflections"]]
+    lo, hi = np.min([b[0] for b in boxes], 0), np.max([b[1] for b in boxes], 0)
+    for k, sheet in enumerate(job["sheets"]):
+        show(lo, hi, {t["id"] for t in sheet["tiles"]})
+        for key, a in sheet_light(sheet, tiles).items():
+            np.save(out / f"sheet{k}-{key}.npy", a.astype("f4"))
+    show(lo, hi)
+    points = [zone_points(z) for z in job["zones"]] + [copy_points(n) for t in job["tiles"] for n in t["instances"]]
+    if points:
+        for key, a in point_light(np.concatenate([p for p, _ in points]), np.concatenate([n for _, n in points])).items():
+            np.save(out / f"points-{key}.npy", a.astype("f4"))
+    for p in job["reflections"]:
+        np.save(out / f"reflection-{p['id']}.npy", reflection(p))
+    (out / "done").write_text(f"{time.time() - t0:.1f}")
+    baked += 1
+    print(f"block {path.stem} baked in {time.time() - t0:.1f} s", flush=True)
+print("turn finished", flush=True)

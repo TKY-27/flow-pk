@@ -46,6 +46,9 @@ export interface MaterialSet {
   tints: GPUBuffer;
 }
 
+/** Blocks per row in a buffer that is copied to a texture: rows start at multiples of 256 bytes. */
+const rowOfBlocks = (width: number): number => Math.ceil(width / 64) * 16;
+
 async function image(url: string): Promise<ImageBitmap> {
   const r = await fetchAsset(url);
   return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
@@ -85,9 +88,9 @@ export class TextureLoader {
     return createImageBitmap(bitmap, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   }
 
-  private run(encoder: GPUCommandEncoder, entry: string, size: number, src: GPUTextureView, other: GPUTextureView, dst: GPUTextureView, blocks: GPUBuffer, kind: number, trash: GPUBuffer[]): void {
-    const stride = Math.max(16, Math.ceil(size / 4));
-    const params = this.gpu.upload('compress', new Uint32Array([size, size, stride, kind]), GPUBufferUsage.UNIFORM);
+  private run(encoder: GPUCommandEncoder, entry: string, [width, height]: [number, number], src: GPUTextureView, other: GPUTextureView, dst: GPUTextureView, blocks: GPUBuffer, kind: number, trash: GPUBuffer[]): void {
+    const stride = rowOfBlocks(width);
+    const params = this.gpu.upload('compress', new Uint32Array([width, height, stride, kind]), GPUBufferUsage.UNIFORM);
     trash.push(params);
     const group: Bound = this.gpu.bind('compress', [{ uniform: params }, { tex: src }, { tex: other }, { store: dst, format: 'rgba8unorm' }, { write: blocks }]);
     let pipeline = this.pipelines.get(entry);
@@ -95,8 +98,8 @@ export class TextureLoader {
     const pass = encoder.beginComputePass({ label: entry });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group.group);
-    const n = entry.startsWith('mip') ? Math.ceil(size / 8) : Math.ceil(size / 32);
-    pass.dispatchWorkgroups(n, n);
+    const texels = entry.startsWith('mip') ? 8 : 32;
+    pass.dispatchWorkgroups(Math.ceil(width / texels), Math.ceil(height / texels));
     pass.end();
   }
 
@@ -112,14 +115,14 @@ export class TextureLoader {
     trash.push(unused, tiny);
     for (let level = 0; level < mips; level++) {
       const s = Math.max(1, size >> level);
-      if (level > 0) for (const src of sources) if (src.mip) this.run(encoder, src.mip, s, view(src.texture, level - 1), view(src.texture, level - 1), view(src.texture, level), tiny, 0, trash as GPUBuffer[]);
+      if (level > 0) for (const src of sources) if (src.mip) this.run(encoder, src.mip, [s, s], view(src.texture, level - 1), view(src.texture, level - 1), view(src.texture, level), tiny, 0, trash as GPUBuffer[]);
       const across = Math.ceil(s / 4);
-      const stride = Math.max(16, across);
+      const stride = rowOfBlocks(s);
       for (const job of jobs) {
         const blocks = this.gpu.buffer('blocks', stride * across * 16, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
         trash.push(blocks);
         const src = sources[job.src]!.texture;
-        this.run(encoder, job.encoding, s, view(src, level), view(sources[0]!.texture, level), unused.createView(), blocks, job.kind, trash as GPUBuffer[]);
+        this.run(encoder, job.encoding, [s, s], view(src, level), view(sources[0]!.texture, level), unused.createView(), blocks, job.kind, trash as GPUBuffer[]);
         encoder.copyBufferToTexture({ buffer: blocks, bytesPerRow: stride * 16, rowsPerImage: across }, { texture: job.array, mipLevel: level, origin: [0, 0, layer] }, [across * 4, across * 4]);
       }
     }
@@ -222,23 +225,34 @@ export class TextureLoader {
     const trash: GPUBuffer[] = [];
     const blocks = this.gpu.buffer('unused', 16, GPUBufferUsage.STORAGE);
     const view = (m: number): GPUTextureView => t.createView({ baseMipLevel: m, mipLevelCount: 1 });
-    for (let m = 1; m < mips; m++) this.run(encoder, 'mipColor', Math.max(1, b.width >> m), view(m - 1), view(m - 1), view(m), blocks, 0, trash);
+    for (let m = 1; m < mips; m++) this.run(encoder, 'mipColor', [Math.max(1, b.width >> m), Math.max(1, b.width >> m)], view(m - 1), view(m - 1), view(m), blocks, 0, trash);
     this.gpu.device.queue.submit([encoder.finish()]);
     void this.gpu.device.queue.onSubmittedWorkDone().then(() => [...trash, blocks].forEach((x) => x.destroy()));
     b.close();
     return t;
   }
 
-  /** Same-sized images without mips, one per layer. */
-  async layers(label: string, urls: string[], size: number): Promise<GPUTexture> {
-    const array = this.array(label, size, urls.length, 'bc7-rgba-unorm', 1);
-    await Promise.all(urls.map(async (url, layer) => {
-      const b = await image(url);
-      if (b.width !== size) throw new Error(`${url} is ${b.width} px, expected ${size}`);
-      this.compress([{ texture: this.uploadBitmap(b, 1), mip: null }], size, [{ array, encoding: 'bc7', src: 0, kind: 0 }], layer);
-      b.close();
-    }));
-    return array;
+  /** An image as it is, for one use. */
+  upload(bitmap: ImageBitmap): GPUTexture {
+    const t = this.uploadBitmap(bitmap, 1);
+    bitmap.close();
+    return t;
+  }
+
+  /** Compresses an image into one place of a BC7 array. Sizes and places are multiples of four. */
+  tile(bitmap: ImageBitmap, array: GPUTexture, [x, y, layer]: [number, number, number]): void {
+    const { device } = this.gpu;
+    const { width, height } = bitmap;
+    const src = this.upload(bitmap);
+    const stride = rowOfBlocks(width);
+    const blocks = this.gpu.buffer('blocks', stride * (height / 4) * 16, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
+    const unused = this.gpu.target('unused', 1, 1, 'rgba8unorm', { storage: true });
+    const trash: GPUBuffer[] = [blocks];
+    const encoder = device.createCommandEncoder({ label: 'light tile' });
+    this.run(encoder, 'bc7', [width, height], src.createView(), src.createView(), unused.createView(), blocks, 0, trash);
+    encoder.copyBufferToTexture({ buffer: blocks, bytesPerRow: stride * 16, rowsPerImage: height / 4 }, { texture: array, origin: [x, y, layer] }, [width, height]);
+    device.queue.submit([encoder.finish()]);
+    void device.queue.onSubmittedWorkDone().then(() => [src, unused, ...trash].forEach((t) => t.destroy()));
   }
 }
 

@@ -18,7 +18,7 @@ struct Camera {
   fade: f32,         // to black, after everything
   pad1: f32, pad2: f32,
 }
-struct Meter { exposure: f32, average: f32 }
+struct Meter { exposure: f32, average: f32, warm: vec2f }  // warm: gains on red and blue that follow the light of the scene
 
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var<uniform> C: Camera;
@@ -29,18 +29,23 @@ struct Meter { exposure: f32, average: f32 }
 @group(1) @binding(2) var<storage, read_write> meter: Meter;
 @group(1) @binding(3) var target_: texture_storage_2d<rgba16float, write>;
 
-// --- Metering: centre-weighted average of log luminance, bright sky discounted like a camera's matrix mode --------
-var<workgroup> sums: array<vec2f, 256>;
+// --- Metering: centre-weighted average of log luminance, bright sky discounted like a camera's matrix mode; and the colour of the light
+var<workgroup> sums: array<vec4f, 256>;
 @compute @workgroup_size(16, 16) fn expose(@builtin(local_invocation_index) i: u32, @builtin(local_invocation_id) id: vec3u) {
   let uv = (vec2f(id.xy) + .5) / 16.;
   var l = 0.;
+  var hue = vec2f(0.);
   for (var k = 0; k < 4; k++) {
     let o = (vec2f(f32(k & 1), f32(k >> 1u)) - .5) / 32.;
-    l += log2(clamp(luma(textureSampleLevel(image, smp, uv + o, 0.).rgb * C.balance), 1e-4, 6.)) * .25;
+    let c = textureSampleLevel(image, smp, uv + o, 0.).rgb * C.balance;
+    l += log2(clamp(luma(c), 1e-5, 6.)) * .25;
+    // The sky says nothing about the colour of the light down here.
+    let sky = textureSampleLevel(second, smp, uv + o, 0.).z > 5e4;
+    hue += select(log2(max(c.rb, vec2f(1e-6)) / max(c.g, 1e-6)), vec2f(0.), sky) * .25;
   }
   let q = (uv - vec2f(.5, .54)) * vec2f(1.5, 1.8);
   let w = exp(-2.2 * dot(q, q)) + .12;
-  sums[i] = vec2f(l * w, w);
+  sums[i] = vec4f(l * w, w, hue * w);
   workgroupBarrier();
   for (var step_ = 128u; step_ > 0u; step_ >>= 1u) {
     if (i < step_) { sums[i] += sums[i + step_]; }
@@ -49,14 +54,21 @@ var<workgroup> sums: array<vec2f, 256>;
   if (i == 0u) {
     let average = exp2(sums[0].x / sums[0].y);
     // A meter pulls only part of the way to middle grey: a white city should look white.
-    // Shade is opened further than sun is held back, which is how these cameras behave.
-    let pull = select(.5, .8, average < .30);
+    // Shade is opened further than sun is held back, which is how these cameras behave. In a room, a hundred times darker than the
+    // street, the camera opens until the walls are bright, and lets the windows go.
+    let pull = select(.5, mix(.8, .92, smoothstep(-3., -7., log2(average))), average < .30);
     let target_ev = clamp(1.12 * pow(average / .30, -pull), C.minExposure, C.maxExposure) * exp2(C.bias);
     let was = meter.exposure;
     let rate = select(C.adaptUp, C.adaptDown, target_ev < was);
     let next = was * pow(target_ev / max(was, 1e-4), 1. - exp(-F.mist.z * rate));
     meter.exposure = select(next, target_ev, C.reset > .5 || !(was > 0.));
     meter.average = average;
+    // White balance follows a cool light half of the way, more slowly. Sun and shade together, the usual view, stay as they are.
+    let blue = sums[0].zw / sums[0].y;
+    let excess = clamp(blue.y - blue.x - .1, 0., 1.5) * .6;
+    let gains = exp2(vec2f(excess, -excess) * .5);
+    let calm = 1. - exp(-F.mist.z * 1.2);
+    meter.warm = select(mix(meter.warm, gains, calm), gains, C.reset > .5 || !(meter.warm.x > 0.));
   }
 }
 
@@ -146,10 +158,10 @@ var<workgroup> sums: array<vec2f, 256>;
 }
 
 // --- Local tone mapping: a bilateral grid holds the average log luminance of each region at each brightness level ------
-// Screen cells of 1/32 height, 24 levels over 14 stops. Because regions are separated by brightness as well as position,
+// Screen cells of 1/32 height, 24 levels over 18 stops. Because regions are separated by brightness as well as position,
 // lifting a dark lane does not draw a halo around the sunlit wall at its end.
 const GRID = vec3i(56, 32, 24);
-fn level(l: f32) -> f32 { return saturate((l + 8.) / 14.) * 23.; }
+fn level(l: f32) -> f32 { return saturate((l + 13.) / 18.) * 23.; }
 @group(2) @binding(0) var<storage, read_write> bins: array<atomic<u32>>;   // per cell: sum of log luminance, count
 @group(2) @binding(1) var gridOut: texture_storage_3d<rgba16float, write>;
 @group(2) @binding(2) var gridIn: texture_3d<f32>;
@@ -180,22 +192,28 @@ fn level(l: f32) -> f32 { return saturate((l + 8.) / 14.) * 23.; }
     let w = exp(-.35 * f32(x * x + y * y) - .45 * f32(z * z));
     sum += textureLoad(gridIn, clamp(c + vec3i(x, y, z), vec3i(0), GRID - 1), 0).xy * w;
   } } }
-  textureStore(gridOut, c, vec4f(sum, 0., 0.));
+  // The average of the whole region, whatever its levels, beside it.
+  var all = vec2f(0.);
+  for (var z = 0; z < GRID.z; z++) { all += textureLoad(gridIn, vec3i(c.xy, z), 0).xy; }
+  textureStore(gridOut, c, vec4f(sum, all));
 }
 
 // --- Output -------------------------------------------------------------------------------------------------------
 @group(2) @binding(0) var<storage, read> metered: Meter;
 @group(2) @binding(1) var grid: texture_3d<f32>;
+const LIFT = 1.5;
+const TOE = 1.62;
 
 fn localGain(c: vec3f, uv: vec2f) -> f32 {
   if (C.local <= 0.) { return 1.; }
   let l = log2(max(luma(c), 1e-5));
-  let g = textureSampleLevel(grid, smp, vec3f(uv, (level(l) + .5) / 24.), 0.).xy;
-  let base = select(g.x / max(g.y, 1e-3), l, g.y < .02);
+  let g = textureSampleLevel(grid, smp, vec3f(uv, (level(l) + .5) / 24.), 0.);
+  let own = select(g.x / max(g.y, 1e-3), l, g.y < .02);
+  // A gap, an open window or a dark coat inside a bright region is small, not in shade: it follows the region and stays dark.
+  let base = max(own, min(g.z / max(g.w, 1e-3) - 1.6, own + 3.));
   let stops = base + log2(metered.exposure) - log2(.42);  // distance of this region from a comfortable mid level
-  // Highlights give way first; deep shade is opened, but never to the brightness of the sun.
-  // Ordinary sun and shade, about two stops, keep their contrast.
-  return exp2(-C.local * (1.35 * clamp(stops + 1.9, -5., 0.) + clamp(stops - .75, 0., 4.) * 1.15));
+  // Highlights give way first; shade is opened, but never to the brightness of the sun.
+  return exp2(-C.local * (LIFT * clamp(stops + 1.2, -6., 0.) + clamp(stops - .75, 0., 4.) * 1.15));
 }
 
 @vertex fn screen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i & 1u) * 4. - 1., f32(i >> 1u) * 4. - 1., 0., 1.); }
@@ -206,14 +224,14 @@ fn toneCurve(x: vec3f) -> vec3f {
   let straight = .34;
   let start = m + straight;
   let k = 1. / (1. - start);
-  let toe = m * pow(max(x, vec3f(1e-5)) / m, vec3f(1.38));
+  let toe = m * pow(max(x, vec3f(1e-5)) / m, vec3f(TOE));
   let shoulder = 1. - (1. - start) * exp(-k * (x - start));
   let w0 = 1. - smoothstep(vec3f(0.), vec3f(m), x);
   let w2 = step(vec3f(start), x);
   return toe * w0 + x * (1. - w0 - w2) + shoulder * w2;
 }
 fn develop(c: vec3f) -> vec3f {
-  var x = c * metered.exposure * C.balance;
+  var x = c * metered.exposure * C.balance * vec3f(metered.warm.x, 1., metered.warm.y);
   // Sensor channels overlap: strong light of any colour drifts towards white instead of clipping one channel at a time.
   let l = luma(x);
   x = mix(vec3f(l), x, 1.16 - .45 * smoothstep(.9, 6., l));

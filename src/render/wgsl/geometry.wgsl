@@ -38,7 +38,7 @@ fn cornerUv(c: Corner) -> vec2f {
 // Lightmap coordinate in the atlas. Exactly (0, 0) in the mesh means there is no lightmap, and stays (0, 0).
 fn cornerLightUv(c: Corner) -> vec2f {
   let w = gVertices[c.at + 4u];
-  if (w == 0u) { return vec2f(0.); }
+  if (w == 0u || gInstances[c.instance].light.x == 0.) { return vec2f(0.); }  // or the light has not arrived
   return unpack2x16unorm(w) * gInstances[c.instance].light.xy + gInstances[c.instance].light.zw;
 }
 fn cornerColor(c: Corner) -> vec4f { return unpack4x8unorm(gVertices[c.at + 5u]); }

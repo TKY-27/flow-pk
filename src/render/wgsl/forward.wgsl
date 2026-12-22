@@ -13,6 +13,8 @@
 @group(0) @binding(11) var depthTex: texture_depth_2d;
 @group(0) @binding(12) var air: texture_3d<f32>;
 @group(0) @binding(13) var<storage, read> particles: array<Particle>;
+@group(0) @binding(14) var zoneCells: texture_3d<u32>;
+@group(0) @binding(15) var mapCells: texture_3d<u32>;
 
 struct Particle {
   pos: vec3f, size: f32,
@@ -22,7 +24,7 @@ struct Particle {
 }
 
 fn ambientAt(p: vec3f, n: vec3f) -> vec4f {
-  let v = sampleProbes(&zones, probes, smp, p, n);
+  let v = sampleProbes(&zones, zoneCells, probes, smp, p, n);
   return vec4f(mix(ambient[1].rgb * (.62 + .38 * n.y) + ambient[2].rgb * (.5 - .5 * n.y), v.light, v.inside), mix(1., v.sun, v.inside));
 }
 fn sunAt(p: vec3f, fallback: f32) -> f32 {

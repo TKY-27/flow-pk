@@ -7,6 +7,7 @@
 @group(0) @binding(5) var noise: texture_2d<f32>;
 @group(0) @binding(6) var<uniform> zones: ProbeZones;
 @group(0) @binding(7) var probes: texture_3d<f32>;
+@group(0) @binding(9) var zoneCells: texture_3d<u32>;
 @group(0) @binding(8) var<storage, read> ambient: array<vec4f>;  // 1: sky irradiance / pi, 2: ground irradiance / pi
 
 @group(1) @binding(0) var gAlbedo: texture_2d<f32>;
@@ -125,7 +126,7 @@ fn background(d: vec3f) -> vec3f {
   if (class_ >= 2u) {
     emission = g2.rgb;
     let q = p + n * .12;
-    let v = sampleProbes(&zones, probes, smp, q, n);
+    let v = sampleProbes(&zones, zoneCells, probes, smp, q, n);
     irradiance = mix(ambient[1].rgb * (.62 + .38 * n.y) + ambient[2].rgb * (.5 - .5 * n.y), v.light, v.inside);
     bakedSun = mix(1., v.sun, v.inside);
   }
@@ -177,11 +178,11 @@ fn background(d: vec3f) -> vec3f {
   var c = direct + ambientDiffuse + specular + emission;
   // Raw skylight on white is far bluer than any finished photograph shows. Shaded surfaces lose part of that cast here,
   // in white-balanced colour, so the sky itself keeps its blue.
-  let balance = vec3f(.915, 1., 1.09);
+  let balance = vec3f(.905, 1., 1.145);
   let seen = c * balance;
   let level = luma(seen);
   let cool = saturate((seen.b - seen.r) / max(level, 1e-3) * 1.5);
-  c = mix(vec3f(level), seen, mix(1. - .4 * cool, 1., smoothstep(.02, .36, level))) / balance;
+  c = mix(vec3f(level), seen, mix(1. - .7 * cool, 1., smoothstep(.02, .36, level))) / balance;
   let fog = aerial(&F, air, smp, -V, dist * F.mist.x);
   c = c * fog.a + fog.rgb;
   let view = u32(F.flags.w);

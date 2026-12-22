@@ -6,6 +6,8 @@ import json
 import pathlib
 import tomllib
 
+import numpy as np
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FALLBACK = {
     "render_white": ((.74, .725, .695), .88, 0), "render_warm": ((.70, .655, .575), .92, 0), "precast_white": ((.66, .65, .62), .75, 0), "concrete_raw": ((.36, .35, .33), .82, 0),
@@ -20,15 +22,28 @@ FALLBACK = {
 }
 
 
+def linear(v):
+    return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+
+
+def tint_numbers(mats, mat, blue):
+    """Which tint of its material every vertex wears, 0 where there is none."""
+    count = np.array([len(m["tints"]) for m in mats])[mat]
+    return np.where(count > 0, np.minimum(np.floor(blue * count), np.maximum(count - 1, 0)), 0).astype(int)
+
+
 def table():
     """Contract rows in id order, each with linear mean albedo, roughness, metalness and the texture folder if it exists."""
-    rows = tomllib.loads((ROOT / "pipeline/materials.toml").read_text())["material"]
+    file = tomllib.loads((ROOT / "pipeline/materials.toml").read_text())
+    rows = file["material"]
     for r in rows:
         albedo, rough, metal = FALLBACK.get(r["name"], ((.5, .5, .5), .8, 0))
         folder = ROOT / "build/textures" / r["name"]
         r["folder"] = folder if (folder / "meta.json").exists() else None  # the materials build writes meta.json last
         meta = json.loads((folder / "meta.json").read_text()) if r["folder"] else {}
         r["albedo"], r["roughness"], r["metalness"] = meta.get("albedo_mean", list(albedo)), meta.get("roughness_mean", rough), metal
+        # Factors on the albedo; COLOR_0.b picks one, as in world.wgsl.
+        r["tints"] = [[linear(int(h[i:i + 2], 16) / 255) for i in (1, 3, 5)] for h in file.get("tint", {}).get(r["name"], [])] if r.get("tint") else []
     assert [r["id"] for r in rows] == list(range(len(rows))), "material ids must be dense and ordered"
     return rows
 
@@ -38,7 +53,6 @@ def lightmap_frame(n):
 
     The minimal rotation from A to n, applied to a fixed tangent. Its only singularity is n = -A, a direction no building uses.
     """
-    import numpy as np
     a = np.array([-.36, .80, -.48])
     t0 = np.array([.8, .36, 0]) / np.hypot(.8, .36)
     t = t0 - (a + n) * ((n @ t0) / (1 + n @ a))[:, None]

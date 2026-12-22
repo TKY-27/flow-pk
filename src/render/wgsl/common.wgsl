@@ -113,36 +113,42 @@ struct Instance {  // a chunk, or one copy of a prop
   turn: vec4f,         // quaternion
   parts: u32,          // first level | number of levels << 24
   look: u32,           // tint / 2, random
-  flags: u32,          // 1: a copy, takes its random value from here and varies a little; 2: has a light cube
+  flags: u32,          // 1: a copy, takes its random value from here and varies a little; 2: has a light cube; 4: indoors, where no rain runs down the walls
   layer: u32,          // page of the light atlas
   light: vec4f,        // lightmap coordinate to atlas: scale, offset
-  cube: array<u32, 8>, // light at its place: rgb9e5 irradiance / pi along +X -X +Y -Y +Z -Z, then sun visibility as a float
+  cube: array<u32, 8>, // of a copy: light at its place, rgb9e5 irradiance / pi along +X -X +Y -Y +Z -Z, then sun visibility as a float
+                       // of a chunk: the last word holds the bounds of its light tile in cells of the scale map, a byte each
 }
 fn turn(q: vec4f, v: vec3f) -> vec3f { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 const LOD_BAND = .07;  // levels dissolve over this share of their switch distance, on both sides
 
-// Probe volumes, smallest first, share one texture. Each holds six slabs along z: irradiance / pi arriving along
-// +X -X +Y -Y +Z -Z; alpha is sun visibility.
-struct ProbeZone { lo: vec4f, hi: vec4f, dims: vec4f }  // dims.w: first z texel in the shared texture
-struct ProbeZones { size: vec4f, list: array<ProbeZone, 8> }  // size: of the shared texture, w: number of zones
+// Probe zones share one texture. Each holds six slabs along z: irradiance / pi arriving along +X -X +Y -Y +Z -Z; alpha is sun
+// visibility. The cell table names up to four zones per cell of space, smallest first; 65535 ends the list. Written by light.ts.
+struct ProbeZone { lo: vec4f, hi: vec4f, dims: vec4f, slot: vec4f }  // slot: first texel in the shared texture
+struct ProbeZones { origin: vec4f, cells: vec4f, size: vec4f, list: array<ProbeZone, 1000> }  // origin and side of a cell, cells per axis, size of the texture
 struct ProbeLight { light: vec3f, sun: f32, inside: f32 }
 
 fn sampleZone(z: ProbeZone, size: vec3f, tex: texture_3d<f32>, smp: sampler, p: vec3f, n: vec3f) -> vec4f {
   let q = saturate((p - z.lo.xyz) / (z.hi.xyz - z.lo.xyz)) * (z.dims.xyz - 1.) + .5;
   let w = n * n;
   let side = select(vec3f(1.), vec3f(0.), n >= vec3f(0.));
-  let slab = vec3f(side.x, 2. + side.y, 4. + side.z) * z.dims.z + z.dims.w;
-  let a = textureSampleLevel(tex, smp, vec3f(q.xy, q.z + slab.x) / size, 0.);
-  let b = textureSampleLevel(tex, smp, vec3f(q.xy, q.z + slab.y) / size, 0.);
-  let c = textureSampleLevel(tex, smp, vec3f(q.xy, q.z + slab.z) / size, 0.);
+  let slab = vec3f(side.x, 2. + side.y, 4. + side.z) * z.dims.z + z.slot.z;
+  let xy = q.xy + z.slot.xy;
+  let a = textureSampleLevel(tex, smp, vec3f(xy, q.z + slab.x) / size, 0.);
+  let b = textureSampleLevel(tex, smp, vec3f(xy, q.z + slab.y) / size, 0.);
+  let c = textureSampleLevel(tex, smp, vec3f(xy, q.z + slab.z) / size, 0.);
   return a * w.x + b * w.y + c * w.z;
 }
-// Light on a surface at p facing n. inside falls to 0 where no volume reaches.
-fn sampleProbes(z: ptr<uniform, ProbeZones>, tex: texture_3d<f32>, smp: sampler, p: vec3f, n: vec3f) -> ProbeLight {
+// Light on a surface at p facing n. inside falls to 0 where no zone reaches.
+fn sampleProbes(z: ptr<uniform, ProbeZones>, cells: texture_3d<u32>, tex: texture_3d<f32>, smp: sampler, p: vec3f, n: vec3f) -> ProbeLight {
   var sum = vec4f(0.);
   var left = 1.;
-  for (var i = 0; i < i32((*z).size.w); i++) {
-    let zone = (*z).list[i];
+  let cell = vec3i(floor((p - (*z).origin.xyz) / (*z).origin.w));
+  if (any(cell < vec3i(0)) || any(cell >= vec3i((*z).cells.xyz))) { return ProbeLight(vec3f(0.), 1., 0.); }
+  let ids = textureLoad(cells, cell, 0);
+  for (var i = 0; i < 4; i++) {
+    if (ids[i] == 0xffffu) { break; }
+    let zone = (*z).list[ids[i]];
     let d = min(p - zone.lo.xyz, zone.hi.xyz - p);
     let w = saturate(min(d.x, min(d.y, d.z)) / .7 + 1.) * left;
     if (w <= 0.) { continue; }

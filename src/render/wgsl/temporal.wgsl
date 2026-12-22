@@ -9,6 +9,10 @@
 @group(0) @binding(5) var history: texture_2d<f32>;     // rgb, a: accumulated sample count
 @group(0) @binding(6) var output: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(7) var velocityOut: texture_storage_2d<rgba16float, write>;  // xy: output-space uv delta, z: view distance
+// What the neighbourhood of a pixel has looked like lately: darkest and brightest luma, and the view distance it belongs to.
+@group(0) @binding(8) var seen: texture_2d<f32>;
+@group(0) @binding(9) var seenOut: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(10) var<storage, read> meter: vec4f;  // x: exposure of the last frame
 
 // lens: x k, y tan(half fov) at the centre, z aspect, w tan(half fov) of the rendered rectangle.
 // Division model: r_scene = r_image / (1 - k r_image^2).
@@ -25,8 +29,10 @@ fn renderToOutput(uv: vec2f, lens: vec4f) -> vec2f {
 }
 
 // Range compression keeps single bright samples from flickering; all blending happens in this space.
-fn squash(c: vec3f) -> vec3f { let e = c * F.exposure; return e / (1. + luma(e)); }
-fn unsquash(c: vec3f) -> vec3f { return c / max(1. - luma(c), 1e-3) / F.exposure; }
+// Relative to what the camera shows, so that a dark room is judged as strictly as a sunlit roof.
+var<private> gain: f32;
+fn squash(c: vec3f) -> vec3f { let e = c * gain; return e / (1. + luma(e)); }
+fn unsquash(c: vec3f) -> vec3f { return c / max(1. - luma(c), 1e-3) / gain; }
 fn toYcc(c: vec3f) -> vec3f { return vec3f(dot(c, vec3f(.25, .5, .25)), dot(c, vec3f(.5, 0., -.5)), dot(c, vec3f(-.25, .5, -.25))); }
 fn fromYcc(c: vec3f) -> vec3f { return vec3f(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
 
@@ -54,6 +60,7 @@ fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
 
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= vec2u(F.outSize))) { return; }
+  gain = select(F.exposure, meter.x, meter.x > 0.);
   let uvOut = (vec2f(id.xy) + .5) * F.invOutSize;
   let uv = clamp(outputToRender(uvOut), F.invSize, 1. - F.invSize);
   // The rasteriser moved the scene by the jitter, so the sample for scene point uv sits at uv + jitter.
@@ -96,13 +103,16 @@ fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
   // Reproject with the nearest surface in the neighbourhood, so silhouettes carry their own motion.
   let nearUv = (vec2f(nearestAt) + .5) * F.invSize;
   var was: vec2f;
+  var wasFar = -1.;  // distance the point had in the last frame, for what does not move by itself
   let object = textureLoad(motion, nearestAt, 0).xy;
   if (object.x < 4.) {
     was = uv - object;
   } else {
     let z = max(nearest, 1e-6);
     let p = worldAt(&F, uv + F.jitter, z);
-    was = projectUv(F.prevViewProj, p).xy;
+    let before = projectUv(F.prevViewProj, p);
+    was = before.xy;
+    wasFar = select(-1., before.z, nearest > 0.);
   }
   let uvWas = renderToOutput(was, F.prevLens);
   let delta = uvOut - uvWas;
@@ -111,6 +121,7 @@ fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
 
   var result = now;
   var count = 1.;
+  var range = vec2f(lo.x, hi.x);
   if (onScreen && F.index > 0.) {
     let past = sharpHistory(uvWas);
     var h = toYcc(squash(past.rgb));
@@ -123,19 +134,31 @@ fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
       let o = (vec2f(f32(i & 1), f32(i >> 1u)) - .5) * 2.2 * F.invOutSize;
       pastMean += toYcc(squash(textureSampleLevel(history, smp, uvWas + o, 0.).rgb)).x * .25;
     }
-    let changed = smoothstep(2., 3., abs(pastMean - m1.x) / (sigma.x + .004));
+    let recent = textureSampleLevel(seen, smp, uvWas, 0.).xyz;
+    let sameSurface = wasFar > 0. && abs(recent.z - wasFar) < .03 * wasFar;
+    let usual = max(sigma.x, select(0., .3 * (recent.y - recent.x), sameSurface));
+    let changed = smoothstep(2., 3., abs(pastMean - m1.x) / (usual + .004));
     let strict = max(moving, changed);
     let gamma = mix(3.6, mix(1.6, .9, saturate(max(speed / 6., changed))), strict);
     let slack = mix(2.4, .2, strict);
-    let a = max(m1 - sigma * gamma, lo - sigma * slack);
-    let b = min(m1 + sigma * gamma, hi + sigma * slack);
+    var a = max(m1 - sigma * gamma, lo - sigma * slack);
+    var b = min(m1 + sigma * gamma, hi + sigma * slack);
+    // A wire thinner than a pixel is missing from most frames. The average that history holds is right all the same, so the box
+    // stays open to what was seen here in the last few frames, as long as it is the same surface under the same light.
+    if (sameSurface) {
+      range = vec2f(min(lo.x, mix(recent.x, lo.x, .1)), max(hi.x, mix(recent.y, hi.x, .1)));
+      let open = (1. - changed) * vec2f(max(a.x - range.x, 0.), max(range.y - b.x, 0.));
+      let tint = .4 * max(open.x, open.y);
+      a -= vec3f(open.x, tint, tint);
+      b += vec3f(open.y, tint, tint);
+    }
     let center = (a + b) * .5;
     let extent = max((b - a) * .5, vec3f(.0015));
     let v = (h - center) / extent;
     let over = max(max(abs(v.x), abs(v.y)), abs(v.z));
     if (over > 1.) { h = center + (h - center) / over; }
     let keep = select(past.a, min(past.a, 6.), over > 1.8);
-    count = min(mix(keep, min(keep, 3.), changed) + confidence, mix(28., 9., saturate(speed / 24.)));
+    count = min(mix(keep, min(keep, 1.), changed) + confidence, mix(28., 9., saturate(speed / 24.)));
     let alpha = max(confidence / count, .03);
     // Ground uncovered a moment ago has no history to smooth its jitter, so it borrows from its neighbours at first.
     result = mix(h, mix(now, m1, .6 * saturate(1.5 - count * .5)), saturate(alpha));
@@ -143,5 +166,7 @@ fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
     result = mix(now, m1, .6);
   }
   textureStore(output, id.xy, vec4f(max(unsquash(fromYcc(result)), vec3f(0.)), count));
-  textureStore(velocityOut, id.xy, vec4f(delta, select(F.mist.w / max(nearest, 1e-9), 1e5, nearest <= 0.), 0.));
+  let far = select(F.mist.w / max(nearest, 1e-9), 1e5, nearest <= 0.);
+  textureStore(velocityOut, id.xy, vec4f(delta, far, 0.));
+  textureStore(seenOut, id.xy, vec4f(range, far, 0.));
 }

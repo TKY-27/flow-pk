@@ -6,6 +6,7 @@
 @group(0) @binding(3) var sky: texture_2d<f32>;
 @group(0) @binding(4) var<uniform> P: Probes;
 @group(0) @binding(5) var maps: texture_2d_array<f32>;
+@group(0) @binding(6) var mapCells: texture_3d<u32>;
 
 @group(1) @binding(0) var gNormal: texture_2d<f32>;
 @group(1) @binding(1) var depthTex: texture_depth_2d;

@@ -39,7 +39,7 @@ export interface PlacedProp {
 
 export interface WorldFile {
   version: number;
-  chunks: { id: string; kind?: string; lightmap: string; lods: { file: string; distance: number }[]; min: Triple; max: Triple; offset?: Triple }[];
+  chunks: { id: string; kind?: string; lightmap: string; lightmapRect?: [number, number, number, number]; lods: { file: string; distance: number }[]; min: Triple; max: Triple; offset?: Triple }[];
   lightmaps: Record<string, { size: number }>;
   /** Meshes placed many times by `instances`. Lit by the probe volume. */
   props?: Record<string, { lods: { file: string; distance: number }[]; cards?: PlacedDecal[] }>;
@@ -54,12 +54,6 @@ export interface WorldFile {
   cards?: PlacedDecal[];
   /** Boxes a player can stand in, floor at min y. Used for random review viewpoints. */
   reviewArea?: { min: Triple; max: Triple }[];
-}
-
-export interface LightFile {
-  lightmaps: Record<string, { scaleSize: number }>;
-  probeVolumes: Record<string, { dims: Triple }>;
-  reflectionProbes: Record<string, { size: number }>;
 }
 
 const STATE_BYTES = 5 * 20 + 5 * 4;
@@ -132,6 +126,9 @@ export class World {
   private parts: GPUBuffer;
   private table = new Float32Array(0);
   private instanceCount = 0;
+  private instanceData = new Float32Array(0);
+  /** Numbers of the copies that stand on a chunk, in the order of the file. */
+  private standing = new Map<string, number[]>();
   private readonly output: GPUBuffer;
   private readonly visible: GPUBuffer;
   private readonly pairs: GPUBuffer;
@@ -200,10 +197,10 @@ export class World {
     const placed = file.instances ?? [];
     const count = this.instanceCount = file.chunks.length + placed.length;
     if (count >= 2 ** 24) throw new Error('More than 16 million instances');
-    const data = new Float32Array(Math.max(1, count) * INSTANCE_WORDS);
+    const data = this.instanceData = new Float32Array(Math.max(1, count) * INSTANCE_WORDS);
+    this.standing = new Map();
     const u32 = new Uint32Array(data.buffer);
     const u8 = new Uint8Array(data.buffer);
-    const lightmaps = Object.keys(file.lightmaps);
     const head = (i: number, m: Model): void => {
       u32[i * INSTANCE_WORDS + 8] = m.first | (m.levels.length << 24);
     };
@@ -211,8 +208,7 @@ export class World {
       const o = i * INSTANCE_WORDS;
       data.set([...(c.offset ?? [0, 0, 0]), 1, 0, 0, 0, 1], o);
       head(i, this.models[i]!);
-      u32.set([0x808080, 0, Math.max(0, lightmaps.indexOf(c.lightmap))], o + 9);
-      data.set([1, 1, 0, 0], o + 12);
+      u32.set([0x808080, c.kind === 'interior' ? 4 : 0], o + 9);
     });
     const numbers = new Map(props.map(([name], i) => [name, file.chunks.length + i]));
     placed.forEach((it, k) => {
@@ -225,6 +221,11 @@ export class World {
       (it.tint ?? [1, 1, 1]).forEach((v, c) => (u8[(o + 9) * 4 + c] = Math.min(255, Math.round(v * 128))));
       u8[(o + 9) * 4 + 3] = Math.round((it.rand ?? 0) * 255);
       u32[o + 10] = it.rand === undefined ? 0 : 1;
+      if (it.chunk !== undefined) {
+        const list = this.standing.get(it.chunk);
+        if (list) list.push(i);
+        else this.standing.set(it.chunk, [i]);
+      }
     });
     this.instances.destroy();
     this.instances = this.gpu.upload('instances', data, GPUBufferUsage.STORAGE);
@@ -258,6 +259,37 @@ export class World {
   anchorOf(model: number): Triple {
     const chunk = this.file!.chunks[model];
     return chunk ? ([0, 1, 2].map((k) => (chunk.min[k]! + chunk.max[k]!) / 2 - (chunk.offset?.[k] ?? 0)) as Triple) : [0, 0, 0];
+  }
+
+  // Light, written by light.ts ----------------------------------------------------------------------------------------
+
+  /** Tells a chunk where its light tile lies: page, lightmap coordinate to atlas (scale, offset), bounds in cells of the scale map. */
+  light(chunk: number, page: number, rect: [number, number, number, number], [x0, y0, x1, y1]: [number, number, number, number]): void {
+    const o = chunk * INSTANCE_WORDS;
+    const u32 = new Uint32Array(this.instanceData.buffer);
+    u32[o + 11] = page;
+    this.instanceData.set(rect, o + 12);
+    u32[o + 23] = (x0 | (y0 << 8) | (x1 << 16) | (y1 << 24)) >>> 0;
+    this.writeInstances(chunk, chunk);
+  }
+
+  /** Gives every copy that stands on a chunk its light: eight words each, in the order of the file. */
+  cubes(chunk: string, data: Uint32Array): void {
+    const list = this.standing.get(chunk) ?? [];
+    if (list.length * 8 !== data.length) {
+      console.warn(`The light of ${chunk} belongs to another set of props; run pipeline/bake/world.sh`);
+      return;
+    }
+    const u32 = new Uint32Array(this.instanceData.buffer);
+    list.forEach((i, n) => {
+      u32.set(data.subarray(n * 8, n * 8 + 8), i * INSTANCE_WORDS + 16);
+      u32[i * INSTANCE_WORDS + 10]! |= 2;
+    });
+    if (list.length > 0) this.writeInstances(list[0]!, list.at(-1)!);
+  }
+
+  private writeInstances(first: number, last: number): void {
+    this.gpu.device.queue.writeBuffer(this.instances, first * INSTANCE_WORDS * 4, this.instanceData, first * INSTANCE_WORDS, (last + 1 - first) * INSTANCE_WORDS);
   }
 
   // Pools ------------------------------------------------------------------------------------------------------------

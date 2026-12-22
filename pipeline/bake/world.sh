@@ -1,14 +1,26 @@
 #!/bin/bash
-# Bakes and finishes the light of the city in three turns at the GPU queue: pipeline/bake/world.sh [draft]
-# About 15 minutes for the final quality on an M5. Freeze public/assets/world until it ends, then commit the light with the world.
+# Lights whatever changed in the city since the last bake:
+#   pipeline/bake/world.sh                    what is missing or out of date
+#   pipeline/bake/world.sh --all              everything
+#   pipeline/bake/world.sh --only q14_2,q15_1 these chunks, whether they changed or not
+#   add --draft for a quick, noisy version    WORLD=public/assets/block for another world folder
+# It works on a frozen copy, so the world may be exported again meanwhile: run it again and only the difference is lit.
+# It takes the GPU for turns of about eight minutes and writes each block as soon as it is done; stop and restart it at will.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-export GPU_PRIORITY=0
-world=public/assets/world
-out=build/bake/world-${1:-final}
-rm -rf "$out"
-bake() { tools/gpu-lock.sh /Applications/Blender.app/Contents/MacOS/blender -b --factory-startup --python-exit-code 1 -P pipeline/bake/bake.py -- $world "$out" "$@"; }
-bake ${1:-} --only lightmaps,probes --pages lm0,lm1,lm2
-bake ${1:-} --only lightmaps,reflections --pages lm3,lm4
-bake ${1:-} --only lightmaps --pages lm5,lm6,lm7 --spp $([ "${1:-}" = draft ] && echo 32 || echo 256)
-uv run --project pipeline python pipeline/bake/finish.py $world "$out"
+export GPU_PRIORITY="${GPU_PRIORITY:-0}"
+world="${WORLD:-public/assets/world}"
+work="build/bake/$(basename "$world")-blocks"
+py="uv run --project pipeline python"
+mkdir -p "$work"
+rm -rf "$work/frozen" "$work/raw"
+cp -Rc "$world" "$work/frozen"
+[ -f public/assets/sky/sky.json ] || $py pipeline/bake/atmosphere.py
+$py pipeline/bake/plan.py "$work/frozen" "$world" "$work/jobs" "$@"
+while compgen -G "$work/jobs/*.json" >/dev/null; do
+  tools/gpu-lock.sh /Applications/Blender.app/Contents/MacOS/blender -b --factory-startup --python-exit-code 1 \
+    -P pipeline/bake/bake.py -- "$work/frozen" "$work/jobs" "$work/raw" 480 | { grep -E "^(block|scene|turn|  )|Error|error" || true; }
+  $py pipeline/bake/finish.py "$work/jobs" "$work/raw" "$world"
+done
+rm -rf "$work/frozen"
+echo "light is up to date: $(du -sh "$world/light" | cut -f1) in $world/light"

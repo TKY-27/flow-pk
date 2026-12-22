@@ -24,7 +24,8 @@ struct Out { @builtin(position) clip: vec4f, @location(0) uv: vec2f }
   let c = vec2f(f32(i & 1u), f32((i >> 1u) & 1u));
   return Out(M * vec4f(d.pos.xyz + d.right.xyz * (c.x - .5) * d.pos.w + d.up.xyz * c.y * d.right.w, 1.), d.rect.xy + c * d.rect.zw);
 }
-@fragment fn fs(v: Out) { if (textureSample(surface, smp, v.uv, 0u).y < .5) { discard; } }`;
+// Dithered, so that nets and thin crowns whose texels average out cast part of a shadow once it is filtered.
+@fragment fn fs(v: Out) { if (textureSample(surface, smp, v.uv, 0u).y < .15 + .7 * ign(v.clip.xy, 0.)) { discard; } }`;
 /** Cascades wider than this skip leaves: their texels are larger than a card. */
 const CARD_CASCADES = 3;
 
