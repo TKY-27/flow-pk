@@ -77,7 +77,13 @@ export function installAutomation(app: App): void {
       const gpu: number[] = [];
       const passes: Record<string, number[]> = {};
       const timer = scene.gpuTimer?.();
-      if (timer) app.loop.pace = () => timer.settled();
+      if (timer) {
+        // Start with an empty queue: warm-up frames may still be waiting on the GPU.
+        app.loop.stop();
+        await timer.settled();
+        await timer.settled();
+        app.loop.pace = () => timer.settled();
+      }
       app.loop.start();
       app.loop.onFrameTime = (s) => interval.push(s * 1000);
       app.loop.onWork = (s) => cpu.push(s * 1000);
