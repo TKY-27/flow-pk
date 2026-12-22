@@ -13,6 +13,7 @@ P, RAW, GALV, WHITE = MAT["precast_white"], MAT["concrete_raw"], MAT["galvanised
 
 def build_viaduct(name: str, x0: float, x1: float, seed=1755) -> Builder:
     b = Builder(name, seed, "infra")
+    b.dropped = name != "linha2_slice"
     y, half, top, under, span = (LINHA[k] for k in ("y", "half", "top", "under", "span"))
     deck = top - 0.85
     # Segment boundaries sit over the piers, with a 40 mm movement joint that shows as a dark line.

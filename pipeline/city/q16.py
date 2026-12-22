@@ -594,6 +594,12 @@ def q16_2(r: Building, everyone):
                         g.stairs(b, m, rise, 0.28, 1.25, RAW)
                 g.box(b, xa - 1.4, sy + (m - 1) * 0.28, a + m * rise - 0.16, xa + 1.4, cy1 - 0.3, a + m * rise, RAW, 0.008)
                 g.box(b, xa - 1.4, cy0 + 0.3, c - 0.16, xa + 1.4, sy, c, RAW, 0.008)
+            # The core is wider than its stair, so the shaft stands open on both sides: a guard of site timber all the way up.
+            far, half = sy + (m - 1) * 0.28, a + m * rise
+            for way in ([(xa + 1.36, sy, a), (xa + 1.36, far, half), (xa + 1.36, cy1 - 0.32, half)], [(xa - 1.36, cy1 - 0.32, half), (xa - 1.36, far, half), (xa - 1.36, sy, c)],
+                        [(xa + 1.36, cy0 + 0.32, c), (xa + 1.36, sy, c)], [(xa - 1.36, cy0 + 0.32, c), (xa - 1.36, sy, c)],
+                        [(xa + 0.06, sy, a), (xa + 0.06, far, half)], [(xa - 0.06, far, half), (xa - 0.06, sy, c)]):
+                g.railing(b, way, 1.05, "bars", DECK, plates=False, spacing=1.3)
     site_edges(b, r, zs, void)
     site_work(b, r, zs, X, Y, [*cores, void])
     top_deck(b, r, zs, X, Y, cores)
@@ -860,7 +866,9 @@ def scaffold(b, r, zs):
                 a = S[:-1][~miss]
                 o = G + 0.06 + j * 0.225
                 L = (S[1] - S[0]) + 0.06
-                f.blocks(a + rng.normal(size=len(a)) * 0.03, a + L, z + 0.022, z + 0.06, o, o + 0.215, DECK, 0, "", lods=(0, 1, 2) if j in (1, 2) else (0, 1), el=rng.random(len(a)), chart=False)
+                f.blocks(a + rng.normal(size=len(a)) * 0.03, a + L, z + 0.022, z + 0.06, o, o + 0.215, DECK, 0, "", lods=(0,), el=rng.random(len(a)), chart=False)
+            with b.aside():  # from a distance a lift is one deck
+                f.block(0, f.len, z + 0.022, z + 0.06, G + 0.06, G + 0.95, DECK, 0, "", lods=(1, 2), chart=False)
             shut = ~((f.side == "n") & (abs(z + 0.5 - 23.9) < 1.3) & (S[1:] > 19.8) & (S[:-1] < 24.2))
             f.blocks(S[:-1][shut], S[1:][shut], z + 0.06, z + 0.21, G + W - 0.03, G + W, DECK, 0, "b", lods=(0, 1), chart=False)
         for i in range(0, len(S) - 2, 5):  # raking braces, the outside plane only

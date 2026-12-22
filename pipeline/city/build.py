@@ -16,6 +16,8 @@ from pathlib import Path
 
 import numpy as np
 import shapely
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 from geo import export as ex
 from geo.mesh import NO_CHART, Builder
@@ -223,6 +225,9 @@ def assemble(names: set[str] | None = None, dev: bool = False, whole: bool = Fal
     chunks = []
     for name, f in files.items():
         b = trim(pickle.loads(f.read_bytes()))
+        for lod in (1, 2):
+            if any(finer.parts for finer in b.lods[:lod]):  # the finest level a chunk has is never touched
+                sift(b, lod)
         for i, part in enumerate([b] if whole else split(b)):
             keys[part.name] = f"{keys[name]}.{i}"
             chunks.append(part)
@@ -346,6 +351,34 @@ def cut(F, attrs, axis, at, sign):
                 out[k].append(np.stack([tris[m + e][k] for e in range(3)], 1).reshape(-1, *attrs[k].shape[1:]))
     joined = [np.concatenate(q) for q in out]
     return np.arange(len(joined[0])).reshape(-1, 3), joined
+
+
+#: Parts of a coarse level that go: thinner than a pixel and short, or with less face than a few pixels, at the distance
+#: where the level takes over (45 and 140 m; a pixel is about 5 and 16 cm there). (thin, short, face), metres.
+SPECKS = {1: (0.05, 1.2, 0.04), 2: (0.13, 4.0, 0.35)}
+
+
+def sift(b: Builder, lod: int):
+    """Drop loose parts of a coarse level that nobody could make out."""
+    a = b.lods[lod].arrays()
+    if not a:
+        return
+    F, P = a[:2]
+    _, weld = np.unique(np.round(P * 1000).astype(np.int64), axis=0, return_inverse=True)
+    T = weld.reshape(-1)[F]
+    n = T.max() + 1
+    _, part = connected_components(coo_matrix((np.ones(2 * len(T)), (np.r_[T[:, 0], T[:, 1]], np.r_[T[:, 1], T[:, 2]])), shape=(n, n)), directed=False)
+    own = part[T[:, 0]]
+    lo, hi = np.full((part.max() + 1, 3), np.inf), np.full((part.max() + 1, 3), -np.inf)
+    for k in range(3):
+        np.minimum.at(lo, own, P[F[:, k]])
+        np.maximum.at(hi, own, P[F[:, k]])
+    size = np.sort(np.where(np.isfinite(lo), hi - lo, 0), axis=1)
+    thin, short, face = SPECKS[lod]
+    keep = ~((size[:, 1] < thin) & (size[:, 2] < short) | (size[:, 1] * size[:, 2] < face))[own]
+    if keep.any():
+        used, inv = np.unique(F[keep], return_inverse=True)
+        b.lods[lod].parts, b.lods[lod].count = [(inv.reshape(-1, 3), *(q[used] for q in a[1:]))], len(used)
 
 
 def split(b: Builder) -> list[Builder]:

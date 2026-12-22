@@ -97,13 +97,25 @@ class Face:
     def close(self, base=None, arris=0.012):
         b = self.b
         with b.element(self.el):
-            g.wall(b, self.p, self.q, self.z0, self.z1, self.mat, self.holes, arris=0 if b.units else arris, pane=GLASS, streaks=not b.units, step=1e3 if b.units else 6.0, flush=self.top - RECESS if b.units else None, grip=self.top - 4.5 if b.units else None)
+            g.wall(b, self.p, self.q, self.z0, self.z1, self.mat, self.holes, arris=0 if b.units else arris, pane=GLASS, streaks=not b.units, step=1e3 if b.units else 6.0, flush=self.top - RECESS if b.units else None, grip=self.top - 4.5 if b.units else None, skins=None if b.coarse_ships else [self.skin(q) for q in self.holes])
         b.walls.append(self)
         if self.fill and b.units:
             self.units()
         elif self.fill:
             self.fittings(self.fill)
         return self
+
+    def skin(self, hole):
+        """How an opening looks from 45 m on, see `geo.shapes.wall`. None: it stays a hole, as loggias, gaps and clear panes do."""
+        f = next((f for f in self.fill if f["s0"] == hole[0] and f["z0"] == hole[1]), None)
+        if f is None or f["kind"] == "void" or f["col"] == CLEAR or hole[4] > 0.5:
+            return None
+        if f["kind"] in ("door", "louvre", "garage"):
+            return (GALV if f["kind"] == "garage" else f["frame"], 0, 0.0, PLASTIC)
+        w = f["s1"] - f["s0"]
+        if self.b.units and hole[3] < self.top - 2 * RECESS:  # low storeys of the town: a pane is enough
+            return GLASS, 0, f["blind"] or 0.0, PLASTIC
+        return f["frame"], {"fix": 1, "shop": max(1, round(w / 1.5))}.get(f["kind"], 2 if w > 0.85 else 1), f["blind"] or 0.0, PLASTIC
 
     def units(self):
         """Everything in the openings as shared props. The wall keeps the glass, which knows its room, and what can be touched."""
@@ -112,7 +124,7 @@ class Face:
         for gm in {f["col"] for f in glazed}:
             s0, s1, z0, z1, dep = np.array([[f[k] for k in ("s0", "s1", "z0", "z1", "depth")] for f in glazed if f["col"] == gm], float).T
             high = z1 > self.top - RECESS  # lower ones are painted on the wall at the coarse level, see `wall`
-            for some, lods in ((high, (0, 1)), (~high, (0,))):
+            for some, lods in ((high, (0, 1) if b.coarse_ships else (0,)), (~high, (0,))):
                 g.panes(b, self.pt(s0 + 0.03, z0 + 0.03, 0.03 - dep)[some], self.d, (s1 - s0 - 0.06)[some], (z1 - z0 - 0.06)[some], gm, lods=lods, floor=self.room(z0)[0][some], storey=self.room(z0)[1][some])
         for f in self.fill:
             w, h = f["s1"] - f["s0"], f["z1"] - f["z0"]
@@ -139,7 +151,7 @@ class Face:
             if not fs:
                 continue
             s0, s1, z0, z1, dep = (col(k, fs) for k in ("s0", "s1", "z0", "z1", "depth"))
-            g.ring_frame(b, self.pt(s0, z0, 0.07 - dep), self.d, s1 - s0, z1 - z0, [(0, 0), (0.05, 0), (0.05, -0.03)], frame, lods=(0, 1) if glass else (0,))
+            g.ring_frame(b, self.pt(s0, z0, 0.07 - dep), self.d, s1 - s0, z1 - z0, [(0, 0), (0.05, 0), (0.05, -0.03)], frame, lods=(0, 1) if glass and b.coarse_ships else (0,))
             if not glass:
                 g.ring_frame(b, self.pt(s0, z0, 0.06 - dep), self.d, s1 - s0, z1 - z0, [(0, 0), (0.09, 0)], frame, lods=(1,))
             leaves = []  # each sash: s0, z0, w, h, plane
@@ -172,7 +184,7 @@ class Face:
             g.ring_frame(b, self.pt(L[:, 0], L[:, 1], L[:, 4]), self.d, L[:, 2], L[:, 3], [(0, 0), (rail, 0), (rail, -0.022)], frame, lods=(0,))
             for gm in sorted({l[5]["col"] for l in leaves}) if glass else ():
                 m = np.array([l[5]["col"] == gm for l in leaves])
-                g.panes(b, self.pt(L[m, 0] + 0.03, L[m, 1] + 0.03, L[m, 4] - 0.018), self.d, L[m, 2] - 0.06, L[m, 3] - 0.06, gm, back=gm == CLEAR, col=gm != CLEAR, floor=self.room(L[m, 1])[0], storey=self.room(L[m, 1])[1])
+                g.panes(b, self.pt(L[m, 0] + 0.03, L[m, 1] + 0.03, L[m, 4] - 0.018), self.d, L[m, 2] - 0.06, L[m, 3] - 0.06, gm, lods=(0, 1) if b.coarse_ships or gm == CLEAR else (0,), back=gm == CLEAR, col=gm != CLEAR, floor=self.room(L[m, 1])[0], storey=self.room(L[m, 1])[1])
                 if gm == CLEAR:  # a body can go through these, so the game keeps them, not the static collision
                     for s, z, w, h, out in L[m]:
                         b.fact("panes", centre=tuple(self.pt(s + w / 2, z + h / 2, out - 0.018)), toward=self.n, half=[round(w / 2 - 0.03, 3), round(h / 2 - 0.03, 3)])
@@ -181,7 +193,7 @@ class Face:
                     self.dark(f["s0"], f["s1"], f["z0"], f["z1"], -0.02 - f["depth"])
             if bars:
                 B = np.array(bars)
-                self.blocks(*B.T, frame, 0.003, "k", lods=(0, 1), chart=False)
+                self.blocks(*B.T, frame, 0.003, "k", lods=(0, 1) if b.coarse_ships or not glass else (0,), chart=False)
         sills = [f for f in F if f["sill"]]
         if sills:
             s0, s1, z0, dep = (col(k, sills) for k in ("s0", "s1", "z0", "depth"))
@@ -250,7 +262,7 @@ class Face:
     def dark(self, s0, s1, z0, z1, out):
         """The unlit room behind the joints of a door or shutter. Without it the sea shows through a 4 mm gap."""
         m = 0.06  # it reaches behind the wall, or a slanting look slips past its edge
-        g.quad(self.b, self.pt([s0 - m, s1 + m, s1 + m, s0 - m], [z0 - m, z0 - m, z1 + m, z1 + m], out), DARK, (0, 1), col=False, chart=False)
+        g.quad(self.b, self.pt([s0 - m, s1 + m, s1 + m, s0 - m], [z0 - m, z0 - m, z1 + m, z1 + m], out), DARK, (0, 1) if self.b.coarse_ships else (0,), col=False, chart=False)
 
     def door(self, s0, s1, z0, z1):
         low = z0 < self.base + 0.6
@@ -335,6 +347,8 @@ class Face:
 
     def condenser(self, s, z, name="ac_small", drip=True):
         """Split unit on brackets with its insulated pipe pair into the wall and a condensate tail."""
+        if not self.b.small_props:  # no machine, no pipes
+            return
         self.weeps += [(s - 0.29, z), (s + 0.29, z)]
         self.prop(name, s, z, 0.06)
         g.tube(self.b, [self.pt(s + 0.36, z + 0.2, 0.2), self.pt(s + 0.47, z + 0.2, 0.16), self.pt(s + 0.47, z + 0.75, 0.03), self.pt(s + 0.47, z + 0.75, -0.02)], 0.02, PLASTIC, bend=0.05, lods=(0, 1), col=False)
@@ -463,7 +477,14 @@ def coping(b: Builder, poly, z, kind="stone", over=0.04, rng=None):
         if part.area > 1e-3:
             with b.element():
                 dz = rng.normal() * 0.0015
-                g.slab(b, part, z + dz, z + th + dz, mat, bevel=0.007 if kind != "metal" else 0.004, cell=0, band=0)
+                g.slab(b, part, z + dz, z + th + dz, mat, bevel=0.007 if kind != "metal" else 0.004, cell=0, band=0, lods=(0, 1, 2) if b.coarse_ships else (0,))
+    if not b.coarse_ships:  # one plain cap instead of a stone every 1.2 m
+        with b.aside():
+            for part in shapely.get_parts(cap):
+                g.floor(b, part, mat, z + th, 0, 0, lods=(1, 2))
+                for ring in (part.exterior, *part.interiors):
+                    c = np.asarray(ring.coords)[:-1]
+                    g.sweep(b, [(0, 0), (0, th)], np.column_stack([c, np.full(len(c), z)]), mat, closed=True, prof_closed=False, lods=(1,), chart=False)
     if kind in ("metal", "alu"):  # folded edge
         for part in shapely.get_parts(cap):
             for ring in (part.exterior, *part.interiors):
@@ -505,7 +526,7 @@ def upstand(b: Builder, poly, z, mat, h=0.2):
             c = np.asarray(ring.coords)[:-1][::-1]
             path = np.column_stack([c, np.full(len(c), z)])
             with b.element():
-                g.sweep(b, [(0.085, 0.004), (0.014, 0.07), (0.014, h), (0.0, h)], path, mat, closed=True, prof_closed=False, lods=(0, 1), flat=0.03)
+                g.sweep(b, [(0.085, 0.004), (0.014, 0.07), (0.014, h), (0.0, h)], path, mat, closed=True, prof_closed=False, lods=(0, 1) if b.coarse_ships else (0,), flat=0.03)
                 g.sweep(b, [(0.014, h - 0.045), (0.021, h - 0.045), (0.021, h - 0.012), (0.014, h - 0.012)], path, GALV, closed=True, lods=(0,), flat=0.004, chart=False, col=False)
 
 

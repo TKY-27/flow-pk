@@ -81,6 +81,8 @@ class Builder:
         self.far, self.small_props = False, True
         #: Joinery as shared props named by their size, see `city.kit.unit`. For the town, where windows repeat by the thousand.
         self.units = False
+        #: Built whole, but shipped without its finest level.
+        self.dropped = False
         #: A far chunk whose windows, clutter and stains are kept all the same, because a line runs past it.
         self.beside = False
         #: Position and texture steps per metre in the exported file. Distant chunks do not need half-millimetres.
@@ -99,6 +101,24 @@ class Builder:
             yield self
         finally:
             self.R, self.t = saved
+
+    @property
+    def coarse_ships(self) -> bool:
+        """LOD1 is the finest level that leaves the house. The light is baked from it, so it takes no coarse stand-ins."""
+        return self.far or self.dropped or self.kind == "backdrop"
+
+    @contextmanager
+    def aside(self):
+        """For coarse stand-ins. What is put here changes neither the random numbers, nor the lightmap charts, nor the
+        collision of what comes after, so the finest level stays the same to the byte."""
+        saved = self.rng.bit_generator.state
+        self.chart, self.hit, self.rod, self.end = (lambda *a: NO_CHART), (lambda *a, **k: None), (lambda *a: None), (lambda *a: None)
+        try:
+            yield self
+        finally:
+            self.rng.bit_generator.state = saved
+            for name in ("chart", "hit", "rod", "end"):
+                del self.__dict__[name]
 
     @contextmanager
     def element(self, value: float | None = None):

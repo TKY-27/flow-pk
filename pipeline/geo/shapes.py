@@ -512,12 +512,14 @@ def _lines(lo, hi, cuts, extra):
 
 
 def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, lods=(0, 1, 2), col=True, streaks=True, pane=None, step=6.0,
-         u0=0.0, flush=None, grip=None):
+         u0=0.0, flush=None, grip=None, skins=None):
     """Vertical wall from p to q with rectangular openings and real reveals. Outside is right of travel.
 
     holes: (s0, z0, s1, z1, depth). Reveals share the wall's lightmap chart by folding into the opening.
     pane: material drawn flush in the openings at LOD2, where frames and reveals are gone.
     flush: below this height LOD1 draws them so too. From the roofs, low storeys are seen late and at a slant.
+    skins: one per hole, how it looks at LOD1 as a picture on the wall: (frame, sashes, share shut, shutter), or None for a
+    hole that stays open. Without them `flush` decides.
     grip: below this height the collision runs flat over windows, which are out of reach of any hand. Loggias stay open.
     """
     p, q = np.asarray(p, float)[:2], np.asarray(q, float)[:2]
@@ -539,12 +541,37 @@ def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, 
             w = pt(np.array([s0, s1, s1, s0]), np.array([h0, h0, h1, h1]), -0.03)
             b.put(w, n, np.array([(s0, 0.9), (s1, 0.9), (s1, 0.9 + h1 - h0), (s0, 0.9 + h1 - h0)]), [(0, 1, 2), (0, 2, 3)], pane, (lod,), cuv=np.full((4, 2), 3.4 / 16), wear=3.1 / 8, el=(el * 7 + s0 * 0.37 + h0 * 0.71) % 1)
 
+    def picture(hole, skin):
+        """Frame, sashes and shutter as three flat layers a finger proud of the wall."""
+        s0, h0, s1, h1, _ = hole
+        frame, sashes, shut, shutter = skin
+        shade = (el * 7 + s0 * 0.37 + h0 * 0.71) % 1
+
+        def layer(a, lo, c, hi, out, m, **kw):
+            q = pt(np.array([a, c, c, a]), np.array([lo, lo, hi, hi]), -out)
+            uv = np.array([(a, 0.9), (c, 0.9), (c, 0.9 + hi - lo), (a, 0.9 + hi - lo)])
+            b.put(q, n, uv, [(0, 1, 2), (0, 2, 3)], m, (1,), el=shade, **kw)
+
+        layer(s0, h0, s1, h1, 0.02, frame, **(dict(cuv=np.full((4, 2), 3.4 / 16), wear=3.1 / 8) if frame == pane else {}))
+        top = h1 - shut * (h1 - h0)
+        for i in range(sashes):
+            w = (s1 - s0) / sashes
+            if top - h0 > 0.25:
+                layer(s0 + i * w + 0.06, h0 + 0.07, s0 + (i + 1) * w - 0.06, top - 0.06, 0.03, pane, cuv=np.full((4, 2), 3.4 / 16), wear=3.1 / 8)
+        if shut > 0.05:
+            layer(s0 + 0.02, top, s1 - 0.02, h1 - 0.02, 0.035, shutter)
+
     every = holes
     for lod in (*lods, "col"):
         if lod == "col" and not col:
             continue
         holes = every
-        if lod == 1 and flush is not None:
+        if lod == 1 and skins is not None:
+            holes = [q for q, k in zip(every, skins) if k is None]
+            for q, k in zip(every, skins):
+                if k is not None:
+                    picture(q, k)
+        elif lod == 1 and flush is not None:
             holes = [q for q in every if q[3] > flush]
             paint([q for q in every if q[3] <= flush], 1)
         if lod == "col" and grip is not None:
@@ -819,7 +846,12 @@ def railing(b: Builder, path, h=1.05, kind="bars", mat=None, post=0.02, rail=0.0
             d = (c - a) / run
             if kind in ("balusters", "flat"):
                 # The town's coarse level has a third of the bars, each three times as wide.
-                for gap, half, lods in ((0.115, 0.006, (0,)), (0.46, 0.022, (1,))) if b.units else ((0.4 if b.far else 0.115, 0.006, (0, 1)),):
+                if not b.units and not b.coarse_ships:
+                    with b.aside():
+                        k = max(2, int(run / 0.46))
+                        s = (np.arange(1, k) / k)[:, None]
+                        boxes(b, a + s * (c - a) + up * 0.545, (0.022, 0.006, h * 0.455), mat, 0, "tb", lods=(1,), chart=False)
+                for gap, half, lods in ((0.115, 0.006, (0,)), (0.46, 0.022, (1,))) if b.units else ((0.4 if b.far else 0.115, 0.006, (0, 1) if b.coarse_ships else (0,)),):
                     k = int(run / gap)
                     s = (np.arange(1, k) / k)[:, None]
                     boxes(b, a + s * (c - a) + up * 0.545, (half, 0.006, h * 0.455), mat, 0, "tb", lods=lods, col=False, chart=False)
