@@ -27,6 +27,10 @@ export interface Option {
   wait?: number | undefined;
   /** Ends in a fall the body does not take well. Only a fresh press asks for that, never a button that is still held. */
   hurts?: boolean;
+  /** Ends in a fall nobody survives, or in nothing at all. */
+  deadly?: boolean;
+  /** Speed at which it has to be approached, while waiting for it. */
+  pace?: number;
   make: () => ModeRun | null;
 }
 
@@ -146,6 +150,8 @@ export function scoreArc(b: Body, arc: Arc, start: V3, feetY: number, edge: numb
   const impact = -dot(arc.velocity, arc.normal);
   let score = crossing ? 2.4 : up > 0.42 ? 2 : 0.8;
   if (edge !== null && !crossing) score -= 0.4;
+  // Of two ways across, the flatter one is kinder to the knees.
+  score -= 0.15 * Math.max(0, impact - FALL.hands);
   if (impact > FALL.legs) score -= 1.2;
   if (impact > FALL.roll) score -= 4;
   if (space.before < 0.15) score -= 0.5;
@@ -283,6 +289,7 @@ export function jump(b: Body, from: Launch, leap: Leap, ahead: Ahead): Option {
   return {
     name: `jump (${arc.kind})`,
     score: leap.score,
+    deadly: arc.kind === 'none' || (arc.kind === 'land' && -dot(arc.velocity, arc.normal) > FALL.roll),
     hurts: arc.kind === 'none' || (arc.kind === 'land' && harms(b, arc)),
     make: () => {
       const dir = norm(v3(leap.toe.state.v.x, 0, leap.toe.state.v.z), b.heading);

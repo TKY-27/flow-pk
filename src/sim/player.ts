@@ -212,7 +212,7 @@ export class Player {
       torsoRoll: b.roll.value,
       stature: b.stature.value,
       contacts,
-      eye: b.eye,
+      eye: { ...(this.head.eye ?? b.eye) },
       head: this.head.pose(b),
       surface: b.surface,
       normal: { ...b.normal },

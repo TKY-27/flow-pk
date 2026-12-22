@@ -212,7 +212,7 @@ export class GymScene implements AppScene {
 }
 
 /** Flat-shaded greybox with half-metre tiles, which give the eye speed and scale. */
-function greybox(mesh: TriMesh): THREE.Mesh {
+export function greybox(mesh: TriMesh): THREE.Mesh {
   const n = mesh.indices.length;
   const position = new Float32Array(n * 3);
   const colour = new Float32Array(n * 3);

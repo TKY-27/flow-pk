@@ -26,7 +26,7 @@ export function mount(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nul
   const strideLength = b.speed * (from.contactTime + 0.13);
   const wait = from.nextGround && !from.standing && o.dist - strideLength > 0.7;
   if (o.dist > 1.1 + b.speed * 0.25 && !wait) return null;
-  if (wait) return { name: 'mount', score, wait: o.dist - 0.8, make: () => null };
+  if (wait) return { name: 'mount', score, wait: o.dist - 0.95, pace: 4.4, make: () => null };
   const inset = insetFor(top);
   const feet = perch(b, l, inset);
   if (!feet) return null;
@@ -43,14 +43,15 @@ export function mount(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nul
       const left = away - dot(sub(toe.state.p, b.p), inward);
       const speed = dot(toe.state.v, inward);
       // The front foot lands on top while the hips are still short of it, and the body stops over it.
-      const brake = clamp(0.16 + speed * 0.11, 0.25, 0.75);
+      const brake = clamp(0.16 + speed * 0.14, 0.25, 1);
       const time = (left - brake) / Math.max(0.5, speed);
       if (time < 0 || time > 0.5) continue;
       const rising = ballistic(toe.state, Math.max(0.01, time));
       const on = segEnd(rising);
-      if (on.p.y < l.point.y + BODY.fold || dot(sub(on.p, l.point), l.out) > 0.85) continue;
-      for (const stop of [0.32, 0.42, 0.55, 0.7]) {
-        const press = push('mixed', on, stand, stop, v3(0, -G, 0), v3());
+      if (on.p.y < l.point.y + BODY.fold || dot(sub(on.p, l.point), l.out) > 1.05) continue;
+      for (const stop of [0.32, 0.38, 0.46, 0.56, 0.7]) {
+        // Fast, the front foot is jammed against the edge and takes the run out of the body.
+        const press = push(speed > 3 ? 'brace' : 'mixed', on, stand, stop, v3(0, -G, 0), v3());
         if (!withinStrength(press, b.can.power) || !passable(b, [rising, press], 0.14)) continue;
         const t0 = toe.segment.time;
         const t1 = t0 + rising.time;
@@ -135,7 +136,7 @@ export function spring(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nu
     const v = b.speed * 0.95;
     const on: State = { p: { ...mad(foot.point, dir, -0.36), y: foot.point.y + 0.72 }, v: { ...mul(dir, v), y: 0.2 } };
     const next = leap(on, v);
-    return next && next.score > 1.2 ? { name: 'spring', score: 2.95, hurts: harms(b, next.arc), wait: o.dist - ideal + 0.3, make: () => null } : null;
+    return next && next.score > 0.7 ? { name: 'spring', score: 2.95, hurts: harms(b, next.arc), wait: o.dist - ideal + 0.3, make: () => null } : null;
   }
   for (const k of [0.96, 0.86, 0.74]) {
     const v = b.speed * k;
@@ -157,7 +158,7 @@ export function spring(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nu
         refuse('nowhere to go from the top');
         continue;
       }
-      if (next.score < 1.2) continue;
+      if (next.score < 0.7) continue;
       const t0 = toe.segment.time;
       const t1 = t0 + time;
       const t2 = t1 + next.press.time;

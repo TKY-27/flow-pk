@@ -1,8 +1,10 @@
 import { type Body, Spring } from './body';
 import { DT, type HeadProfile, type Mode, type PlayerSnapshot } from './contract';
-import { clamp, clamp01, lerp, mad, yawRight } from './vec';
+import { add, clamp, clamp01, len, lerp, mad, reject, sub, yawRight, type V3 } from './vec';
 
 const DEG = Math.PI / 180;
+/** Free space kept round the eyes: the near plane of a camera and the depth of a brow. */
+const FACE = 0.11;
 
 /** Pitch after a landing in degrees at full size, over milliseconds. Kick first, then the dip of a deep one. */
 const KICK = [[0, 0], [70, 4], [130, 6], [230, 0], [10000, 0]] as const;
@@ -32,12 +34,29 @@ export class Head {
   private yaw = 0;
   private roll = 0;
   private kick = 0;
+  /** Where the eyes would be, moved out of anything the lean of the body or the bob would push them into. */
+  private free: V3 | null = null;
+  private camera: V3 | null = null;
+  private push: V3 = { x: 0, y: 0, z: 0 };
 
   constructor(
     public profile: HeadProfile,
     eyeY: number,
   ) {
     this.level = new Spring(eyeY, 4);
+  }
+
+  /** The nearest clear place to `want` on the way from the middle of the chest, which is never inside anything. */
+  private clear(b: Body, want: V3): V3 {
+    const from = { ...b.p, y: Math.min(want.y, b.p.y + 0.3) };
+    const way = sub(want, from);
+    const hit = b.world.sweep(from, from, FACE, way);
+    if (!hit) return want;
+    // A face turns aside: along the wall it goes on, into it it does not.
+    const at = mad(from, way, Math.max(0, hit.dist - 0.01) / Math.max(1e-6, len(way)));
+    const rest = reject(sub(want, at), hit.normal);
+    const again = b.world.sweep(at, at, FACE, rest);
+    return again ? mad(at, rest, Math.max(0, again.dist - 0.01) / Math.max(1e-6, len(rest))) : add(at, rest);
   }
 
   step(b: Body, mode: Mode): void {
@@ -70,20 +89,35 @@ export class Head {
     this.yaw += ((1.75 * Math.sin(stride) + shakeYaw) * size * DEG - this.yaw) * ease;
     this.roll += ((shakeRoll - 1.1 * Math.cos(stride)) * size * DEG - this.roll) * ease;
 
+    const want = b.eye;
+    const free = this.clear(b, want);
+    // Eased back out, so that leaving a wall does not flick the view.
+    const push = sub(free, want);
+    const held = this.push;
+    const k = len(push) > len(held) ? 1 : 0.12;
+    this.push = add(held, { x: (push.x - held.x) * k, y: (push.y - held.y) * k, z: (push.z - held.z) * k });
+    this.free = len(this.push) < 1e-4 ? want : this.clear(b, add(want, this.push));
+    // The camera adds its share of the bob and sway, which must not reach a wall either.
+    const swayed = mad(this.free, yawRight(b.yaw), -b.sideways.value * (1 - Math.max(profile.height, 0)));
+    swayed.y += this.lift.value;
+    this.camera = this.clear(b, swayed);
+
     const { impact } = b.landed;
     const deep = b.input.pitch > -0.25 ? 0 : clamp01((impact - 5) / 2);
     this.kick = (curve(KICK, ms) * clamp01((impact - 2) / 4) + curve(DIP, ms) * deep) * DEG;
   }
 
+  /** The eyes in the body, clear of walls and ceilings. */
+  get eye(): V3 | null {
+    return this.free;
+  }
+
   pose(b: Body): PlayerSnapshot['head'] {
     const { profile } = this;
-    const position = b.eye;
-    position.y += this.lift.value;
-    const swayed = mad(position, yawRight(b.yaw), -b.sideways.value * (1 - Math.max(profile.height, 0)));
     // The neck takes most of the torso's lean out again.
     const posture = profile.level ? 0 : -(b.pitch.value - 0.1) * 0.12 * profile.landing;
     return {
-      position: swayed,
+      position: { ...(this.camera ?? b.eye) },
       yaw: this.yaw * profile.pan,
       pitch: (profile.level ? 0 : -b.spin) + clamp(posture, -0.12, 0.12) + this.pitch * profile.pitch + this.kick * profile.landing,
       roll: this.roll * profile.roll - b.roll.value * 0.3 * profile.roll,

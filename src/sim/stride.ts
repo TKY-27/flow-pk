@@ -230,7 +230,10 @@ export class Stride implements ModeRun {
     this.groundAhead(b, foot.point);
     // Think once per footfall, and again when the button goes down.
     const ask = b.jumpWanted && (!this.asked || b.jumpPressAge === 0 || (b.jumpPressed && b.plantAt === null && b.tick % 5 === 0));
-    if (ask || !b.jumpWanted) b.plantAt = null;
+    if (ask || !b.jumpWanted) {
+      b.plantAt = null;
+      b.approach = Infinity;
+    }
     if (ask) this.asked = true;
     const launch = this.tryAction(b, ask, clamp01(1 - this.t / this.contactTime));
     if (launch) return launch;
@@ -369,7 +372,7 @@ export class Stride implements ModeRun {
     const grade = climb > 0 ? 1 / (1 + 1.6 * climb) : Math.min(1.08, 1 - 0.25 * climb);
     // Folded legs are slow ones.
     const low = b.input.crouch ? RUN.crouch / RUN.run : lerp(0.42, 1, clamp01((this.duck - 0.55) / 0.35));
-    let wish = mul(b.wish, Math.min(b.wishSpeed * grade * low, this.care));
+    let wish = mul(b.wish, Math.min(b.wishSpeed * grade * low, this.care, b.approach));
     if (b.shaken > 0) wish = mul(wish, 0.6);
     if (this.wall && dot(wish, this.wall) < 0) wish = reject(wish, this.wall);
     if (this.beam) {
@@ -597,14 +600,16 @@ export class Stride implements ModeRun {
     b.touch(limb, hold.point, hold.normal, hold.surface, 1);
     this.support(b, hold, yawOf(b.heading));
 
-    if (impact >= FALL.legs * lerp(0.8, 1, b.condition) || (impact > 2.6 && wantsRoll(b))) {
-      const willing = wantsRoll(b) || (b.assist.auto && impact < FALL.roll);
+    // In the air a crouch can only mean the roll, however early it was pressed.
+    const roll = wantsRoll(b) || (b.assist.hold && b.crouchPressAge < this.airTime);
+    if (impact >= FALL.legs * lerp(0.8, 1, b.condition) || (impact > 2.6 && roll)) {
+      const willing = roll || (b.assist.auto && impact < FALL.roll);
       if (willing && impact < FALL.roll) {
-        const roll = rollFrom(b, hold, impact);
-        if (roll) {
+        const rolling = rollFrom(b, hold, impact);
+        if (rolling) {
           this.report(b, 'rolled', hold, impact, drop);
           b.step(foot, 'land', 3);
-          return roll;
+          return rolling;
         }
       }
       if (impact >= FALL.legs * lerp(0.8, 1, b.condition)) return this.collapse(b, impact, drop);
@@ -871,5 +876,5 @@ export function headroom(b: Body): number {
   return clamp(share, 0.55, 1);
 }
 
-/** A roll is asked for by pressing crouch shortly before the impact; with a hold assist, holding is enough. */
-export const wantsRoll = (b: Body): boolean => b.crouchPressAge < 0.45 || (b.assist.hold && b.input.crouch);
+/** A roll is asked for by pressing crouch shortly before the impact. With a hold assist, holding it until just before is enough. */
+export const wantsRoll = (b: Body): boolean => b.crouchPressAge < 0.45 || (b.assist.hold && b.crouchFree < 0.3);

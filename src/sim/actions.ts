@@ -63,7 +63,11 @@ export const act = {
       return null;
     }
     const options = survey(b, from);
+    b.approach = Infinity;
+    // A press kept alive for something ahead is not a wish for whatever else there is.
+    const fresh = b.jumpPressAge <= b.assist.buffer;
     for (const o of options) {
+      if (!fresh && b.jumpPressed && (o.score < 0.6 || (o.hurts && o.score < 1.5))) break;
       if (auto && o.score < 2) break;
       // A held button only asks for a traversal; a plain hop needs a press.
       if (!b.jumpPressed && o.score < 1.5) break;
@@ -71,6 +75,7 @@ export const act = {
       if (o.wait !== undefined) {
         if (canWait(b, from)) {
           b.plantAt = o.wait;
+          b.approach = o.pace ?? Infinity;
           b.promise(o.wait / Math.max(1, b.speed) + 0.12);
           return null;
         }
@@ -237,8 +242,8 @@ export function survey(b: Body, from: Launch): Option[] {
   if (early) {
     // Only somebody who asks right now is taken over an edge with nothing to land on.
     const over = fly(b.world, { ...mad(b.p, dir, edge + 0.3), y: foot.y + 1.12 }, { ...mul(dir, speed * 0.95), y: JUMP.running * 0.95 * b.can.power }, 2.2);
-    const lands = over.kind === 'land' ? -dot(over.velocity, over.normal) < FALL.roll : over.kind === 'wall';
-    options.push({ name: 'jump at the edge', score: lands ? 2.2 : 1.2, hurts: over.kind === 'land' && harms(b, over), wait: edge - 0.12, make: () => null });
+    const lands = over.kind === 'land' ? -dot(over.velocity, over.normal) < FALL.roll : over.kind === 'wall' && over.time < 0.8 && Math.abs(over.normal.y) < 0.5;
+    options.push({ name: 'jump at the edge', score: lands ? 2.2 : 1.2, hurts: over.kind === 'land' ? harms(b, over) : !lands, wait: edge - 0.12, make: () => null });
   }
   const flights = leaps(b, from, dir, edge);
   // One more step and the foot is at the edge: that is where a jumper wants to leave from.
@@ -257,7 +262,10 @@ export function survey(b: Body, from: Launch): Option[] {
   const best = flights[0];
   if (best) options.push(jump(b, from, best, ahead));
   // What lies behind something in the way cannot be seen: a harmful drop there is not what the player asked for.
-  if (o && o.height > 0.42) for (const x of options) if (x.hurts) x.score -= 1;
+  // Springing off it at a sprint, with a landing that a roll takes, is the exception: that is the rhythm of roofs.
+  if (o && o.height > 0.42) for (const x of options) if (x.hurts && !(x.name === 'spring' && b.input.sprint)) x.score -= 1;
+  // Over the open edge of a roof the player sees what is there and may jump. Over a wall the runner refuses.
+  if (o && o.height > 0.42) options.splice(0, options.length, ...options.filter((x) => !x.deadly));
   options.sort((x, y) => y.score - x.score);
   b.why?.(`choice: ${options.map((x) => `${x.name} ${x.score.toFixed(1)}${x.wait === undefined ? '' : ' (later)'}`).join(', ')}`);
   const first = options[0];

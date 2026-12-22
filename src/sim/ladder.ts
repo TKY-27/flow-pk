@@ -24,6 +24,12 @@ export class Ladder implements ModeRun {
     this.y = b.p.y;
     this.regrip(b, -1);
     this.regrip(b, 1);
+    this.within(b);
+  }
+
+  /** A foot that the leg does not reach yet hangs free. */
+  private within(b: Body): void {
+    for (const limb of ['leftFoot', 'rightFoot'] as const) if (b.contacts[limb].active && dist(b.contacts[limb].point, b.p) > BODY.leg + 0.12) b.lift(limb);
   }
 
   private rung(y: number): V3 {
@@ -74,8 +80,6 @@ export class Ladder implements ModeRun {
     b.move(mul(b.v, DT));
     b.apex = b.p.y;
 
-    for (const limb of ['leftFoot', 'rightFoot'] as const) if (b.contacts[limb].active && dist(b.contacts[limb].point, b.p) > BODY.leg + 0.12) b.lift(limb);
-
     // One side reaches on when its hand is left too low or too high.
     const c = b.contacts[this.side < 0 ? 'leftHand' : 'rightHand'];
     const off = c.active ? c.point.y - b.p.y : 0;
@@ -83,6 +87,8 @@ export class Ladder implements ModeRun {
       this.regrip(b, this.side);
       this.side = this.side === 1 ? -1 : 1;
     }
+    this.within(b);
+
 
     if (b.input.jump && b.jumpPressed && this.t > 0.1) {
       const kick = act.kickOff(b, hold.out, 0);

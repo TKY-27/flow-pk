@@ -79,6 +79,8 @@ export class Body {
   private crouchAge = Infinity;
   jumpHeld = 0;
   crouchHeld = 0;
+  /** Seconds since crouch was let go. */
+  crouchFree = Infinity;
 
   condition = 1;
   can: Ability = ability(1);
@@ -97,6 +99,8 @@ export class Body {
   noGrab = 0;
   /** Where a coming take-off wants its foot, metres ahead of the body, while one is being prepared. */
   plantAt: number | null = null;
+  /** Speed limit on the way to it. */
+  approach = Infinity;
   /**
    * The way the player was pushing when a climb ended on a top with a deep far side. Until they ask again, that
    * push is a wish from before they could see the drop, and it does not carry them over it. Forgotten further on.
@@ -155,6 +159,7 @@ export class Body {
     this.crouchAge = this.input.crouch && !this.before.crouch ? 0 : this.crouchAge + DT;
     this.jumpHeld = this.input.jump ? this.jumpHeld + DT : 0;
     this.crouchHeld = this.input.crouch ? this.crouchHeld + DT : 0;
+    this.crouchFree = this.input.crouch ? 0 : this.crouchFree + DT;
 
     const { moveX, moveY, yaw } = this.input;
     const f = yawDir(yaw);
