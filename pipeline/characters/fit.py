@@ -1,8 +1,9 @@
-"""Fit MHR (pose, skeleton scales, identity) to a posed, clothed scan.
+"""Fit MHR (pose, skeleton scales, identity) to any human mesh, clothed or not.
 
-uv run --project pipeline --with torch python -I pipeline/characters/fit.py VIEWDIR [--bare forearms,legs]
+uv run --project pipeline --with torch python -I pipeline/characters/fit.py VIEWDIR --unit CM [--bare forearms,legs,all]
+CM is the length of one file unit in centimetres.
 Reads VIEWDIR/cams.json (mesh path) and landmarks.json. Writes VIEWDIR/fit.npz in centimetres, Y up.
-Cloth sits outside skin, so a body vertex outside the scan costs far more than one inside it.
+Cloth sits outside skin, so a body vertex outside the mesh costs far more than one inside it.
 """
 import json
 import sys
@@ -13,6 +14,7 @@ import torch
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gltf_in import blender_to_file, load_parts  # noqa: E402
 from mhr import Mhr  # noqa: E402
 
 FINGERS = ("thumb", "index", "middle", "ring", "pinky")
@@ -20,27 +22,6 @@ POSE_JOINTS = {11: "l_uparm", 12: "r_uparm", 13: "l_lowarm", 14: "r_lowarm", 15:
                23: "l_upleg", 24: "r_upleg", 25: "l_lowleg", 26: "r_lowleg", 27: "l_foot", 28: "r_foot",
                2: "l_eye", 5: "r_eye"}
 POSE_WEIGHT = {11: 0.4, 12: 0.4, 13: 2.0, 14: 2.0, 23: 0.05, 24: 0.05, 2: 0.6, 5: 0.6}
-
-
-def to_mhr(v):
-    """Scan space (metres, Z up) to MHR space (centimetres, Y up)."""
-    v = np.asarray(v, dtype=np.float64)
-    return np.stack([v[..., 0], v[..., 2], -v[..., 1]], -1) * 100
-
-
-def read_obj(path):
-    v, vt, f, ft = [], [], [], []
-    with open(path) as fh:
-        for line in fh:
-            if line.startswith("v "):
-                v.append(line.split()[1:4])
-            elif line.startswith("vt "):
-                vt.append(line.split()[1:3])
-            elif line.startswith("f "):
-                c = [p.split("/") for p in line.split()[1:4]]
-                f.append([p[0] for p in c])
-                ft.append([p[1] for p in c])
-    return np.array(v, float), np.array(vt, float), np.array(f, int) - 1, np.array(ft, int) - 1
 
 
 def vertex_normals(v, f):
@@ -65,13 +46,16 @@ def regions(m):
     return {k: (np.isin(si, js) * sw).sum(1) for k, js in group.items()}
 
 
-def fit(d, bare, log=print):
+def fit(d, bare, unit, log=print):
+    def to_mhr(x):
+        return blender_to_file(x) * unit
+
     torch.manual_seed(0)
     m = Mhr(1)
     cams = json.loads((d / "cams.json").read_text())
     lm = json.loads((d / "landmarks.json").read_text())
-    v, _, f, _ = read_obj(cams["mesh"])
-    v = to_mhr(v)
+    v, f, _ = load_parts(cams["mesh"])
+    v = v * unit
     vn = vertex_normals(v, f)
     tree = cKDTree(v)
 
@@ -119,6 +103,8 @@ def fit(d, bare, log=print):
         pull[reg["forearm"] > 0.6] = 1.0
     if "legs" in bare:
         pull[reg["leg"] > 0.6] = 1.0
+    if "all" in bare:
+        pull[:] = 1.0
 
     slack[pull > 0.5] = 0.0
     slack[reg["foot"] > 0.5] = 0.8
@@ -196,14 +182,14 @@ def robust(x, c):
 
 
 def main():
-    args = sys.argv[1:]
-    bare = set()
-    if "--bare" in args:
-        i = args.index("--bare")
-        bare = set(args[i + 1].split(","))
-        del args[i:i + 2]
+    args, opt = sys.argv[1:], {"--bare": "", "--unit": "100"}
+    for k in opt:
+        if k in args:
+            i = args.index(k)
+            opt[k] = args[i + 1]
+            del args[i:i + 2]
     for a in args:
-        fit(Path(a), bare)
+        fit(Path(a), set(opt["--bare"].split(",")), float(opt["--unit"]))
 
 
 if __name__ == "__main__":
