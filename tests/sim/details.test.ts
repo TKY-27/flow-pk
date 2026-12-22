@@ -248,4 +248,18 @@ describe('never stuck, never left lying', () => {
       expect((snapshots.at(-1) as PlayerSnapshot).com.z, `railing ${off} m to the side`).toBeLessThan(-4);
     }
   });
+
+  it('goes over a railing it stands at, onto something behind a gap, instead of hopping into it', () => {
+    const w = env.worldOf((g) => {
+      g.block(-6, 6, -16, 0, 6, -3, MAT.concrete);
+      g.pipe({ x: -5, y: 1, z: -2.9 }, { x: 5, y: 1, z: -2.9 }, 0.024);
+      g.pipe({ x: -5, y: 0.5, z: -2.9 }, { x: 5, y: 0.5, z: -2.9 }, 0.02);
+      g.block(-1.5, 1.5, -1, -0.5, -4.2, -20, MAT.wood);
+      g.block(-40, 40, -17, -16, 40, -60, MAT.asphalt);
+    });
+    const { snapshots } = env.run(w, 5, (_, t) => ({ moveY: 1, sprint: t > 1.6, jump: t > 1.6 }), { at: { x: 0, y: 0, z: -1.5 } });
+    const end = snapshots.at(-1) as PlayerSnapshot;
+    expect(end.com.z, 'over the railing').toBeLessThan(-4.2);
+    expect(end.com.y, 'on the bridge').toBeGreaterThan(-1);
+  });
 });

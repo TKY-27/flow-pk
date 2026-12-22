@@ -23,6 +23,8 @@ export interface Aim {
 }
 
 const LANDING_FORCE = 90;
+/** Closer to square than this, pushing at a wall is no wish to go along it. Cosine of 23 degrees. */
+const SQUARE = -0.92;
 /** Seconds after the feet at which the palms go down in a deep landing, and by which they have left. */
 const SLAP = { at: 0.165, until: 0.37 } as const;
 
@@ -195,7 +197,7 @@ export class Stride implements ModeRun {
     // Look before the first step, but having just stopped at an edge (t = 0) do not think again in the same tick.
     if ((b.tick % 10 === 0 && this.t > 0) || (b.wishSpeed > 0 && this.care === Infinity)) this.watchOut(b);
 
-    if (b.wishSpeed > 0 && this.care > 0.05 && this.aside(b) !== 'wait' && !(this.wall && dot(b.wish, this.wall) < -0.97)) {
+    if (b.wishSpeed > 0 && this.care > 0.05 && this.aside(b) !== 'wait' && !(this.wall && dot(b.wish, this.wall) < SQUARE)) {
       // Push off from the foot that is further back.
       const back = dot(sub(l.point, r.point), b.wish) < 0 ? 0 : 1;
       this.beginStance(b, back, 0.2);
@@ -438,7 +440,7 @@ export class Stride implements ModeRun {
     if (b.shaken > 0) wish = mul(wish, 0.6);
     // Hands on the ground do not go with speeding up.
     if (this.palms >= 0) wish = clampLen(wish, Math.max(2, v * 0.97));
-    if (this.wall && dot(wish, this.wall) < 0) wish = reject(wish, this.wall);
+    if (this.wall && dot(wish, this.wall) < 0) wish = dot(b.wish, this.wall) < SQUARE ? v3() : reject(wish, this.wall);
     if (this.dodge) wish = add(wish, this.dodge);
     const aside = this.aside(b);
     if (this.beam && aside !== 'off') {

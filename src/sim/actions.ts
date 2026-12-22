@@ -246,7 +246,8 @@ export function survey(b: Body, from: Launch): Option[] {
     const lands = over.kind === 'land' ? -dot(over.velocity, over.normal) < FALL.roll : over.kind === 'wall' && over.time < 0.8 && Math.abs(over.normal.y) < 0.5;
     options.push({ name: 'jump at the edge', score: lands ? 2.2 : 1.2, hurts: over.kind === 'land' ? harms(b, over) : !lands, wait: edge - 0.12, make: () => null });
   }
-  const flights = leaps(b, from, dir, edge);
+  // The push-off has to get past what stands in front of the feet, a railing for instance.
+  const flights = leaps(b, from, dir, edge).filter((l) => passable(b, [l.toe.segment], 0.13));
   // One more step and the foot is at the edge: that is where a jumper wants to leave from.
   const last = options.find((x) => x.name === 'jump at the edge');
   const stride = speed * (from.contactTime + 0.125);
