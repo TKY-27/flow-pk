@@ -1,3 +1,4 @@
+import * as M from '../core/exact';
 import { type Body, Spring } from './body';
 import { DT, type HeadProfile, LIMBS, type Mode, type PlayerSnapshot, type Verb } from './contract';
 import { add, clamp, clamp01, len, lerp, mad, reject, sub, wrapAngle, yawRight, type V3 } from './vec';
@@ -20,6 +21,8 @@ const FEET = 0.6;
 const SLAP = 1.45;
 /** Verbs that end with the eyes on the place where the feet come down. */
 const DOWNWARD: ReadonlySet<Verb> = new Set<Verb>(['precision', 'standing-jump', 'kong', 'dash-vault', 'speed-vault', 'lazy-vault', 'mount']);
+/** Verbs that end with the hands pressing on a top. */
+const OVER: ReadonlySet<Verb> = new Set<Verb>(['climb-up', 'mantle', 'wall-climb', 'mount']);
 /** Chin on the chest in the middle of a roll: the eyes get ahead of the back and see the runner's own knees. */
 const TUCK = 0.8;
 
@@ -92,6 +95,12 @@ export class Head {
       soonest = due;
       share = foot && b.verb !== 'precision' && b.verb !== 'standing-jump' ? FEET : mode === 'ground' && b.stature.value < 0.8 ? SLAP : 1;
     }
+    // Over the edge of a climb, all there is to see is the top in front of the hands.
+    const { leftHand, rightHand } = b.contacts;
+    if (!at && mode === 'path' && OVER.has(b.verb) && (leftHand.active || rightHand.active)) {
+      const { point } = leftHand.active ? leftHand : rightHand;
+      if (b.eye.y > point.y + 0.12) return { at: mad(point, b.facing, 0.8), share: 0.9 };
+    }
     return at && { at, share };
   }
 
@@ -102,7 +111,7 @@ export class Head {
       const { eye, facing } = b;
       const { at, share } = target;
       const away = Math.max(0.05, (at.x - eye.x) * facing.x + (at.z - eye.z) * facing.z);
-      this.glance.to(clamp(Math.atan2(at.y - eye.y, away) - b.input.pitch, -GLANCE.down * share, GLANCE.up));
+      this.glance.to(clamp(M.atan2(at.y - eye.y, away) - b.input.pitch, -GLANCE.down * share, GLANCE.up));
     } else this.glance.to(0, 7);
     const eyeY = b.eye.y;
     const ms = (b.tick - b.landed.tick) * DT * 1000;
@@ -117,11 +126,11 @@ export class Head {
 
     const size = striding ? clamp01((b.speed - 0.6) / 2.2) : 0;
     const stride = 2 * Math.PI * b.phase;
-    const nod = 1.35 * Math.cos(2 * stride) + 0.16 * Math.cos(4 * stride) + 0.95 * Math.cos(stride);
+    const nod = 1.35 * M.cos(2 * stride) + 0.16 * M.cos(4 * stride) + 0.95 * M.cos(stride);
     // No two steps nod alike, and strikes rattle the head a little. Sizes make the angular rates of a jog match
     // raw footage. Nothing here moves at 0.2 to 0.4 Hz, the band that makes people sick.
     const t = b.tick * DT;
-    const wave = (hz: number, degrees: number, phase: number): number => degrees * Math.sin(2 * Math.PI * hz * t + phase);
+    const wave = (hz: number, degrees: number, phase: number): number => degrees * M.sin(2 * Math.PI * hz * t + phase);
     const vary = 1 + wave(1.13, 0.2, 1);
     const shakePitch = wave(1.37, 0.45, 0) + wave(5.1, 0.34, 2) + wave(7.3, 0.27, 4);
     const shakeYaw = wave(1.9, 0.6, 3) + wave(3.1, 0.35, 2) + wave(5.7, 0.72, 5);
@@ -129,8 +138,8 @@ export class Head {
     // The standard gives no measured phase for pan and roll. Roll leans over the stance foot.
     const ease = Math.min(1, DT * 60);
     this.pitch += ((nod * vary + shakePitch) * size * DEG - this.pitch) * ease;
-    this.yaw += ((1.75 * Math.sin(stride) + shakeYaw) * size * DEG - this.yaw) * ease;
-    this.roll += ((shakeRoll - 1.1 * Math.cos(stride)) * size * DEG - this.roll) * ease;
+    this.yaw += ((1.75 * M.sin(stride) + shakeYaw) * size * DEG - this.yaw) * ease;
+    this.roll += ((shakeRoll - 1.1 * M.cos(stride)) * size * DEG - this.roll) * ease;
 
     this.apart += wrapAngle(b.input.yaw + b.neck.value - b.yaw - this.apart);
     // Looking all the way round goes over the other shoulder in the end.
@@ -167,9 +176,9 @@ export class Head {
     return {
       position: { ...(this.camera ?? b.eye) },
       yaw: this.yaw * profile.pan + this.held.value,
-      pitch: (profile.level ? 0 : -b.spin - TUCK * Math.sin(b.spin / 2) ** 2) + clamp(posture, -0.12, 0.12) + this.pitch * profile.pitch + this.kick * profile.landing + this.glance.value * profile.gaze,
+      pitch: (profile.level ? 0 : -b.spin - TUCK * M.sin(b.spin / 2) ** 2) + clamp(posture, -0.12, 0.12) + this.pitch * profile.pitch + this.kick * profile.landing + this.glance.value * profile.gaze,
       // In a roll the head goes the way of the shoulder, and the horizon with it.
-      roll: this.roll * profile.roll - b.roll.value * 0.3 * profile.roll + (profile.level ? 0 : b.roll.value * 1.2 * Math.sin(b.spin / 2)),
+      roll: this.roll * profile.roll - b.roll.value * 0.3 * profile.roll + (profile.level ? 0 : b.roll.value * 1.2 * M.sin(b.spin / 2)),
     };
   }
 }

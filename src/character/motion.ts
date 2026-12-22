@@ -68,6 +68,8 @@ interface LimbState {
   held: Vector3;
   /** Distance to the target that the limb could not cover, metres. */
   miss: number;
+  /** Ankle or wrist against shin or forearm, last frame. */
+  local: Quaternion;
   /** Seconds the present reach takes from setting out to touching. 0 when nothing is reached for. */
   reach: number;
   /** Last announced contact. The simulation does not repeat an announcement every tick. */
@@ -105,7 +107,7 @@ interface ArmState extends LimbState {
 
 const limb = (): LimbState => ({
   rel: new Vector3(), relV: new Vector3(), relCarry: new Carry(), relQ: new Quaternion(), relTurn: new CarryTurn(), family: '', w: 0, carry: new Carry(), turn: new CarryTurn(),
-  shown: new Vector3(), at: new Vector3(), v: new Vector3(), q: new Quaternion(), hinge: new Vector3(1, 0, 0), hingeTurn: new CarryTurn(), shownHinge: new Vector3(1, 0, 0), bend: new Vector3(1, 0, 0), from: new Vector3(), travel: 1, travelTime: 0.2, hop: false, touching: false, held: new Vector3(), miss: 0, reach: 0, plan: null,
+  shown: new Vector3(), at: new Vector3(), v: new Vector3(), q: new Quaternion(), hinge: new Vector3(1, 0, 0), hingeTurn: new CarryTurn(), shownHinge: new Vector3(1, 0, 0), bend: new Vector3(1, 0, 0), from: new Vector3(), travel: 1, travelTime: 0.2, hop: false, touching: false, held: new Vector3(), local: new Quaternion(), miss: 0, reach: 0, plan: null,
 });
 
 /** Lever of a blow from the middle of the chest: metres to the right and up. */
@@ -651,6 +653,7 @@ export class Motion {
     // Bones ----------------------------------------------------------------------------------------------------
     this.steady(l, hip, dt);
     this.twoBone(hip, l.at, l.hinge, r.thighLength, r.calfLength, r.thigh, r.calf, r.thighRest, r.calfRest);
+    this.joint(l, r.calf, l.touching ? 4000 : 1500, dt);
     pose.p[r.foot]!.copy(l.at);
     pose.q[r.foot]!.copy(l.q);
     pose.place(rig, r.toes);
@@ -951,6 +954,7 @@ export class Motion {
     this.steady(a, shoulder, dt);
     this.twoBone(shoulder, a.at, a.hinge, r.upperLength, r.foreLength, r.upper, r.fore, r.upperRest, r.foreRest);
     this.peel(a, c.active);
+    this.joint(a, r.fore, 2000, dt);
     pose.p[r.hand]!.copy(a.at);
     pose.q[r.hand]!.copy(a.q);
     applyShape(pose, r, held);
@@ -1048,7 +1052,7 @@ export class Motion {
       if (landed || l.touching) {
         l.miss = Math.max(0, bound.length() - length);
         if (l.miss > 0) bound.setLength(length);
-      } else softLimit(bound, length, mix(0.82, 0.998, w));
+      } else softLimit(bound, length, mix(0.82, 0.985, w));
       bound.add(root);
     } else l.miss = 0;
 
@@ -1090,9 +1094,10 @@ export class Motion {
     turn.premultiply(l.turn.step(dt));
     // Relative to its root a limb is neither longer than its bones nor faster than a sprinter's foot, nor folded flat.
     target.sub(root);
-    if (this.started && dt > 0 && w < 1) {
+    if (target.length() < shortest) target.setLength(shortest);
+    if (this.started && dt > 0 && (w < 1 || !l.touching || l.travel < 1)) {
       const step = t3.copy(target).sub(l.shown);
-      const most = 12 * dt;
+      const most = 11 * dt;
       if (step.length() > most) target.copy(l.shown).add(step.setLength(most));
     }
     if (target.length() > length) target.setLength(length);
@@ -1135,6 +1140,17 @@ export class Motion {
     }
     l.hinge.copy(now);
     l.bend.copy(now);
+  }
+
+  /** Turns ankle or wrist no faster than a person can, degrees per second. */
+  private joint(l: LimbState, parent: number, fastest: number, dt: number): void {
+    const bone = this.pose.q[parent]!;
+    const local = q1.copy(bone).invert().multiply(l.q);
+    const angle = l.local.angleTo(local);
+    const most = fastest * DEG * dt;
+    if (this.started && dt > 0 && angle > most) local.copy(l.local.slerp(q2.copy(local), most / angle));
+    l.local.copy(local);
+    l.q.copy(bone).multiply(local);
   }
 
   /** Keeps a free hand or foot on this side of walls and floors. */

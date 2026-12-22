@@ -28,6 +28,8 @@ export interface Report {
   pops: Pop[];
   /** Largest angular speed per joint and verb, degrees per second. */
   rates: Record<string, number>;
+  /** Frames in which a joint turns faster than a trained person's does in the same kind of movement. */
+  rushed: { joint: string; verb: string; at: number; rate: number }[];
   /** Share of running frames with a hand in the picture, both hands, a shoe. */
   seen: { frames: number; one: number; both: number; shoe: number };
   /** What the camera shows of hands and shoes, frame by frame. */
@@ -47,11 +49,13 @@ export function rigOf(glb: Uint8Array): Rig {
   return new Rig(offsets, 1.66 / new Rig(offsets).eyeHeight);
 }
 
+/** Degrees per second. Sprinting reaches about 800 in the hip, 1200 in the knee, 1100 in the ankle; a third is added for hurry. */
+const FASTEST = { hip: 1200, knee: 1700, ankle: 1600, shoulder: 1800, elbow: 2200, wrist: 2200 } as const;
 const NAMES = { hip: 'thigh', knee: 'calf', ankle: 'foot' } as const;
 
 export class Probe {
   readonly motion: Motion;
-  readonly report: Report = { frames: 0, away: [], steps: [], holds: [], pops: [], rates: {}, seen: { frames: 0, one: 0, both: 0, shoe: 0 }, sights: [], cpu: [] };
+  readonly report: Report = { frames: 0, away: [], steps: [], holds: [], pops: [], rates: {}, rushed: [], seen: { frames: 0, one: 0, both: 0, shoe: 0 }, sights: [], cpu: [] };
   private readonly feet = SIDES.map(() => ({ on: false, since: 0, start: new Vector3(), last: new Vector3(), slide: 0, off: 0, miss: 0, verb: '', speed: 0, at: 0  }));
   private readonly hands = SIDES.map(() => ({ on: false, error: 0, settle: 0, since: 0, verb: '', at: 0, announced: false, warned: false, beyond: 0, beyondTime: 0, point: new Vector3() }));
   private readonly ends = [...SIDES, ...SIDES].map(() => ({ p: new Vector3(), v: new Vector3(), n: 0 }));
@@ -157,6 +161,7 @@ export class Probe {
           const rate = (local.angleTo(before) * 180) / Math.PI / dt;
           const key = `${name} ${s.verb}`;
           report.rates[key] = Math.max(report.rates[key] ?? 0, rate);
+          if (rate > FASTEST[name as keyof typeof FASTEST]) report.rushed.push({ joint: `${side} ${name}`, verb: s.verb, at, rate });
           before.copy(local);
         } else this.turns.set(j, local.clone());
       }

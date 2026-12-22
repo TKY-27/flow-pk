@@ -138,7 +138,7 @@ export class Stride implements ModeRun {
     const now = this.findFoot(b, foot, reach);
     const { goal } = this;
     // A press changes where the foot has to go, and it comes down early for it.
-    return now && goal && !b.jumpPressed && dist(goal.point, now.point) < 0.1 && b.p.y - goal.point.y <= reach + 0.01 ? goal : now;
+    return now && goal && !b.jumpPressed && dist(goal.point, now.point) < 0.06 && b.p.y - goal.point.y <= reach + 0.01 ? goal : now;
   }
 
   /**

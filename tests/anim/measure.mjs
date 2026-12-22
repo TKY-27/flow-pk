@@ -68,6 +68,14 @@ await run(async (load) => {
   const rates = {};
   for (const [, r] of reports) for (const [k, v] of Object.entries(r.rates)) rates[k] = Math.max(rates[k] ?? 0, v);
   console.log('\nFastest joints, deg/s:', Object.entries(rates).sort((a, b) => b[1] - a[1]).slice(0, worst + 4).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', '));
+  const rushed = all('rushed');
+  const drawn = reports.reduce((t, [, r]) => t + r.frames, 0);
+  const per = {};
+  for (const r of rushed) (per[r.joint.split(' ')[1]] ??= []).push(r.rate);
+  console.log(`joints faster than a person's: ${Object.entries(per).map(([k, v]) => `${k} ${((50 * v.length) / drawn).toFixed(2)} %`).join(', ')} of frames`);
+  const once = [];
+  for (const r of rushed.toSorted((a, b) => b.rate - a.rate)) if (once.length < worst && !once.some((o) => o.where === r.where && Math.abs(o.at - r.at) < 0.3)) once.push(r);
+  list('Fastest moments', once, (r) => `${r.joint} ${r.rate.toFixed(0)} deg/s`);
   const look = reports.reduce((a, [, r]) => ({ frames: a.frames + r.seen.frames, one: a.one + r.seen.one, both: a.both + r.seen.both, shoe: a.shoe + r.seen.shoe }), { frames: 0, one: 0, both: 0, shoe: 0 });
   if (look.frames) console.log(`running frames ${look.frames}: hand in view ${((100 * look.one) / look.frames).toFixed(0)} %, both ${((100 * look.both) / look.frames).toFixed(0)} %, shoe ${((100 * look.shoe) / look.frames).toFixed(0)} %`);
   const cpu = reports.flatMap(([, r]) => r.cpu.slice(30));

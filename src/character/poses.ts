@@ -98,12 +98,12 @@ export function swingArm(out: ArmPose, phase: number, speed: number, style: Styl
   const c = Math.cos(w);
   const run = ramp(speed, 1.8, 3);
   const fast = ramp(speed, 4, 7.6);
-  const size = mix(mix(4, 17, clamp01(speed / 1.6)), mix(29, 42, fast), run) * style.armSwing;
-  const middle = mix(1, mix(-10, -17, fast), run);
+  const size = mix(mix(4, 17, clamp01(speed / 1.6)), mix(31, 41, fast), run) * style.armSwing;
+  const middle = mix(1, mix(-9, -18, fast), run);
   // Quick through the front, longer behind: the hand is in sight for a short part of the swing only.
   const lift = middle + size * (s + 0.12 * run * (s * s - 0.5));
   // The forearm closes in front and opens as the hand passes the hip.
-  const elbow = mix(14 + 9 * Math.max(0, s), mix(80, 80, fast) + mix(15, 20, fast) * s - mix(7, 14, fast) * c, run) + style.elbow;
+  const elbow = mix(14 + 9 * Math.max(0, s), mix(82, 80, fast) + mix(16, 20, fast) * s - mix(7, 14, fast) * c, run) + style.elbow;
   return arm(out, lift, mix(7, mix(13, 10, fast), run) + style.armOut - 4 * run * s, mix(8, 20 + 13 * s, run), elbow, mix(24, 12, run), mix(6, 2, run) - 5 * c * run, 0);
 }
 
@@ -237,7 +237,7 @@ export function vaultArm(out: ArmPose, verb: PlayerSnapshot['verb'], c: Crossing
   // Both hands go out together, palms down.
   if (verb === 'kong') return arm(out, mix(62, 30, on), mix(12, 36, on), 14, mix(46, 60, on), mix(90, 76, on), mix(-26, -10, on));
   if (verb === 'dash-vault') return arm(out, mix(-34, 22, on), mix(20, 38, on), 6, mix(24, 56, on), 74, -14);
-  if (verb === 'step-vault') return arm(out, 24, 34, 16, 66, 66, -8);
+  if (verb === 'step-vault') return arm(out, 50, 28, 16, 62, 70, -10);
   // Up and out for balance, away from the leaning side.
   return arm(out, mix(52, 34, on), mix(34, 34, on), 14, mix(48, 58, on), 78, -12);
 }
