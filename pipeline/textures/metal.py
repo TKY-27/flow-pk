@@ -206,3 +206,14 @@ def copper_patina(tile, name):
     h += 0.05 * crust * green + 0.03 * run
     rough = 0.82 - 0.25 * (1 - green) + 0.03 * crust
     return write(name, tile, np.clip(colour, 0.02, 0.7), h, np.clip(rough, 0.4, 0.95), 0.35 * (1 - green), reach=8)
+
+
+@surface("paint_colour")
+def paint_colour(tile, name):
+    """Neutral enamel for bikes, bins and shutters. The hue comes from COLOR_0.b, so nothing here may carry one."""
+    h = tile.noise("sheet", 200, 1000, 2.4) * 0.15 + tile.noise("peel", 2.2, 9, 1.0) * 0.012
+    run = weep(tile, "run", h, 700, (80, 800), 2.0, 200)
+    chalk = rank(tile.noise("chalk", 60, 1000, 1.8))
+    soil = np.clip(0.35 * run + 0.10 * chalk + 0.04 * tile.noise("spots", 3, 30, 1.0), 0, 0.6)
+    colour = rgb("e3e3e3") * (1 - 0.42 * soil)[..., None]
+    return write(name, tile, np.clip(colour, 0.05, 0.8), h, 0.32 + 0.12 * chalk + 0.35 * soil, reach=6)

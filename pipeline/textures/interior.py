@@ -199,7 +199,24 @@ def cloth(tile, name, ground, stripe=None, folds=0.0, soil=1.0):
 
 @surface("fabric_awning")
 def fabric_awning(tile, name):
-    return cloth(tile, name, rgb("d9d3c4"))
+    """Neutral, because the hue comes from COLOR_0.b."""
+    return cloth(tile, name, rgb("dcdad3"))
+
+
+@surface("fabric_awning@stripe_green")
+def awning_green(tile, name):
+    return cloth(tile, name, rgb("e0dacb"), rgb("4f6b57"))
+
+
+@surface("fabric_awning@stripe_blue")
+def awning_blue(tile, name):
+    return cloth(tile, name, rgb("e0dacb"), rgb("456480"))
+
+
+@surface("fabric_awning@sheet")
+def laundry_sheet(tile, name):
+    """Cotton off the line: pegged, creased where it was folded, no dirt."""
+    return cloth(tile, name, rgb("e2e1dc"), folds=1.1, soil=0.15)
 
 
 @detail("moulded", 150, scale=2)

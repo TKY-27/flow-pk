@@ -2,6 +2,10 @@
 # tile_m: physical size covered by one texture repeat. surface: footstep, friction and impact class.
 # res: 2048 for anything seen from under 2 m across large areas, 1024 otherwise.
 # The materials lead may add rows, and may refine tile_m before the city lead starts scaling.
+# detail: close-range layer build/textures/detail/<detail>.png, needed within about 2 m (docs/materials.md).
+# relief = "parallax": the height map carries real depth and needs parallax and a marched sun shadow.
+# pattern = true: seams, courses or units line up across the tile, so stochastic tiling would break them.
+# tint = true: the albedo is neutral and is multiplied by a hue picked with COLOR_0.b from the [tint] table.
 
 [[material]]
 id = 0
@@ -23,6 +27,7 @@ name = "precast_white"         # smooth white precast concrete, formwork seams, 
 tile_m = 3.6
 res = 2048
 surface = "concrete"
+pattern = true
 detail = "cast_concrete"
 [[material]]
 id = 3
@@ -30,6 +35,7 @@ name = "concrete_raw"          # board-marked or steel-formed structural concret
 tile_m = 3.0
 res = 2048
 surface = "concrete"
+pattern = true
 detail = "cast_concrete"
 [[material]]
 id = 4
@@ -51,6 +57,7 @@ name = "membrane_white"        # welded PVC or TPO roofing, seams, ponding stain
 tile_m = 3.0
 res = 2048
 surface = "membrane"
+pattern = true
 detail = "membrane"
 [[material]]
 id = 7
@@ -58,6 +65,7 @@ name = "bitumen_mineral"       # mineral-surfaced bitumen felt, lapped
 tile_m = 2.0
 res = 2048
 surface = "bitumen"
+pattern = true
 detail = "granules"
 [[material]]
 id = 8
@@ -65,6 +73,7 @@ name = "paver_roof"            # 500 mm concrete pavers on pedestals
 tile_m = 2.0
 res = 2048
 surface = "concrete"
+pattern = true
 detail = "cast_concrete"
 relief = "parallax"
 [[material]]
@@ -80,6 +89,7 @@ name = "calcada"               # Portuguese limestone sett paving, hand laid
 tile_m = 2.0
 res = 2048
 surface = "stone"
+pattern = true
 detail = "stone_rough"
 relief = "parallax"
 [[material]]
@@ -95,6 +105,7 @@ name = "tile_white_glazed"     # facade azulejo-format tile, crazed, slightly un
 tile_m = 1.2
 res = 1024
 surface = "tile"
+pattern = true
 detail = "glaze"
 [[material]]
 id = 13
@@ -150,6 +161,7 @@ name = "timber_oak"            # interior joinery, benches
 tile_m = 1.6
 res = 1024
 surface = "wood"
+pattern = true
 detail = "wood_grain"
 [[material]]
 id = 21
@@ -157,6 +169,7 @@ name = "timber_deck"           # weathered decking, scaffold boards
 tile_m = 2.0
 res = 1024
 surface = "wood"
+pattern = true
 detail = "wood_grain"
 [[material]]
 id = 22
@@ -164,6 +177,7 @@ name = "plywood_form"          # formwork and hoarding
 tile_m = 2.44
 res = 1024
 surface = "wood"
+pattern = true
 detail = "wood_grain"
 [[material]]
 id = 23
@@ -177,6 +191,7 @@ name = "plasterboard"          # painted interior wall, roller texture, scuffs
 tile_m = 2.4
 res = 1024
 surface = "plaster"
+pattern = true
 detail = "roller"
 [[material]]
 id = 25
@@ -184,18 +199,21 @@ name = "ceiling_tile"          # mineral fibre 600 mm grid
 tile_m = 1.2
 res = 1024
 surface = "plaster"
+pattern = true
 [[material]]
 id = 26
 name = "carpet_office"
 tile_m = 1.0
 res = 1024
 surface = "carpet"
+pattern = true
 [[material]]
 id = 27
 name = "rubber_floor"
 tile_m = 1.0
 res = 1024
 surface = "rubber"
+pattern = true
 [[material]]
 id = 28
 name = "glass_facade"          # shading flag: coated curtain wall with interior mapping
@@ -214,6 +232,7 @@ name = "fabric_awning"
 tile_m = 1.0
 res = 1024
 surface = "fabric"
+tint = true
 detail = "canvas"
 [[material]]
 id = 31
@@ -234,6 +253,7 @@ name = "brick_common"          # exposed party walls, lift shafts
 tile_m = 1.5
 res = 1024
 surface = "brick"
+pattern = true
 detail = "cast_concrete"
 [[material]]
 id = 34
@@ -241,6 +261,7 @@ name = "solar_glass"
 tile_m = 1.0
 res = 1024
 surface = "glass"
+pattern = true
 [[material]]
 id = 35
 name = "ballast_rail"
@@ -248,3 +269,29 @@ tile_m = 2.0
 res = 1024
 surface = "gravel"
 relief = "parallax"
+[[material]]
+id = 36
+name = "foliage"               # lamina for modelled leaves; alpha cards are in build/textures/foliage/
+tile_m = 0.5
+res = 1024
+surface = "foliage"
+[[material]]
+id = 37
+name = "bark"                  # olive; bark@pine and bark@plane are alternatives
+tile_m = 1.0
+res = 1024
+surface = "wood"
+[[material]]
+id = 38
+name = "terracotta"            # pots, old roof tile, chimney pots
+tile_m = 1.0
+res = 1024
+surface = "tile"
+[[material]]
+id = 39
+name = "paint_colour"          # neutral enamel for bikes, bins, buckets, shutters
+tile_m = 1.0
+res = 1024
+surface = "steel"
+tint = true
+detail = "paint_film"
