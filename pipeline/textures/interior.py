@@ -149,7 +149,7 @@ def solar_glass(tile, name):
     colour = mix(colour, rgb("353b4a"), 0.10 + 0.03 * np.sin(y / 1.9 * 2 * np.pi))
     colour = np.where((cell & bus)[..., None], rgb("a9adb2"), colour)
     colour = np.where(cell[..., None], colour, rgb("c9cbcc"))
-    dust = 0.35 * rank(tile.noise("dust", 40, 1000, 1.8)) + 0.35 * weep(tile, "run", tile.zeros(), 500, (100, 900), 2.2, 200)
+    dust = 0.16 + 0.10 * rank(tile.noise("dust", 40, 1000, 1.8)) + 0.22 * weep(tile, "run", tile.zeros(), 500, (100, 900), 2.2, 200)
     colour = mix(colour, rgb("a99f8f"), 0.28 * dust)
     return write(name, tile, np.clip(colour, 0.01, 0.7), tile.noise("wave", 100, 1000, 2.6) * 0.03, 0.09 + 0.4 * dust, reach=5)
 
@@ -242,11 +242,11 @@ def soil(tile, name):
     p = [pile.local[..., c] + pile.pick(rng.uniform(0, 4000, n)) for c in range(3)]
     fine = solid_noise(*p, 2.2, 4, 81)
     kind = np.searchsorted([first_bark, first_grit], np.arange(n), side="right")
-    body = np.stack([rgb("5e4936"), rgb("6e4c33"), rgb("9d9485")])[kind] * np.exp(rng.normal(0, [0.16, 0.25, 0.2], (n, 3))[np.arange(n), kind])[:, None]
-    colour = pile.pick(body, rgb("4c3a2b")) * np.exp(0.28 * fine)[..., None]
+    body = np.stack([rgb("5b4c3e"), rgb("66503d"), rgb("9d9485")])[kind] * np.exp(rng.normal(0, [0.16, 0.25, 0.2], (n, 3))[np.arange(n), kind])[:, None]
+    colour = pile.pick(body, rgb("4a3d32")) * np.exp(0.28 * fine)[..., None]
     h = pile.h + 0.55 * fine * pile.pick(np.where(kind == 0, 1.0, 0.4), 1.0)
     dry = smooth(-0.6, 1.6, tile.noise("dry", 60, 900, 1.8) - 0.12 * tile.cavity(h, 12))
-    colour = mix(colour, rgb("93806a"), 0.42 * dry)
+    colour = mix(colour, rgb("8f8374"), 0.45 * dry)
     crust = smooth(0.8, 1.8, tile.noise("crust", 80, 900, 1.8))
     h = mix(h, tile.blur(h, 3), crust * 0.7)
     return write(name, tile, np.clip(colour, 0.02, 0.5), h, 0.94, reach=22, res=1024)

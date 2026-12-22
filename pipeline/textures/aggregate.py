@@ -239,8 +239,8 @@ def membrane_white(tile, name):
         silt += weight * np.exp(-((level - depth) / 0.035) ** 2) * smooth(-1.2, 1.0, tile.noise(f"tide{depth}", 60, 700, 1.6))
         silt += 0.13 * smooth(depth - 0.05, depth + 0.5, level) * (1 + 0.5 * tile.noise("film", 4, 90, 1.2))
     against = np.exp(-np.minimum(v + 1500 * (v < 0), 1500 - v) / 9.0) * smooth(-0.7, 1.2, tile.noise("against", 20, 500, 1.5))
-    grime = 0.34 * rank(tile.noise("grime", 80, 2600, 1.9)) + 0.085 * tile.noise("mottle", 3, 70, 1.1)
-    dirt = np.clip(0.75 * silt + 0.65 * against + grime, 0, 0.85)
+    grime = 0.30 * rank(tile.noise("grime", 40, 600, 1.5)) + 0.085 * tile.noise("mottle", 3, 70, 1.1)
+    dirt = np.clip(0.6 * silt + 0.65 * against + grime, 0, 0.85)
     colour = rgb("dfdeda") * (1 + 0.012 * tile.noise("sheet", 300, 3000, 2) + 0.012 * np.where(y % 3000 > 1500, 1, -1))[..., None]
     colour = mix(colour, rgb("8d8371"), dirt * 0.70)
     colour = mix(colour, rgb("b9b2a4"), 0.25 * track)

@@ -78,7 +78,7 @@ def coated(tile, name, coat, primer, gloss, chips, rust, spread, dirt_colour, pe
     # knocks cluster where people and tools pass; a chip breaks back to a sharp irregular edge
     habit = tile.noise("habit", 90, 900, 1.6)
     field = tile.noise("chip", 2.2, 60, 1.55) + 0.35 * habit
-    n = 150
+    n = 60
     x, y = scatter(tile, rng, n)
     knock = spots(tile, x, y, power_radii(rng, n, 0.7, 7, 2.6), rng, squash=rng.uniform(1, 3.0, n), wobble=0.13)
     knock = knock + 0.16 * tile.noise("break", 1.6, 9, 1.1)
@@ -88,9 +88,10 @@ def coated(tile, name, coat, primer, gloss, chips, rust, spread, dirt_colour, pe
     halo = smooth(chips - 0.22, chips, field) * (1 - bare_coat)
     scab = tile.noise("scab", 2, 14, 1.2)
     h += -0.13 * bare_coat - 0.07 * core + 0.05 * halo * core.max() + core * rust * (0.12 + 0.09 * scab)
-    bleed_src = core * rust
+    # only some chips have been open long enough to weep
+    bleed_src = core * rust * smooth(0.3, 0.9, tile.noise("old", 60, 500, 1.5))
     x, y = scatter(tile, tile.rng("bleed"), 900, density=bleed_src + 1e-7)
-    bleed = tile.blur(runoff(tile, "bleedrun", h, x, y, tile.rng("bl").uniform(15, 320, 900)), 1.3, 6)
+    bleed = tile.blur(runoff(tile, "bleedrun", h, x, y, tile.rng("bl").uniform(10, 200, 900)), 1.3, 6)
     bleed = np.clip(bleed / (np.percentile(bleed, 99.3) + 1e-6), 0, 1) * rust
     grime = weep(tile, "grime", h, 900, (60, 700), 1.8, 200)
     hands = rank(tile.noise("hands", 40, 800, 1.8))
@@ -117,7 +118,7 @@ def steel_painted_white(tile, name):
 
 @surface("steel_painted_dark", scale=2)
 def steel_painted_dark(tile, name):
-    return coated(tile, name, rgb("35383b"), rgb("8d8f90"), 0.44, 3.35, 0.35, 0.45, rgb("8a8377"), peel=0.009, sag=0.0, dirt_gain=0.55, dust=0.0)
+    return coated(tile, name, rgb("35383b"), rgb("8d8f90"), 0.44, 3.1, 0.0, 0.45, rgb("8a8377"), peel=0.009, sag=0.0, dirt_gain=0.55, dust=0.0)
 
 
 @surface("enamel_white", scale=1)
@@ -179,7 +180,7 @@ def rust(tile, name):
     pit = np.sqrt(np.clip(1 - spots(tile, x, y, power_radii(rng, 3000, 0.6, 5, 2.7), rng, wobble=0.3), 0, 1))
     h -= 0.35 * pit
     run = weep(tile, "run", h, 800, (60, 700), 1.8, 180)
-    fresh, mid, old = rgb("9c6038"), rgb("77452c"), rgb("482d24")
+    fresh, mid, old = rgb("936042"), rgb("6f4631"), rgb("463029")
     colour = mix(fresh, mid, smooth(-1.3, 0.2, age))
     colour = mix(colour, old, np.clip(smooth(0.2, 1.6, age) * 0.7 + scab * 0.5 + 0.5 * pit, 0, 1))
     colour = colour * np.exp(0.10 * powder)[..., None]
@@ -193,9 +194,9 @@ def rust(tile, name):
 def copper_patina(tile, name):
     h = tile.noise("sheet", 200, 1600, 2.5) * 0.7 + tile.noise("dent", 40, 200, 2.2) * 0.08
     crust = tile.noise("crust", 3, 26, 1.0)
-    run = weep(tile, "run", h, 1500, (200, 1900), 2.6, 260)
-    run2 = weep(tile, "dark", h, 700, (200, 1800), 3.2, 340)
-    bloom = tile.noise("bloom", 30, 600, 1.7, stretch=2.6, angle=90) + 0.2 * crust + 0.5 * run
+    run = weep(tile, "run", h, 420, (500, 1900), 7, 500)
+    run2 = weep(tile, "dark", h, 160, (400, 1800), 9, 700)
+    bloom = tile.noise("bloom", 30, 600, 1.7, stretch=1.8, angle=90) + 0.2 * crust + 0.5 * run
     green = 0.35 + 0.65 * smooth(-3.0, -1.0, bloom)
     colour = mix(rgb("7da893"), rgb("a3c4b2"), smooth(-0.6, 1.8, bloom))
     colour = mix(colour, rgb("c4d6c8"), 0.45 * run)
