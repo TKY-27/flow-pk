@@ -248,13 +248,15 @@ export class Director {
     if (h.outcome || h.units.length + this.arrivals.length >= 16) return;
     const p = h.player.position;
     const act = (h.act - 1) as 0 | 1 | 2;
-    const ahead = h.units.filter((u) => !u.out && u.kind !== 'marksman' && dist(u.com, p) < 170 && this.aheadOf(u.com) > 0.25);
+    const way = this.way();
+    // Only those count whom the runner is going to meet in the next half minute.
+    const next = way.filter((x) => x.t > 3 && x.t < 28).map((x) => h.map.centre[x.k]!);
+    const ahead = h.units.filter((u) => !u.out && u.kind !== 'marksman' && next.some((c) => distH(c, u.com) < 38));
     const runners = ahead.filter((u) => u.kind === 'interceptor').length;
     const wanted = Math.round(h.rules.strength[act] * 0.55);
     if (ahead.length >= wanted) return;
     const kind = runners < Math.ceil(h.rules.interceptors[act] * 0.6) ? 'interceptor' : 'warden';
     const { map } = h;
-    const way = this.way();
     const good: { k: number; v: number; from: V3; on: number }[] = [];
     // Quiet means that nobody stands on the piece of the way that belongs to it.
     const quiet = this.phase === 'rest' && h.net.heardAt >= 0 ? this.restFor - this.phaseT + 3 : 0;

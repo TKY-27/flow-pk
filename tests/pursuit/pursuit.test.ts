@@ -209,6 +209,9 @@ describe('the gun in the runner\'s hand', () => {
     }
     expect(shots).toHaveLength(1);
     expect(shots[0]).toBeGreaterThan(10);
+    // Loud: the whole quarter knows, whoever has seen something or not.
+    run(h, 3, { yaw: WEST });
+    expect(h.net.alarm).not.toBe('quiet');
     const to = u.com;
     const from = h.player.eye;
     h.step({ ...still, yaw: Math.atan2(-(to.x - from.x), -(to.z - from.z)) }, { ...NO_ACTION, drop: true });

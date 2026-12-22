@@ -78,6 +78,7 @@ export class Net {
 
   private learn(tick: number, track: Track, units: readonly Unit[]): void {
     this.track = track;
+    if (track.shot) this.heardAt = tick;
     if (track.source !== 'sight') return;
     this.heardAt = tick;
     this.trail.push(track);

@@ -38,6 +38,8 @@ export interface Track {
   /** Radius within which the runner was, metres. */
   error: number;
   source: 'sight' | 'sound' | 'sign';
+  /** A shot. Nobody needs to see anything to know what that was. */
+  shot?: boolean;
 }
 
 const ray = (world: CollisionWorld, veil: Veil, a: V3, b: V3): boolean => world.clear(a, b) && !veil(a, b);

@@ -567,6 +567,8 @@ export class Hunt {
     this.director.add(0.12);
     // Everybody within earshot now knows where the runner is.
     this.listen([{ at: { ...p.position }, range: 170, tick: this.tick, plain: true }], []);
+    const witness = this.units.filter((u) => u.able && dist(u.com, p.position) < 170).sort((a, b) => dist(a.com, p.position) - dist(b.com, p.position) || a.id - b.id)[0];
+    if (witness?.own) this.net.report(this.tick, { ...witness.own, shot: true }, witness);
     for (const u of this.units) {
       if (!u.able) continue;
       const near = passes(flight.path, u.eye).distance;

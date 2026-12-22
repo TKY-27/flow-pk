@@ -3,7 +3,8 @@
 //   node tools/play/hands.mjs --moves build/play/moves.json [--port 5187] [--seed 1] [--difficulty normal] [--frames 6] [--last 1] [--out build/play/hands.jpg]
 // moves.json: [{ "for": 0.5, "moveY": 1, "sprint": true, "turn": -20, "pitch": -5, "jump": true }, ...]
 //   for: seconds   turn: degrees added to the view over the burst, left positive   pitch: degrees, absolute   the rest as in
-//   InputFrame and ActionFrame (moveX, moveY, sprint, jump, crouch, glance, strike, fire, aim, use, reload)
+//   InputFrame and ActionFrame (moveX, moveY, sprint, jump, crouch, glance, strike, fire, aim, use, reload, drop)
+//   to: [x, z] turn to a place in the world first   face: turn to the nearest pursuer in view first   gun: N puts a handgun with N rounds into the hand, to try it out
 // All bursts are simulated again from the start, which takes a second; the pictures show the last ones (--last N).
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -29,14 +30,29 @@ try {
     let yaw = g.course.yaw;
     /** One burst; `draw` renders this many frames of it. */
     window.__burst = async (m, draw) => {
-      const { for: seconds = 0.5, turn = 0, pitch = -4, ...held } = m;
+      const { for: seconds = 0.5, turn = 0, pitch = -4, gun = 0, face = false, to = null, ...held } = m;
+      if (gun) g.run.hunt.takeGun(gun);
       const ticks = Math.round(seconds * 120);
       // Somebody may have pulled the view round in the meantime.
       if (g.run.hunt.holds.length || g.run.hunt.freed) yaw = g.run.hunt.view.yaw;
-      const from = yaw;
+      let from = yaw;
+      let up = (pitch * Math.PI) / 180;
+      if (to) {
+        const p = g.run.hunt.player.position;
+        from = yaw = Math.atan2(-(to[0] - p.x), -(to[1] - p.z));
+      }
+      if (face) {
+        // As a player would after a look round: at the chest of the nearest pursuer in view.
+        const eye = g.run.hunt.player.eye;
+        const near = g.run.hunt.units.filter((u) => u.able && g.run.hunt.world.clear(eye, u.com)).sort((a, b) => Math.hypot(a.com.x - eye.x, a.com.z - eye.z) - Math.hypot(b.com.x - eye.x, b.com.z - eye.z))[0];
+        if (near) {
+          from = yaw = Math.atan2(-(near.com.x - eye.x), -(near.com.z - eye.z));
+          up = Math.atan2(near.com.y + 0.15 - eye.y, Math.hypot(near.com.x - eye.x, near.com.z - eye.z));
+        }
+      }
       for (let i = 0; i < ticks; i++) {
         yaw = from + ((turn * Math.PI) / 180) * Math.min(1, (i + 1) / Math.min(ticks, 40));
-        g.scripted = { moveX: 0, moveY: 0, sprint: false, jump: false, crouch: false, glance: 0, ...held, yaw, pitch: (pitch * Math.PI) / 180 };
+        g.scripted = { moveX: 0, moveY: 0, sprint: false, jump: false, crouch: false, glance: 0, ...held, yaw, pitch: up };
         if (!draw) g.fixed();
         else await window.__flow.advance(1 / 120, 1);
       }

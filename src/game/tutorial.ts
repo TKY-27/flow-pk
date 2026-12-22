@@ -127,7 +127,7 @@ export class Tutorial {
       if (near.weapon === 'handgun' && fresh('disarm')) return 'disarm';
       if (fresh('strike')) return 'strike';
     }
-    if (hunt.gun.held && hunt.gun.rounds > 0 && fresh('fire') && hunt.units.some((u) => u.able && u.sees && dist(u.com, p) < 25)) return 'fire';
+    if (hunt.gun.held && hunt.gun.rounds > 0 && fresh('fire') && hunt.units.some((u) => u.able && u.sees && u.intent !== 'post' && dist(u.com, p) < 8)) return 'fire';
     if (s.mode === 'air' && s.velocity.y < -6 && s.altitude > 1.5 && s.altitude < 6 && fresh('roll')) return 'roll';
     if (s.mode === 'hang' && s.verbTime > 1.5 && fresh('drop') && s.altitude < 3.2) return 'drop';
     if (s.mode === 'swing' && s.verbTime > 0.8 && fresh('swing')) return 'swing';
