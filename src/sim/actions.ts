@@ -250,7 +250,7 @@ export function survey(b: Body, from: Launch): Option[] {
   // One more step and the foot is at the edge: that is where a jumper wants to leave from.
   const last = options.find((x) => x.name === 'jump at the edge');
   const stride = speed * (from.contactTime + 0.125);
-  if (last && last.score > 2 && edge !== null && (from.fitted || edge - dot(sub(foot, b.p), dir) < stride * 1.45)) last.score = Math.max(last.score, (flights[0]?.score ?? 0) + 0.05);
+  if (last && last.score > 2 && edge !== null && (from.fitted || edge - dot(sub(foot, b.p), dir) < stride * 2.45)) last.score = Math.max(last.score, (flights[0]?.score ?? 0) + 0.05);
   for (const l of flights) {
     if (l.arc.kind !== 'wall' || options.length > 8) continue;
     const inward = norm(v3(-l.arc.normal.x, 0, -l.arc.normal.z), dir);
@@ -389,7 +389,7 @@ function lateJump(b: Body, f: Flight): ModeRun | null {
   const limb = footLimb(f.foot);
   const c = b.contacts[limb];
   const away = Math.sqrt((c.point.x - b.p.x) ** 2 + (c.point.y - b.p.y) ** 2 + (c.point.z - b.p.z) ** 2);
-  if (away > BODY.leg + 0.12) return null;
+  if (away > BODY.leg + 0.16) return null;
   const v = v3(b.v.x * 0.96, 0, b.v.z * 0.96);
   const time = 0.09;
   const state: State = { p: { x: b.p.x + b.v.x * time, y: b.p.y + 0.06, z: b.p.z + b.v.z * time }, v: { ...v, y: 0 } };

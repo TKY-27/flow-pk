@@ -641,7 +641,7 @@ export class Stride implements ModeRun {
     const accel = clampLen(change, speeding ? RUN.accel * Math.max(0.05, 1 - v / (RUN.sprint * 1.08)) : RUN.brake);
     let lead = add(mul(v3(b.v.x, 0, b.v.z), pace.contact / 2), mul(accel, -BODY.stand / G));
     // The hip rides too low at speed for the leg to touch down further ahead than this.
-    lead = clampLen(lead, 0.46);
+    lead = clampLen(lead, 0.49);
     const right = yawRight(v > 0.5 ? yawOf(b.heading) : b.yaw);
     const spread = this.beam ? 0.015 : lerp(0.11, 0.035, clamp01(v / 5)) + 0.13 * this.wobble;
     // Cheap early out: nothing solid anywhere near the soles yet.
