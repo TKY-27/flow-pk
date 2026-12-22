@@ -257,14 +257,16 @@
    "f0": [85, 130]
   },
   "last_step.a": {
-   "how": "shouting over an engine, urgent, reaching out",
-   "f0": [130, 330],
-   "mos": 3.5,
-   "sim": 0.35,
+   "ref": "pilot.shout",
+   "f0": [190, 400],
+   "sps": [2.6, 5.6],
+   "range": [4, 18],
+   "mos": 3.4,
+   "sim": 0.45,
    "fall": false,
    "engines": [
-    { "engine": "voxcpm", "tag": "d", "takes": 4 },
-    { "engine": "qwen-clone", "takes": 3 }
+    { "engine": "voxcpm", "tag": "s", "takes": 6, "how": null },
+    { "engine": "qwen-clone", "tag": "s", "takes": 6 }
    ]
   },
   "inside.d": {
@@ -291,10 +293,9 @@
   },
   "intro.08": {
    "engines": [
-    { "engine": "qwen-clone", "takes": 8 },
-    { "engine": "voxcpm", "tag": "p", "takes": 6, "how": null }
-   ],
-   "sps": [1.5, 5.5]
+    { "engine": "qwen-clone", "takes": 7 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 5 }
+   ]
   },
   "intro.09": {
    "say": "One. ... Right.",
@@ -305,10 +306,96 @@
    ]
   },
   "extraction.04": {
-   "sps": [2.6, 4.8],
    "engines": [
-    { "engine": "qwen-clone", "takes": 7 },
-    { "engine": "voxcpm", "tag": "p", "takes": 3, "how": null }
+    { "engine": "qwen-clone", "takes": 8 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 4 }
+   ]
+  },
+  "turn.04": {
+   "how": "brisk, certain, quick, giving directions over a radio",
+   "sps": [4.2, 6.2],
+   "engines": [
+    { "engine": "voxcpm", "tag": "b", "takes": 6 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 4 },
+    { "engine": "qwen-clone", "takes": 7 }
+   ]
+  },
+  "turn.06": {
+   "how": "brisk, certain, quick, giving directions over a radio",
+   "sps": [4.2, 6.2],
+   "engines": [
+    { "engine": "voxcpm", "tag": "b", "takes": 6 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 4 },
+    { "engine": "qwen-clone", "takes": 7 }
+   ]
+  },
+  "turn.08": {
+   "how": "brisk, certain, quick, giving directions over a radio",
+   "sps": [4.2, 6.2],
+   "engines": [
+    { "engine": "voxcpm", "tag": "b", "takes": 6 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 4 },
+    { "engine": "qwen-clone", "takes": 7 }
+   ]
+  },
+  "chase.i1a": {
+   "engines": [
+    { "engine": "qwen-clone", "takes": 14 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 12 }
+   ]
+  },
+  "chase.i2a": {
+   "engines": [
+    { "engine": "qwen-clone", "takes": 14 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 12 }
+   ]
+  },
+  "gap.i2a": {
+   "engines": [
+    { "engine": "qwen-clone", "takes": 14 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 12 }
+   ]
+  },
+  "lost.w1a": {
+   "engines": [
+    { "engine": "qwen-clone", "takes": 14 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 12 }
+   ]
+  },
+  "marksman_radio.aim": {
+   "engines": [
+    { "engine": "qwen-clone", "takes": 14 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 12 }
+   ]
+  },
+  "heading.west": {
+   "engines": [
+    { "engine": "qwen-clone", "takes": 14 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 12 }
+   ]
+  },
+  "heading.north": {
+   "engines": [
+    { "engine": "qwen-clone", "takes": 14 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 12 }
+   ]
+  },
+  "drone.c": {
+   "engines": [
+    { "engine": "qwen-clone", "takes": 14 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 12 }
+   ]
+  },
+  "waiting.b": {
+   "engines": [
+    { "engine": "qwen-clone", "takes": 14 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 12 }
+   ]
+  },
+  "kestrel_radio.track": {
+   "engines": [
+    { "engine": "qwen-clone", "takes": 14 },
+    { "engine": "voxcpm", "tag": "p", "how": null, "takes": 12 }
    ]
   }
  }

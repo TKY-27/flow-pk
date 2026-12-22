@@ -128,52 +128,52 @@
   "speech": 2.12
  },
  "chase.i1a": {
-  "take": "qwen-clone.i1.near.a.3",
-  "of": 27,
-  "points": 2.36,
+  "take": "qwen-clone.i1.near.a.7",
+  "of": 26,
+  "points": 0.6,
   "why": {
-   "mos": 0.9,
-   "voice": 0.78
+   "voice": 0.15
   },
-  "text": "Nearly.",
-  "sim": 0.408,
-  "mos": 3.09,
-  "wer": 0.0,
-  "asr": "Nearly.",
-  "sps": 3.28,
-  "f0_med": 112.8,
-  "f0_range": 9.6,
-  "f0_final": -5.8,
-  "en_range": 24.4,
-  "hnr": 10.6,
-  "pauses": [],
-  "speech": 0.61
- },
- "chase.i2a": {
-  "take": "qwen-clone.i2.near.a.3",
-  "of": 27,
-  "points": 1.83,
-  "why": {
-   "voice": 1.31
-  },
-  "text": "One more. One more.",
-  "sim": 0.427,
+  "text": "Nearly got them.",
+  "sim": 0.575,
   "mos": 3.84,
   "wer": 0.0,
-  "asr": "One more, one more.",
-  "sps": 3.51,
-  "f0_med": 179.7,
-  "f0_range": 9.6,
-  "f0_final": -2.7,
-  "en_range": 16.9,
-  "hnr": 16.1,
+  "asr": "Nearly got them.",
+  "sps": 4.4,
+  "f0_med": 123.2,
+  "f0_range": 11.6,
+  "f0_final": -5.8,
+  "en_range": 22.2,
+  "hnr": 12.7,
+  "pauses": [],
+  "speech": 0.91
+ },
+ "chase.i2a": {
+  "take": "qwen-clone.i2.near.a.11",
+  "of": 35,
+  "points": 1.82,
+  "why": {
+   "mos": 0.29,
+   "voice": 1.0
+  },
+  "text": "One more. One more.",
+  "sim": 0.473,
+  "mos": 3.68,
+  "wer": 0.0,
+  "asr": "One more. One more.",
+  "sps": 3.39,
+  "f0_med": 172.0,
+  "f0_range": 12.6,
+  "f0_final": -2.6,
+  "en_range": 17.8,
+  "hnr": 15.9,
   "pauses": [
    [
-    0.8,
-    0.31
+    0.87,
+    0.61
    ]
   ],
-  "speech": 1.14
+  "speech": 1.18
  },
  "chase.w1a": {
   "take": "voxcpm.w1.shout.p.5",
@@ -401,14 +401,12 @@
  "doors_ambient.c1": {
   "take": "qwen-clone.w3.near.a.2",
   "of": 27,
-  "points": 1.1,
-  "why": {
-   "words": 0.86
-  },
+  "points": 0.24,
+  "why": {},
   "text": "Nobody's in at nineteen. There's a dog.",
   "sim": 0.682,
   "mos": 4.6,
-  "wer": 0.143,
+  "wer": 0.0,
   "asr": "Nobody's in at 19. There's a dog.",
   "sps": 6.35,
   "f0_med": 200.6,
@@ -500,30 +498,30 @@
   "speech": 2.93
  },
  "drone.c": {
-  "take": "qwen-clone.handler.calm.a.4",
-  "of": 27,
-  "points": 1.01,
+  "take": "voxcpm.handler.calm.p.12",
+  "of": 35,
+  "points": 0.89,
   "why": {
-   "pace": 0.69
+   "pace": 0.6
   },
   "text": "Go past the glass. It can't read glass.",
-  "sim": 0.656,
-  "mos": 4.23,
+  "sim": 0.778,
+  "mos": 4.11,
   "wer": 0.0,
-  "asr": "Go past the glass, it can't read glass.",
-  "sps": 3.35,
-  "f0_med": 131.8,
-  "f0_range": 8.5,
-  "f0_final": -0.9,
-  "en_range": 19.6,
-  "hnr": 12.6,
+  "asr": "Go past the glass. It can't read glass.",
+  "sps": 3.42,
+  "f0_med": 134.9,
+  "f0_range": 7.9,
+  "f0_final": -2.8,
+  "en_range": 15.7,
+  "hnr": 11.7,
   "pauses": [
    [
-    1.34,
-    0.21
+    1.02,
+    0.79
    ]
   ],
-  "speech": 2.39
+  "speech": 2.34
  },
  "extraction.01": {
   "take": "qwen-clone.pilot.calm.a.5",
@@ -610,30 +608,23 @@
   "speech": 5.68
  },
  "extraction.04": {
-  "take": "voxcpm.pilot.calm.p.3",
-  "of": 18,
-  "points": 1.83,
-  "why": {
-   "mos": 1.35
-  },
-  "text": "Alvar, Guy-vota.",
-  "sim": 0.621,
-  "mos": 3.56,
+  "take": "qwen-clone.pilot.calm.a.3",
+  "of": 12,
+  "points": 0.28,
+  "why": {},
+  "text": "Alvar, this is Guy-vota.",
+  "sim": 0.714,
+  "mos": 4.29,
   "wer": 0.0,
-  "asr": "Alvar, Guy Vota.",
-  "sps": 3.68,
-  "f0_med": 85.6,
-  "f0_range": 9.1,
-  "f0_final": -4.5,
-  "en_range": 19.7,
-  "hnr": 8.0,
-  "pauses": [
-   [
-    0.6,
-    0.33
-   ]
-  ],
-  "speech": 1.36
+  "asr": "Alvar, this is Gaivoda.",
+  "sps": 4.35,
+  "f0_med": 136.1,
+  "f0_range": 12.5,
+  "f0_final": -6.8,
+  "en_range": 16.5,
+  "hnr": 10.2,
+  "pauses": [],
+  "speech": 1.61
  },
  "extraction.05": {
   "take": "voxcpm.pilot.calm.p.2",
@@ -1387,26 +1378,26 @@
   "speech": 1.48
  },
  "gap.i2a": {
-  "take": "qwen-clone.i2.near.a.2",
-  "of": 27,
-  "points": 1.69,
+  "take": "qwen-clone.i2.near.a.14",
+  "of": 35,
+  "points": 1.48,
   "why": {
-   "mos": 0.34,
-   "voice": 0.78
+   "mos": 0.44,
+   "voice": 0.5
   },
   "text": "That was a clerk?",
-  "sim": 0.457,
-  "mos": 3.6,
+  "sim": 0.502,
+  "mos": 3.52,
   "wer": 0.0,
   "asr": "That was a clerk.",
-  "sps": 4.88,
-  "f0_med": 199.3,
-  "f0_range": 8.0,
-  "f0_final": -4.5,
-  "en_range": 26.5,
-  "hnr": 8.2,
+  "sps": 5.26,
+  "f0_med": 210.8,
+  "f0_range": 9.0,
+  "f0_final": 4.5,
+  "en_range": 25.7,
+  "hnr": 8.3,
   "pauses": [],
-  "speech": 0.82
+  "speech": 0.76
  },
  "give_up.i1a": {
   "take": "qwen-clone.i1.near.a.3",
@@ -1685,25 +1676,25 @@
   "speech": 1.82
  },
  "heading.north": {
-  "take": "qwen-clone.net.calm.a.4",
-  "of": 18,
-  "points": 1.25,
+  "take": "qwen-clone.net.calm.a.13",
+  "of": 26,
+  "points": 0.53,
   "why": {
-   "voice": 0.84
+   "voice": 0.14
   },
   "text": "They've turned north.",
-  "sim": 0.475,
-  "mos": 4.29,
+  "sim": 0.579,
+  "mos": 4.12,
   "wer": 0.0,
   "asr": "They've turned north.",
-  "sps": 3.96,
-  "f0_med": 195.8,
-  "f0_range": 8.8,
-  "f0_final": -4.1,
-  "en_range": 30.8,
-  "hnr": 16.8,
+  "sps": 3.92,
+  "f0_med": 184.6,
+  "f0_range": 8.4,
+  "f0_final": -4.3,
+  "en_range": 27.3,
+  "hnr": 14.2,
   "pauses": [],
-  "speech": 1.01
+  "speech": 1.02
  },
  "heading.south": {
   "take": "qwen-clone.net.calm.a.1",
@@ -1733,7 +1724,7 @@
  },
  "heading.west": {
   "take": "voxcpm.net.calm.p.8",
-  "of": 18,
+  "of": 26,
   "points": 1.66,
   "why": {
    "mos": 0.2,
@@ -2472,26 +2463,23 @@
   "speech": 1.6
  },
  "intro.08": {
-  "take": "qwen-clone.handler.calm.a.4",
-  "of": 19,
-  "points": 3.31,
-  "why": {
-   "mos": 1.52,
-   "voice": 0.94
-  },
-  "text": "One.",
-  "sim": 0.295,
-  "mos": 2.51,
+  "take": "qwen-clone.handler.calm.a.3",
+  "of": 12,
+  "points": 0.36,
+  "why": {},
+  "text": "Just the one.",
+  "sim": 0.606,
+  "mos": 4.25,
   "wer": 0.0,
-  "asr": "1.",
-  "sps": 2.17,
-  "f0_med": 134.4,
-  "f0_range": 6.8,
-  "f0_final": -1.8,
-  "en_range": 16.4,
-  "hnr": 14.3,
+  "asr": "Just the one.",
+  "sps": 3.49,
+  "f0_med": 121.1,
+  "f0_range": 5.1,
+  "f0_final": 0.3,
+  "en_range": 26.8,
+  "hnr": 14.4,
   "pauses": [],
-  "speech": 0.46
+  "speech": 0.86
  },
  "intro.09": {
   "take": "qwen-clone.pilot.calm.a.6",
@@ -2671,25 +2659,25 @@
   "speech": 1.8
  },
  "kestrel_radio.track": {
-  "take": "qwen-clone.kp.calm.a.3",
-  "of": 18,
-  "points": 1.01,
+  "take": "qwen-clone.kp.calm.a.11",
+  "of": 26,
+  "points": 0.83,
   "why": {
-   "mos": 0.6
+   "mos": 0.42
   },
   "text": "I have them. Following.",
-  "sim": 0.635,
-  "mos": 3.86,
+  "sim": 0.62,
+  "mos": 3.93,
   "wer": 0.0,
-  "asr": "I have them following.",
-  "sps": 4.51,
-  "f0_med": 186.2,
-  "f0_range": 5.0,
-  "f0_final": -0.4,
-  "en_range": 32.4,
-  "hnr": 18.0,
+  "asr": "I have them, following.",
+  "sps": 4.26,
+  "f0_med": 188.6,
+  "f0_range": 4.3,
+  "f0_final": 0.1,
+  "en_range": 31.2,
+  "hnr": 20.8,
   "pauses": [],
-  "speech": 1.33
+  "speech": 1.41
  },
  "kestrel_radio.up": {
   "take": "qwen-clone.kp.calm.a.1",
@@ -2741,15 +2729,14 @@
  "last_seen.annex": {
   "take": "qwen-clone.net.calm.a.6",
   "of": 18,
-  "points": 2.3,
+  "points": 0.3,
   "why": {
-   "words": 2.0,
    "pace": 0.03
   },
   "text": "Last seen, Records Annex. West side.",
   "sim": 0.66,
   "mos": 4.48,
-  "wer": 0.333,
+  "wer": 0.0,
   "asr": "Last Seen Records Annex, Westside",
   "sps": 3.88,
   "f0_med": 210.5,
@@ -2861,15 +2848,14 @@
  "last_seen.lusa": {
   "take": "qwen-clone.net.calm.a.4",
   "of": 18,
-  "points": 2.78,
+  "points": 1.28,
   "why": {
-   "words": 1.5,
    "voice": 0.93
   },
   "text": "Last seen, Torray Looza.",
   "sim": 0.483,
   "mos": 4.55,
-  "wer": 0.25,
+  "wer": 0.0,
   "asr": "Last scene, Torre Lusa.",
   "sps": 4.14,
   "f0_med": 211.2,
@@ -2979,14 +2965,12 @@
  "last_seen.relogio": {
   "take": "qwen-clone.net.calm.a.6",
   "of": 18,
-  "points": 2.75,
-  "why": {
-   "words": 2.4
-  },
+  "points": 0.35,
+  "why": {},
   "text": "Last seen, Prassa doo Reh-lozh-yoo.",
   "sim": 0.615,
   "mos": 4.23,
-  "wer": 0.4,
+  "wer": 0.0,
   "asr": "Last seen Prasa do Relogio.",
   "sps": 4.52,
   "f0_med": 200.1,
@@ -3113,30 +3097,30 @@
   "speech": 1.06
  },
  "lost.w1a": {
-  "take": "qwen-clone.w1.near.a.3",
-  "of": 27,
-  "points": 1.99,
+  "take": "qwen-clone.w1.near.a.10",
+  "of": 35,
+  "points": 1.62,
   "why": {
-   "mos": 1.52
+   "mos": 1.15
   },
   "text": "Gone. They were right here.",
-  "sim": 0.68,
-  "mos": 3.49,
+  "sim": 0.602,
+  "mos": 3.64,
   "wer": 0.0,
   "asr": "Gone. They were right here.",
-  "sps": 3.55,
-  "f0_med": 108.8,
-  "f0_range": 7.9,
-  "f0_final": -2.6,
-  "en_range": 24.4,
-  "hnr": 12.0,
+  "sps": 3.57,
+  "f0_med": 117.0,
+  "f0_range": 10.6,
+  "f0_final": -4.5,
+  "en_range": 22.4,
+  "hnr": 11.2,
   "pauses": [
    [
-    0.68,
-    0.3
+    0.55,
+    0.31
    ]
   ],
-  "speech": 1.41
+  "speech": 1.4
  },
  "lost.w2a": {
   "take": "voxcpm.w2.near.p.2",
@@ -3524,31 +3508,34 @@
   "speech": 4.05
  },
  "marksman_radio.aim": {
-  "take": "qwen-clone.mk.calm.a.8",
-  "of": 18,
-  "points": 1.5,
+  "take": "qwen-clone.mk.calm.a.14",
+  "of": 26,
+  "points": 1.4,
   "why": {
-   "mos": 0.87,
-   "range": 0.17
+   "mos": 0.93
   },
   "text": "On them. Settling.",
-  "sim": 0.67,
+  "sim": 0.628,
   "mos": 3.56,
   "wer": 0.0,
-  "asr": "on them, settling.",
-  "sps": 4.21,
-  "f0_med": 78.5,
-  "f0_range": 12.7,
-  "f0_final": -5.4,
-  "en_range": 25.2,
-  "hnr": 3.9,
+  "asr": "on them, settling",
+  "sps": 3.96,
+  "f0_med": 78.8,
+  "f0_range": 7.5,
+  "f0_final": -4.8,
+  "en_range": 30.6,
+  "hnr": 4.5,
   "pauses": [
    [
-    0.86,
-    0.29
+    0.75,
+    0.45
+   ],
+   [
+    1.24,
+    0.28
    ]
   ],
-  "speech": 0.95
+  "speech": 1.01
  },
  "marksman_radio.blocked": {
   "take": "voxcpm.mk.calm.p.2",
@@ -4408,15 +4395,14 @@
  "self_down.w1a": {
   "take": "qwen-clone.w1.near.a.9",
   "of": 27,
-  "points": 4.5,
+  "points": 0.5,
   "why": {
-   "words": 4.0,
    "mos": 0.12
   },
   "text": "All right. All right. I'm done.",
   "sim": 0.626,
   "mos": 4.05,
-  "wer": 0.667,
+  "wer": 0.0,
   "asr": "Alright, alright, I'm done.",
   "sps": 3.39,
   "f0_med": 96.2,
@@ -5550,32 +5536,32 @@
   "speech": 0.78
  },
  "turn.04": {
-  "take": "voxcpm.handler.calm.p.1",
-  "of": 4,
-  "points": 0.28,
+  "take": "voxcpm.handler.calm.b.5",
+  "of": 18,
+  "points": 0.26,
   "why": {},
   "text": "Guy-vota. The pilot station. End of the mole.",
-  "sim": 0.748,
-  "mos": 4.31,
+  "sim": 0.722,
+  "mos": 4.37,
   "wer": 0.0,
-  "asr": "Guy Vota. The pilot station. End of the mole.",
-  "sps": 4.41,
-  "f0_med": 119.6,
-  "f0_range": 7.1,
-  "f0_final": -2.2,
-  "en_range": 19.7,
-  "hnr": 11.4,
+  "asr": "Gaivota. The pilot station. End of the mole.",
+  "sps": 4.66,
+  "f0_med": 143.9,
+  "f0_range": 9.9,
+  "f0_final": -1.2,
+  "en_range": 22.2,
+  "hnr": 10.8,
   "pauses": [
    [
-    0.95,
-    0.84
+    0.89,
+    0.67
    ],
    [
-    3.04,
-    0.89
+    2.66,
+    0.58
    ]
   ],
-  "speech": 2.95
+  "speech": 2.79
  },
  "turn.05": {
   "take": "qwen-clone.pilot.calm.a.3",
@@ -5599,30 +5585,28 @@
   "speech": 0.94
  },
  "turn.06": {
-  "take": "voxcpm.handler.calm.p.2",
-  "of": 4,
-  "points": 0.46,
-  "why": {
-   "pace": 0.13
-  },
+  "take": "qwen-clone.handler.calm.a.6",
+  "of": 18,
+  "points": 0.26,
+  "why": {},
   "text": "Four tonnes. I tested it.",
-  "sim": 0.654,
-  "mos": 4.19,
+  "sim": 0.759,
+  "mos": 4.32,
   "wer": 0.0,
-  "asr": "Four tons. I tested it.",
-  "sps": 3.4,
-  "f0_med": 126.9,
-  "f0_range": 7.6,
-  "f0_final": -3.7,
-  "en_range": 25.2,
-  "hnr": 11.7,
+  "asr": "4 tons. I tested it.",
+  "sps": 4.35,
+  "f0_med": 132.3,
+  "f0_range": 7.5,
+  "f0_final": -1.4,
+  "en_range": 20.2,
+  "hnr": 11.4,
   "pauses": [
    [
-    1.35,
-    0.78
+    1.08,
+    0.43
    ]
   ],
-  "speech": 2.06
+  "speech": 1.61
  },
  "turn.07": {
   "take": "qwen-clone.pilot.calm.a.2",
@@ -5648,7 +5632,7 @@
  },
  "turn.08": {
   "take": "voxcpm.handler.calm.p.1",
-  "of": 4,
+  "of": 18,
   "points": 0.19,
   "why": {},
   "text": "South, down to the harbour. Then along the mole. Six hundred and fifty metres.",
@@ -5730,7 +5714,7 @@
  },
  "waiting.b": {
   "take": "voxcpm.pilot.calm.p.3",
-  "of": 18,
+  "of": 26,
   "points": 1.04,
   "why": {
    "mos": 0.67

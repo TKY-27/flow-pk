@@ -25,6 +25,10 @@ VOICES = {
         "A man of fifty-five, warm weathered baritone, soft Irish accent, a rescue helicopter pilot chatting on the radio while "
         "flying. Relaxed, economical, kind, a little gravel. Everyday conversation, not a narrator.",
         "Wind's gone round to the west, nothing much in it. I'll sit out over the water till you're ready. Take your time. Not too much of it."),
+    "pilot.shout": (
+        "A man of fifty-five, weathered baritone, soft Irish accent, leaning out of a helicopter and shouting to someone a few metres "
+        "away over the engine. Urgent, full voice, throat open, not angry. Real shouting over loud noise.",
+        "Come on! Over here! Watch your head! Keep low! That's it, keep coming!"),
     "controller.calm": (
         "A man of fifty-two, soft cultured light baritone, received pronunciation. A senior civil servant, exquisitely courteous, "
         "patient, intimate, unhurried, a slight smile in the voice. He never raises it. Natural, never theatrical or sinister.",
@@ -81,7 +85,7 @@ def design(only: list[str]) -> None:
     from synth import say
 
     OUT.mkdir(parents=True, exist_ok=True)
-    for engine, seeds in (("voxcpm", range(1, 4)), ("qwen-design", range(1, 3))):
+    for engine, seeds in (("voxcpm", range(1, 7)),):  # the audition also tried qwen-design; all chosen clips came from here
         for name, (desc, text) in VOICES.items():
             if only and name not in only and name.split(".")[0] not in only:
                 continue

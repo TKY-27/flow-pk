@@ -91,7 +91,7 @@ Not used because of licence: Voxtral TTS and Phonon (CC BY-NC), Higgs Audio v3, 
 
 ## Audition
 
-Five families, two rounds, the same difficult lines: a dry joke-free statement, a story in three short sentences, the number
+Five families, two rounds, the same difficult lines: a dry statement of fact, a story in three short sentences, the number
 4,114, a 24-word public notice, a call sign in Portuguese, a shout. Numbers are means over takes, measured by `measure.py`.
 All takes: `docs/evidence/voice/audition-*.json`; pictures: `docs/evidence/voice/audition-*.jpg`.
 
@@ -128,10 +128,38 @@ the winner, its numbers and its reasons. Lines that still cost too much are reco
 
 These measures reward clarity and penalise strangeness. They cannot tell a truthful reading from a merely correct one.
 
-## Runner's breath and effort: not delivered
+## Runner's breath and effort
 
-`efforts.py` asked VoxCPM2, Qwen3-TTS and Ming for a jump effort, a landing grunt, a strain, pain and recovery breathing, for
-both runners, three takes each. It is not convincing. The recogniser hears words: "Hup!", "Huff, huff, huff", "Ha! Ha! Ha!".
-Several takes hold one vowel for eight seconds. Breath is the loudest thing in this game's mix, so nothing is better than that.
-**The audio lead should make these by synthesis from shaped noise.** A sound-effect model (MOSS-SoundEffect v2, Apache-2.0) might
-do it; its Mac port is a small third-party package that was not installed, because the session's permission check refused it.
+Breath is the audio lead's and is synthesised (`docs/audio.md`). Voiced efforts are **not delivered**. `efforts.py` asked VoxCPM2,
+Qwen3-TTS and Ming for a jump effort, a landing grunt, a strain, pain and recovery, for both runners, three takes each. The
+recogniser hears words: "Hup!", "Huff, huff, huff", "Ha! Ha! Ha!", and several takes hold one vowel for eight seconds. A
+sound-effect model (MOSS-SoundEffect v2, Apache-2.0) might do better; its Mac port is a small third-party package, and the
+session's permission check refused to install it. That needs the user's decision.
+
+## In the game
+
+`src/game/dialogue.ts` chooses lines, `src/game/game.ts` (`speak`) plays them, `AudioEngine.say` places and ducks them. Radio
+files are played as they are. `pa` and `tannoy` go to the `loudspeaker` treatment of the audio engine, which has its own horn band and
+delays; the values in `treatments` are what the voice was made for and are not read at runtime. Check after any change:
+
+```
+GPU_PRIORITY=3 tools/gpu-lock.sh node tools/play/voice.mjs            # level, ducking, cut and subtitles in Chrome
+node tools/play/headless.mjs --seeds 8 --lines                        # what is said in whole runs, and its share
+```
+
+## Results of the shipped set
+
+RESULTS
+
+Takes to distrust, all in `takes.json`:
+
+- **Very short lines.** The models have nothing to act in one or two words: `waiting.c` "Sixty.", `intro.09` "One. Right.", `turn.07`,
+  `chase.i2a`. They are clear but neutral. `intro.08`, `chase.i1a` and `extraction.04` were lengthened for this reason.
+- **Interceptor 2** (`i2`) drifts furthest from her cast clip (`chase.i2a`, `gap.i2a`, similarity 0.5). In play she is heard one line at a
+  time, over footsteps.
+- **`last_step.a`**, "Give me your hand": should be a shout over a rotor and is only raised. The first line a person should redo.
+- **Shouts in general** score low because the predictors were trained on read speech. The pictures show real shouting (pitch 300-450 Hz,
+  strong upper harmonics), but whether they sound desperate or merely loud is not known.
+- **Portuguese names** in the dispatcher's lines are plausible, not checked by a speaker.
+- **Subtext.** Nothing here measures whether "They said yes" chills. One listener with good ears and an hour should go through
+  `perform.py report` and pin better takes with `"take"` in `styles.json`; most lines have 4 to 26 to choose from in `build/voice/takes`.

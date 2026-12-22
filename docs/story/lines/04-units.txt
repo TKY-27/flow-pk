@@ -12,11 +12,10 @@ ja 最終確認 記録保管別館 西側
 cn 最后位置 档案馆别馆 西侧
 tw 最後位置，檔案館別館，西側
 - relogio needs=district:relogio  Flat, quick.
-en Last seen, Praça do Relógio.
-ja 最終確認 レロージオ広場
-cn 最后位置 钟楼广场
-tw 最後位置，鐘樓廣場
-say Last seen, Prassa doo Reh-lozh-yoo.
+en Last seen, the clock tower.
+ja 最終確認 時計塔
+cn 最后位置 钟楼
+tw 最後位置，鐘樓
 - lusa needs=district:lusa  Flat, quick.
 en Last seen, Torre Lusa.
 ja 最終確認 トーレ・ルーザ
@@ -208,12 +207,12 @@ en I see them! I see them!
 ja いた！ いました！
 cn 我看见了！看见了！
 tw 我看到了！看到了！
-- i1a speaker=i1  Low, into the radio, already moving.
+- i1a speaker=i1 treat=near  Low, into the radio, already moving.
 en Eyes on. Moving.
 ja 捕捉した 追う
 cn 看到了 出发
 tw 看到了，出發
-- i2a speaker=i2  Short.
+- i2a speaker=i2 treat=near  Short.
 en Got them. Same roof.
 ja 見つけた 同じ屋根だ
 cn 找到了 同一个屋顶
@@ -236,12 +235,12 @@ en Still behind them! Still here!
 ja まだ追ってます！ 離れてません！
 cn 我还跟着！还跟着呢！
 tw 我還跟著！還在後面！
-- i1a speaker=i1 needs=dist<6  On the breath, close.
-en Nearly.
-ja もう少し
-cn 快了
-tw 快了
-- i2a speaker=i2 needs=dist<6  On the breath, close.
+- i1a speaker=i1 treat=near needs=dist<6  On the breath, close.
+en Nearly got them.
+ja もう少しで届く
+cn 就快抓到了
+tw 就快抓到了
+- i2a speaker=i2 treat=near needs=dist<6  On the breath, close.
 en One more. One more.
 ja あと一歩 あと一歩
 cn 再一步 再一步

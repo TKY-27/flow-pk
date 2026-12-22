@@ -1,0 +1,1640 @@
+{
+ "intro.01": {
+  "lufs": -20.223695574416297,
+  "peak": -1.5593781708805985,
+  "cps": 7.2507552870090635,
+  "heard": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0
+ },
+ "intro.02": {
+  "lufs": -19.255620564363777,
+  "peak": -5.511502306133631,
+  "cps": 4.77326968973747,
+  "heard": "84 coaches on the ring road, 49 seats in each.",
+  "wer": 0.0
+ },
+ "intro.03": {
+  "lufs": -19.30830511974881,
+  "peak": -5.1818609712838395,
+  "cps": 7.167235494880546,
+  "heard": "The other copy went in the boiler at noon. Nothing can be sent. You'll have to carry it.",
+  "wer": 0.0
+ },
+ "intro.04": {
+  "lufs": -19.331594871055973,
+  "peak": -4.908938697093169,
+  "cps": 3.053435114503818,
+  "heard": "4,112 names. Keep it dry.",
+  "wer": 0.0
+ },
+ "intro.05": {
+  "lufs": -19.50000421514983,
+  "peak": -5.454692498412211,
+  "cps": 6.474820143884894,
+  "heard": "Don't speak on this. They keep voices. Two clicks for yes.",
+  "wer": 0.0
+ },
+ "intro.06": {
+  "lufs": -19.211527337926334,
+  "peak": -2.865124313679676,
+  "cps": 7.60233918128655,
+  "heard": "Kaivota, lifting now. Hospital roof. East side of town. I can sit there 90 seconds.",
+  "wer": 0.06666666666666667
+ },
+ "intro.07": {
+  "lufs": -19.31958022328675,
+  "peak": -6.457092147810126,
+  "cps": 3.3519553072625703,
+  "heard": "How many am I collecting?",
+  "wer": 0.0
+ },
+ "intro.08": {
+  "lufs": -19.358300782935633,
+  "peak": -3.4372822853663028,
+  "cps": 4.347826086956522,
+  "heard": "Just the one.",
+  "wer": 0.0
+ },
+ "intro.09": {
+  "lufs": -19.2096264122569,
+  "peak": -4.935099627950804,
+  "cps": 3.6809815950920246,
+  "heard": "One, right.",
+  "wer": 0.0
+ },
+ "intro.10": {
+  "lufs": -20.12838216092209,
+  "peak": -2.652814250564066,
+  "cps": 8.12720848056537,
+  "heard": "Would the colleague in records please come down? You have left a drawer open.",
+  "wer": 0.0
+ },
+ "intro.11": {
+  "lufs": -19.22055988898178,
+  "peak": -4.460332734313928,
+  "cps": 4.363636363636363,
+  "heard": "Not down. Not the street either. East, over the roofs. 800 meters.",
+  "wer": 0.0
+ },
+ "intro.12": {
+  "lufs": -18.944703705557597,
+  "peak": -2.7214377948075925,
+  "cps": 3.940886699507389,
+  "heard": "That's the stairs. Go.",
+  "wer": 0.0
+ },
+ "turn.01": {
+  "lufs": -19.22078863587436,
+  "peak": -5.3343341030982625,
+  "cps": 5.286343612334802,
+  "heard": "Hospital in sight. I have your roof.",
+  "wer": 0.0
+ },
+ "turn.02": {
+  "lufs": -19.187744046128877,
+  "peak": -5.013586408757052,
+  "cps": 6.6350710900473935,
+  "heard": "Laser, laser on my glass.",
+  "wer": 0.0
+ },
+ "turn.03": {
+  "lufs": -19.35611378330385,
+  "peak": -5.7133147423816695,
+  "cps": 3.7383177570093458,
+  "heard": "Breaking off.",
+  "wer": 0.0
+ },
+ "turn.04": {
+  "lufs": -19.28845442627673,
+  "peak": -5.626248910175099,
+  "cps": 4.215456674473068,
+  "heard": "Guy Voter, the pilot station, end of the mole.",
+  "wer": 0.25
+ },
+ "turn.05": {
+  "lufs": -19.165329705404513,
+  "peak": -5.278180926194803,
+  "cps": 7.246376811594202,
+  "heard": "Will that roof take me?",
+  "wer": 0.0
+ },
+ "turn.06": {
+  "lufs": -19.35277930881069,
+  "peak": -5.959846248422746,
+  "cps": 4.11522633744856,
+  "heard": "Four tons. I tested it.",
+  "wer": 0.0
+ },
+ "turn.07": {
+  "lufs": -19.222093032154554,
+  "peak": -4.981071715422505,
+  "cps": 5.4945054945054945,
+  "heard": "That'll do me.",
+  "wer": 0.0
+ },
+ "turn.08": {
+  "lufs": -19.155607694255252,
+  "peak": -4.786198992191514,
+  "cps": 3.5897435897435894,
+  "heard": "South, down to the harbor, then along the mole, 650 meters.",
+  "wer": 0.0
+ },
+ "turn.09": {
+  "lufs": -20.208409261912315,
+  "peak": -2.220877680768972,
+  "cps": 7.067137809187279,
+  "heard": "I do apologize about the helicopter. One cannot have that sort of thing at a hospital.",
+  "wer": 0.0
+ },
+ "silence.01": {
+  "lufs": -20.09935173960763,
+  "peak": -2.3491562815304414,
+  "cps": 6.199460916442049,
+  "heard": "Your friend, the inspector, lives in the Rua das Amoris, the fourth floor, I believe. Someone has gone up to see that she is comfortable.",
+  "wer": 0.18518518518518517
+ },
+ "silence.02": {
+  "lufs": -19.463944416619647,
+  "peak": -5.977236477684325,
+  "cps": 4.788732394366197,
+  "heard": "Third, he never could read a plan.",
+  "wer": 0.0
+ },
+ "silence.03": {
+  "lufs": -19.218562126534927,
+  "peak": -4.3533509119291995,
+  "cps": 6.042296072507553,
+  "heard": "I'm going to stop talking now. South, then the mole. You can see it from there.",
+  "wer": 0.0
+ },
+ "extraction.01": {
+  "lufs": -19.517060621293393,
+  "peak": -7.21321812441936,
+  "cps": 5.911330049261083,
+  "heard": "Got you. Sit. Sit down.",
+  "wer": 0.0
+ },
+ "extraction.02": {
+  "lufs": -19.39271012187805,
+  "peak": -9.170139785736813,
+  "cps": 6.976744186046512,
+  "heard": "Try your friend.",
+  "wer": 0.0
+ },
+ "extraction.03": {
+  "lufs": -24.28398210108482,
+  "peak": -10.01438879915929,
+  "cps": 7.0,
+  "heard": "Helicopter over the harbor. This is Alvar. Good afternoon. For the record, how many have you on board?",
+  "wer": 0.0
+ },
+ "extraction.04": {
+  "lufs": -19.360759616362863,
+  "peak": -8.319529578910986,
+  "cps": 7.253886010362693,
+  "heard": "Au revoir, this is Guy Voda.",
+  "wer": 0.5
+ },
+ "extraction.05": {
+  "lufs": -19.26106758478267,
+  "peak": -7.417514547002031,
+  "cps": 1.5831134564643798,
+  "heard": "4,114",
+  "wer": 0.0
+ },
+ "failure.01": {
+  "lufs": -20.619868479137924,
+  "peak": -1.418110384403708,
+  "cps": 6.990881458966565,
+  "heard": "Good afternoon. The maintenance has finished early. Your telephones have been restored. Thank you for remaining at home.",
+  "wer": 0.0
+ },
+ "first_jump.a": {
+  "lufs": -19.18432711681311,
+  "peak": -5.1242906552196885,
+  "cps": 4.845814977973569,
+  "heard": "Good. They get wider.",
+  "wer": 0.0
+ },
+ "first_jump.b": {
+  "lufs": -19.327762705728734,
+  "peak": -4.599652889993212,
+  "cps": 4.714640198511167,
+  "heard": "Fine. Look at the far edge, not the lane.",
+  "wer": 0.0
+ },
+ "first_jump.c": {
+  "lufs": -19.17956670729689,
+  "peak": -3.22913621080467,
+  "cps": 5.167958656330749,
+  "heard": "That's one. Keep your speed. It does half the work.",
+  "wer": 0.0
+ },
+ "first_sighting.a": {
+  "lufs": -19.28420772027361,
+  "peak": -5.2718559537660425,
+  "cps": 6.956521739130433,
+  "heard": "They've seen you. They'll want stairs. Don't give them any.",
+  "wer": 0.0
+ },
+ "first_sighting.b": {
+  "lufs": -19.142099940067514,
+  "peak": -4.820761030676874,
+  "cps": 6.1224489795918355,
+  "heard": "That's you seen. Wardens don't jump. Put a gap behind you.",
+  "wer": 0.0
+ },
+ "first_sighting.c": {
+  "lufs": -19.228640777317572,
+  "peak": -4.461661766469848,
+  "cps": 5.426356589147287,
+  "heard": "Scene. Change your height. They lose people upwards.",
+  "wer": 0.125
+ },
+ "shot_at.a": {
+  "lufs": -19.36337271181526,
+  "peak": -4.212297314614231,
+  "cps": 4.139433551198257,
+  "heard": "Get something solid between you. Brick, not glass.",
+  "wer": 0.0
+ },
+ "shot_at.b": {
+  "lufs": -19.277252053580487,
+  "peak": -4.125341312986571,
+  "cps": 3.4582132564841497,
+  "heard": "Handguns. Distance is as good as a wall.",
+  "wer": 0.0
+ },
+ "shot_at.c": {
+  "lufs": -19.204761570643818,
+  "peak": -3.2715271667763552,
+  "cps": 6.403940886699506,
+  "heard": "go across them, not away.",
+  "wer": 0.0
+ },
+ "shot_at.d": {
+  "lufs": -19.423248894191044,
+  "peak": -2.410863678113843,
+  "cps": 5.16795865633075,
+  "heard": "Chimneys. Brick stops it. Render won't.",
+  "wer": 0.0
+ },
+ "hard_landing.a": {
+  "lufs": -19.309783556746964,
+  "peak": -3.4945655529342163,
+  "cps": 5.05050505050505,
+  "heard": "What was that? Two clicks.",
+  "wer": 0.0
+ },
+ "hard_landing.b": {
+  "lufs": -19.237449244128552,
+  "peak": -5.013586408757052,
+  "cps": 6.134969325153374,
+  "heard": "Can you stand? Stand somewhere else?",
+  "wer": 0.0
+ },
+ "hard_landing.c": {
+  "lufs": -19.140121067796493,
+  "peak": -4.590654764628183,
+  "cps": 4.683195592286501,
+  "heard": "That was two floors. There isn't a third in you.",
+  "wer": 0.0
+ },
+ "hard_landing.d": {
+  "lufs": -19.04744668873838,
+  "peak": -5.366725863777074,
+  "cps": 3.4055727554179565,
+  "heard": "Roll the next one. Don't take it in the knees.",
+  "wer": 0.0
+ },
+ "street.a": {
+  "lufs": -19.335494688106834,
+  "peak": -5.533027444916019,
+  "cps": 4.04040404040404,
+  "heard": "Street level. Vans can reach you there. Get back up.",
+  "wer": 0.0
+ },
+ "street.b": {
+  "lufs": -19.16418511693196,
+  "peak": -4.239893492356708,
+  "cps": 5.234159779614325,
+  "heard": "Everyone's indoors. You're the only one walking.",
+  "wer": 0.0
+ },
+ "street.c": {
+  "lufs": -19.353637540867204,
+  "peak": -4.425849083800532,
+  "cps": 7.120743034055727,
+  "heard": "They have the pavement. Any stair door then up.",
+  "wer": 0.0
+ },
+ "street.d": {
+  "lufs": -19.19278382059303,
+  "peak": -4.502962953080875,
+  "cps": 3.1662269129287597,
+  "heard": "Look for scaffolding. It's a staircase nobody locks.",
+  "wer": 0.0
+ },
+ "inside.a": {
+  "lufs": -19.310393642914548,
+  "peak": -5.094218300986135,
+  "cps": 5.300353356890459,
+  "heard": "Every stair in this city goes to the roof. I made sure of it.",
+  "wer": 0.0
+ },
+ "inside.b": {
+  "lufs": -19.37638121839451,
+  "peak": -6.162775670471673,
+  "cps": 6.188925081433225,
+  "heard": "Good. The Kestrels can't follow you in.",
+  "wer": 0.0
+ },
+ "inside.c": {
+  "lufs": -19.195691305578634,
+  "peak": -5.403188127057702,
+  "cps": 6.432748538011696,
+  "heard": "Lifts are dead. Follow the pipes. They go where the stairs go.",
+  "wer": 0.0
+ },
+ "inside.d": {
+  "lufs": -19.209508569841223,
+  "peak": -5.20499636605201,
+  "cps": 4.593639575971731,
+  "heard": "People live here. Go through quietly.",
+  "wer": 0.0
+ },
+ "height.a": {
+  "lufs": -19.281803572387428,
+  "peak": -3.5882137917734864,
+  "cps": 4.962779156327544,
+  "heard": "That's high enough to see the route. Take 10 seconds. Look.",
+  "wer": 0.0
+ },
+ "height.b": {
+  "lufs": -19.101859938685042,
+  "peak": -6.006297789589138,
+  "cps": 4.449648711943794,
+  "heard": "The wind starts at 40 meters. Stay off the corners.",
+  "wer": 0.0
+ },
+ "height.c": {
+  "lufs": -19.37635071670654,
+  "peak": -5.488035685761471,
+  "cps": 6.703910614525141,
+  "heard": "You'll see the harbor from there. Remember where it is.",
+  "wer": 0.0
+ },
+ "fast.a": {
+  "lufs": -19.11252555921253,
+  "peak": -3.4597554923094314,
+  "cps": 4.25531914893617,
+  "heard": "That's the pace. Keep that.",
+  "wer": 0.0
+ },
+ "fast.b": {
+  "lufs": -19.17282177939185,
+  "peak": -6.81617484598539,
+  "cps": 6.995884773662551,
+  "heard": "They're calling you in two streets behind.",
+  "wer": 0.0
+ },
+ "fast.c": {
+  "lufs": -19.213257813494764,
+  "peak": -5.588840178551939,
+  "cps": 6.403940886699506,
+  "heard": "They're still on the last building.",
+  "wer": 0.0
+ },
+ "stuck.a": {
+  "lufs": -19.23846195883437,
+  "peak": -4.144969486172835,
+  "cps": 3.8374717832957113,
+  "heard": "There's a service ladder. There's always a service ladder.",
+  "wer": 0.0
+ },
+ "stuck.b": {
+  "lufs": -19.369982560671982,
+  "peak": -4.147532955833763,
+  "cps": 3.153988868274583,
+  "heard": "Look for what the plumbers use. Pipes, brackets, hatches.",
+  "wer": 0.0
+ },
+ "stuck.c": {
+  "lufs": -19.319515776142467,
+  "peak": -5.4676164524155535,
+  "cps": 3.640256959314775,
+  "heard": "Down the floor and through. Quicker than over.",
+  "wer": 0.125
+ },
+ "stuck.d": {
+  "lufs": -19.177267008468313,
+  "peak": -4.808763943634132,
+  "cps": 6.9930069930069925,
+  "heard": "Stop looking ahead. Left and right. There'll be a lower roof.",
+  "wer": 0.0
+ },
+ "low_health.a": {
+  "lufs": -19.27991462146007,
+  "peak": -4.04304617745697,
+  "cps": 3.7433155080213907,
+  "heard": "I can hear your breathing. Get behind something and wait.",
+  "wer": 0.0
+ },
+ "low_health.b": {
+  "lufs": -19.342112334569592,
+  "peak": -5.121900153033673,
+  "cps": 2.8639618138424825,
+  "heard": "Ten seconds. Sitting down. You have ten seconds.",
+  "wer": 0.0
+ },
+ "low_health.c": {
+  "lufs": -18.93428360423236,
+  "peak": -2.869918156391731,
+  "cps": 6.145251396648044,
+  "heard": "Sit down somewhere they aren't.",
+  "wer": 0.0
+ },
+ "lost_them.a": {
+  "lufs": -19.23437280444838,
+  "peak": -5.314761361701178,
+  "cps": 3.5242290748898677,
+  "heard": "They've lost you. Walk a bit.",
+  "wer": 0.0
+ },
+ "lost_them.b": {
+  "lufs": -19.311487362436857,
+  "peak": -4.817991001003754,
+  "cps": 4.761904761904762,
+  "heard": "Quiet. They're searching the wrong roof.",
+  "wer": 0.0
+ },
+ "lost_them.c": {
+  "lufs": -19.19367208487939,
+  "peak": -5.465626899721048,
+  "cps": 6.172839506172839,
+  "heard": "They're asking each other where you are.",
+  "wer": 0.0
+ },
+ "lost_them.d": {
+  "lufs": -19.207742620252844,
+  "peak": -3.4562032233056295,
+  "cps": 4.063205417607223,
+  "heard": "Nobody's calling you in. Get your breath, then go.",
+  "wer": 0.0
+ },
+ "marksman.a": {
+  "lufs": -19.232871289988523,
+  "peak": -4.530606585959828,
+  "cps": 4.9079754601226995,
+  "heard": "Laser. Somebody set up high. Put a building in the way.",
+  "wer": 0.09090909090909091
+ },
+ "marksman.b": {
+  "lufs": -19.144400553669808,
+  "peak": -4.443515904979305,
+  "cps": 4.810996563573883,
+  "heard": "Marksman, stay off the open roof. Use the plant rooms.",
+  "wer": 0.0
+ },
+ "marksman.c": {
+  "lufs": -19.25655826371074,
+  "peak": -5.5475745765831626,
+  "cps": 7.317073170731708,
+  "heard": "He needs two seconds of you. Don't give him two together.",
+  "wer": 0.0
+ },
+ "marksman.d": {
+  "lufs": -19.30809649386627,
+  "peak": -4.881926257144669,
+  "cps": 6.995884773662551,
+  "heard": "See the glint. That's him. Go where he'd have to lean out.",
+  "wer": 0.0
+ },
+ "drone.a": {
+  "lufs": -19.539992770981236,
+  "peak": -5.495518146788215,
+  "cps": 3.7694013303769403,
+  "heard": "Kestrel above you. It hates wind. Get to an edge.",
+  "wer": 0.0
+ },
+ "drone.b": {
+  "lufs": -19.244200336046646,
+  "peak": -4.402935806451327,
+  "cps": 4.683840749414521,
+  "heard": "That's a drone. Get under something or through a door.",
+  "wer": 0.0
+ },
+ "drone.c": {
+  "lufs": -19.301146975840506,
+  "peak": -5.498013733542364,
+  "cps": 5.070422535211267,
+  "heard": "Go past the glass. It can't read glass.",
+  "wer": 0.0
+ },
+ "foam.a": {
+  "lufs": -19.386646142699647,
+  "peak": -4.861489953183453,
+  "cps": 3.79746835443038,
+  "heard": "Set foam. Give it a minute. It goes to crumbs.",
+  "wer": 0.0
+ },
+ "foam.b": {
+  "lufs": -19.52280693760927,
+  "peak": -5.947746342666866,
+  "cps": 3.519668737060042,
+  "heard": "They've done the door. They never do the windows.",
+  "wer": 0.0
+ },
+ "foam.c": {
+  "lufs": -19.410939324176685,
+  "peak": -4.931357524543011,
+  "cps": 4.4673539518900345,
+  "heard": "Don't touch it wet. Go round.",
+  "wer": 0.0
+ },
+ "weapon.a": {
+  "lufs": -19.362467219799285,
+  "peak": -4.8309253707749535,
+  "cps": 5.976095617529881,
+  "heard": "That's loud. Everyone in three streets will come to it.",
+  "wer": 0.0
+ },
+ "weapon.b": {
+  "lufs": -19.22028667068861,
+  "peak": -5.175605725449696,
+  "cps": 3.8348082595870205,
+  "heard": "Count the rounds. Nobody's bringing you more.",
+  "wer": 0.0
+ },
+ "heading_east.a": {
+  "lufs": -19.28898270472993,
+  "peak": -5.601460251149622,
+  "cps": 4.073319755600815,
+  "heard": "Sun behind you. If it's in your eyes, you've turned round.",
+  "wer": 0.0
+ },
+ "heading_east.b": {
+  "lufs": -19.151066264011153,
+  "peak": -4.983894253241341,
+  "cps": 4.1343669250646,
+  "heard": "Keep the viaduct on your right. It runs the way you're going.",
+  "wer": 0.0
+ },
+ "heading_east.c": {
+  "lufs": -19.2565891628479,
+  "peak": -5.400719633097851,
+  "cps": 4.6228710462287115,
+  "heard": "Halfway. The hospital's the one with a deck on its roof.",
+  "wer": 0.0
+ },
+ "heading_south.a": {
+  "lufs": -19.064684086130377,
+  "peak": -5.085169258186962,
+  "cps": 4.034582132564841,
+  "heard": "Into the sun now. South is downhill.",
+  "wer": 0.0
+ },
+ "heading_south.b": {
+  "lufs": -19.264405663420437,
+  "peak": -4.201971310261883,
+  "cps": 5.5096418732782375,
+  "heard": "Customs sheds next. Long roofs, no cover.",
+  "wer": 0.0
+ },
+ "heading_south.c": {
+  "lufs": -19.376276144467752,
+  "peak": -4.444842366277116,
+  "cps": 4.109589041095891,
+  "heard": "The mole's the only way out there. 260 meters. Nothing to hide behind.",
+  "wer": 0.0
+ },
+ "time_low.a": {
+  "lufs": -19.223386098858178,
+  "peak": -5.962478894652117,
+  "cps": 7.196969696969696,
+  "heard": "He's burning fuel he'll need to get home.",
+  "wer": 0.0
+ },
+ "time_low.b": {
+  "lufs": -19.050582062530193,
+  "peak": -4.685603230999646,
+  "cps": 5.014749262536873,
+  "heard": "Four minutes. The straightest way you can see.",
+  "wer": 0.0
+ },
+ "time_low.c": {
+  "lufs": -19.445997967157126,
+  "peak": -4.794941710230155,
+  "cps": 3.738317757009346,
+  "heard": "two minutes.",
+  "wer": 0.0
+ },
+ "story_window.a": {
+  "lufs": -19.260533398514806,
+  "peak": -4.661088604343846,
+  "cps": 6.607929515418504,
+  "heard": "11 years I queued at your window. You stamped things the same day.",
+  "wer": 0.0
+ },
+ "story_coat.a": {
+  "lufs": -19.269433979271447,
+  "peak": -5.000848768572577,
+  "cps": 5.343511450381681,
+  "heard": "The man downstairs asked if he needed a coat. They said yes.",
+  "wer": 0.0
+ },
+ "story_name.a": {
+  "lufs": -19.469824790545204,
+  "peak": -5.19245704512967,
+  "cps": 6.086956521739131,
+  "heard": "You'll have looked for my name. Don't tell me.",
+  "wer": 0.0
+ },
+ "he_found_us.a": {
+  "lufs": -19.727108259547503,
+  "peak": -7.551793056137157,
+  "cps": 4.610951008645533,
+  "heard": "He's found the channel. He hasn't found you.",
+  "wer": 0.0
+ },
+ "fell.a": {
+  "lufs": -19.47499949951968,
+  "peak": -6.307865379750072,
+  "cps": 4.065040650406504,
+  "heard": "Two clicks. Two clicks, please.",
+  "wer": 0.0
+ },
+ "inbound.a": {
+  "lufs": -19.241817142552602,
+  "peak": -4.0156465368441046,
+  "cps": 7.239819004524887,
+  "heard": "Still coming, passenger. I'm down low, so you won't see me yet.",
+  "wer": 0.0
+ },
+ "inbound.b": {
+  "lufs": -19.25281688852691,
+  "peak": -3.77368179191329,
+  "cps": 4.953560371517028,
+  "heard": "Over the railway now. Winds westerly. 15. No trouble.",
+  "wer": 0.0
+ },
+ "inbound.c": {
+  "lufs": -19.09794592818832,
+  "peak": -4.057835708763944,
+  "cps": 6.451612903225806,
+  "heard": "Six minutes to your roof. I'll be there if you will.",
+  "wer": 0.0
+ },
+ "story_favour.a": {
+  "lufs": -19.355096508276006,
+  "peak": -5.436333809071603,
+  "cps": 7.006369426751591,
+  "heard": "She shut my hangar once, your inspector. I swore at her. The roof came down in March.",
+  "wer": 0.0625
+ },
+ "holding.a": {
+  "lufs": -19.15509977488273,
+  "peak": -4.842027324212335,
+  "cps": 6.840390879478827,
+  "heard": "I'm out over the water. I can hold here. Not forever.",
+  "wer": 0.0
+ },
+ "holding.b": {
+  "lufs": -19.269977178787823,
+  "peak": -5.375580985380304,
+  "cps": 6.374501992031873,
+  "heard": "I can see the tower from here. Flat roof. Good edges. She's right.",
+  "wer": 0.0
+ },
+ "final_run.a": {
+  "lufs": -19.212194051011124,
+  "peak": -5.532526253972856,
+  "cps": 7.317073170731708,
+  "heard": "Just us now. Follow the wall to the end.",
+  "wer": 0.0
+ },
+ "final_run.b": {
+  "lufs": -19.31101121256005,
+  "peak": -4.273211763819987,
+  "cps": 6.354515050167223,
+  "heard": "I've got you in sight. Straight on. Straight on.",
+  "wer": 0.0
+ },
+ "final_run.c": {
+  "lufs": -19.30525677395861,
+  "peak": -6.141246623291278,
+  "cps": 7.194244604316547,
+  "heard": "Stones wet along there. Shorten your stride.",
+  "wer": 0.0
+ },
+ "final_run.d": {
+  "lufs": -19.21044171304076,
+  "peak": -6.232029424269665,
+  "cps": 6.9930069930069925,
+  "heard": "They're shooting at me as well now. Quick as you like.",
+  "wer": 0.0
+ },
+ "waiting.a": {
+  "lufs": -19.29274257723068,
+  "peak": -4.579869304254701,
+  "cps": 3.940886699507389,
+  "heard": "I'm down. 90 seconds.",
+  "wer": 0.0
+ },
+ "waiting.b": {
+  "lufs": -19.20465776725727,
+  "peak": -5.511002355655002,
+  "cps": 4.926108374384236,
+  "heard": "There you are. Keep coming.",
+  "wer": 0.0
+ },
+ "waiting.c": {
+  "lufs": -19.53367315495734,
+  "peak": -4.777465065223271,
+  "cps": 3.2967032967032965,
+  "heard": "60",
+  "wer": 0.0
+ },
+ "waiting.d": {
+  "lufs": -19.193931909299895,
+  "peak": -5.597419832591796,
+  "cps": 6.122448979591836,
+  "heard": "30 passenger.",
+  "wer": 0.0
+ },
+ "waiting.e": {
+  "lufs": -19.310102229111912,
+  "peak": -5.893765619691514,
+  "cps": 7.17948717948718,
+  "heard": "10. I have to mean it.",
+  "wer": 0.0
+ },
+ "fuel.a": {
+  "lufs": -19.23841680613736,
+  "peak": -4.5140989960920335,
+  "cps": 4.556962025316456,
+  "heard": "Fuel says four minutes. I'm just telling you what it says.",
+  "wer": 0.0
+ },
+ "fuel.b": {
+  "lufs": -19.339976809616072,
+  "peak": -4.591104449577576,
+  "cps": 4.7393364928909945,
+  "heard": "Two minutes. After that, I don't get home.",
+  "wer": 0.0
+ },
+ "last_step.a": {
+  "lufs": -17.072381076700285,
+  "peak": -3.051812640020754,
+  "cps": 3.7914691943127963,
+  "heard": "Give me your hand. Your hand.",
+  "wer": 0.0
+ },
+ "too_late.a": {
+  "lufs": -19.24721263787399,
+  "peak": -4.8893695779477175,
+  "cps": 4.739336492890995,
+  "heard": "That's all I have. I'm sorry. I'm sorry.",
+  "wer": 0.0
+ },
+ "pa_city.a": {
+  "lufs": -20.429426418758315,
+  "peak": -1.6762562435051374,
+  "cps": 7.239819004524885,
+  "heard": "The maintenance is proceeding normally. Thank you for remaining at home.",
+  "wer": 0.0
+ },
+ "pa_city.b": {
+  "lufs": -20.461591304558908,
+  "peak": -1.754733518148934,
+  "cps": 5.6047197640118,
+  "heard": "If an officer calls at your door, please have your identity card ready and a coat.",
+  "wer": 0.0
+ },
+ "pa_city.c": {
+  "lufs": -20.664518224743535,
+  "peak": -1.4112472740355966,
+  "cps": 7.166123778501628,
+  "heard": "Some residents will be offered transport this afternoon. There is no charge.",
+  "wer": 0.0
+ },
+ "pa_city.d": {
+  "lufs": -20.615551678131244,
+  "peak": -1.6316826991472904,
+  "cps": 7.003891050583657,
+  "heard": "If a member of your household is called for, please do not hold dinner.",
+  "wer": 0.0
+ },
+ "pa_city.e": {
+  "lufs": -20.51886068054072,
+  "peak": -1.574934897529998,
+  "cps": 7.488986784140969,
+  "heard": "You may hear footsteps on your roof. This is a contractor.",
+  "wer": 0.0
+ },
+ "pa_city.f": {
+  "lufs": -20.28015913546819,
+  "peak": -2.5150477350666445,
+  "cps": 6.39269406392694,
+  "heard": "Telephones will return at 1800. We know how much you rely on them.",
+  "wer": 0.0
+ },
+ "pa_runner.a": {
+  "lufs": -20.330655135052087,
+  "peak": -2.4287254360481,
+  "cps": 7.006369426751595,
+  "heard": "If you see a person on the roofs, please do not call out to them. They may fall.",
+  "wer": 0.0
+ },
+ "pa_runner.b": {
+  "lufs": -20.34028252335064,
+  "peak": -1.5886097105856756,
+  "cps": 6.699751861042183,
+  "heard": "to our colleague on the roofs. Your post is still open. Nobody has filled in the form.",
+  "wer": 0.0
+ },
+ "pa_runner.c": {
+  "lufs": -20.531591195740848,
+  "peak": -1.1680221674817313,
+  "cps": 7.333333333333331,
+  "heard": "The edges up there are not maintained. Do come down.",
+  "wer": 0.0
+ },
+ "on_channel.a": {
+  "lufs": -20.086089001153642,
+  "peak": -3.958596153498171,
+  "cps": 6.042296072507553,
+  "heard": "Good afternoon. I hope you do not mind my joining you. 11 years in records and not one day of sick leave.",
+  "wer": 0.0
+ },
+ "talk.a": {
+  "lufs": -20.076177336919447,
+  "peak": -5.069474871238107,
+  "cps": 7.818930041152263,
+  "heard": "You have a film we have not finished with. That is all this is.",
+  "wer": 0.0
+ },
+ "talk.b": {
+  "lufs": -20.16944950529998,
+  "peak": -3.523548322075561,
+  "cps": 6.772908366533864,
+  "heard": "You typed some of those names yourself. I have the drawer here. You were very neat.",
+  "wer": 0.0
+ },
+ "talk.c": {
+  "lufs": -20.211708003310047,
+  "peak": -3.124814863908398,
+  "cps": 7.262569832402234,
+  "heard": "The first coaches have left. They are quite comfortable.",
+  "wer": 0.0
+ },
+ "regret_shots.a": {
+  "lufs": -20.099969981882918,
+  "peak": -2.6567724413245593,
+  "cps": 7.239819004524887,
+  "heard": "I have asked them to aim low. They are not always able to.",
+  "wer": 0.0
+ },
+ "lost_sight.a": {
+  "lufs": -20.0827642696605,
+  "peak": -3.366693602366273,
+  "cps": 7.3170731707317085,
+  "heard": "We seem to have lost sight of you. Are you well?",
+  "wer": 0.0
+ },
+ "standing_still.a": {
+  "lufs": -20.041494973160138,
+  "peak": -4.187363786034817,
+  "cps": 6.9930069930069925,
+  "heard": "You have stopped. Do stay just there.",
+  "wer": 0.0
+ },
+ "marksman_near.a": {
+  "lufs": -20.127905812113156,
+  "peak": -2.68308623911784,
+  "cps": 7.023411371237458,
+  "heard": "There is a marksman above you. He would much rather you came down by the stairs.",
+  "wer": 0.0
+ },
+ "to_units.a": {
+  "lufs": -23.23823839190017,
+  "peak": -3.302487419260296,
+  "cps": 5.479452054794519,
+  "heard": "The roof teams may go up now. Politely, please.",
+  "wer": 0.0
+ },
+ "to_units.b": {
+  "lufs": -23.34005811412188,
+  "peak": -6.214664151184685,
+  "cps": 6.545454545454546,
+  "heard": "would you put someone on the high buildings please",
+  "wer": 0.0
+ },
+ "to_units.c": {
+  "lufs": -23.295105481258272,
+  "peak": -4.358603150721477,
+  "cps": 6.474820143884894,
+  "heard": "Close the doors ahead of them please. The foam will do.",
+  "wer": 0.0
+ },
+ "to_units.d": {
+  "lufs": -23.116901957018122,
+  "peak": -5.423456283157501,
+  "cps": 7.000000000000001,
+  "heard": "Do we have an aircraft spare? A small one.",
+  "wer": 0.0
+ },
+ "to_units.e": {
+  "lufs": -23.213620519614985,
+  "peak": -5.426921431664203,
+  "cps": 8.205128205128204,
+  "heard": "The film is not to get wet. The colleague matters less.",
+  "wer": 0.0
+ },
+ "last_word.a": {
+  "lufs": -20.116550522167305,
+  "peak": -4.3507259830370355,
+  "cps": 5.531914893617021,
+  "heard": "There is nothing at the end of that wall. It is only a wall.",
+  "wer": 0.0
+ },
+ "caught.a": {
+  "lufs": -21.97125174661079,
+  "peak": -9.666297761596326,
+  "cps": 6.995884773662551,
+  "heard": "Thank you. That is everything.",
+  "wer": 0.0
+ },
+ "caught.b": {
+  "lufs": -21.536404864441614,
+  "peak": -9.322311979748683,
+  "cps": 7.194244604316546,
+  "heard": "Mind the film please, then see to the colleague.",
+  "wer": 0.0
+ },
+ "caught.c": {
+  "lufs": -21.040962344269392,
+  "peak": -7.956282351404474,
+  "cps": 7.32484076433121,
+  "heard": "There. It was a long way to come.",
+  "wer": 0.0
+ },
+ "last_seen.annex": {
+  "lufs": -23.21643231647543,
+  "peak": -6.9614703309227,
+  "cps": 5.2434456928838955,
+  "heard": "last seen records annex west side",
+  "wer": 0.0
+ },
+ "last_seen.relogio": {
+  "lufs": -23.18942249505821,
+  "peak": -7.130898275443483,
+  "cps": 5.911330049261083,
+  "heard": "Last seen procedure reloge.",
+  "wer": 0.7142857142857143
+ },
+ "last_seen.lusa": {
+  "lufs": -23.153786520108692,
+  "peak": -6.338056197904227,
+  "cps": 6.70391061452514,
+  "heard": "Last scene, Torre Lusa.",
+  "wer": 0.5
+ },
+ "last_seen.obra": {
+  "lufs": -23.174967505110107,
+  "peak": -3.5152008998648148,
+  "cps": 3.856749311294766,
+  "heard": "Last seen the building site. OBRA 17.",
+  "wer": 0.0
+ },
+ "last_seen.museu": {
+  "lufs": -23.07343583929252,
+  "peak": -5.5315239588369565,
+  "cps": 4.7272727272727275,
+  "heard": "Last seen the museum. White roof.",
+  "wer": 0.0
+ },
+ "last_seen.flats": {
+  "lufs": -23.151963318544134,
+  "peak": -6.6475897065951965,
+  "cps": 3.7151702786377707,
+  "heard": "Last seen the flats, south of the viaduct.",
+  "wer": 0.0
+ },
+ "last_seen.miramar": {
+  "lufs": -23.170769297798365,
+  "peak": -7.483766886752557,
+  "cps": 7.179487179487179,
+  "heard": "Last seen Hotel Miramar.",
+  "wer": 0.0
+ },
+ "last_seen.hospital": {
+  "lufs": -23.100304209975793,
+  "peak": -4.497622719504687,
+  "cps": 4.294478527607362,
+  "heard": "Last scene, the hospital.",
+  "wer": 0.0
+ },
+ "last_seen.carpark": {
+  "lufs": -23.187468575022937,
+  "peak": -1.6064511070113408,
+  "cps": 4.682274247491638,
+  "heard": "Last seen the car park. Upper decks.",
+  "wer": 0.0
+ },
+ "last_seen.viaduct": {
+  "lufs": -23.167150319147748,
+  "peak": -6.788331713913914,
+  "cps": 5.027932960893855,
+  "heard": "Last seen on the viaduct.",
+  "wer": 0.0
+ },
+ "last_seen.customs": {
+  "lufs": -23.200057485957487,
+  "peak": -5.084217275542644,
+  "cps": 4.265402843601895,
+  "heard": "Last seen the customs sheds.",
+  "wer": 0.0
+ },
+ "last_seen.mole": {
+  "lufs": -23.13858551251354,
+  "peak": -7.230263609975661,
+  "cps": 4.3478260869565215,
+  "heard": "They're on the mole. There's only one way off it.",
+  "wer": 0.0
+ },
+ "heading.east": {
+  "lufs": -23.226430924721747,
+  "peak": -4.148387613872243,
+  "cps": 3.5335689045936394,
+  "heard": "Heading east, over the roof.",
+  "wer": 0.2
+ },
+ "heading.south": {
+  "lufs": -23.039371790483877,
+  "peak": -4.165926661677647,
+  "cps": 4.11522633744856,
+  "heard": "heading south towards the water",
+  "wer": 0.0
+ },
+ "heading.north": {
+  "lufs": -23.334622701283855,
+  "peak": -6.3138951541248645,
+  "cps": 6.106870229007633,
+  "heard": "They've turned north.",
+  "wer": 0.0
+ },
+ "heading.west": {
+  "lufs": -23.222973841031106,
+  "peak": -4.871702094806448,
+  "cps": 4.109589041095891,
+  "heard": "doubling back west",
+  "wer": 0.0
+ },
+ "heading.down": {
+  "lufs": -23.153255972497913,
+  "peak": -6.5478745304269745,
+  "cps": 5.577689243027888,
+  "heard": "They've gone inside. Cover the doors.",
+  "wer": 0.0
+ },
+ "net_state.contact": {
+  "lufs": -23.215140277830645,
+  "peak": -5.315738951982239,
+  "cps": 3.4364261168384878,
+  "heard": "Contact all units look up",
+  "wer": 0.0
+ },
+ "net_state.lost": {
+  "lufs": -23.29526840419543,
+  "peak": -4.963216910571747,
+  "cps": 4.3343653250774,
+  "heard": "No sightings. Stand still and listen, please.",
+  "wer": 0.0
+ },
+ "net_state.widen": {
+  "lufs": -23.56633296556242,
+  "peak": -4.836012004722265,
+  "cps": 5.6872037914691935,
+  "heard": "Widen it. Two streets out.",
+  "wer": 0.0
+ },
+ "net_state.roofteam": {
+  "lufs": -23.238825613406835,
+  "peak": -7.701679953890212,
+  "cps": 6.474820143884892,
+  "heard": "roof team going up",
+  "wer": 0.0
+ },
+ "net_state.vans": {
+  "lufs": -23.247702576571495,
+  "peak": -4.075192676896782,
+  "cps": 5.090909090909091,
+  "heard": "Two vans ahead of them. Doors open.",
+  "wer": 0.0
+ },
+ "net_state.standdown": {
+  "lufs": -23.171223605475394,
+  "peak": -2.954427777454829,
+  "cps": 7.317073170731707,
+  "heard": "Nothing for two minutes. Back to your doors.",
+  "wer": 0.0
+ },
+ "doors_ambient.a1": {
+  "lufs": -23.231972759921913,
+  "peak": -5.144876177817811,
+  "cps": 3.0211480362537766,
+  "heard": "Team 6, how many at number 14?",
+  "wer": 0.0
+ },
+ "doors_ambient.a2": {
+  "lufs": -22.698641576616136,
+  "peak": -4.4825098633459595,
+  "cps": 4.672897196261683,
+  "heard": "Four. One's in the bath. We're waiting.",
+  "wer": 0.0
+ },
+ "doors_ambient.b1": {
+  "lufs": -23.314371479298874,
+  "peak": -7.32461644608676,
+  "cps": 6.4171122994652405,
+  "heard": "The husband wants a receipt.",
+  "wer": 0.0
+ },
+ "doors_ambient.b2": {
+  "lufs": -23.207042652292216,
+  "peak": -7.0463677784954,
+  "cps": 6.451612903225807,
+  "heard": "Then give him a receipt.",
+  "wer": 0.0
+ },
+ "doors_ambient.c1": {
+  "lufs": -23.192035025733812,
+  "peak": -7.487532173844855,
+  "cps": 5.090909090909091,
+  "heard": "Nobody's in at 19. There's a dog.",
+  "wer": 0.0
+ },
+ "doors_ambient.c2": {
+  "lufs": -23.05000197829075,
+  "peak": -6.455419908503552,
+  "cps": 6.504065040650406,
+  "heard": "leave it some water",
+  "wer": 0.0
+ },
+ "patrol.w1a": {
+  "lufs": -22.20100331567934,
+  "peak": -3.4011319573771863,
+  "cps": 6.840390879478828,
+  "heard": "My sister's across the river. I can't even ring her.",
+  "wer": 0.0
+ },
+ "patrol.w2a": {
+  "lufs": -21.78640416522932,
+  "peak": -3.66710013027277,
+  "cps": 4.123711340206185,
+  "heard": "This side's done. Nobody on the stairs.",
+  "wer": 0.0
+ },
+ "patrol.w3a": {
+  "lufs": -22.258561331130462,
+  "peak": -7.763662332816391,
+  "cps": 5.128205128205129,
+  "heard": "Did you hear that? Up top?",
+  "wer": 0.0
+ },
+ "spot.w1a": {
+  "lufs": -17.024097349169647,
+  "peak": -3.621934531524012,
+  "cps": 5.418719211822661,
+  "heard": "There! Up on the roof!",
+  "wer": 0.0
+ },
+ "spot.w1b": {
+  "lufs": -17.236881417349462,
+  "peak": -4.3075287938514775,
+  "cps": 4.680851063829787,
+  "heard": "That's them! That's records!",
+  "wer": 0.0
+ },
+ "spot.w2a": {
+  "lufs": -17.17368540756296,
+  "peak": -1.8670554365601517,
+  "cps": 7.526881720430108,
+  "heard": "Contact above us",
+  "wer": 0.0
+ },
+ "spot.w2b": {
+  "lufs": -17.11010973608907,
+  "peak": -4.3507259830370355,
+  "cps": 5.2631578947368425,
+  "heard": "You, stay where you are!",
+  "wer": 0.0
+ },
+ "spot.w3a": {
+  "lufs": -17.349376433056197,
+  "peak": -1.706852300860001,
+  "cps": 5.2631578947368425,
+  "heard": "I see them! I see them!",
+  "wer": 0.0
+ },
+ "spot.i1a": {
+  "lufs": -17.198042072493912,
+  "peak": -1.447495822759851,
+  "cps": 4.294478527607362,
+  "heard": "Eyes on. Moving.",
+  "wer": 0.0
+ },
+ "spot.i2a": {
+  "lufs": -17.850336771477266,
+  "peak": -1.3166541430551395,
+  "cps": 6.451612903225806,
+  "heard": "Got them, same roof.",
+  "wer": 0.0
+ },
+ "chase.w1a": {
+  "lufs": -16.874538247742723,
+  "peak": -4.071379638436278,
+  "cps": 4.739336492890995,
+  "heard": "Come on, stop, please!",
+  "wer": 0.0
+ },
+ "chase.w2a": {
+  "lufs": -17.041435962372912,
+  "peak": -2.7705282108337705,
+  "cps": 5.521472392638037,
+  "heard": "Keep them off the stairs!",
+  "wer": 0.0
+ },
+ "chase.w3a": {
+  "lufs": -17.3198622021525,
+  "peak": -1.5378353033836567,
+  "cps": 7.239819004524887,
+  "heard": "Still behind them. Still here.",
+  "wer": 0.0
+ },
+ "chase.i1a": {
+  "lufs": -17.19545824469231,
+  "peak": -3.3807655206131404,
+  "cps": 5.343511450381679,
+  "heard": "Nearly got them.",
+  "wer": 0.0
+ },
+ "chase.i2a": {
+  "lufs": -17.1287601776999,
+  "peak": -1.3562268711844054,
+  "cps": 4.109589041095891,
+  "heard": "One more. One more.",
+  "wer": 0.0
+ },
+ "stairs.w1a": {
+  "lufs": -17.040469013435356,
+  "peak": -4.165926661677647,
+  "cps": 4.234527687296417,
+  "heard": "I CAN'T MAKE THAT! TAKING THE STAIRS!",
+  "wer": 0.0
+ },
+ "stairs.w2a": {
+  "lufs": -17.12825500621522,
+  "peak": -1.168325398106771,
+  "cps": 4.633204633204634,
+  "heard": "Stairs! Go around by the stairs!",
+  "wer": 0.0
+ },
+ "stairs.w3a": {
+  "lufs": -17.08793054788226,
+  "peak": -1.363977009677126,
+  "cps": 6.808510638297872,
+  "heard": "I'm not jumping that! Where's the door?",
+  "wer": 0.0
+ },
+ "gap.i1a": {
+  "lufs": -22.123554309448057,
+  "peak": -6.174639431677691,
+  "cps": 4.81283422459893,
+  "heard": "Too far, going round.",
+  "wer": 0.0
+ },
+ "gap.i2a": {
+  "lufs": -21.9863685840694,
+  "peak": -4.943525259862042,
+  "cps": 7.476635514018692,
+  "heard": "That was a clerk.",
+  "wer": 0.0
+ },
+ "flank.i1a": {
+  "lufs": -22.165810360805295,
+  "peak": -5.7230428169122565,
+  "cps": 5.405405405405405,
+  "heard": "I'm going wide. Push them to me.",
+  "wer": 0.0
+ },
+ "flank.i2a": {
+  "lufs": -22.14046539720012,
+  "peak": -4.271477793731268,
+  "cps": 5.7915057915057915,
+  "heard": "Take the low roof. I'll stay behind them.",
+  "wer": 0.0
+ },
+ "ahead.i1a": {
+  "lufs": -22.168206510894322,
+  "peak": -4.77562746228881,
+  "cps": 5.01930501930502,
+  "heard": "I'm ahead of them. Turn them back.",
+  "wer": 0.0
+ },
+ "ahead.i2a": {
+  "lufs": -21.86975094433865,
+  "peak": -1.9622224928064078,
+  "cps": 5.726872246696035,
+  "heard": "I'm in front. Hold them there.",
+  "wer": 0.0
+ },
+ "fire_warning.w1a": {
+  "lufs": -17.11892388203391,
+  "peak": -4.498957470123996,
+  "cps": 7.253886010362694,
+  "heard": "Stop! I'll have to shoot!",
+  "wer": 0.0
+ },
+ "fire_warning.w2a": {
+  "lufs": -17.196340843371562,
+  "peak": -1.6910577186492035,
+  "cps": 5.641025641025641,
+  "heard": "Last warning, stand still.",
+  "wer": 0.0
+ },
+ "fire_warning.w3a": {
+  "lufs": -17.3652214349131,
+  "peak": -1.5704872746343508,
+  "cps": 6.584362139917695,
+  "heard": "Stop or I'll shoot. I will.",
+  "wer": 0.0
+ },
+ "reload.w1a": {
+  "lufs": -17.13176059899039,
+  "peak": -3.5582162152601358,
+  "cps": 5.9113300492610845,
+  "heard": "I'm out! Give me a moment!",
+  "wer": 0.0
+ },
+ "reload.w2a": {
+  "lufs": -17.111920381371245,
+  "peak": -2.6578522610186424,
+  "cps": 5.58659217877095,
+  "heard": "Reloading! Cover me!",
+  "wer": 0.0
+ },
+ "reload.w3a": {
+  "lufs": -17.402608905196008,
+  "peak": -1.401274238551066,
+  "cps": 5.128205128205129,
+  "heard": "I'm empty. I'm empty.",
+  "wer": 0.0
+ },
+ "hold_fire.w1a": {
+  "lufs": -17.092700424595744,
+  "peak": -4.400295852131405,
+  "cps": 4.780876494023905,
+  "heard": "Don't shoot! There are people in there!",
+  "wer": 0.0
+ },
+ "hold_fire.w2a": {
+  "lufs": -17.02253566591346,
+  "peak": -1.7450065139168156,
+  "cps": 5.936073059360731,
+  "heard": "Hold fire, windows behind.",
+  "wer": 0.0
+ },
+ "lost.w1a": {
+  "lufs": -22.11035505349607,
+  "peak": -4.17878258632671,
+  "cps": 6.161137440758294,
+  "heard": "Gone. They were right here.",
+  "wer": 0.0
+ },
+ "lost.w2a": {
+  "lufs": -22.430632990316994,
+  "peak": -4.033341036090417,
+  "cps": 4.7272727272727275,
+  "heard": "Lost them. Checking the stairwell.",
+  "wer": 0.0
+ },
+ "lost.w3a": {
+  "lufs": -22.177646464325544,
+  "peak": -6.013181057668272,
+  "cps": 5.106382978723404,
+  "heard": "Where'd they go? Which way was that?",
+  "wer": 0.0
+ },
+ "lost.i1a": {
+  "lufs": -22.123152791362394,
+  "peak": -5.767726852337841,
+  "cps": 3.7151702786377707,
+  "heard": "No eyes. They dropped a level.",
+  "wer": 0.0
+ },
+ "lost.i2a": {
+  "lufs": -22.19812397917211,
+  "peak": -1.9682051974199752,
+  "cps": 6.802721088435375,
+  "heard": "Lost them at the edge.",
+  "wer": 0.0
+ },
+ "search.w1a": {
+  "lufs": -22.129770866977097,
+  "peak": -4.955710064417179,
+  "cps": 7.482993197278912,
+  "heard": "Nobody wants to hurt you. It's only paper.",
+  "wer": 0.0
+ },
+ "search.w2a": {
+  "lufs": -22.51349171660297,
+  "peak": -1.7323776714629955,
+  "cps": 4.024767801857585,
+  "heard": "You take the roof. I'll take the landing.",
+  "wer": 0.0
+ },
+ "search.w3a": {
+  "lufs": -22.419490270070604,
+  "peak": -8.15598217626463,
+  "cps": 4.926108374384237,
+  "heard": "Quiet. Listen for feet.",
+  "wer": 0.0
+ },
+ "search.i1a": {
+  "lufs": -22.276971397293178,
+  "peak": -5.84011830300205,
+  "cps": 4.102564102564103,
+  "heard": "Check behind the plant.",
+  "wer": 0.0
+ },
+ "search.i2a": {
+  "lufs": -22.15960016105375,
+  "peak": -3.193840144270774,
+  "cps": 5.47945205479452,
+  "heard": "They're resting. Find where.",
+  "wer": 0.0
+ },
+ "give_up.w1a": {
+  "lufs": -22.08276017443976,
+  "peak": -4.064605033714907,
+  "cps": 5.027932960893855,
+  "heard": "Nothing here. Good.",
+  "wer": 0.0
+ },
+ "give_up.w2a": {
+  "lufs": -22.27610362993592,
+  "peak": -4.496732999694632,
+  "cps": 5.418719211822661,
+  "heard": "Clear. Write down the time.",
+  "wer": 0.0
+ },
+ "give_up.w3a": {
+  "lufs": -22.02489154093261,
+  "peak": -5.15302811613375,
+  "cps": 5.936073059360731,
+  "heard": "They're gone. Can we go back down?",
+  "wer": 0.0
+ },
+ "give_up.i1a": {
+  "lufs": -22.219714794870963,
+  "peak": -4.876812671617717,
+  "cps": 5.847953216374269,
+  "heard": "Lost. Resetting.",
+  "wer": 0.0
+ },
+ "colleague_down.w1a": {
+  "lufs": -17.03685500050396,
+  "peak": -4.607759180491124,
+  "cps": 5.992509363295881,
+  "heard": "I'm here! I'm here! Don't move!",
+  "wer": 0.0
+ },
+ "colleague_down.w2a": {
+  "lufs": -17.128678083754124,
+  "peak": -1.3922460554653935,
+  "cps": 5.01930501930502,
+  "heard": "Officer Hurt! I'm staying here!",
+  "wer": 0.0
+ },
+ "colleague_down.w3a": {
+  "lufs": -17.263962699130634,
+  "peak": -1.4550144465905515,
+  "cps": 5.641025641025641,
+  "heard": "Somebody help, they're not moving.",
+  "wer": 0.0
+ },
+ "self_down.w1a": {
+  "lufs": -22.081201871267897,
+  "peak": -5.729192482379882,
+  "cps": 5.3497942386831285,
+  "heard": "Alright, alright, I'm done.",
+  "wer": 0.0
+ },
+ "self_down.i1a": {
+  "lufs": -22.138145807244168,
+  "peak": -5.130987563522193,
+  "cps": 5.213270142180095,
+  "heard": "Ankle keep going, go.",
+  "wer": 0.0
+ },
+ "self_down.i2a": {
+  "lufs": -22.062436551501264,
+  "peak": -4.887508149676342,
+  "cps": 5.01930501930502,
+  "heard": "I'm down. They went over me.",
+  "wer": 0.0
+ },
+ "foam_out.w1a": {
+  "lufs": -17.047090283157978,
+  "peak": -2.4410047933323216,
+  "cps": 7.17948717948718,
+  "heard": "Foam! Mind yourselves!",
+  "wer": 0.0
+ },
+ "foam_out.w2a": {
+  "lufs": -17.05926889087349,
+  "peak": -1.681401722355641,
+  "cps": 7.17948717948718,
+  "heard": "Foam out! Door sealed!",
+  "wer": 0.25
+ },
+ "marksman_radio.set": {
+  "lufs": -23.644478997089497,
+  "peak": -8.278868776395807,
+  "cps": 5.617977528089888,
+  "heard": "In position, I have the roofline.",
+  "wer": 0.0
+ },
+ "marksman_radio.aim": {
+  "lufs": -23.705467264375212,
+  "peak": -6.204369922794298,
+  "cps": 4.926108374384236,
+  "heard": "on them settling",
+  "wer": 0.0
+ },
+ "marksman_radio.blocked": {
+  "lufs": -23.488644692276367,
+  "peak": -6.087656314853719,
+  "cps": 2.949852507374631,
+  "heard": "No shot. They're behind the plant.",
+  "wer": 0.0
+ },
+ "marksman_radio.glass": {
+  "lufs": -23.661783794458994,
+  "peak": -5.905790508702447,
+  "cps": 4.0,
+  "heard": "No shot. Reflections.",
+  "wer": 0.0
+ },
+ "marksman_radio.move": {
+  "lufs": -23.48206736941982,
+  "peak": -6.772131009119583,
+  "cps": 3.2573289902280127,
+  "heard": "Moving. Give me 30 seconds.",
+  "wer": 0.0
+ },
+ "kestrel_radio.up": {
+  "lufs": -23.103904851655134,
+  "peak": -3.7724539597089035,
+  "cps": 5.479452054794519,
+  "heard": "Kestrel's up. Good picture.",
+  "wer": 0.0
+ },
+ "kestrel_radio.track": {
+  "lufs": -23.076935017913673,
+  "peak": -2.9738175966677542,
+  "cps": 4.4692737430167595,
+  "heard": "I have them following.",
+  "wer": 0.0
+ },
+ "kestrel_radio.wind": {
+  "lufs": -23.11448808599309,
+  "peak": -4.102781100807557,
+  "cps": 4.868913857677902,
+  "heard": "It's gusting. I can't hold it there.",
+  "wer": 0.0
+ },
+ "kestrel_radio.glass": {
+  "lufs": -23.102454386533847,
+  "peak": -4.468753374467449,
+  "cps": 4.810996563573883,
+  "heard": "It's following its own reflection. Lost them.",
+  "wer": 0.0
+ },
+ "kestrel_radio.tether": {
+  "lufs": -23.089338555040573,
+  "peak": -6.7277342512947556,
+  "cps": 4.526748971193415,
+  "heard": "Closing for the tether. Stay clear.",
+  "wer": 0.0
+ },
+ "kestrel_radio.down": {
+  "lufs": -23.02352876237804,
+  "peak": -4.5449087641639005,
+  "cps": 4.0,
+  "heard": "Kestrel's gone. I'll need five minutes.",
+  "wer": 0.0
+ }
+}

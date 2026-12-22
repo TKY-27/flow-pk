@@ -50,11 +50,11 @@ ja 何人乗せる？
 cn 我接几个人？
 tw 我要接幾個人？
 ~ 0.4
-- 08 handler  One word. She has nothing to add.
-en One.
-ja １人
-cn 一个
-tw 一個
+- 08 handler  Three words. She has nothing to add.
+en Just the one.
+ja １人だけだ
+cn 就一个
+tw 就一個
 ~ 0.5
 - 09 pilot  He takes that in, and lets it go.
 en One. Right.
@@ -189,11 +189,11 @@ cn 港口上空的直升机 / 这里是阿尔瓦 下午好 | 按规定要登记�
 tw 港口上空的直升機 / 這裡是阿爾瓦，午安 | 依規定要登記一下 / 機上共有幾人？
 ~ 3.4
 - 04 pilot treat=cabin  He looks at the film can in the runner's hand first.
-en Alvar, Gaivota.
+en Alvar, this is Gaivota.
 ja アルヴァル こちらガイヴォタ
 cn 阿尔瓦 这里是海鸥号
 tw 阿爾瓦，這裡是海鷗號
-say Alvar, Guy-vota.
+say Alvar, this is Guy-vota.
 ~ 1.5
 - 05 pilot treat=cabin  An ordinary answer to an ordinary question. Do not lean on it.
 en Four thousand, one hundred / and fourteen.

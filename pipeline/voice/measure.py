@@ -17,6 +17,7 @@ measure(path, text) returns a flat dict:
 import json
 import re
 import sys
+import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
@@ -26,7 +27,7 @@ import soundfile as sf
 
 ASR_MODEL = "mlx-community/whisper-large-v3-turbo-asr-fp16"
 NUMBERS = {
-    "14": "fourteen", "17": "seventeen", "18": "eighteen", "20": "twenty", "80": "eighty", "90": "ninety",
+    "14": "fourteen", "17": "seventeen", "18": "eighteen", "19": "nineteen", "20": "twenty", "80": "eighty", "90": "ninety",
     "84": "eighty four", "49": "forty nine", "800": "eight hundred", "650": "six hundred and fifty",
     "260": "two hundred and sixty", "4112": "four thousand one hundred and twelve",
     "4114": "four thousand one hundred and fourteen", "1800": "eighteen hundred", "210": "two ten",
@@ -37,10 +38,12 @@ NUMBERS = {
 
 # A recogniser cannot tell these apart by ear, or spells them the American way, so they must not count against a take.
 HOMOPHONES = {"stare": "stair", "hanger": "hangar", "won": "one", "clothes": "close", "around": "round",
-              "tons": "tonnes", "ton": "tonne", "meters": "metres", "harbor": "harbour", "apologize": "apologise", "set foam": "setfoam", "for ever": "forever"}
+              "tons": "tonnes", "ton": "tonne", "meters": "metres", "harbor": "harbour", "apologize": "apologise", "set foam": "setfoam", "for ever": "forever", "alright": "all right",
+              "westside": "west side", "last scene": "last seen", "prasa": "praca", "prassa": "praca"}
 
 
 def normalise(text: str) -> str:
+    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
     text = text.lower().replace("’", "").replace("'", "").replace("-", " ")
     text = re.sub(r"(\d),(\d)", r"\1\2", text).replace("18:00", "1800")
     text = re.sub(r"\d+", lambda m: NUMBERS.get(m.group(), m.group()), text)

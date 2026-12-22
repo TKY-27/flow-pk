@@ -71,7 +71,7 @@ def main() -> None:
         for e in es[:: max(1, len(es) // 6)][:6]:
             sf.write(tmp / f"{e['id']}.wav", decode(e["audio"]), SR)
             items.append((f"{e['id']}  [{t}]", str(tmp / f"{e['id']}.wav")))
-        figure(items, str(OUT / f"shipped-{t}.png"), cols=3)
+        figure(items, str(OUT / f"shipped-{t}.jpg"), cols=3)
 
 
 if __name__ == "__main__":
