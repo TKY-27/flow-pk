@@ -82,6 +82,8 @@ interface LegState extends LimbState {
   footing: { x: number; y: number; z: number } | null;
   yaw: number;
   stance: number;
+  /** Seconds since this foot was set down to get up on. */
+  prop: number;
   /** This stance began with a step, not from standing. */
   struck: boolean;
   /** Progress through the swing, 0 toe-off .. 1 touchdown. */
@@ -187,7 +189,7 @@ export class Motion {
   private readonly standing = new Follow1();
 
   constructor(readonly rig: Rig, private readonly world: CollisionWorld, readonly style: Style = PLAIN, private readonly firstPerson = false) {
-    const legState = (side: Side): LegState => ({ ...limb(), free: newLeg(), rig: rig.legs[side], pin: new Vector3(), aim: new Vector3(), aimed: false, footing: null, yaw: 0, stance: 0, struck: false, swing: 0, early: -1 });
+    const legState = (side: Side): LegState => ({ ...limb(), free: newLeg(), rig: rig.legs[side], pin: new Vector3(), aim: new Vector3(), aimed: false, footing: null, yaw: 0, stance: 0, prop: 0, struck: false, swing: 0, early: -1 });
     const armState = (side: Side): ArmState => ({
       ...limb(), free: newArm(), rig: rig.arms[side], grip: new Grip(rig.arms[side], rig.scale), gripped: false, shape: newShape(), swivel: new Follow1(),
       task: { weight: 0, wrist: new Vector3(), q: new Quaternion(), hinge: new Vector3(), shape: newShape() },
@@ -589,6 +591,17 @@ export class Motion {
     } else if (touchdown >= 0 && u > 0.4) {
       this.foresee(l, s, touchdown, hip);
       w = ease((u - 0.4) / 0.6);
+    }
+    // Getting up, the simulation says nothing about feet: they are set down under the hips and stay there.
+    const rises = s.mode === 'down' && s.phase > 0.4 && s.stature > 0.38 && this.floor > -Infinity;
+    if (!rises) l.prop = 0;
+    else if (!contact) {
+      if (l.prop === 0) l.aim.copy(hip).addScaledVector(this.fwd, r.sign < 0 ? 0.16 : -0.1).addScaledVector(this.right, r.sign * 0.05).setY(this.floor);
+      l.prop += dt;
+      l.yaw = s.yaw;
+      l.aimed = true;
+      Object.assign(this.ground, { x: 0, y: 1, z: 0 });
+      w = ease(l.prop / 0.15);
     }
     if (contact !== c || down) l.reach = 0;
     const wasTouching = c.active ? this.holding(l, c) : l.touching;

@@ -31,7 +31,7 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 | CN-6 | S3 | city, for cinema | A `places` map in world.json with the anchors named above, so that shots survive a rebuild of the city. | `src/cinema/places.ts` | city | open |
 | AN-1 | S2 | animation | Cloth follows the bones only: sleeves and trousers do not swing or fold. | any first-person view with an arm at rest | animation, characters | open |
 | AN-2 | S2 | movement | Holds on ladders, pipes, ledges and in slides appear without notice, so the hand arrives 0.06 to 0.26 s late. In a mantle the later contact overwrites the earlier one in `Body.plan`. | `node tests/anim/measure.mjs ladder,mantle,cat-leap`; docs/animation.md, Requests | movement | open |
-| AN-3 | S2 | animation | After a hard landing no palms are seen at a normal gaze, and getting up is a blend without foot contacts. | `node tests/anim/review.mjs hard-landing` | animation, movement | open |
+| AN-3 | S2 | animation | After a hard landing no palms are seen at a normal gaze: the simulation puts them beside the body. | `node tests/anim/review.mjs hard-landing` | animation, movement | open |
 | AN-4 | S2 | characters | Coarser meshes of `warden` and `kenji` had torn trouser legs on 2026-12-22, 19:20. Check again after the rebuild. | `?scene=anim-people&show=walk&lod=1` | characters | open |
 
 ## Closed

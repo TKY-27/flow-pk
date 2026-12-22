@@ -88,7 +88,7 @@ A long-running dev server needs `FLOW_HARNESS_CACHE` set, or edits by other agen
 ## What still looks artificial
 
 1. **Cloth does not move.** Sleeves and trousers follow the bones only. Close up this is the strongest tell in a still arm.
-2. **Hard landing.** The simulation puts the hands beside the body and gives no feet while getting up, so the slap of the palms is out of view at a normal gaze, and the rise is a blend.
+2. **Hard landing.** The hands go down beside the body, so the slap of the palms is out of view at a normal gaze.
 3. **Low running** out of a slide or a deep landing looks squat, because the simulation stays low for several steps.
 4. **Holds on ladders, pipes and ledges switch in one tick.** The hand crosses in 0.06 to 0.26 s after the fact, so it is always slightly late.
 5. **Vault legs** are shaped by hand. They read well from the side, but in first person knees and shoes show less than in the footage.
@@ -107,5 +107,5 @@ Pictures: `docs/evidence/animation/`.
 | movement | `eta` for shimmy, ladder, pipe, cat leap, slide and falls | item 4 above |
 | movement | plan the next foothold of a stride, and repeat free-fall landings every tick instead of every sixth | would make the prediction in `foresee` unnecessary |
 | movement | hands within about 0.62 m of the shoulder joint; `BODY.arm` is 0.76 | the arm of the rig is 0.53 m to the wrist |
-| movement | foot contacts in `down` while rising | item 2 above |
+| movement | hands further ahead of the body in a hard landing, under the eyes | item 2 above |
 | characters | check LOD 1 to 3 of `warden` and `kenji`: legs were torn on 2026-12-22, 19:20 | seen in `anim-people` |
