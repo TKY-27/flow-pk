@@ -2,7 +2,7 @@
 import numpy as np
 
 from .core import mix, rank, rgb, smooth, unit, write, write_detail
-from .events import cracks, drag, power_radii, runoff, scatter, spots, timber
+from .events import drag, power_radii, runoff, scatter, spots, timber
 from .registry import detail, surface
 from .stones import Pile
 
@@ -51,10 +51,6 @@ def render_white(tile, name):
     px, py = scatter(tile, rng, 900)
     pits = spots(tile, px, py, power_radii(rng, 900, 0.9, 6, 2.8), rng, wobble=0.2)
     h -= 0.7 * np.sqrt(np.clip(1 - pits, 0, 1)) * smooth(-0.5, 0.6, tile.noise("filled", 100, 700, 1.5))
-    weak = tile.noise("weak", 40, 500, 1.6)
-    d, w = cracks(tile, "hairline", 4, (150, 600), weak)
-    open_ = np.exp(-(d / 0.75) ** 2) * w * smooth(-1.1, 0.4, tile.noise("healed", 60, 400, 1.6))
-    h -= 0.35 * open_
 
     sx, sy = tile.slope(h)
     # roller laps and touch-ups: slightly different white, slightly different film
@@ -73,7 +69,6 @@ def render_white(tile, name):
     white = mix(rgb("e3e0d9"), rgb("e0dfd9"), smooth(-1, 1, tile.noise("batch", 400, 3000, 1.5)))
     colour = white * (1 + 0.018 * coat)[..., None]
     colour = mix(colour, rgb("9b968d"), dirt * 0.56)
-    colour = mix(colour, rgb("6e665b"), np.clip(open_ * 0.5, 0, 0.42))
     rough = 0.74 + 0.03 * coat + 0.16 * dirt
     return write(name, tile, np.clip(colour, 0.05, 0.80), h, rough, reach=30)
 
@@ -114,9 +109,6 @@ def render_warm(tile, name):
     peel = tile.noise("peel", 14, 700, 1.75) + 0.35 * tile.noise("peelfine", 4, 30, 1.2)
     lost = smooth(1.92, 1.98, peel)
     h -= lost * (0.38 + 0.05 * tile.noise("under", 3, 12, 1))
-    d, w = cracks(tile, "crack", 4, (200, 800), tile.noise("weak", 60, 500, 1.6))
-    open_ = np.exp(-(d / 0.9) ** 2) * w
-    h -= 0.5 * open_
     px, py = scatter(tile, rng, 500)
     h -= 0.9 * np.sqrt(np.clip(1 - spots(tile, px, py, power_radii(rng, 500, 1.2, 9, 2.7), rng, wobble=0.25), 0, 1))
 
@@ -132,7 +124,6 @@ def render_warm(tile, name):
     colour = lime * (1 + 0.032 * tone)[..., None]
     colour = mix(colour, rgb("cdbfa4") * (1 + 0.05 * tile.noise("oldcoat", 6, 200, 1.4))[..., None], lost * 0.8)
     colour = mix(colour, rgb("93866f"), dirt * 0.6)
-    colour = mix(colour, rgb("6b6050"), open_ * 0.65)
     return write(name, tile, np.clip(colour, 0.05, 0.79), h, 0.86 + 0.03 * tone + 0.07 * dirt, reach=40)
 
 
@@ -319,12 +310,10 @@ def concrete_screed(tile, name):
     f1, f2, _ = tile.worley("craze", 26, 0.95)
     wx, wy = tile.noise("wx", 6, 60, 1.6) * 2.2, tile.noise("wy", 6, 60, 1.6) * 2.2
     craze = tile.warp(np.exp(-((f2 - f1) / 0.8) ** 2), wx, wy) * smooth(0.5, 1.5, tile.noise("crazed", 120, 900, 1.8))
-    d, w = cracks(tile, "crack", 2, (500, 1500), tile.noise("weakness", 300, 1500, 2.0), turn=0.035)
-    open_ = np.exp(-(d / 1.0) ** 2) * w
     n = 2200
     px, py = scatter(tile, rng, n)
     pit = np.sqrt(np.clip(1 - spots(tile, px, py, power_radii(rng, n, 1.1, 8, 2.9), rng, wobble=0.35), 0, 1))
-    h -= 0.6 * open_ + 0.9 * pit + 0.05 * craze
+    h -= 0.9 * pit + 0.05 * craze
 
     colour, _ = cast_colour(tile, rgb("a19c92"), h, rng, 0.55)
     colour = colour * np.exp(-0.022 * unit(tone))[..., None]
@@ -334,7 +323,7 @@ def concrete_screed(tile, name):
     px, py = scatter(tile, rng, m)
     ring = tile.warp(spots(tile, px, py, power_radii(rng, m, 25, 170, 1.8), rng, wobble=0.3), wx * 3, wy * 3)
     tide = np.exp(-((ring - 1) / 0.03) ** 2) * 0.3 + smooth(1.0, 0.8, ring) * 0.10
-    dirt = np.clip(0.30 * craze + 0.75 * open_ + 0.7 * pit + 0.6 * tide, 0, 0.85)
+    dirt = np.clip(0.30 * craze + 0.7 * pit + 0.6 * tide, 0, 0.85)
     colour = mix(colour, rgb("59544c"), dirt)
     marks, _, _ = drag(tile, "scuff", tile.zeros(), 46, (1.5, 14), (40, 420), (400, 6000), 1.0, 0.0, 0.0, base=tile.zeros() + 1)
     colour = mix(colour, rgb("4d4944"), 0.22 * marks * smooth(-0.2, 1.5, tile.noise("rub", 2.9, 24, 0.8)))

@@ -2,7 +2,7 @@
 import numpy as np
 
 from .core import mix, rank, rgb, smooth, solid_noise, write, write_detail
-from .events import cracks, drag, power_radii, scatter, spots
+from .events import drag, power_radii, scatter, spots
 from .registry import detail, surface
 from .stones import Pile
 
@@ -113,10 +113,6 @@ def asphalt(tile, name):
     mastic -= 2.2 * void
     bare = smooth(-0.12, 0.12, stone - mastic)
     h = np.maximum(stone, mastic)
-    d, w = cracks(tile, "crack", 4, (300, 1300), tile.noise("weak", 60, 500, 1.5))
-    ragged = d + 1.1 * tile.noise("ravel", 3, 14, 0.8)
-    open_ = smooth(2.6, 0.8, ragged) * smooth(0.05, 0.5, w)
-    h = h - 3.6 * open_
 
     rock, _ = rock_colour(tile, pile, ROAD, 71, spread=0.2)
     aged = tile.noise("aged", 80, 2500, 1.9)
@@ -124,7 +120,7 @@ def asphalt(tile, name):
     # traffic strips the film from the tops first
     worn = bare * smooth(-0.9, 0.1, stone + 0.18 * tile.noise("wear", 5, 120, 1.4))
     colour = mix(binder, rock, worn * 0.88)
-    colour = mix(colour, rgb("1f1e1d"), np.clip(0.75 * void + 0.85 * open_, 0, 0.9))
+    colour = mix(colour, rgb("1f1e1d"), np.clip(0.75 * void, 0, 0.9))
     grit = smooth(0.1, 1.4, tile.cavity(h, 5) + 0.35 * tile.noise("grit", 40, 1200, 1.8))
     colour = mix(colour, rgb("8b8071"), 0.30 * grit * (1 - void))
     n = 16

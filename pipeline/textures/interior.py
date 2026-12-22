@@ -143,12 +143,12 @@ def solar_glass(tile, name):
     who = iy * 6 + ix
     u, v = np.abs(x - (ix + 0.5) * p), np.abs(y - (iy + 0.5) * p)
     # pseudo-square monocrystalline wafers, three busbars, hair-fine fingers below the texel size
-    cell = (np.maximum(u, v) < 78.5) & (u + v < 143)
+    cell = (np.maximum(u, v) < 81.4) & (u + v < 154)
     bus = np.minimum(np.abs(u - 52), u) < 0.75
     colour = rgb("171d2e") * np.exp(rng.normal(0, 0.10, 36)[who])[..., None]
     colour = mix(colour, rgb("353b4a"), 0.10 + 0.03 * np.sin(y / 1.9 * 2 * np.pi))
     colour = np.where((cell & bus)[..., None], rgb("a9adb2"), colour)
-    colour = np.where(cell[..., None], colour, rgb("c9cbcc"))
+    colour = np.where(cell[..., None], colour, rgb("b9bcbe"))
     dust = 0.16 + 0.10 * rank(tile.noise("dust", 40, 1000, 1.8)) + 0.22 * weep(tile, "run", tile.zeros(), 500, (100, 900), 2.2, 200)
     colour = mix(colour, rgb("a99f8f"), 0.28 * dust)
     return write(name, tile, np.clip(colour, 0.01, 0.7), tile.noise("wave", 100, 1000, 2.6) * 0.03, 0.09 + 0.4 * dust, reach=5)

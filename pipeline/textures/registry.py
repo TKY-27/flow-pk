@@ -1,4 +1,8 @@
-"""name -> function(tile, name) that synthesises and writes one texture set."""
+"""name -> function(tile, name) that synthesises and writes one texture set.
+
+The renderer tiles rows without `pattern = true` stochastically, in patches. Nothing long or unique may go in those:
+a crack would end at a patch border. Cracks, leaks and repairs are decals.
+"""
 SURFACES = {}
 DETAILS = {}
 

@@ -60,21 +60,30 @@ def build(name):
 
 # ---------------------------------------------------------------- walls
 
-@decal("crack_long_a crack_long_b crack_long_c", 2000, 2048, (1000, 1900), surface="wall")
-def crack_long(tile, i):
-    """Settlement crack: one wandering break, steps where it meets a course, loses flakes of render on the way."""
+def fracture(tile, x0, y0, y1, wander, jog, branches, reach=60):
+    """One break from top to bottom: a wandering line that jogs round hard spots and throws short side cracks.
+
+    Returns distance in mm and relative width.
+    """
     rng = tile.rng("path")
-    y = np.arange(60, 1840, 5.0)
-    walk = np.cumsum(rng.normal(0, 2.4, len(y))) + np.cumsum((rng.random(len(y)) < 0.02) * rng.choice([-1, 1], len(y)) * rng.uniform(15, 60, len(y)))
-    x = 1000 + (walk - walk.mean()) * 0.8 + (y - 950) * rng.uniform(-0.15, 0.15)
+    y = np.arange(y0, y1, 5.0)
+    n = len(y)
+    walk = np.cumsum(rng.normal(0, wander, n)) + np.cumsum((rng.random(n) < 0.02) * rng.choice([-1, 1], n) * rng.uniform(0.25, 1, n) * jog)
+    x = x0 + (walk - walk.mean()) * 0.8 + (y - (y0 + y1) / 2) * rng.uniform(-0.15, 0.15)
     seg = [np.stack([x[:-1], y[:-1], x[1:], y[1:]], 1)]
-    val = [np.interp(y[:-1], [60, 500, 1300, 1840], [0.2, 1, 0.8, 0.15])]
-    for k in rng.integers(40, len(y) - 40, 4):
-        a, l = rng.uniform(-0.6, 0.6) + rng.choice([0, np.pi]), rng.integers(14, 60)
-        px, py = x[k] + np.cumsum(np.cos(a + rng.normal(0, 0.35, l)) * 5), y[k] + np.cumsum(np.sin(a + 0.5 + rng.normal(0, 0.35, l)) * 5)
+    val = [np.interp(np.arange(n - 1) / n, [0, 0.25, 0.7, 1], [0.2, 1, 0.8, 0.15])]
+    for k in rng.integers(n // 9, n - n // 9, branches):
+        side, l = rng.choice([0, np.pi]) + rng.uniform(-0.6, 0.6), rng.integers(14, 60)
+        px, py = x[k] + np.cumsum(np.cos(side + rng.normal(0, 0.35, l)) * 5), y[k] + np.cumsum(np.sin(side + 0.5 + rng.normal(0, 0.35, l)) * 5)
         seg.append(np.stack([np.r_[x[k], px[:-1]], np.r_[y[k], py[:-1]], px, py], 1))
         val.append(np.linspace(0.6, 0.1, l))
-    d, w = lines(tile, np.concatenate(seg), np.concatenate(val), 60)
+    return lines(tile, np.concatenate(seg), np.concatenate(val), reach)
+
+
+@decal("crack_long_a crack_long_b crack_long_c", 2000, 2048, (1000, 1900), surface="wall")
+def crack_long(tile, i):
+    """Settlement crack in render. It loses flakes on the way and dirt spreads from it."""
+    d, w = fracture(tile, 1000, 60, 1840, 2.4, 60, 4)
     d = d + 0.45 * tile.noise("rag", 2, 9, 0.8)
     gap = smooth(1.3 * w + 0.7, 0.35 * w, d) * (w > 0)
     lost = smooth(0.2, 0.5, 14 * w - d + 5 * tile.noise("flake", 6, 60, 1.3) - 9)
@@ -82,6 +91,17 @@ def crack_long(tile, i):
     colour = mix(rgb("6f675a"), rgb("9a8f7d") * np.exp(0.10 * tile.noise("mortar", 1.5, 8, 0.4))[..., None], lost)
     colour = mix(colour, rgb("1e1b18"), gap)
     return dict(colour=colour, alpha=np.maximum(np.maximum(gap, lost), stain), height=-2.6 * gap - 1.5 * lost, rough=0.92)
+
+
+@decal("crack_floor_a crack_floor_b crack_floor_c", 3000, 2048, (1000, 2900), surface="floor")
+def crack_floor(tile, i):
+    """Slab or asphalt crack: ravelled edges with dirt packed in."""
+    d, w = fracture(tile, 1500, 60, 2840, 3.4, 70, 3)
+    ragged = d + 1.3 * tile.noise("ravel", 3.5, 18, 0.9)
+    gap = smooth(1.2 + 3.0 * w, 0.8 * w, ragged) * (w > 0)
+    crumble = smooth(9, 3, ragged) * smooth(0.6, 1.4, tile.noise("crumble", 12, 160, 1.4))
+    colour = mix(rgb("5a544b") * np.exp(0.12 * tile.noise("grit", 3, 12, 0.5))[..., None], rgb("1b1917"), gap)
+    return dict(colour=colour, alpha=np.maximum(gap * 0.95, 0.6 * crumble), height=-3.5 * gap - 1.2 * crumble, rough=0.93)
 
 
 @decal("crack_map_a crack_map_b", 1000, 1024, surface="wall")
