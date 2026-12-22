@@ -262,4 +262,21 @@ describe('never stuck, never left lying', () => {
     expect(end.com.z, 'over the railing').toBeLessThan(-4.2);
     expect(end.com.y, 'on the bridge').toBeGreaterThan(-1);
   });
+
+  it('gets onto a wall it is leaning on, with a street behind it, at the first press', () => {
+    for (const height of [0.8, 1.05, 1.4]) {
+      for (const yaw of [0, 0.26, 0.52]) {
+        for (const settled of [0.6, 1.2, 2]) {
+          const w = env.worldOf((g) => {
+            g.block(-9, 9, -18, 0, 9, -3, MAT.concrete);
+            g.block(-9, 9, 0, height, -2.6, -3, MAT.concrete);
+            g.block(-40, 40, -19, -18, 40, -60, MAT.asphalt);
+          });
+          const { snapshots } = env.run(w, settled + 2, (_, t) => ({ moveY: 1, yaw, jump: t > settled && t < settled + 0.15 }), { yaw, at: { x: 0, y: 0, z: -1.4 } });
+          const end = snapshots.at(-1) as PlayerSnapshot;
+          expect(end.com.y, `${height} m, yaw ${yaw}, after ${settled} s`).toBeGreaterThan(height + 0.7);
+        }
+      }
+    }
+  });
 });

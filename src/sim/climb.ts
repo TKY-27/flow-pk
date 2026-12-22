@@ -423,7 +423,9 @@ export function mantle(b: Body, from: Launch, o: Obstacle): Option | null {
     if (y > lowest - 0.05) continue;
     lowest = y;
     // Arrive slowly enough for the hands to turn the run into a climb.
-    const target = { ...mad(l.point, l.out, 0.5), y };
+    // Whoever leans on it already goes straight up from there.
+    const here = dot(sub(b.p, l.point), l.out);
+    const target = here < 0.5 ? { ...b.p, y } : { ...mad(l.point, l.out, 0.5), y };
     const near = lenH(sub(target, b.p)) < 0.25;
     const solved = near ? straightUp(b, from, target) : pushOffTo(b, from, target, 0.4, [...[2.4, 1.9, 1.4, 3].map((s) => Math.max(s, b.speed * 0.45)), b.speed * 0.6, b.speed * 0.75]);
     if (!solved) {
@@ -495,8 +497,8 @@ function straightUp(b: Body, from: Launch, target: V3): { toe: { segment: Segmen
     if (!toe) continue;
     const d = toe.state.v.y ** 2 - 2 * G * (target.y - toe.state.p.y);
     if (d < 0) continue;
-    const time = (toe.state.v.y - Math.sqrt(d)) / G;
-    if (time > 0.02) return { toe, time };
+    // On the toes the hips may be high enough already. The hands then go down as the feet leave.
+    return { toe, time: Math.max(0.03, (toe.state.v.y - Math.sqrt(d)) / G) };
   }
   return null;
 }

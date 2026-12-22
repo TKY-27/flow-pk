@@ -81,7 +81,8 @@ export class Ladder implements ModeRun {
     const want = b.wishSpeed > 0 ? dot(b.wish, inward) : 0;
     const pace = (hold.pipe ? (b.input.sprint ? 1.15 : 0.8) : b.input.sprint ? 2.1 : 1.35) * b.can.power;
     const climb = Math.abs(want) > 0.3 ? Math.sign(want) * pace : 0;
-    this.y = clamp(this.y + climb * DT, bottom + 0.7, top + 0.35);
+    // Caught from below its first rung, the climber pulls up to it at a climber's pace.
+    this.y += clamp(clamp(this.y + climb * DT, bottom + 0.7, top + 0.35) - this.y, -2.1 * DT, 2.1 * DT);
     const rail = this.rung(b.p.y);
     const target = { ...mad(rail, hold.out, HANG_OUT + 0.02), y: this.y };
     const a = clampLen(add(mul(sub(target, b.p), 120), mul(sub(v3(0, climb, 0), b.v), 20)), 28);

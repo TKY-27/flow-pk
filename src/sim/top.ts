@@ -35,8 +35,9 @@ export function mount(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nul
   const refuse = (reason: string): void => b.why?.(`mount: ${reason}`);
   const away = dot(sub(stand.p, b.p), inward);
   // As much of the speed as the ground takes is left there, the rest goes into the leg and the hands on top.
-  for (const keep of [0.45, 0.6, 0.75, 0.9]) {
-    const pace = clamp(b.speed * keep, 1.6, 6);
+  // Right at it, standing or slipping along, the body goes up more than it goes forward.
+  const close = from.standing || o.dist < 0.4;
+  for (const pace of close ? [0.7, 1.1, 1.6] : [0.45, 0.6, 0.75, 0.9].map((keep) => clamp(b.speed * keep, 1.6, 6))) {
     for (const rise of [1.6, 2.2, 2.8, JUMP.running]) {
       const toe = bestPushOff(b, from, mul(inward, pace), rise * b.can.power);
       if (!toe) continue;
@@ -45,7 +46,7 @@ export function mount(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nul
       // The front foot lands on top while the hips are still short of it, and the body stops over it.
       const brake = clamp(0.16 + speed * 0.14, 0.25, 1);
       const time = (left - brake) / Math.max(0.5, speed);
-      if (time < 0 || time > 0.5) continue;
+      if ((time < 0 && !close) || time > 0.5) continue;
       const rising = ballistic(toe.state, Math.max(0.01, time));
       const on = segEnd(rising);
       if (on.p.y < l.point.y + BODY.fold || dot(sub(on.p, l.point), l.out) > 1.05) continue;

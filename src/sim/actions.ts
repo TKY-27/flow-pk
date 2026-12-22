@@ -7,7 +7,7 @@ import { Follow } from './follow';
 import { aimAt, harms, jump, type Launch, leaps, leave, type Option, plantContact, plantTime, pushOff, pushOffTo, scoreArc, SLOW, type Toe, turnLimit } from './launch';
 import { Ladder } from './ladder';
 import { ballistic, type PathContact, push, segEnd, type State, withinStrength } from './path';
-import { type Ahead, fly, footAt, type LadderHold, ladderNear, type Ledge, ledgeInFront, ledges, lookAhead, onRod, type Obstacle, pipeNear, rodDir } from './perceive';
+import { type Ahead, type Arc, fly, footAt, type LadderHold, ladderNear, type Ledge, ledgeInFront, ledges, lookAhead, onRod, type Obstacle, pipeNear, rodDir, topOf } from './perceive';
 import { Slide } from './slide';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
@@ -247,7 +247,7 @@ export function survey(b: Body, from: Launch): Option[] {
     options.push({ name: 'jump at the edge', score: lands ? 2.2 : 1.2, hurts: over.kind === 'land' ? harms(b, over) : !lands, wait: edge - 0.12, make: () => null });
   }
   // The push-off has to get past what stands in front of the feet, a railing for instance.
-  const flights = leaps(b, from, dir, edge).filter((l) => passable(b, [l.toe.segment], 0.13));
+  const flights = leaps(b, from, dir, edge).filter((l) => passable(b, [l.toe.segment], 0.13) && !(o && !b.input.sprint && overshoots(b, l.arc, dir)));
   // One more step and the foot is at the edge: that is where a jumper wants to leave from.
   const last = options.find((x) => x.name === 'jump at the edge');
   const stride = speed * (from.contactTime + 0.125);
@@ -262,7 +262,9 @@ export function survey(b: Body, from: Launch): Option[] {
     break;
   }
   const best = flights[0];
-  if (best) options.push(jump(b, from, best, ahead));
+  // A hop into the wall in front helps nobody. In a tenth of a second the leg may be able to do better.
+  const futile = o && o.dist < 1 && best?.arc.kind === 'wall' && best.score < -0.5 && b.jumpPressAge < 0.14;
+  if (best && !futile) options.push(jump(b, from, best, ahead));
   // What lies behind something in the way cannot be seen: a harmful drop there is not what the player asked for.
   // Springing off it at a sprint, with a landing that a roll takes, is the exception: that is the rhythm of roofs.
   if (o && o.height > 0.42) for (const x of options) if (x.hurts && !(x.name === 'spring' && b.input.sprint)) x.score -= 1;
@@ -277,6 +279,13 @@ export function survey(b: Body, from: Launch): Option[] {
 
 const offerVerb = (o: Obstacle, ahead: Ahead): Verb =>
   o.height < 0.72 ? 'step-vault' : o.height <= 1.42 && o.depth <= 2.3 ? (o.depth > 0.6 ? 'kong' : 'speed-vault') : o.height < 2.45 ? 'mantle' : ahead.edge !== null ? 'cat-leap' : 'wall-climb';
+
+/** Lands on something too short to come to rest on, with a fall behind it that hurts. Only a sprinter means to run on from there. */
+function overshoots(b: Body, arc: Arc, dir: V3): boolean {
+  if (arc.kind !== 'land') return false;
+  const top = topOf(b.world, arc.point, dir);
+  return top.depth < 1.2 && top.fall > b.safeFall;
+}
 
 /** The direction a take-off would really go: travel, bent towards the intent as far as a step can bend it. */
 function leading(b: Body): V3 {
