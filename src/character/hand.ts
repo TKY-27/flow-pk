@@ -114,9 +114,10 @@ export class Grip {
         // Pulling: the fingers go on past the bar in line with the forearm and close round it.
         g.copy(from);
         d.crossVectors(axis, from).normalize();
-        const facing = d.dot(forward);
+        // Over the top of a rung in front, from behind over a bar above, from the side on a pole or a line ahead.
+        const over = d.dot(forward) - 0.9 * d.y;
         const inward = d.dot(right) * -arm.sign;
-        const sign = Math.abs(axis.y) > 0.6 ? inward + facing * 0.3 : Math.abs(facing) > 0.4 ? facing : inward;
+        const sign = Math.abs(axis.y) > 0.6 || Math.abs(axis.dot(right)) < 0.4 ? inward : over;
         if (sign < 0) d.negate();
       }
       frame(this.q, g, d).multiply(arm.handRest);

@@ -224,8 +224,8 @@ export function vaultLeg(out: LegPose, verb: PlayerSnapshot['verb'], c: Crossing
     const outer = c.support !== c.side;
     const go = outer ? ramp(past, -0.8, -0.25) : ramp(past, -0.62, -0.05);
     const on = ramp(past, 0.25, 0.9);
-    const away = outer ? 40 : -24;
-    leg(out, mix(mix(outer ? 20 : -14, outer ? 66 : 74, go), outer ? 48 : 20, on), mix(mix(44, outer ? 48 : 78, go), outer ? 34 : 70, on), mix(mix(3, away, go), 4, on), mix(0, 4, go));
+    const away = outer ? 34 : -26;
+    leg(out, mix(mix(outer ? 20 : -14, outer ? 84 : 92, go), outer ? 50 : 24, on), mix(mix(44, outer ? 34 : 62, go), outer ? 34 : 70, on), mix(mix(3, away, go), 4, on), mix(0, 6, go));
   }
   return mixInto(out, 34, 24, 5, 6, near * 0.8);
 }
@@ -233,7 +233,8 @@ export function vaultLeg(out: LegPose, verb: PlayerSnapshot['verb'], c: Crossing
 /** The arm that does not carry. */
 export function vaultArm(out: ArmPose, verb: PlayerSnapshot['verb'], c: Crossing): ArmPose {
   const on = ramp(c.past, 0.3, 1);
-  if (verb === 'kong') return arm(out, mix(70, 30, on), mix(16, 40, on), 12, mix(30, 60, on), 40, -10);
+  // Both hands go out together, palms down.
+  if (verb === 'kong') return arm(out, mix(62, 30, on), mix(12, 36, on), 14, mix(46, 60, on), mix(74, 44, on), mix(-22, -6, on));
   if (verb === 'dash-vault') return arm(out, mix(-34, 22, on), mix(20, 38, on), 6, mix(24, 56, on), 40, -14);
   if (verb === 'step-vault') return arm(out, 24, 34, 16, 66, 34, -4);
   // Up and out for balance, away from the leaning side.
@@ -247,5 +248,5 @@ export function balanceArm(out: ArmPose, sway: number, phase: number, side: -1 |
   const lean = clamp(sway, -1.2, 1.2) * side;
   const step = Math.sin(2 * Math.PI * phase + (side > 0 ? Math.PI : 0));
   // The arm on the falling side drops, the other goes up: the body turns against its lean.
-  return arm(out, 16 + 9 * step + 3 * drift(time * 0.7, side), 62 - 38 * lean, 4, 30 + 14 * lean + 4 * drift(time, side + 7), 52, -12);
+  return arm(out, 44 + 9 * step + 3 * drift(time * 0.7, side), 50 - 36 * lean, 2, 34 + 14 * lean + 4 * drift(time, side + 7), 54, -12);
 }

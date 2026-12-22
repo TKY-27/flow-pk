@@ -79,7 +79,7 @@ export class Actor {
     const s = this.shown;
     if (!s) return;
     const { head } = s;
-    camera.position.set(head.position.x, head.position.y, head.position.z);
+    camera.position.set(head.position.x, head.position.y - this.motion.sink.x, head.position.z);
     camera.rotation.set(s.viewPitch + head.pitch, s.viewYaw + head.yaw, -head.roll, 'YXZ');
   }
 }
