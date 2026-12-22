@@ -37,8 +37,8 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 
 All agents stopped on the account's five-hour usage limit at about 20:00. Nine at full effort used it up in three and a half hours, so at most five run at once. Loose work is in the `wip(...)` commits 005cc29 to 982d136.
 
-1. Running: G1 critic, render engineer 2 (instancing first), city (grown plan, Records Annex inside), integration (list of twenty), body, hero props.
-2. Next as slots free up, in the same threads: voice (build the recorded pool into public/assets/voice, finish retakes, report), audio (finish prop sounds, report), cinema (sequencer and blocking), people (cloth, skin, eyes, hair).
+1. Running: G1 critic, render engineer 2, city (district), body, hero props, voice build (G-7), pursuit engineer 2 (G-1, G-4, G-5, G-9, P-1 to P-4).
+2. Next as slots free up: people (cloth, skin, variation, G-10), cinema, audio report, then integration pass 2 on the full district (run length, load size, prompts G-19).
 3. Then the G1 and G2 critics with fresh contexts, a pursuit pacing pass on the full city (P-1 to P-4), and a second materials pass.
 
 ## Status
@@ -56,7 +56,7 @@ All agents stopped on the account's five-hour usage limit at about 20:00. Nine a
 | Characters | eleven on one 67-joint skeleton, licences recorded. Weak: faces within 1.5 m (CH-1), hair, shoulders. Player options that need the user: Digital Reality Lab consent, MetaHuman account, Sketchfab sign-in. | `docs/characters.md`, `docs/evidence/characters/` |
 | Cinema | assigned (port 5179) | `docs/cinema.md` when it appears |
 | Hero props | assigned: helicopter, handgun, drone, radio, film can, coaches | `docs/props.md` when it appears |
-| Integration | first playable committed (acdc788), boots to a title over the live city; widening in progress (port 5187) | `docs/game.md` when it appears |
+| Integration | first playable complete: title to score on a 360 m stand-in course, 40 of 63 bot runs finish. Ranked list of twenty in `docs/DEFECTS.md` steers the next wave. Budget overruns: 81 of 60 MB first load, 229 of 220 MB total. | `docs/game.md`, `docs/evidence/game/` |
 | Animation | first full pass done; sprint cycle strong, first-person vaults too empty. Merged with movement under one body engineer (port 5172). | `docs/animation.md`, `docs/evidence/animation/` |
 | Cloth, skin, eyes, hair | assigned (port 5175) | `docs/characters.md` |
 | Waiting for the user | One-line change to `Body.plan` in `src/sim/body.ts` (keep a limb's earliest announced contact). Auto mode refused it to the animation lead. Do not make it by another route. | animation report, 2026-12-22 |
