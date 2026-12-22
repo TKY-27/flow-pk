@@ -17,6 +17,7 @@ First-person parkour thriller in the browser. The bar is a commercial release th
 - Apple M5, 24 GB, shared by up to nine agents. Wrap Cycles renders, bakes, local model inference and performance measurements in `tools/gpu-lock.sh <command>`. Never hold it while thinking or for longer than 20 minutes at a time.
 - Use your assigned dev-server port. Stop every process you start, by pid. Never use `killall` or `pkill` on Chrome, node or Blender: other agents and the user are running them.
 - Disk: keep at least 70 GB free (`df -h .`). Delete what you downloaded and rejected as soon as you reject it, including model weights in `~/.cache/huggingface`. Remove only files you fetched yourself; older ones belong to the user.
+- CPU: batch jobs (bots, fuzzing, texture builds) use at most 3 processes and run under `nice -n 10`, so captures and other agents stay responsive.
 - Keep scripts quick. Split slow checks into independent parts and run them side by side, and aim for a minute or less per measurement unless a longer run is needed for a reliable answer.
 - Close browsers after each script. Keep Blender headless: `/Applications/Blender.app/Contents/MacOS/blender -b --factory-startup -P script.py -- args`.
 - The shell hook rejects long heredocs. Create files with the Write tool.
