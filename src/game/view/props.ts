@@ -1,11 +1,13 @@
 /**
  * Things of the hunt as meshes: drones, foam, pots, washing, birds, glass, dropped guns, rounds in flight, the helicopter.
- * `kestrel` is a plain stand-in until docs/props.md has the real model: nose along −Z, children called `rotor` turn.
  */
 import * as THREE from 'three/webgpu';
-import { prop } from '../../character/props';
+import type { Actor } from '../../character/actor';
+import { Armoury } from '../../props/armoury';
+import { Foam } from '../../props/foam';
 import { Gaivota } from '../../props/gaivota';
-import { HeroLoader } from '../../props/hero';
+import { HeroLoader, type HeroProp } from '../../props/hero';
+import { Kestrel } from '../../props/kestrel';
 import type { FlowRenderer } from '../../render/renderer';
 import type { GameEvent, HuntSnapshot } from '../../sim/pursuit/contract';
 import type { V3 } from '../../sim/vec';
@@ -33,19 +35,8 @@ const part = (geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y
 };
 const box = (x: number, y: number, z: number): THREE.BoxGeometry => new THREE.BoxGeometry(x, y, z);
 
-
-function kestrel(): THREE.Group {
-  const g = new THREE.Group();
-  const shell = paint(0x2a2d30, 0.5);
-  g.add(part(new THREE.CapsuleGeometry(0.1, 0.24, 6, 16).rotateX(Math.PI / 2), shell), part(new THREE.SphereGeometry(0.05, 16, 12), paint(0x0a0b0c, 0.1), 0, -0.07, -0.16));
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-    const arm = part(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 8).rotateZ(Math.PI / 2).rotateY(-Math.atan2(z, x)), shell, x * 0.17, 0.02, z * 0.14);
-    const rotor = part(box(0.36, 0.004, 0.024), paint(0x111214, 0.6), x * 0.33, 0.065, z * 0.27);
-    rotor.name = 'rotor';
-    g.add(arm, rotor);
-  }
-  return g;
-}
+/** When the key goes down for "yes", as the two clicks sound. */
+const CLICKS = [0, 0.27];
 
 const up = new THREE.Vector3(0, 1, 0);
 const a = new THREE.Vector3();
@@ -62,10 +53,56 @@ export class Props {
   private readonly rounds: { mesh: THREE.Mesh; path: V3[]; along: number; length: number; speed: number }[] = [];
   private clock = 0;
 
-  /** The helicopter is far off when a run begins, so nobody waits for it. */
+  /** Things made in src/props, and those of each kind that nobody uses. */
+  private loader: HeroLoader | null = null;
+  private arms: Armoury | null = null;
+  private readonly drones = new Map<number, Kestrel>();
+  private readonly lumps = new Map<number, Foam>();
+  private readonly spare = { drones: [] as Kestrel[], lumps: [] as Foam[] };
+
+  /** What opponents carry comes first. The helicopter is far off when a run begins, so nobody waits for it. */
   async load(flow: FlowRenderer): Promise<void> {
-    this.craft = await Gaivota.load(new HeroLoader(flow), flow);
+    const loader = (this.loader = new HeroLoader(flow));
+    this.flow = flow;
+    this.arms = await Armoury.load(loader);
+    this.radio = await loader.load('radio');
+    await loader.fetch('kestrel');
+    this.spare.drones.push(this.drone(), this.drone());
+    await loader.fetch('foam');
+    this.spare.lumps.push(this.lump(), this.lump());
+    this.craft = await Gaivota.load(loader, flow);
     this.group.add(this.craft.group);
+  }
+  private flow!: FlowRenderer;
+  private drone(): Kestrel {
+    const k = new Kestrel(this.loader!.make('kestrel'), this.flow);
+    k.group.visible = false;
+    this.group.add(k.group);
+    return k;
+  }
+  private lump(): Foam {
+    const f = new Foam(this.loader!.make('foam'), this.spare.lumps.length + this.lumps.size);
+    f.group.visible = false;
+    this.group.add(f.group);
+    return f;
+  }
+
+  /** Shows `list` through objects of one kind: the same one for the same id, spare ones for new ids, a new one when none is left. */
+  private each<S extends { id: number }, T extends { group: THREE.Object3D; prop: HeroProp }>(list: readonly S[], used: Map<number, T>, spare: T[], make: () => T, show: (thing: T, s: S) => void, camera: THREE.PerspectiveCamera): void {
+    for (const s of list) {
+      let t = used.get(s.id);
+      if (!t) used.set(s.id, (t = spare.pop() ?? make()));
+      t.group.visible = true;
+      show(t, s);
+      t.prop.update(camera);
+    }
+    for (const [id, t] of used) {
+      if (list.some((s) => s.id === id)) continue;
+      t.group.visible = false;
+      if (t instanceof Kestrel) t.hide();
+      used.delete(id);
+      spare.push(t);
+    }
   }
 
   private take(kind: string, id: string | number, make: () => THREE.Object3D): THREE.Object3D {
@@ -100,8 +137,9 @@ export class Props {
   }
 
   /** `muzzle` says where the gun is seen, which is not exactly where the simulation fires from. */
-  event(e: GameEvent, muzzle: (by: number | 'runner') => THREE.Vector3 | null): void {
+  event(e: GameEvent, muzzle: (by: number | 'runner') => THREE.Vector3 | null, me: THREE.Object3D): void {
     if (e.type !== 'shot' || e.path.length < 2) return;
+    if (e.by === 'runner') this.arms?.fire(me, this.group);
     const seen = muzzle(e.by);
     const path = seen ? [{ x: seen.x, y: seen.y, z: seen.z }, ...e.path.slice(1)] : e.path;
     const mesh = part(new THREE.CylinderGeometry(0.006, 0.006, 1, 5), paint(0xffd9a0, 1, 0, 3));
@@ -112,38 +150,40 @@ export class Props {
   }
 
   /** Without `heli` somebody else flies the helicopter. */
-  update(h: HuntSnapshot, heli: HelicopterSnapshot | null, dt: number, camera: THREE.PerspectiveCamera): void {
+  update(h: HuntSnapshot, heli: HelicopterSnapshot | null, dt: number, camera: THREE.PerspectiveCamera, me: Actor): void {
     const eye = camera.position;
+    this.arms?.update(camera, dt, me.group, h.runner.gun?.rounds ?? null);
     this.clock += dt;
     this.used = new Set();
     for (const u of h.units) {
-      if (u.laser) this.line('laser', u.id, u.laser.from, u.laser.to, u.laser.lock >= 1 ? 0.008 : 0.004, paint(0xff1a28, 1, 0, 4));
+      const rifle = u.laser || u.glint > 0.25 ? this.arms?.rifleAt(u.body.eye) : undefined;
+      if (u.laser) {
+        rifle?.lamp('laser', 6, 0xff2010);
+        this.line('laser', u.id, rifle ? rifle.group.localToWorld(rifle.point('laser')) : u.laser.from, u.laser.to, u.laser.lock >= 1 ? 0.008 : 0.004, paint(0xff1a28, 1, 0, 4));
+      }
       if (u.glint > 0.25) {
         const { eye: at } = u.body;
         const flash = this.take('glint', u.id, () => part(new THREE.SphereGeometry(1, 10, 8), paint(0xfff6e0, 1, 0, 30)));
-        flash.position.set(at.x, at.y, at.z);
+        if (rifle) flash.position.copy(rifle.group.localToWorld(rifle.point('scope_front')));
+        else flash.position.set(at.x, at.y, at.z);
         flash.scale.setScalar(0.03 + u.glint * 0.0014 * eye.distanceTo(flash.position));
       }
     }
-    for (const f of h.foam) {
-      const m = this.take('foam', f.id, () => part(lump(3), paint(0xcfc7ae, 0.9)));
-      m.position.set(f.position.x, f.position.y, f.position.z);
-      m.scale.setScalar(Math.max(0.01, f.phase === 'crumble' ? f.radius * (1 - f.time * 0.6) : f.radius));
-    }
-    for (const k of h.kestrels) {
-      const m = this.take('kestrel', k.id, kestrel);
-      m.position.set(k.position.x, k.position.y, k.position.z);
-      m.rotation.set(k.pitch, k.yaw, -k.roll, 'YXZ');
-      m.children.forEach((c, i) => c.name === 'rotor' && (c.rotation.y = this.clock * (90 + i) * (0.2 + k.throttle)));
-      if (k.tether) this.line('tether', k.id, k.position, k.tether.end, 0.008, paint(0x101418, 0.6));
+    if (this.loader && this.craft) {
+      this.each(h.kestrels, this.drones, this.spare.drones, () => this.drone(), (k, x) => k.update(x, dt), camera);
+      this.each(h.foam, this.lumps, this.spare.lumps, () => this.lump(), (f, x) => f.update(x), camera);
     }
     for (const i of h.items) {
       const m = this.take('item', i.id, () => {
         const lying = new THREE.Group();
-        const gun = prop('handgun');
-        gun.position.set(0, 0.016, 0);
-        gun.rotation.z = Math.PI / 2;
-        lying.add(gun);
+        const gun = this.arms?.take('pistol').group;
+        if (gun) {
+          // On its left side, on the flat of slide and grip.
+          gun.position.set(0, 0.017, 0);
+          gun.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+          gun.scale.setScalar(1);
+          lying.add(gun);
+        }
         return lying;
       });
       m.position.set(i.position.x, i.position.y, i.position.z);
@@ -170,9 +210,43 @@ export class Props {
       m.rotation.set(Math.atan2(c.swing, c.drop), Math.atan2(-(c.b.z - c.a.z), c.b.x - c.a.x), 0, 'YXZ');
     }
     this.fly(dt);
+    this.carry(me, dt, camera);
     for (const name of this.pool.keys()) if (!this.used.has(name)) this.giveBack(name);
 
     if (heli) this.aircraft(heli, dt, camera);
+  }
+
+  /** The runner's radio, clipped to the belt over the left hip. */
+  private radio: HeroProp | null = null;
+  private keyed = Infinity;
+  private speech = 0;
+  /** A film has the radio in a hand, so the belt is empty. */
+  radioInHand = false;
+  /** The runner answers: two presses of the key. */
+  transmit(): void {
+    this.keyed = 0;
+  }
+  /** The light is on while somebody speaks. */
+  receive(seconds: number): void {
+    this.speech = seconds;
+  }
+  private carry(me: Actor, dt: number, camera: THREE.PerspectiveCamera): void {
+    const { radio } = this;
+    if (!radio) return;
+    const hips = me.character.joint('hips');
+    if (radio.group.parent !== hips) {
+      // Joints of the resting body are parallel to it: left is −X, forward −Z.
+      hips.add(radio.group);
+      radio.group.position.set(-0.178, 0.01, -0.035);
+      radio.group.rotation.set(0, Math.PI / 2 - 0.25, 0.06, 'YXZ');
+    }
+    radio.group.visible = !this.radioInHand;
+    this.keyed += dt;
+    this.speech = Math.max(0, this.speech - dt);
+    const pressed = CLICKS.some((t) => this.keyed >= t && this.keyed < t + 0.11);
+    radio.slide('key', pressed ? 1 : 0);
+    radio.lamp('light', pressed ? 2.5 : this.speech > 0 ? 1.4 : 0, pressed ? 0xff2010 : 0x30ff50);
+    radio.update(camera);
   }
 
   private aircraft(h: HelicopterSnapshot, dt: number, camera: THREE.PerspectiveCamera): void {
@@ -233,19 +307,6 @@ function pointOn(path: readonly V3[], along: number): THREE.Vector3 {
     left -= d;
   }
   return vec(path[path.length - 1]!);
-}
-
-function lump(seed: number): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(1, 5);
-  const p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) {
-    a.fromBufferAttribute(p, i);
-    const n = Math.sin(a.x * 4.1 + seed) * Math.sin(a.y * 3.7 + seed * 2) * Math.sin(a.z * 4.4) + 0.5 * Math.sin(a.x * 9 + a.y * 7 + seed) * Math.sin(a.z * 8);
-    a.multiplyScalar(1 + 0.13 * n);
-    p.setXYZ(i, a.x, a.y, a.z);
-  }
-  g.computeVertexNormals();
-  return g;
 }
 
 function thing(kind: HuntSnapshot['loose'][number]['kind']): THREE.Object3D {

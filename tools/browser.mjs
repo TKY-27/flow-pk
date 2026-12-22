@@ -75,6 +75,8 @@ export async function openGame(options = {}) {
       ],
     });
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+    // Someone else's saved file must not reload the page in the middle of a check: the dev server's messages end here.
+    await page.routeWebSocket(/./, () => {});
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {

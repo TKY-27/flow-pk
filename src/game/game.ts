@@ -209,15 +209,16 @@ export class Game implements UiHost {
       await this.people.wear(this.memoryRunner());
       // Pursuers need a while to arrive on foot; a person at the keys does not wait for their files.
       const others = this.people.load().then(() => mark('people'));
-      await Promise.all([options.automatic && others, this.streamer.coarse]);
-      playable();
       this.props = new Props();
+      const things = this.props.load(this.flow).then(() => mark('props'));
+      await Promise.all([options.automatic && Promise.all([others, things]), this.streamer.coarse]);
+      playable();
       this.people.group.visible = this.props.group.visible = false;
       this.flow.dynamic.add(this.people.group, this.props.group);
       mark('ready');
       if (!options.automatic) this.stage.prepare('intro');
       // One after the other, in the order in which a run needs them.
-      others.then(() => this.props.load(this.flow)).then(() => mark('props'), failed)
+      things.catch(failed).then(() => others)
         .then(() => this.flow.finishTextures()).then(() => mark('textures'), (error: unknown) => console.warn('The small textures stay.', error));
     })();
     this.ready.catch(failed);
@@ -453,6 +454,7 @@ export class Game implements UiHost {
       get run() { return game.run; },
       get me() { return game.people.me; },
       get heli() { return game.props.craft; },
+      world: this.world,
       camera: app.camera,
       playFov: verticalFov(this.ui.settings.fov, this.flow.optics.distortion),
       flow: this.flow,
@@ -487,6 +489,7 @@ export class Game implements UiHost {
     const caption = { time: 0, next: 0, line, speaker, channel };
     this.captions.push(caption);
     if (unit !== null) this.people.speak(unit, line);
+    if (channel === 'radio') this.props.receive(line.duration);
     const cut = new AbortController();
     if (line.audio && audio) {
       // Radio is recorded with its radio. Loudspeakers and people are recorded dry and get their place here.
@@ -515,7 +518,10 @@ export class Game implements UiHost {
   }
 
   private cue(name: string): void {
-    if (name === 'clicks.runner') this.audio?.clicks('runner');
+    if (name === 'clicks.runner') {
+      this.audio?.clicks('runner');
+      this.props.transmit();
+    }
     else if (name === 'clicks.handler') this.audio?.clicks('handler');
     else if (name === 'handler.carrier_drops') this.audio?.carrier(false);
     else if (name === 'door.stairwell' && this.run) this.audio?.city.door({ ...this.run.player.position, y: this.run.player.position.y - 5 }, true);
@@ -601,7 +607,7 @@ export class Game implements UiHost {
     for (const e of events) {
       this.senses.event(e, run);
       this.people.event(e);
-      this.props.event(e, (id) => this.people.muzzle(id));
+      this.props.event(e, (id) => this.people.muzzle(id), this.people.me.group);
       dialogue?.event(e, run);
       if (e.type === 'hurt') this.ui.event({ type: 'hurt', from: e.cause === 'fall' ? null : e.from, amount: e.amount });
       if (e.type === 'hurt' || (e.type === 'landing' && e.impact > 5)) this.jolt(e.type === 'hurt' ? 0.4 + e.amount * 2 : e.impact / 14);
@@ -646,7 +652,8 @@ export class Game implements UiHost {
     this.people.update(run, snapshot, alpha, dt, camera.position, staged === 'own');
     if (!staged) this.eyes(run, real);
     if (this.state !== 'paused') this.caption(real);
-    this.props.update(snapshot.hunt, staged === 'own' ? null : snapshot.helicopter, dt, camera);
+    this.props.radioInHand = this.stage.active;
+    this.props.update(snapshot.hunt, staged === 'own' ? null : snapshot.helicopter, dt, camera, this.people.me);
     camera.updateMatrixWorld();
     this.app.loop.timeScale = this.state === 'paused' ? 0 : snapshot.hunt.timeScale * (this.state === 'run' ? this.tutorial.timeScale : 1);
     this.tutorial.real(real);

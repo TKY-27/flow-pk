@@ -115,10 +115,10 @@ export class HeroProp {
     this.setLod(level);
   }
 
+  /** Buffers stay: other instances draw from them. */
   dispose(): void {
     this.group.removeFromParent();
     for (const p of this.panes) this.flow.clear.remove(p);
-    for (const m of this.meshes) m.geometry.dispose();
   }
 }
 
@@ -135,19 +135,29 @@ export class HeroLoader {
     return m;
   }
 
-  /** A new instance. Images are shared, geometry is not, because every instance has its own detail level. */
-  async load(id: HeroId): Promise<HeroProp> {
-    const info = index[id] as unknown as Entry;
+  /** Files that have arrived: the tree with its geometry, and the images of every material but glass. */
+  private readonly bases = new Map<HeroId, { root: THREE.Object3D; maps: Map<string, Maps>; plain: Map<string, THREE.Material> }>();
+  private readonly coming = new Map<HeroId, Promise<void>>();
+
+  /** Brings the files of an object, so that `make` can be called at any moment after it. */
+  fetch(id: HeroId): Promise<void> {
+    let p = this.coming.get(id);
+    if (!p) {
+      this.coming.set(id, (p = this.open(id)));
+      p.catch(() => this.coming.delete(id)); // the next one tries again
+    }
+    return p;
+  }
+
+  private async open(id: HeroId): Promise<void> {
     const file = await this.gltf.parseAsync(await (await fetchAsset(`${BASE}/${id}.glb`)).arrayBuffer(), '');
     const root = file.scene.children[0];
     if (!root) throw new Error(`${id}.glb is empty`);
-    const lamps = new Map<string, Lamp>();
-    const made = new Map<string, Promise<THREE.Material>>();
-    const see: [THREE.Mesh, string][] = [];
-    const jobs: Promise<void>[] = [];
+    const maps = new Map<string, Maps>();
+    const jobs: Promise<unknown>[] = [];
     root.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
-      const name = (o.material as THREE.Material).name;
+      const { name } = o.material as THREE.Material;
       const geometry = o.geometry as THREE.BufferGeometry;
       for (const [key, a] of Object.entries(geometry.attributes)) {
         // WebGPU has no three-component short attribute, so normals become floats.
@@ -156,19 +166,43 @@ export class HeroLoader {
         for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) f[i * a.itemSize + k] = a.getComponent(i, k);
         geometry.setAttribute(key, new THREE.BufferAttribute(f, a.itemSize));
       }
+      if (name.startsWith('glass')) this.marks ??= this.flow.textures.plain(`${BASE}/marks.avif`).then((t) => this.flow.clear.setMarks(t));
+      else jobs.push(this.images(name.split('#')[0]!).then((m) => maps.set(name, m)));
+    });
+    await Promise.all([...jobs, this.marks]);
+    this.bases.set(id, { root, maps, plain: new Map() });
+  }
+
+  /** A new instance of something fetched. Buffers and images are shared; detail level, lamps and moving parts are its own. */
+  make(id: HeroId): HeroProp {
+    const base = this.bases.get(id);
+    if (!base) throw new Error(`"${id}" has not been fetched`);
+    const root = base.root.clone(true);
+    const lamps = new Map<string, Lamp>();
+    const lit = new Map<string, THREE.Material>();
+    const see: [THREE.Mesh, string][] = [];
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const { name } = o.material as THREE.Material;
+      const whole = o.geometry as THREE.BufferGeometry;
+      const geometry = (o.geometry = new THREE.BufferGeometry());
+      for (const [key, a] of Object.entries(whole.attributes)) geometry.setAttribute(key, a);
+      geometry.setIndex(whole.index);
+      geometry.userData = whole.userData;
+      geometry.boundingBox = whole.boundingBox;
+      geometry.boundingSphere = whole.boundingSphere;
       if (name.startsWith('glass')) return void see.push([o, name]);
-      const [atlas, lampName] = name.split('#') as [string, string?];
-      let material = made.get(name);
+      const lampName = name.split('#')[1];
+      const known = lampName ? lit : base.plain;
+      let material = known.get(name);
       if (!material) {
         let lamp: Lamp | undefined;
         if (lampName) lamps.set(lampName, (lamp = { color: new THREE.Color(1, 1, 1), strength: { value: 0 } }));
-        made.set(name, (material = this.images(atlas).then((m) => heroMaterial(m, lamp))));
+        known.set(name, (material = heroMaterial(base.maps.get(name)!, lamp)));
       }
-      jobs.push(material.then((m) => void (o.material = m)));
+      o.material = material;
     });
-    if (see.length) this.marks ??= this.flow.textures.plain(`${BASE}/marks.avif`).then((t) => this.flow.clear.setMarks(t));
-    await Promise.all([...jobs, this.marks]);
-    const prop = new HeroProp(id, info, root, this.flow);
+    const prop = new HeroProp(id, index[id] as unknown as Entry, root, this.flow);
     lamps.forEach((l, k) => prop.lamps.set(k, l));
     for (const [mesh, name] of see) {
       prop.panes.push(this.flow.clear.add(mesh, 'pane', PANES[name] ?? PANES.glass!));
@@ -176,5 +210,10 @@ export class HeroLoader {
       mesh.layers.disableAll();
     }
     return prop;
+  }
+
+  async load(id: HeroId): Promise<HeroProp> {
+    await this.fetch(id);
+    return this.make(id);
   }
 }

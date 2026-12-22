@@ -137,6 +137,11 @@ export class Kestrel {
     hook.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), local);
   }
 
+  /** Out of sight until the next `update`. */
+  hide(): void {
+    this.cable.visible = false;
+  }
+
   dispose(): void {
     this.cable.removeFromParent();
     this.cable.geometry.dispose();

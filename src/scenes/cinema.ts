@@ -155,7 +155,7 @@ const scene: AppScene = {
     if (shown !== 'own' && step > 0) me.update(run.before.player, run.after.player, alpha, step);
     if (!shown) me.camera(app.camera);
     const { hunt, helicopter } = run.snapshot();
-    props.update(hunt, shown === 'own' ? null : helicopter, step, app.camera, me.group);
+    props.update(hunt, shown === 'own' ? null : helicopter, step, app.camera, me);
     if (view) {
       const [x, y, z, yaw, pitch, lens] = view as [number, number, number, number, number, number?];
       app.camera.position.set(x, y, z);

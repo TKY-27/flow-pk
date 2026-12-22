@@ -111,8 +111,13 @@ function foam(): THREE.Group {
 const MAKERS: Record<PropKind, () => THREE.Group> = { handgun, baton, rifle, foam };
 const made = new Map<PropKind, THREE.Group>();
 
+/** The objects of src/props, as soon as they are loaded. */
+export const REAL: Partial<Record<PropKind, () => THREE.Group>> = {};
+
 /** A new instance; geometry and materials are shared. */
 export function prop(kind: PropKind): THREE.Group {
+  const real = REAL[kind]?.();
+  if (real) return real;
   let first = made.get(kind);
   if (!first) made.set(kind, (first = MAKERS[kind]()));
   return first.clone();
