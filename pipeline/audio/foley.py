@@ -71,17 +71,18 @@ class Surface:
     heel: float = 0.62  # share of the first contact
     gap: float = 1.0  # time from first contact to the flat of the foot
     late: float = 1.0  # how gradually the tread closes
+    tap: float = 0.0  # above 0 the ground is hard: one short tap instead of a crunch, and this is the level of its scuff
 
 
 SURFACES: dict[str, Surface] = {
     # Render over masonry: dead, dusty, a chalky top.
-    "plaster": Surface(slap=0.65, slap_tc=0.0038, tread=1.2, grit=0.55, grit_rate=900, grit_tc=(0.00008, 0.0003), rub=0.315,
-                       rub_band=(1200, 6000), ring=0.1, modes=struct([210, 340, 520, 830], 0.012), thump=0.24, slap_hz=1.25, sole=0.5, heel=0.69, gap=0.75),
-    "concrete": Surface(slap=0.79, slap_tc=0.0031, tread=1.03, grit=0.4, grit_rate=510, rub=0.19, thump=0.29, thump_hz=80, slap_hz=1.29, grit_tail=0.066, sole=0.48, heel=0.69, gap=0.72),
-    "asphalt": Surface(slap=0.7, slap_tc=0.00323, tread=1.35, grit=0.6, grit_rate=1100, grit_tc=(0.00007, 0.00028), rub=0.294, thump=0.22, thump_hz=75, slap_hz=1.25, sole=0.5, heel=0.69, gap=0.75),
-    "stone": Surface(slap=0.85, slap_tc=0.00247, tread=0.825, grit=0.28, grit_rate=350, grit_tc=(0.00005, 0.00016), rub=0.196, ring=0.12,
-                     modes=struct([620, 1180, 2050, 3300], 0.006), thump=0.2, slap_hz=1.25, sole=0.5, heel=0.69, gap=0.75),
-    "brick": Surface(slap=0.475, tread=1.4, grit=0.85, grit_rate=1500, grit_tc=(0.00006, 0.00024), rub=0.35, rub_band=(1000, 6500), thump=0.2, slap_tc=0.004, slap_hz=1.25, sole=0.5, heel=0.69, gap=0.75),
+    "plaster": Surface(slap=0.65, slap_tc=0.0016, tread=1.2, grit=0.55, grit_rate=900, grit_tc=(0.00008, 0.0003), rub=0.315,
+                       rub_band=(1200, 6000), ring=0.1, modes=struct([210, 340, 520, 830], 0.012), thump=0.24, slap_hz=1.25, sole=0.5, heel=0.69, gap=0.75, tap=1.2),
+    "concrete": Surface(slap=0.79, slap_tc=0.0013, tread=1.03, grit=0.4, grit_rate=510, rub=0.19, thump=0.29, thump_hz=80, slap_hz=1.29, grit_tail=0.066, sole=0.48, heel=0.69, gap=0.72, tap=1.0),
+    "asphalt": Surface(slap=0.7, slap_tc=0.0015, tread=1.35, grit=0.6, grit_rate=1100, grit_tc=(0.00007, 0.00028), rub=0.294, thump=0.22, thump_hz=75, slap_hz=1.25, sole=0.5, heel=0.69, gap=0.75, tap=1.3),
+    "stone": Surface(slap=0.85, slap_tc=0.0012, tread=0.825, grit=0.28, grit_rate=350, grit_tc=(0.00005, 0.00016), rub=0.196, ring=0.12,
+                     modes=struct([620, 1180, 2050, 3300], 0.006), thump=0.2, slap_hz=1.25, sole=0.5, heel=0.69, gap=0.75, tap=0.8),
+    "brick": Surface(slap=0.475, tread=1.4, grit=0.85, grit_rate=1500, grit_tc=(0.00006, 0.00024), rub=0.35, rub_band=(1000, 6500), thump=0.2, slap_tc=0.0014, slap_hz=1.25, sole=0.5, heel=0.69, gap=0.75, tap=1.2),
     # 16-32 mm ballast: pebbles clack (acceleration noise), layers shear, very little sole.
     "gravel": Surface(slap=0.38, slap_tc=0.004, slap_hz=0.7, tread=1.3, grit=1.9, grit_rate=2600, grit_tc=(0.00009, 0.00055), grit_tail=0.14,
                       rub=0.25, rub_band=(500, 3500), thump=0.28, thump_hz=105, thump_decay=0.022),
@@ -90,24 +91,24 @@ SURFACES: dict[str, Surface] = {
                         modes=struct([88, 134, 205, 310, 470], 0.012, 0.6), thump=0.75, thump_hz=92, thump_decay=0.03, cutoff=11000, squeak=0.10),
     "bitumen": Surface(slap=0.85, slap_tc=0.0032, slap_hz=0.85, tread=1.5, grit=1.25, grit_rate=3400, grit_tc=(0.00006, 0.00022), rub=0.5,
                        rub_band=(1200, 6500), thump=0.45, thump_hz=98, thump_decay=0.024, cutoff=14000),
-    "tile": Surface(slap=1.0, slap_tc=0.0014, slap_hz=1.15, tread=0.38, grit=0.08, grit_rate=300, grit_tc=(0.00005, 0.00012), rub=0.12, ring=0.7,
-                    modes=struct([1450, 2300, 3150, 4600, 6100], 0.004, 0.5), thump=0.16, squeak=0.22),
-    "sheet_metal": Surface(slap=1.97, slap_tc=0.00132, tread=1.7, grit=0.51, grit_rate=1460, grit_tc=(0.00005, 0.00015), rub=0.29, ring=2.85,
-                           modes=sheet(0.9, 0.55, 0.0012, 330, 0.16), thump=0.5, thump_hz=70, thump_decay=0.05, sole=0.88, heel=0.45, gap=0.66, late=2.6),
-    "steel": Surface(slap=1.1, slap_tc=0.0016, tread=0.8, grit=0.3, grit_rate=400, grit_tc=(0.00004, 0.00012), rub=0.24, ring=0.75,
-                     modes=sheet(1.1, 0.6, 0.006, 34, 0.11, slope=0.6), thump=0.4, thump_hz=85, thump_decay=0.03),
-    "wood": Surface(slap=1.5, slap_tc=0.0021, tread=0.22, grit=0.06, grit_rate=300, rub=0.14, ring=1.15,
-                    modes=struct([112, 178, 265, 392, 560, 815, 1160, 1650, 2350], 0.017, 0.62), thump=0.3, thump_hz=105, thump_decay=0.03),
-    "carpet": Surface(slap=0.72, slap_tc=0.0055, slap_hz=0.65, tread=1.6, tread_tc=(0.0005, 0.0018), grit=0.0, rub=1.0, rub_band=(500, 3200),
-                      thump=0.6, thump_hz=88, thump_decay=0.026, cutoff=9500),
+    "tile": Surface(slap=1.0, slap_tc=0.0011, slap_hz=1.15, tread=0.38, grit=0.08, grit_rate=300, grit_tc=(0.00005, 0.00012), rub=0.12, ring=0.7,
+                    modes=struct([1450, 2300, 3150, 4600, 6100], 0.004, 0.5), thump=0.16, squeak=0.22, tap=0.6),
+    "sheet_metal": Surface(slap=1.97, slap_tc=0.0014, tread=1.7, grit=0.51, grit_rate=1460, grit_tc=(0.00005, 0.00015), rub=0.29, ring=5.0,
+                           modes=sheet(0.9, 0.55, 0.0012, 330, 0.16), thump=0.5, thump_hz=70, thump_decay=0.05, sole=0.88, heel=0.45, gap=0.66, late=2.6, tap=1.0),
+    "steel": Surface(slap=1.1, slap_tc=0.0012, tread=0.8, grit=0.3, grit_rate=400, grit_tc=(0.00004, 0.00012), rub=0.24, ring=0.75,
+                     modes=sheet(1.1, 0.6, 0.006, 34, 0.11, slope=0.6), thump=0.4, thump_hz=85, thump_decay=0.03, tap=0.8),
+    "wood": Surface(slap=1.5, slap_tc=0.0017, tread=0.22, grit=0.06, grit_rate=300, rub=0.14, ring=1.15,
+                    modes=struct([112, 178, 265, 392, 560, 815, 1160, 1650, 2350], 0.017, 0.62), thump=0.3, thump_hz=105, thump_decay=0.03, tap=0.9),
+    "carpet": Surface(slap=0.72, slap_tc=0.0032, slap_hz=0.9, tread=1.0, tread_tc=(0.0005, 0.0018), grit=0.0, rub=1.0, rub_band=(500, 3200),
+                      thump=0.2, thump_hz=88, thump_decay=0.026, cutoff=9500, tap=3.6),
     "rubber": Surface(slap=1.0, slap_tc=0.0040, slap_hz=0.8, tread=1.2, tread_tc=(0.0004, 0.0014), grit=0.05, grit_rate=200, rub=0.5,
                       rub_band=(600, 3500), thump=0.5, thump_hz=90, cutoff=8500, squeak=0.25),
-    "glass": Surface(slap=1.2, slap_tc=0.0015, slap_hz=1.1, tread=0.7, grit=0.12, grit_rate=250, grit_tc=(0.00004, 0.0001), rub=0.2, ring=0.65,
-                     modes=sheet(1.4, 1.0, 0.016, 26, 0.03, (7.0e10, 2500.0), 0.5), thump=0.35, thump_hz=100, squeak=0.25),
+    "glass": Surface(slap=1.2, slap_tc=0.0011, slap_hz=1.1, tread=0.7, grit=0.12, grit_rate=250, grit_tc=(0.00004, 0.0001), rub=0.2, ring=0.65,
+                     modes=sheet(1.4, 1.0, 0.016, 26, 0.03, (7.0e10, 2500.0), 0.5), thump=0.35, thump_hz=100, squeak=0.25, tap=0.5),
     "fabric": Surface(slap=0.6, slap_tc=0.006, slap_hz=0.6, tread=0.6, tread_tc=(0.0005, 0.002), grit=0.0, rub=1.1, rub_band=(700, 5200), ring=0.4,
                       modes=struct([62, 98, 150], 0.03, 0.4), thump=0.6, thump_hz=65, thump_decay=0.05, cutoff=7000),
-    "plastic": Surface(slap=1.2, slap_tc=0.0022, tread=0.8, grit=0.15, grit_rate=400, rub=0.3, ring=0.6,
-                       modes=sheet(0.6, 0.45, 0.003, 40, 0.012, (2.4e9, 1050.0), 0.5), thump=0.5, thump_hz=110, thump_decay=0.03, cutoff=12000),
+    "plastic": Surface(slap=1.2, slap_tc=0.0015, tread=0.8, grit=0.15, grit_rate=400, rub=0.3, ring=0.6,
+                       modes=sheet(0.6, 0.45, 0.003, 40, 0.012, (2.4e9, 1050.0), 0.5), thump=0.5, thump_hz=110, thump_decay=0.03, cutoff=12000, tap=0.8),
     # Planting: leaves brush and snap over soil. Hardly any sole, all friction and small stems.
     "foliage": Surface(slap=0.3, slap_tc=0.006, slap_hz=0.6, tread=0.6, tread_tc=(0.0003, 0.0012), grit=0.9, grit_rate=1500, grit_tc=(0.00008, 0.0005), grit_tail=0.12,
                        rub=2.2, rub_band=(1800, 9000), thump=0.5, thump_hz=78, thump_decay=0.026, cutoff=15000),
@@ -180,9 +181,55 @@ def sole_contact(s: Surface, rng: Rng, force: float, dur: float, spread_ms: floa
     return out
 
 
+TAP_DECAY = np.array([0.0085, 0.0062, 0.0034, 0.0023, 0.0017, 0.0012])
+
+
+def tap(s: Surface, rng: Rng, force: float, dur: float) -> Array:
+    """A shoe on hard ground, in the shape recordings have (check_shape.py): over 10 dB down after 4 ms and 20 dB after
+    15, then a quiet scuff for a fifth of a second. Anything that stays loud for 20 ms is heard as a hand clap."""
+    n = secs(dur)
+    pulse = hertz_pulse(s.slap_tc * (1.3 - 0.45 * force), 0.3)
+    drive = silence(0.02)
+    lugs = int(rng.integers(4, 8))
+    for k, at in enumerate(np.sort(rng.exponential(0.0007, lugs))):
+        add(drive, pulse, at, (1.0 if k == 0 else rng.uniform(0.15, 0.55)))
+    f = SOLE_HZ * s.slap_hz * rng.uniform(0.88, 1.12, len(SOLE_HZ))
+    g = np.array([0.55, 0.95, 1.1, 0.85, 0.6, 0.38]) * rng.uniform(0.65, 1.25, len(SOLE_HZ)) * (0.7 + 0.6 * force) ** np.arange(len(SOLE_HZ)) ** 0.5
+    out = modal(drive, dur, f, TAP_DECAY * rng.uniform(0.85, 1.2), g)
+    out += (0.40 if s.cutoff > 10000 else 0.06) * grains(rng, dur, ramp([(0, 1), (0.0015, 0.5), (0.004, 0)], dur, 2000) * 6000, (0.00010, 0.0004), 2.6)
+    if s.ring:
+        out += 0.22 * s.ring * modal(drive, dur, *s.modes(rng))
+    out /= np.max(np.abs(out))
+    # The rest of the sole rolls on and lets go: rubber creeping, dust turning under it.
+    roll = env([(0, 0), (0.006, 0.6), (0.016, 1), (0.05, 0.62), (0.13, 0.42), (0.21, 0.16), (0.30, 0)], n)
+    creep = bp(rng.standard_normal(n), s.rub_band[0] * 0.6, s.rub_band[1] * 1.2)
+    out += 0.034 * s.tap * roll * lp(creep, 2600, 1) * np.exp(0.5 * slow(rng, n, 45) - 0.15)
+    if s.grit:
+        out += 0.030 * s.tap * s.grit * grains(rng, dur, ramp([(0, 0.2), (0.012, 1), (0.05, 0.5), (0.2, 0.12), (0.3, 0)], dur, 600) * s.grit_rate, s.grit_tc, 1.6)
+    out = hp(out, 110)
+    if s.thump:
+        out += 0.5 * s.thump * (0.4 + force) * modal(hertz_pulse(0.008, 0.35), dur, [s.thump_hz * rng.uniform(0.92, 1.08)], [s.thump_decay * 0.7], [1])
+    if s.squeak and rng.random() < s.squeak * force:
+        add(out, squeak(rng, rng.uniform(0.03, 0.07), rng.uniform(1100, 2300)), rng.uniform(0.02, 0.05), 0.16)
+    return out
+
+
+def hard_strike(s: Surface, rng: Rng, force: float) -> Array:
+    """Running lands nearly flat, so the second contact is close and faint. Walking is heel, then ball, two separate taps."""
+    dur = 0.44 + (0.3 if s.ring > 0.7 else 0)
+    out = tap(s, rng, force, dur)
+    walking = force < 0.5
+    if walking or rng.random() < 0.6:
+        at, g = (rng.uniform(0.055, 0.105), rng.uniform(0.3, 0.55)) if walking else (rng.uniform(0.018, 0.034), rng.uniform(0.12, 0.30))
+        add(out, tap(s, rng, force * 0.7, dur), at, g)
+    return trim(lp(out, s.cutoff) if s.cutoff < 15000 else out)
+
+
 def strike(name: str, rng: Rng, force: float) -> Array:
     """Foot strike in running: outer heel or midfoot first, the ball slapping flat 12 to 28 ms later."""
     s = SURFACES[name]
+    if s.tap:
+        return hard_strike(s, rng, force)
     dur = 0.34 + s.grit_tail + (0.25 if s.ring > 0.7 else 0)
     out = sole_contact(s, rng, force * 0.75, dur, rng.uniform(5, 9) * s.late, 0.7) * s.heel
     ball = sole_contact(s, rng, force, dur, rng.uniform(9, 15) * s.late)
@@ -214,6 +261,10 @@ def land(name: str, rng: Rng, force: float) -> Array:
     out = silence(dur)
     lag = rng.uniform(0.006, 0.035)
     for i, at in enumerate((0.0, lag)):
+        if s.tap:  # soles flat, then heels
+            add(out, tap(s, rng, min(1.2, 0.8 + 0.4 * force), dur), at, 1.0 - 0.25 * i)
+            add(out, tap(s, rng, 0.6, dur), at + rng.uniform(0.03, 0.06), 0.4)
+            continue
         add(out, sole_contact(s, rng, min(1.35, 0.9 + 0.5 * force), dur, rng.uniform(5, 9)), at, 1.1 - 0.15 * i)
         add(out, sole_contact(s, rng, 0.6, dur, 14, 0.6), at + rng.uniform(0.02, 0.045), 0.6)
     mass = hertz_pulse(0.016, 0.3)
@@ -261,9 +312,10 @@ def grab(name: str, rng: Rng) -> Array:
     n = secs(dur)
     out = slap(name, rng, 0.35)
     out = np.pad(out, (0, max(0, n - len(out))))[:n] * 0.55
-    for at in np.cumsum(rng.uniform(0.010, 0.024, 4)):
+    # Fingers close as one movement. Spaced further apart they sound like applause.
+    for at in np.cumsum(rng.uniform(0.0015, 0.006, 4)):
         add(out, modal(hertz_pulse(0.0028), 0.08, np.array([380, 900, 1900, 3200]) * rng.uniform(0.85, 1.2, 4), [0.006, 0.004, 0.002, 0.001], [1, 0.8, 0.5, 0.25]), at,
-            0.34 * rng.uniform(0.6, 1.1))
+            0.16 * rng.uniform(0.6, 1.1))
     creep = bp(rng.standard_normal(n), 700, 5200) * env([(0, 0), (0.05, 0.3), (0.11, 1), (0.2, 0.35), (0.34, 0)], n) * np.abs(slow(rng, n, 120)) ** 1.4
     out += 0.09 * (0.4 + s.rub) * creep
     return trim(lp(out, s.cutoff))
