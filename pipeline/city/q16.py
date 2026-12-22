@@ -474,6 +474,28 @@ def furnish(b, z, H, area):
         b.prop("cabinet", 509.0 + 0.0 * i, 294.2 + i * 0.82, z, yaw=90)
     for x, y, a in ((500.2, 301.42, 180), (520.0, 270.34, 180)):
         b.prop("extinguisher", x, y, z, yaw=a)
+    # Traces of the people who left when the lifts went off.
+    n = [f for f in kit.ring_faces(b, shapely.box(499.4, 293.0, 508.6, 301.4), z, z + H, BOARD) if f.side == "n"][0]
+    e = [f for f in kit.ring_faces(b, shapely.box(499.4, 293.0, 508.6, 301.4), z, z + H, BOARD) if f.side == "e"][0]
+    with b.element():  # whiteboard with a tray, half wiped
+        e.block(2.4, 5.0, z + 0.95, z + 2.15, 0, 0.02, ENAMEL, 0.004, "k")
+        e.block(2.4, 5.0, z + 0.9, z + 0.95, 0, 0.07, ALU, 0.003, "k", lods=(0, 1), chart=False)
+    f = e
+    f.blocks(5.6 + np.arange(5) * 0.24, 5.62 + np.arange(5) * 0.24, z + 1.62, z + 1.7, 0, 0.09, DARK, 0.002, "k", lods=(0, 1), chart=False, col=False)
+    f.block(5.45, 6.75, z + 1.6, z + 1.72, 0, 0.018, OAK, 0.003, "k", lods=(0, 1), chart=False)
+    for i in (0, 1, 3):
+        c = f.pt(5.61 + i * 0.24, z + 1.62, 0.1)
+        b.prop("cloth_shirt", *c, yaw=90 + 8 * i, scale=0.95)
+    for s, zz, name in ((1.1, z + 1.55, "paper_notice"), (1.36, z + 1.5, "paper_notice"), (1.2, z + 1.1, "sign_back_soon"), (4.1, z + 1.6, "sign_lift_out_of_service")):
+        b.decal(name, n.pt(s, zz, 0.004), n.n, kit.UP, (0.21, 0.297) if name == "paper_notice" else (0.297, 0.21) if "lift" in name else (0.21, 0.148))
+    for x, y, a in ((511.4, 304.2, 20), (520.6, 312.2, 140), (513.6, 317.9, 75), (497.4, 303.6, 200)):
+        b.prop("office_chair", x, y, z, yaw=a)
+    for x, y in ((510.9, 309.6), (521.2, 314.4), (525.9, 306.0), (509.8, 302.6)):
+        b.prop("bucket", x, y, z, scale=0.95)  # waste bins
+    for x, y, w, d in ((524.6, 297.4, 0.4, 0.3), (524.9, 298.0, 0.4, 0.3), (498.9, 304.4, 0.42, 0.32), (510.2, 318.8, 0.4, 0.3)):  # archive boxes on the floor
+        with b.at(x, y, z, x * 29 % 50), b.element():
+            g.box(b, -w / 2, -d / 2, 0, w / 2, d / 2, 0.26, PLY, 0.004, "b", lods=(0, 1))
+            g.box(b, -w / 2 - 0.01, -d / 2 - 0.01, 0.2, w / 2 + 0.01, d / 2 + 0.01, 0.28, PLY, 0.004, "b", lods=(0, 1))
     # South bay: refit in progress. Panel out, sheet down, tools where they stopped.
     b.prop("pallet", 498.6, 274.6, z, yaw=8)
     b.prop("cement_pallet", 505.6, 273.6, z, yaw=94)

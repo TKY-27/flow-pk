@@ -12,7 +12,9 @@ Coordinates are pipeline space: x east, y north, metres. The playable district i
 cd pipeline
 uv run python -m city.build       # everything in public/assets/world
 uv run python -m pytest geo city  # invariants
-uv run python -m city.traverse    # lines from start to landing sites
+uv run python -m city.verify      # built slice and exported files against the contract
+uv run python -m city.routes      # the runner's moves and stairs, measured on the collision mesh
+uv run python -m city.traverse    # lines from start to landing sites, on the plan
 uv run python -m city.draw        # drawings in docs/city
 uv run python -m city.preview --random 6 --seed 3   # Cycles, unselected viewpoints
 ```
@@ -68,7 +70,20 @@ Every roof can be reached without touching a street, except the clock tower and 
 
 **Interiors matter in four places.** Q16.1: the furnished fourth floor links the west terrace to the avenue, and its stair core is the only quick way from the lanes to a 34 m roof. Hotel Miramar: corridors on levels 1-4 pass through the slab. The car park decks. The Records Annex stair, at the start.
 
-These numbers prove the plan, not the built geometry. Gate G3 needs the same proof on the collision mesh, driven by bots.
+These numbers prove the plan. In the slice, `city.routes` also measures 16 moves and 3 stair lines on the built collision mesh, and all are possible. The rest of the district has no such proof yet. Gate G3 needs it for every line, driven by bots.
+
+## Budgets
+
+| | Now | Limit |
+|---|---|---|
+| Slice at LOD0, before props | 1.18 M triangles | 1.2 M |
+| Whole city at the finest level shipped, before props | 3.7 M | 5-10 M |
+| Placed props at LOD0 | 3.1 M | shared with the city |
+| Lightmap | 8 pages of 2048², 5 for the slice | - |
+| Texels per metre | 8 in the slice, about 1 beyond | - |
+| Meshes on disk | 120 MB | 220 MB for the whole game |
+
+The mesh size is too large for the delivery budget once textures, light and sound are added. By part: slice 47 MB, district 51 MB, backdrop 19 MB, props 4 MB. The first cut is the district's close level (31 MB), which only matters within 140 m.
 
 ## Known weaknesses of the plan
 

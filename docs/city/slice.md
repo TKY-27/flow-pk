@@ -43,7 +43,7 @@ Never call `build.assemble` from `python -` or a heredoc. Its workers cannot imp
 | Old houses | outside stairs between terraces and lookouts, Ponte das Cordas to the west |
 | South | Ponte da Cooperativa from Q15.4, training bridge B14 from the scaffold |
 
-The numbers come from the plan. The same moves on the built collision mesh are not proven yet.
+`uv run python -m city.routes` measures every move on the built collision mesh: gap, step, parapet heights and a free path at chest height. All 16 moves are possible, from a 4.0 m lane jump to a 3.6 m drop onto the site cabins. It also walks the stair of Q16.1 from the avenue to the plant roof, the core stair of Obra 17, and the line across the fourth floor.
 
 ## Decisions
 
@@ -62,3 +62,15 @@ The numbers come from the plan. The same moves on the built collision mesh are n
 | 2 clay | half of the office windows missing | overlap test was too strict |
 | 2 clay | blank wall beside the staff terrace | fresh-air louvres for the handlers above |
 | 3 clay | blank ground floors at the lane mouth | doors, meters, vents, dado, conduits |
+| 4 random views | five of six points fell into the empty floors of Obra 17 | blockwork, lighting strings, stacked material by trade, formwork deck with laid steel; views now pick a building first |
+| 5 backdrop | mountains looked like crumpled paper | slower uplift, hillside creep, finer distant mesh; peak 562 m, median slope 13 degrees |
+| 6 measured routes | no floor on two terraces of Q14.8, no floor in the stair shaft, a flight inside a wall, a closed hoist bay, a footbridge that ended at a window | fixed, and `city.verify` and `city.routes` now fail on each kind |
+
+## What still looks generated
+
+- Party walls carry flues, tar lines and pipes, but no painted advertising and no trace of the houses that stood there before.
+- Row houses, loggias and window grids repeat with little variation inside one building.
+- Roof floors rely on decals and textures for all their life. There are no ponding falls in the geometry.
+- Cars are smooth lofts. They hold up from a roof, not from two metres.
+- The fourth floor of Q16.1 has coats, notices and archive boxes, but no floor boxes, cables or worn carpet paths.
+- Shop signs are blank plates until the renderer draws `signs`.

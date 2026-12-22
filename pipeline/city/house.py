@@ -91,7 +91,11 @@ class House:
             for f in self.faces:
                 if f.street and f.z0 < self.r.level(1) - 1.5:
                     services(self, f)
-        for f in self.faces:
+        for i, f in enumerate(self.faces):
+            if not self.b.far and f.party is not None and f.top - f.z0 > 2.2 and f.len > 3 and not f.holes:
+                party_wall(self, f, i)
+            if not self.b.far and f.party is None and not f.street and not f.holes and f.top - f.z0 > 2.2 and f.len > 1.6:
+                terrace_front(self, f)
             f.close()
         for poly, top, what, edges, h, t, cap in self._edges:
             clear = kit.parapet(self.b, poly, edges, top, h, t, self.mat, cap, self.tone) if edges and h > 0 else poly
@@ -102,6 +106,45 @@ class House:
         """Floor levels whose windows fit on this face."""
         r = self.r
         return [k for k in range(first, r.floors) if r.level(k) >= f.z0 - 0.05 and r.level(k + 1) <= f.top + 0.05]
+
+
+def terrace_front(h: House, f: kit.Face):
+    """Wall that rises from the house's own lower roof: a door to step out, windows beside and above it."""
+    rng = np.random.default_rng([int(f.p[0] * 5), int(f.p[1] * 5), 8])
+    old = h.r.year < 1950
+    for k in h.levels(f, 1):
+        z = h.r.level(k)
+        first = z - f.z0 < 0.3
+        S = bays(f.len, 2.7, 0.25)
+        door = int(rng.integers(len(S)))
+        for i, s in enumerate(S):
+            if first and i == door:
+                f.opening(s, z + 0.14, 0.9, 2.15, "french", 0.2 if old else 0.12, blind=float(rng.choice([0.0, 0.0, 0.4])), sill=False, frame=kit.WHITE)
+                f.prop("lamp_bulkhead", min(s + 0.7, f.len - 0.2), z + 2.1)
+            elif rng.random() < 0.8:
+                f.opening(s, z + 0.98, 0.95 if old else 1.3, 1.2, "casement" if old else "slide", 0.2 if old else 0.12, blind=float(rng.choice([0.0, 0.0, 0.25, 0.6, 1.0])), frame=kit.WHITE)
+
+
+def party_wall(h: House, f: kit.Face, i: int):
+    """The side a neighbour once hid or may hide again: flue breasts, a tarred foot, a vent stack, cables that take the short way."""
+    b = h.b
+    rng = np.random.default_rng([i, int(f.p[0] * 3), int(f.p[1] * 3)])
+    top = f.z1 - 0.12
+    with b.element(h.tone):
+        for k in range(int(f.len / 5.5)):
+            s = (k + 0.5) * f.len / max(1, int(f.len / 5.5)) + rng.normal() * 0.5
+            w = float(rng.choice([0.5, 0.8, 1.15]))
+            if 0.3 < s - w / 2 and s + w / 2 < f.len - 0.3:
+                f.block(s - w / 2, s + w / 2, f.z0, top, 0, 0.07 + 0.05 * rng.random(), f.mat, 0.012, "kb")
+    f.block(0.02, f.len - 0.02, f.z0, f.z0 + 0.72, 0, 0.008, kit.FELT, 0.003, "kb", lods=(0, 1))
+    f.block(0.02, f.len - 0.02, f.z0 + 0.70, f.z0 + 0.735, 0, 0.018, kit.GALV, 0.002, "k", lods=(0,), chart=False, col=False)
+    s = f.len * float(rng.uniform(0.15, 0.85))
+    kit.g.tube(b, [f.pt(s, f.z0 + 0.4, 0.2), f.pt(s, f.z1 + 0.9, 0.2)], 0.055, kit.PLASTIC, lods=(0, 1, 2))
+    zs = np.arange(f.z0 + 1.0, f.z1, 1.7)
+    f.blocks(np.full(len(zs), s - 0.075), s + 0.075, zs - 0.02, zs + 0.02, 0, 0.26, kit.GALV, 0, "k", lods=(0,), chart=False, col=False)
+    if f.len > 5:
+        q = f.len * float(rng.uniform(0.2, 0.8))
+        f.cable([(q, f.z1 - 0.15), (q + 0.05, f.z0 + 1.1), (min(f.len - 0.2, q + 2.4), f.z0 + 0.95)], 0.008, 0.03)
 
 
 def services(h: House, f: kit.Face):
