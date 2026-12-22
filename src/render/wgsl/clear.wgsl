@@ -101,7 +101,7 @@ fn chordAt(r: f32) -> f32 {
   let base = mix(O.c.rgb, O.d.rgb, band);
   let amb = ambientAt(v.pos, n);
   let sun = sunAt(v.pos, amb.a) * max(dot(n, F.sunDir), 0.);
-  let f = .04 + .5 * pow(1. - nv, 5.);
+  let f = .04 + .10 * pow(1. - nv, 5.);  // matt paint, far from a mirror even when seen flat
   let sky = probeLight(v.pos, reflect(-V, n), .55);
   let through = pow(saturate(dot(n, normalize(V + F.sunDir))), 40.) * .10 * sun;
   let c = base * (amb.rgb + F.sunE / PI * sun) + sky * f + F.sunE * through;
