@@ -471,16 +471,15 @@ function climbOn(b: Body, rungs: LadderHold): ModeRun {
 
 /** Whether this fall ends badly unless the hands find something. */
 function doomed(b: Body): boolean {
-  const ground = b.world.raycast(b.p, v3(0, -1, 0), 20);
-  const drop = ground ? ground.dist - BODY.stand : Infinity;
+  const drop = Math.max(...[0, -0.4].map((back) => b.world.raycast(mad(b.p, b.facing, back), v3(0, -1, 0), 20)?.dist ?? Infinity)) - BODY.stand;
   return drop > 0.8 && Math.min(0, b.v.y) ** 2 + 2 * G * drop > FALL.legs ** 2;
 }
 
 function grabLedge(b: Body, asked: boolean): ModeRun | null {
   const dirs = b.wishSpeed > 0 ? [b.wish, b.facing] : [b.facing];
-  // Feet that are about to land do not need hands.
-  const ground = b.world.raycast(b.p, v3(0, -1, 0), 1.35);
-  if (ground && b.v.y > -5) return null;
+  // Feet that are about to land do not need hands. A sill in the wall is no landing.
+  const below = (ahead: number): boolean => b.world.raycast(mad(b.p, b.facing, ahead), v3(0, -1, 0), 1.45) !== null;
+  if (b.v.y > -5 && b.world.raycast(b.p, v3(0, -1, 0), 1.35) && below(-0.4)) return null;
   for (const dir of dirs) {
     const l = ledgeInFront(b.world, b.p, dir, 0.95, b.p.y + 0.35, b.p.y + BODY.reach);
     // Hands go to something that leads on, or to anything at all when it saves the runner.

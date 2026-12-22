@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ControlState } from '../../src/core/input';
-import type { PlayerSnapshot } from '../../src/sim/contract';
+import { NO_INPUT, type PlayerSnapshot } from '../../src/sim/contract';
 import { MAT } from '../../src/sim/gym';
+import { Player } from '../../src/sim/player';
 import * as env from './envelope';
 
 vi.setConfig({ testTimeout: 60000 });
@@ -178,6 +179,31 @@ describe('never stuck, never left lying', () => {
       const lost = snapshots.map((s, i) => (s.verb === 'lazy-vault' ? speed[i - 1]! - speed[i]! : 0));
       expect(Math.max(...lost), `wall at ${at.toFixed(2)}`).toBeLessThan(2);
       expect((snapshots.at(-1) as PlayerSnapshot).com.y, `wall at ${at.toFixed(2)}`).toBeGreaterThan(-4);
+    }
+  });
+
+  it('catches the edge it comes short of, also with a sill in the wall below', () => {
+    for (const sill of [false, true]) {
+      const w = env.worldOf((g) => {
+        g.block(-9, 9, -20, 0, -4, -30, MAT.concrete);
+        if (sill) g.block(-9, 9, -2.15, -2, -3.75, -4, MAT.concrete);
+        g.block(-40, 40, -21, -20, 40, -80, MAT.asphalt);
+      });
+      for (const speed of [4.5, 7.5]) {
+        for (const under of [0.9, 1.5]) {
+          // Thrown so that the feet are this far below the top when the body meets the wall.
+          const t = 3 / speed;
+          const vy = -4 + 9.81 * t;
+          const player = new Player(w, { at: { x: 0, y: -under - (vy * t - 4.905 * t * t), z: -0.6 } });
+          player.shove({ x: 0, y: vy, z: -speed });
+          let caught = false;
+          for (let i = 0; i < 240; i++) {
+            player.step({ ...NO_INPUT, ...env.GO });
+            caught ||= player.verb === 'catch';
+          }
+          expect(caught, `${speed} m/s, ${under} m under${sill ? ', sill' : ''}`).toBe(true);
+        }
+      }
     }
   });
 });
