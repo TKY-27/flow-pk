@@ -1,0 +1,3292 @@
+{
+ "materials": [
+  {
+   "id": 0,
+   "name": "render_white",
+   "tile": 3.0,
+   "res": 2048,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0064664,
+   "detail": "sand_render",
+   "streak": 1.0,
+   "surface": "plaster",
+   "placeholder": false,
+   "bytes": 620445
+  },
+  {
+   "id": 1,
+   "name": "render_warm",
+   "tile": 3.0,
+   "res": 2048,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0146166,
+   "detail": "limewash",
+   "streak": 1.0,
+   "surface": "plaster",
+   "placeholder": false,
+   "bytes": 892329
+  },
+  {
+   "id": 2,
+   "name": "precast_white",
+   "tile": 3.6,
+   "res": 2048,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0145603,
+   "detail": "cast_concrete",
+   "streak": 1.0,
+   "surface": "concrete",
+   "placeholder": false,
+   "bytes": 587452
+  },
+  {
+   "id": 3,
+   "name": "concrete_raw",
+   "tile": 3.0,
+   "res": 2048,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.017189,
+   "detail": "cast_concrete",
+   "streak": 1.0,
+   "surface": "concrete",
+   "placeholder": false,
+   "bytes": 1574713
+  },
+  {
+   "id": 4,
+   "name": "concrete_screed",
+   "tile": 3.0,
+   "res": 2048,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0052121,
+   "detail": "floor_concrete",
+   "streak": 1.0,
+   "surface": "concrete",
+   "placeholder": false,
+   "bytes": 1307934
+  },
+  {
+   "id": 5,
+   "name": "gravel_roof",
+   "tile": 2.0,
+   "res": 2048,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": true,
+   "heightRange": 0.0904695,
+   "detail": null,
+   "streak": 0.5,
+   "surface": "gravel",
+   "placeholder": false,
+   "bytes": 4153889
+  },
+  {
+   "id": 6,
+   "name": "membrane_white",
+   "tile": 3.0,
+   "res": 2048,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0136114,
+   "detail": "membrane",
+   "streak": 1.0,
+   "surface": "membrane",
+   "placeholder": false,
+   "bytes": 1087456
+  },
+  {
+   "id": 7,
+   "name": "bitumen_mineral",
+   "tile": 2.0,
+   "res": 2048,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0168249,
+   "detail": "granules",
+   "streak": 1.0,
+   "surface": "bitumen",
+   "placeholder": false,
+   "bytes": 4140693
+  },
+  {
+   "id": 8,
+   "name": "paver_roof",
+   "tile": 2.0,
+   "res": 2048,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": true,
+   "heightRange": 0.0335559,
+   "detail": "cast_concrete",
+   "streak": 1.0,
+   "surface": "concrete",
+   "placeholder": false,
+   "bytes": 2819380
+  },
+  {
+   "id": 9,
+   "name": "asphalt",
+   "tile": 3.0,
+   "res": 2048,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0112269,
+   "detail": "asphalt_fine",
+   "streak": 0.6,
+   "surface": "asphalt",
+   "placeholder": false,
+   "bytes": 6129841
+  },
+  {
+   "id": 10,
+   "name": "calcada",
+   "tile": 2.0,
+   "res": 2048,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": true,
+   "heightRange": 0.016916999999999998,
+   "detail": "stone_rough",
+   "streak": 1.0,
+   "surface": "stone",
+   "placeholder": false,
+   "bytes": 3555301
+  },
+  {
+   "id": 11,
+   "name": "granite_kerb",
+   "tile": 1.5,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.007742699999999999,
+   "detail": "stone_rough",
+   "streak": 1.0,
+   "surface": "stone",
+   "placeholder": false,
+   "bytes": 1643373
+  },
+  {
+   "id": 12,
+   "name": "tile_white_glazed",
+   "tile": 1.2,
+   "res": 1024,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0048655,
+   "detail": "glaze",
+   "streak": 1.0,
+   "surface": "tile",
+   "placeholder": false,
+   "bytes": 259119
+  },
+  {
+   "id": 13,
+   "name": "enamel_white",
+   "tile": 2.4,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": true,
+   "metal": 1.0,
+   "relief": false,
+   "heightRange": 0.0035166,
+   "detail": "paint_film",
+   "streak": 1.0,
+   "surface": "sheet_metal",
+   "placeholder": false,
+   "bytes": 55782
+  },
+  {
+   "id": 14,
+   "name": "galvanised",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": true,
+   "metal": 1.0,
+   "relief": false,
+   "heightRange": 0.0019343,
+   "detail": "zinc",
+   "streak": 0.6,
+   "surface": "sheet_metal",
+   "placeholder": false,
+   "bytes": 152973
+  },
+  {
+   "id": 15,
+   "name": "steel_painted_white",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": true,
+   "metal": 1.0,
+   "relief": false,
+   "heightRange": 0.0012871,
+   "detail": "paint_film",
+   "streak": 1.0,
+   "surface": "steel",
+   "placeholder": false,
+   "bytes": 185603
+  },
+  {
+   "id": 16,
+   "name": "steel_painted_dark",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": true,
+   "metal": 1.0,
+   "relief": false,
+   "heightRange": 0.0013223,
+   "detail": "paint_film",
+   "streak": 1.0,
+   "surface": "steel",
+   "placeholder": false,
+   "bytes": 122278
+  },
+  {
+   "id": 17,
+   "name": "aluminium_brushed",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": true,
+   "metal": 1.0,
+   "relief": false,
+   "heightRange": 0.0006277999999999999,
+   "detail": "brushed",
+   "streak": 0.5,
+   "surface": "steel",
+   "placeholder": false,
+   "bytes": 95800
+  },
+  {
+   "id": 18,
+   "name": "rust",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": true,
+   "metal": 1.0,
+   "relief": false,
+   "heightRange": 0.0021445999999999995,
+   "detail": "rust_fine",
+   "streak": 1.0,
+   "surface": "steel",
+   "placeholder": false,
+   "bytes": 921321
+  },
+  {
+   "id": 19,
+   "name": "copper_patina",
+   "tile": 2.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": true,
+   "metal": 1.0,
+   "relief": false,
+   "heightRange": 0.0046681,
+   "detail": null,
+   "streak": 1.0,
+   "surface": "sheet_metal",
+   "placeholder": false,
+   "bytes": 357381
+  },
+  {
+   "id": 20,
+   "name": "timber_oak",
+   "tile": 1.6,
+   "res": 1024,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.00040229999999999997,
+   "detail": "wood_grain",
+   "streak": 1.0,
+   "surface": "wood",
+   "placeholder": false,
+   "bytes": 157233
+  },
+  {
+   "id": 21,
+   "name": "timber_deck",
+   "tile": 2.0,
+   "res": 1024,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0181313,
+   "detail": "wood_grain",
+   "streak": 1.0,
+   "surface": "wood",
+   "placeholder": false,
+   "bytes": 374542
+  },
+  {
+   "id": 22,
+   "name": "plywood_form",
+   "tile": 2.44,
+   "res": 1024,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0059215,
+   "detail": "wood_grain",
+   "streak": 1.0,
+   "surface": "wood",
+   "placeholder": false,
+   "bytes": 303355
+  },
+  {
+   "id": 23,
+   "name": "terrazzo",
+   "tile": 1.8,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0005011,
+   "detail": null,
+   "streak": 1.0,
+   "surface": "stone",
+   "placeholder": false,
+   "bytes": 306901
+  },
+  {
+   "id": 24,
+   "name": "plasterboard",
+   "tile": 2.4,
+   "res": 1024,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0019405000000000002,
+   "detail": "roller",
+   "streak": 1.0,
+   "surface": "plaster",
+   "placeholder": false,
+   "bytes": 40649
+  },
+  {
+   "id": 25,
+   "name": "ceiling_tile",
+   "tile": 1.2,
+   "res": 1024,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.006798200000000001,
+   "detail": null,
+   "streak": 1.0,
+   "surface": "plaster",
+   "placeholder": false,
+   "bytes": 1357805
+  },
+  {
+   "id": 26,
+   "name": "carpet_office",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0044614,
+   "detail": null,
+   "streak": 1.0,
+   "surface": "carpet",
+   "placeholder": false,
+   "bytes": 1624155
+  },
+  {
+   "id": 27,
+   "name": "rubber_floor",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.001012,
+   "detail": null,
+   "streak": 1.0,
+   "surface": "rubber",
+   "placeholder": false,
+   "bytes": 526383
+  },
+  {
+   "id": 28,
+   "name": "glass_facade",
+   "tile": 1.5,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0006638999999999999,
+   "detail": null,
+   "streak": 0,
+   "surface": "glass",
+   "placeholder": false,
+   "bytes": 80197
+  },
+  {
+   "id": 29,
+   "name": "glass_clear",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.00021329999999999998,
+   "detail": null,
+   "streak": 1.0,
+   "surface": "glass",
+   "placeholder": false,
+   "bytes": 99493
+  },
+  {
+   "id": 30,
+   "name": "fabric_awning",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": true,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0065662,
+   "detail": "canvas",
+   "streak": 0.35,
+   "surface": "fabric",
+   "placeholder": false,
+   "bytes": 85627
+  },
+  {
+   "id": 31,
+   "name": "plastic_white",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0011434,
+   "detail": "moulded",
+   "streak": 0.8,
+   "surface": "plastic",
+   "placeholder": false,
+   "bytes": 77700
+  },
+  {
+   "id": 32,
+   "name": "soil",
+   "tile": 1.5,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.048226700000000004,
+   "detail": null,
+   "streak": 0,
+   "surface": "soil",
+   "placeholder": false,
+   "bytes": 1438604
+  },
+  {
+   "id": 33,
+   "name": "brick_common",
+   "tile": 1.5,
+   "res": 1024,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0157318,
+   "detail": "cast_concrete",
+   "streak": 1.0,
+   "surface": "brick",
+   "placeholder": false,
+   "bytes": 1044059
+  },
+  {
+   "id": 34,
+   "name": "solar_glass",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": false,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.00018449999999999999,
+   "detail": null,
+   "streak": 0.3,
+   "surface": "glass",
+   "placeholder": false,
+   "bytes": 40694
+  },
+  {
+   "id": 35,
+   "name": "ballast_rail",
+   "tile": 2.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": true,
+   "heightRange": 0.1947058,
+   "detail": null,
+   "streak": 0.3,
+   "surface": "gravel",
+   "placeholder": false,
+   "bytes": 1231724
+  },
+  {
+   "id": 36,
+   "name": "foliage",
+   "tile": 0.5,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0013453,
+   "detail": null,
+   "streak": 1.0,
+   "surface": "foliage",
+   "placeholder": false,
+   "bytes": 367337
+  },
+  {
+   "id": 37,
+   "name": "bark",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0171136,
+   "detail": null,
+   "streak": 1.0,
+   "surface": "wood",
+   "placeholder": false,
+   "bytes": 1510516
+  },
+  {
+   "id": 38,
+   "name": "terracotta",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": false,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0033388,
+   "detail": null,
+   "streak": 1.0,
+   "surface": "tile",
+   "placeholder": false,
+   "bytes": 462011
+  },
+  {
+   "id": 39,
+   "name": "paint_colour",
+   "tile": 1.0,
+   "res": 1024,
+   "stochastic": true,
+   "tint": true,
+   "metalMask": false,
+   "metal": 0,
+   "relief": false,
+   "heightRange": 0.0008183,
+   "detail": "paint_film",
+   "streak": 1.0,
+   "surface": "steel",
+   "placeholder": false,
+   "bytes": 92665
+  }
+ ],
+ "details": [
+  "asphalt_fine",
+  "brushed",
+  "canvas",
+  "cast_concrete",
+  "floor_concrete",
+  "glaze",
+  "granules",
+  "limewash",
+  "membrane",
+  "moulded",
+  "paint_film",
+  "roller",
+  "rust_fine",
+  "sand_render",
+  "stone_rough",
+  "wood_grain",
+  "zinc"
+ ],
+ "detailTiles": {
+  "asphalt_fine": 0.3,
+  "brushed": 0.15,
+  "canvas": 0.1,
+  "cast_concrete": 0.4,
+  "floor_concrete": 0.4,
+  "glaze": 0.15,
+  "granules": 0.25,
+  "limewash": 0.5,
+  "membrane": 0.25,
+  "moulded": 0.15,
+  "paint_film": 0.2,
+  "roller": 0.3,
+  "rust_fine": 0.2,
+  "sand_render": 0.5,
+  "stone_rough": 0.25,
+  "wood_grain": 0.2,
+  "zinc": 0.2
+ },
+ "tint": {
+  "fabric_awning": [
+   [
+    0.8388,
+    0.8148,
+    0.7454
+   ],
+   [
+    0.6867,
+    0.624,
+    0.4793
+   ],
+   [
+    0.4851,
+    0.552,
+    0.5647
+   ],
+   [
+    0.2122,
+    0.3095,
+    0.3813
+   ],
+   [
+    0.0782,
+    0.147,
+    0.2051
+   ],
+   [
+    0.2664,
+    0.3231,
+    0.2086
+   ],
+   [
+    0.0931,
+    0.1413,
+    0.1022
+   ],
+   [
+    0.5841,
+    0.3916,
+    0.15
+   ],
+   [
+    0.4851,
+    0.2664,
+    0.1746
+   ],
+   [
+    0.1095,
+    0.1022,
+    0.1248
+   ]
+  ],
+  "paint_colour": [
+   [
+    0.7379,
+    0.7231,
+    0.6654
+   ],
+   [
+    0.0284,
+    0.0782,
+    0.1248
+   ],
+   [
+    0.1144,
+    0.2122,
+    0.2623
+   ],
+   [
+    0.0497,
+    0.1046,
+    0.0685
+   ],
+   [
+    0.2086,
+    0.2623,
+    0.162
+   ],
+   [
+    0.5395,
+    0.3515,
+    0.0782
+   ],
+   [
+    0.3916,
+    0.1651,
+    0.0742
+   ],
+   [
+    0.0704,
+    0.0762,
+    0.0844
+   ],
+   [
+    0.2542,
+    0.2664,
+    0.2747
+   ],
+   [
+    0.1529,
+    0.1022,
+    0.0723
+   ]
+  ]
+ },
+ "decals": {
+  "crack_floor_a": {
+   "page": 0,
+   "rect": [
+    0.001953125,
+    0.001953125,
+    0.0830078125,
+    0.2412109375
+   ],
+   "size": [
+    0.9961,
+    2.9004
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "crack_floor_b": {
+   "page": 0,
+   "rect": [
+    0.0888671875,
+    0.001953125,
+    0.0830078125,
+    0.2412109375
+   ],
+   "size": [
+    0.9961,
+    2.9004
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "crack_floor_c": {
+   "page": 0,
+   "rect": [
+    0.17578125,
+    0.001953125,
+    0.0830078125,
+    0.2412109375
+   ],
+   "size": [
+    0.9961,
+    2.9004
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "crack_long_a": {
+   "page": 0,
+   "rect": [
+    0.2626953125,
+    0.001953125,
+    0.125,
+    0.2373046875
+   ],
+   "size": [
+    1.0,
+    1.8984
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "crack_long_b": {
+   "page": 0,
+   "rect": [
+    0.3916015625,
+    0.001953125,
+    0.125,
+    0.2373046875
+   ],
+   "size": [
+    1.0,
+    1.8984
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "crack_long_c": {
+   "page": 0,
+   "rect": [
+    0.5205078125,
+    0.001953125,
+    0.125,
+    0.2373046875
+   ],
+   "size": [
+    1.0,
+    1.8984
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "trench_patch_a": {
+   "page": 0,
+   "rect": [
+    0.6494140625,
+    0.001953125,
+    0.2392578125,
+    0.134765625
+   ],
+   "size": [
+    2.2969,
+    1.2984
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "trench_patch_b": {
+   "page": 0,
+   "rect": [
+    0.001953125,
+    0.2470703125,
+    0.2392578125,
+    0.134765625
+   ],
+   "size": [
+    2.2969,
+    1.2984
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "crack_map_a": {
+   "page": 0,
+   "rect": [
+    0.2451171875,
+    0.2470703125,
+    0.125,
+    0.125
+   ],
+   "size": [
+    1.0,
+    1.0
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "crack_map_b": {
+   "page": 0,
+   "rect": [
+    0.3740234375,
+    0.2470703125,
+    0.125,
+    0.125
+   ],
+   "size": [
+    1.0,
+    1.0
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "patch_membrane_a": {
+   "page": 0,
+   "rect": [
+    0.5029296875,
+    0.2470703125,
+    0.125,
+    0.125
+   ],
+   "size": [
+    1.0,
+    1.0
+   ],
+   "anchor": "centre",
+   "surface": "membrane"
+  },
+  "patch_membrane_b": {
+   "page": 0,
+   "rect": [
+    0.6318359375,
+    0.2470703125,
+    0.125,
+    0.125
+   ],
+   "size": [
+    1.0,
+    1.0
+   ],
+   "anchor": "centre",
+   "surface": "membrane"
+  },
+  "patch_render_a": {
+   "page": 0,
+   "rect": [
+    0.7607421875,
+    0.2470703125,
+    0.125,
+    0.125
+   ],
+   "size": [
+    1.2,
+    1.2
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "patch_render_b": {
+   "page": 0,
+   "rect": [
+    0.001953125,
+    0.3857421875,
+    0.125,
+    0.125
+   ],
+   "size": [
+    1.2,
+    1.2
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "patch_render_c": {
+   "page": 0,
+   "rect": [
+    0.130859375,
+    0.3857421875,
+    0.125,
+    0.125
+   ],
+   "size": [
+    1.2,
+    1.2
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "puddle_stain_a": {
+   "page": 0,
+   "rect": [
+    0.259765625,
+    0.3857421875,
+    0.125,
+    0.125
+   ],
+   "size": [
+    1.6,
+    1.6
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "puddle_stain_b": {
+   "page": 0,
+   "rect": [
+    0.388671875,
+    0.3857421875,
+    0.125,
+    0.125
+   ],
+   "size": [
+    1.6,
+    1.6
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "puddle_stain_c": {
+   "page": 0,
+   "rect": [
+    0.517578125,
+    0.3857421875,
+    0.125,
+    0.125
+   ],
+   "size": [
+    1.6,
+    1.6
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "poster_remains_a": {
+   "page": 0,
+   "rect": [
+    0.646484375,
+    0.3857421875,
+    0.099609375,
+    0.12109375
+   ],
+   "size": [
+    0.6375,
+    0.7781
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "poster_remains_b": {
+   "page": 0,
+   "rect": [
+    0.75,
+    0.3857421875,
+    0.099609375,
+    0.12109375
+   ],
+   "size": [
+    0.6375,
+    0.7781
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "poster_remains_c": {
+   "page": 0,
+   "rect": [
+    0.853515625,
+    0.3857421875,
+    0.099609375,
+    0.12109375
+   ],
+   "size": [
+    0.6375,
+    0.7781
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "rust_weep_a": {
+   "page": 0,
+   "rect": [
+    0.95703125,
+    0.3857421875,
+    0.0400390625,
+    0.119140625
+   ],
+   "size": [
+    0.3203,
+    0.957
+   ],
+   "anchor": "top",
+   "surface": "wall"
+  },
+  "rust_weep_b": {
+   "page": 0,
+   "rect": [
+    0.001953125,
+    0.5146484375,
+    0.0400390625,
+    0.119140625
+   ],
+   "size": [
+    0.3203,
+    0.957
+   ],
+   "anchor": "top",
+   "surface": "wall"
+  },
+  "rust_weep_c": {
+   "page": 0,
+   "rect": [
+    0.0458984375,
+    0.5146484375,
+    0.0400390625,
+    0.119140625
+   ],
+   "size": [
+    0.3203,
+    0.957
+   ],
+   "anchor": "top",
+   "surface": "wall"
+  },
+  "rust_weep_d": {
+   "page": 0,
+   "rect": [
+    0.08984375,
+    0.5146484375,
+    0.0400390625,
+    0.119140625
+   ],
+   "size": [
+    0.3203,
+    0.957
+   ],
+   "anchor": "top",
+   "surface": "wall"
+  },
+  "leak_a": {
+   "page": 0,
+   "rect": [
+    0.1337890625,
+    0.5146484375,
+    0.0625,
+    0.1181640625
+   ],
+   "size": [
+    1.0,
+    1.8984
+   ],
+   "anchor": "top",
+   "surface": "wall"
+  },
+  "leak_b": {
+   "page": 0,
+   "rect": [
+    0.2001953125,
+    0.5146484375,
+    0.0625,
+    0.1181640625
+   ],
+   "size": [
+    1.0,
+    1.8984
+   ],
+   "anchor": "top",
+   "surface": "wall"
+  },
+  "leak_c": {
+   "page": 0,
+   "rect": [
+    0.2666015625,
+    0.5146484375,
+    0.0625,
+    0.1181640625
+   ],
+   "size": [
+    1.0,
+    1.8984
+   ],
+   "anchor": "top",
+   "surface": "wall"
+  },
+  "leak_d": {
+   "page": 0,
+   "rect": [
+    0.3330078125,
+    0.5146484375,
+    0.0625,
+    0.1181640625
+   ],
+   "size": [
+    1.0,
+    1.8984
+   ],
+   "anchor": "top",
+   "surface": "wall"
+  },
+  "buffed_paint_a": {
+   "page": 0,
+   "rect": [
+    0.3994140625,
+    0.5146484375,
+    0.1123046875,
+    0.068359375
+   ],
+   "size": [
+    1.7969,
+    1.0938
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "buffed_paint_b": {
+   "page": 0,
+   "rect": [
+    0.515625,
+    0.5146484375,
+    0.1123046875,
+    0.068359375
+   ],
+   "size": [
+    1.7969,
+    1.0938
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sill_runs_a": {
+   "page": 0,
+   "rect": [
+    0.6318359375,
+    0.5146484375,
+    0.09375,
+    0.068359375
+   ],
+   "size": [
+    1.5,
+    1.0938
+   ],
+   "anchor": "top",
+   "surface": "wall"
+  },
+  "sill_runs_b": {
+   "page": 0,
+   "rect": [
+    0.7294921875,
+    0.5146484375,
+    0.09375,
+    0.068359375
+   ],
+   "size": [
+    1.5,
+    1.0938
+   ],
+   "anchor": "top",
+   "surface": "wall"
+  },
+  "bird_a": {
+   "page": 0,
+   "rect": [
+    0.8271484375,
+    0.5146484375,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.4,
+    0.4
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "bird_b": {
+   "page": 0,
+   "rect": [
+    0.8935546875,
+    0.5146484375,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.4,
+    0.4
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "bird_c": {
+   "page": 0,
+   "rect": [
+    0.001953125,
+    0.6376953125,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.4,
+    0.4
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "bird_d": {
+   "page": 0,
+   "rect": [
+    0.068359375,
+    0.6376953125,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.4,
+    0.4
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "ceiling_leak_a": {
+   "page": 0,
+   "rect": [
+    0.134765625,
+    0.6376953125,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.8,
+    0.8
+   ],
+   "anchor": "centre",
+   "surface": "any"
+  },
+  "ceiling_leak_b": {
+   "page": 0,
+   "rect": [
+    0.201171875,
+    0.6376953125,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.8,
+    0.8
+   ],
+   "anchor": "centre",
+   "surface": "any"
+  },
+  "gum_a": {
+   "page": 0,
+   "rect": [
+    0.267578125,
+    0.6376953125,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.9,
+    0.9
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "gum_b": {
+   "page": 0,
+   "rect": [
+    0.333984375,
+    0.6376953125,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.9,
+    0.9
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "hand_grime_a": {
+   "page": 0,
+   "rect": [
+    0.400390625,
+    0.6376953125,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.6,
+    0.6
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "hand_grime_b": {
+   "page": 0,
+   "rect": [
+    0.466796875,
+    0.6376953125,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.6,
+    0.6
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "oil_stain_a": {
+   "page": 0,
+   "rect": [
+    0.533203125,
+    0.6376953125,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.9,
+    0.9
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "oil_stain_b": {
+   "page": 0,
+   "rect": [
+    0.599609375,
+    0.6376953125,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.9,
+    0.9
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "oil_stain_c": {
+   "page": 0,
+   "rect": [
+    0.666015625,
+    0.6376953125,
+    0.0625,
+    0.0625
+   ],
+   "size": [
+    0.9,
+    0.9
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "footprint_left": {
+   "page": 0,
+   "rect": [
+    0.732421875,
+    0.6376953125,
+    0.025390625,
+    0.056640625
+   ],
+   "size": [
+    0.1491,
+    0.3291
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "footprint_right": {
+   "page": 0,
+   "rect": [
+    0.76171875,
+    0.6376953125,
+    0.025390625,
+    0.056640625
+   ],
+   "size": [
+    0.1491,
+    0.3291
+   ],
+   "anchor": "centre",
+   "surface": "floor"
+  },
+  "splash_base_a": {
+   "page": 0,
+   "rect": [
+    0.791015625,
+    0.6376953125,
+    0.125,
+    0.0322265625
+   ],
+   "size": [
+    2.0,
+    0.5156
+   ],
+   "anchor": "strip",
+   "surface": "wall"
+  },
+  "splash_base_b": {
+   "page": 0,
+   "rect": [
+    0.001953125,
+    0.7041015625,
+    0.125,
+    0.0322265625
+   ],
+   "size": [
+    2.0,
+    0.5156
+   ],
+   "anchor": "strip",
+   "surface": "wall"
+  },
+  "tyre_marks_a": {
+   "page": 0,
+   "rect": [
+    0.130859375,
+    0.7041015625,
+    0.125,
+    0.0283203125
+   ],
+   "size": [
+    3.0,
+    0.6914
+   ],
+   "anchor": "strip",
+   "surface": "floor"
+  },
+  "tyre_marks_b": {
+   "page": 0,
+   "rect": [
+    0.259765625,
+    0.7041015625,
+    0.125,
+    0.0283203125
+   ],
+   "size": [
+    3.0,
+    0.6914
+   ],
+   "anchor": "strip",
+   "surface": "floor"
+  },
+  "white_rust_a": {
+   "page": 0,
+   "rect": [
+    0.388671875,
+    0.7041015625,
+    0.0625,
+    0.0263671875
+   ],
+   "size": [
+    0.6,
+    0.2578
+   ],
+   "anchor": "top",
+   "surface": "metal"
+  },
+  "white_rust_b": {
+   "page": 0,
+   "rect": [
+    0.455078125,
+    0.7041015625,
+    0.0625,
+    0.0263671875
+   ],
+   "size": [
+    0.6,
+    0.2578
+   ],
+   "anchor": "top",
+   "surface": "metal"
+  },
+  "white_rust_c": {
+   "page": 0,
+   "rect": [
+    0.521484375,
+    0.7041015625,
+    0.0625,
+    0.0263671875
+   ],
+   "size": [
+    0.6,
+    0.2578
+   ],
+   "anchor": "top",
+   "surface": "metal"
+  },
+  "tar_strip_a": {
+   "page": 0,
+   "rect": [
+    0.587890625,
+    0.7041015625,
+    0.25,
+    0.01953125
+   ],
+   "size": [
+    2.0,
+    0.1602
+   ],
+   "anchor": "strip",
+   "surface": "floor"
+  },
+  "tar_strip_b": {
+   "page": 0,
+   "rect": [
+    0.001953125,
+    0.740234375,
+    0.25,
+    0.01953125
+   ],
+   "size": [
+    2.0,
+    0.1602
+   ],
+   "anchor": "strip",
+   "surface": "floor"
+  },
+  "moss_edge_a": {
+   "page": 0,
+   "rect": [
+    0.255859375,
+    0.740234375,
+    0.125,
+    0.0166015625
+   ],
+   "size": [
+    1.0,
+    0.1367
+   ],
+   "anchor": "strip",
+   "surface": "floor"
+  },
+  "moss_edge_b": {
+   "page": 0,
+   "rect": [
+    0.384765625,
+    0.740234375,
+    0.125,
+    0.0166015625
+   ],
+   "size": [
+    1.0,
+    0.1367
+   ],
+   "anchor": "strip",
+   "surface": "floor"
+  },
+  "road_parking_bay": {
+   "page": 1,
+   "rect": [
+    0.001953125,
+    0.001953125,
+    0.0908203125,
+    0.1826171875
+   ],
+   "size": [
+    2.5,
+    5.0
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "helipad_h": {
+   "page": 1,
+   "rect": [
+    0.0966796875,
+    0.001953125,
+    0.1806640625,
+    0.1806640625
+   ],
+   "size": [
+    9.0,
+    9.0
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "road_arrow_ahead": {
+   "page": 1,
+   "rect": [
+    0.28125,
+    0.001953125,
+    0.0322265625,
+    0.146484375
+   ],
+   "size": [
+    0.9,
+    4.0
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "road_zebra_bar": {
+   "page": 1,
+   "rect": [
+    0.3173828125,
+    0.001953125,
+    0.0205078125,
+    0.146484375
+   ],
+   "size": [
+    0.56,
+    4.0
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "paper_notice": {
+   "page": 1,
+   "rect": [
+    0.341796875,
+    0.001953125,
+    0.095703125,
+    0.1357421875
+   ],
+   "size": [
+    0.21,
+    0.297
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "spray_square": {
+   "page": 1,
+   "rect": [
+    0.44140625,
+    0.001953125,
+    0.1279296875,
+    0.1279296875
+   ],
+   "size": [
+    0.7,
+    0.7
+   ],
+   "anchor": "centre",
+   "surface": "any"
+  },
+  "road_30": {
+   "page": 1,
+   "rect": [
+    0.5732421875,
+    0.001953125,
+    0.08203125,
+    0.109375
+   ],
+   "size": [
+    1.5,
+    2.0
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "sign_coaches_only": {
+   "page": 1,
+   "rect": [
+    0.6591796875,
+    0.001953125,
+    0.234375,
+    0.09375
+   ],
+   "size": [
+    0.8,
+    0.32
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "road_bus": {
+   "page": 1,
+   "rect": [
+    0.001953125,
+    0.1884765625,
+    0.1318359375,
+    0.0927734375
+   ],
+   "size": [
+    2.4,
+    1.7
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "road_hatch_yellow": {
+   "page": 1,
+   "rect": [
+    0.1376953125,
+    0.1884765625,
+    0.13671875,
+    0.0908203125
+   ],
+   "size": [
+    3.0,
+    2.0
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "sign_helipad_keep_clear": {
+   "page": 1,
+   "rect": [
+    0.2783203125,
+    0.1884765625,
+    0.17578125,
+    0.076171875
+   ],
+   "size": [
+    0.6,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_lift_out_of_service": {
+   "page": 1,
+   "rect": [
+    0.4580078125,
+    0.1884765625,
+    0.09765625,
+    0.068359375
+   ],
+   "size": [
+    0.297,
+    0.21
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_no_entry_except_site_staff": {
+   "page": 1,
+   "rect": [
+    0.5595703125,
+    0.1884765625,
+    0.13671875,
+    0.068359375
+   ],
+   "size": [
+    0.5,
+    0.25
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "place_obra": {
+   "page": 1,
+   "rect": [
+    0.7001953125,
+    0.1884765625,
+    0.263671875,
+    0.0654296875
+   ],
+   "size": [
+    2.4,
+    0.6
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_fragile_roof_use_the_walkways": {
+   "page": 1,
+   "rect": [
+    0.001953125,
+    0.28515625,
+    0.123046875,
+    0.064453125
+   ],
+   "size": [
+    0.42,
+    0.22
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_back_soon": {
+   "page": 1,
+   "rect": [
+    0.12890625,
+    0.28515625,
+    0.0859375,
+    0.060546875
+   ],
+   "size": [
+    0.21,
+    0.148
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_helmets_must_be_worn": {
+   "page": 1,
+   "rect": [
+    0.21875,
+    0.28515625,
+    0.109375,
+    0.0595703125
+   ],
+   "size": [
+    0.4,
+    0.22
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_bridge_closed": {
+   "page": 1,
+   "rect": [
+    0.33203125,
+    0.28515625,
+    0.1474609375,
+    0.05859375
+   ],
+   "size": [
+    0.9,
+    0.36
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_emergency_exit": {
+   "page": 1,
+   "rect": [
+    0.4833984375,
+    0.28515625,
+    0.1171875,
+    0.05859375
+   ],
+   "size": [
+    0.4,
+    0.2
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_fall_hazard": {
+   "page": 1,
+   "rect": [
+    0.6044921875,
+    0.28515625,
+    0.087890625,
+    0.05859375
+   ],
+   "size": [
+    0.3,
+    0.2
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_no_through_road": {
+   "page": 1,
+   "rect": [
+    0.6962890625,
+    0.28515625,
+    0.146484375,
+    0.05859375
+   ],
+   "size": [
+    0.5,
+    0.2
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_roof_access": {
+   "page": 1,
+   "rect": [
+    0.8466796875,
+    0.28515625,
+    0.087890625,
+    0.05859375
+   ],
+   "size": [
+    0.3,
+    0.2
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_slippery_surface": {
+   "page": 1,
+   "rect": [
+    0.001953125,
+    0.353515625,
+    0.111328125,
+    0.05859375
+   ],
+   "size": [
+    0.38,
+    0.2
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "spray_gas": {
+   "page": 1,
+   "rect": [
+    0.1171875,
+    0.353515625,
+    0.1640625,
+    0.05859375
+   ],
+   "size": [
+    0.9,
+    0.32
+   ],
+   "anchor": "centre",
+   "surface": "any"
+  },
+  "spray_water": {
+   "page": 1,
+   "rect": [
+    0.28515625,
+    0.353515625,
+    0.1640625,
+    0.05859375
+   ],
+   "size": [
+    0.9,
+    0.32
+   ],
+   "anchor": "centre",
+   "surface": "any"
+  },
+  "spray_arrow": {
+   "page": 1,
+   "rect": [
+    0.453125,
+    0.353515625,
+    0.1279296875,
+    0.0546875
+   ],
+   "size": [
+    0.7,
+    0.3
+   ],
+   "anchor": "centre",
+   "surface": "any"
+  },
+  "street_avenida_da_reconstrucao": {
+   "page": 1,
+   "rect": [
+    0.5849609375,
+    0.353515625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_avenida_do_cais": {
+   "page": 1,
+   "rect": [
+    0.6806640625,
+    0.353515625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_beco_das_redes": {
+   "page": 1,
+   "rect": [
+    0.7763671875,
+    0.353515625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_escadinhas_do_farol": {
+   "page": 1,
+   "rect": [
+    0.8720703125,
+    0.353515625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_largo_da_cisterna": {
+   "page": 1,
+   "rect": [
+    0.001953125,
+    0.416015625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_praca_do_relogio": {
+   "page": 1,
+   "rect": [
+    0.09765625,
+    0.416015625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_rua_da_cal": {
+   "page": 1,
+   "rect": [
+    0.193359375,
+    0.416015625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_rua_da_prensa": {
+   "page": 1,
+   "rect": [
+    0.2890625,
+    0.416015625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_rua_das_amoras": {
+   "page": 1,
+   "rect": [
+    0.384765625,
+    0.416015625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_rua_de_sao_brandao": {
+   "page": 1,
+   "rect": [
+    0.48046875,
+    0.416015625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_rua_do_arquivo": {
+   "page": 1,
+   "rect": [
+    0.576171875,
+    0.416015625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_rua_do_sal": {
+   "page": 1,
+   "rect": [
+    0.671875,
+    0.416015625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_rua_dos_telhadores": {
+   "page": 1,
+   "rect": [
+    0.767578125,
+    0.416015625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_travessa_da_fonte_seca": {
+   "page": 1,
+   "rect": [
+    0.86328125,
+    0.416015625,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "street_travessa_do_carvao": {
+   "page": 1,
+   "rect": [
+    0.001953125,
+    0.4736328125,
+    0.091796875,
+    0.0537109375
+   ],
+   "size": [
+    0.48,
+    0.28
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "place_hospital": {
+   "page": 1,
+   "rect": [
+    0.09765625,
+    0.4736328125,
+    0.197265625,
+    0.048828125
+   ],
+   "size": [
+    1.8,
+    0.45
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_closed_for_maintenance": {
+   "page": 1,
+   "rect": [
+    0.298828125,
+    0.4736328125,
+    0.115234375,
+    0.048828125
+   ],
+   "size": [
+    0.42,
+    0.18
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "chalk_axis_c4": {
+   "page": 1,
+   "rect": [
+    0.41796875,
+    0.4736328125,
+    0.046875,
+    0.046875
+   ],
+   "size": [
+    0.26,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "any"
+  },
+  "chalk_cross": {
+   "page": 1,
+   "rect": [
+    0.46875,
+    0.4736328125,
+    0.046875,
+    0.046875
+   ],
+   "size": [
+    0.26,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "any"
+  },
+  "sign_electrical_panel": {
+   "page": 1,
+   "rect": [
+    0.51953125,
+    0.4736328125,
+    0.087890625,
+    0.046875
+   ],
+   "size": [
+    0.3,
+    0.16
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_fire_hydrant": {
+   "page": 1,
+   "rect": [
+    0.611328125,
+    0.4736328125,
+    0.0703125,
+    0.046875
+   ],
+   "size": [
+    0.24,
+    0.16
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "chalk_level_n9": {
+   "page": 1,
+   "rect": [
+    0.685546875,
+    0.4736328125,
+    0.0947265625,
+    0.0439453125
+   ],
+   "size": [
+    0.52,
+    0.24
+   ],
+   "anchor": "centre",
+   "surface": "any"
+  },
+  "number_11": {
+   "page": 1,
+   "rect": [
+    0.7841796875,
+    0.4736328125,
+    0.05078125,
+    0.0439453125
+   ],
+   "size": [
+    0.14,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "number_14": {
+   "page": 1,
+   "rect": [
+    0.8388671875,
+    0.4736328125,
+    0.05078125,
+    0.0439453125
+   ],
+   "size": [
+    0.14,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "number_17": {
+   "page": 1,
+   "rect": [
+    0.8935546875,
+    0.4736328125,
+    0.05078125,
+    0.0439453125
+   ],
+   "size": [
+    0.14,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "number_2": {
+   "page": 1,
+   "rect": [
+    0.001953125,
+    0.53125,
+    0.05078125,
+    0.0439453125
+   ],
+   "size": [
+    0.14,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "number_23": {
+   "page": 1,
+   "rect": [
+    0.056640625,
+    0.53125,
+    0.05078125,
+    0.0439453125
+   ],
+   "size": [
+    0.14,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "number_38": {
+   "page": 1,
+   "rect": [
+    0.111328125,
+    0.53125,
+    0.05078125,
+    0.0439453125
+   ],
+   "size": [
+    0.14,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "number_40": {
+   "page": 1,
+   "rect": [
+    0.166015625,
+    0.53125,
+    0.05078125,
+    0.0439453125
+   ],
+   "size": [
+    0.14,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "number_5": {
+   "page": 1,
+   "rect": [
+    0.220703125,
+    0.53125,
+    0.05078125,
+    0.0439453125
+   ],
+   "size": [
+    0.14,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "number_8": {
+   "page": 1,
+   "rect": [
+    0.275390625,
+    0.53125,
+    0.05078125,
+    0.0439453125
+   ],
+   "size": [
+    0.14,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "place_directorate": {
+   "page": 1,
+   "rect": [
+    0.330078125,
+    0.53125,
+    0.17578125,
+    0.0439453125
+   ],
+   "size": [
+    1.6,
+    0.4
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "road_bay_number_12": {
+   "page": 1,
+   "rect": [
+    0.509765625,
+    0.53125,
+    0.0439453125,
+    0.0439453125
+   ],
+   "size": [
+    0.6,
+    0.6
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "road_bay_number_31": {
+   "page": 1,
+   "rect": [
+    0.5576171875,
+    0.53125,
+    0.0439453125,
+    0.0439453125
+   ],
+   "size": [
+    0.6,
+    0.6
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "road_bay_number_4": {
+   "page": 1,
+   "rect": [
+    0.60546875,
+    0.53125,
+    0.0439453125,
+    0.0439453125
+   ],
+   "size": [
+    0.6,
+    0.6
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "road_bay_number_7": {
+   "page": 1,
+   "rect": [
+    0.6533203125,
+    0.53125,
+    0.0439453125,
+    0.0439453125
+   ],
+   "size": [
+    0.6,
+    0.6
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "sign_do_not_feed_the_pigeons": {
+   "page": 1,
+   "rect": [
+    0.701171875,
+    0.53125,
+    0.111328125,
+    0.0439453125
+   ],
+   "size": [
+    0.38,
+    0.15
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_tested_load_4_t": {
+   "page": 1,
+   "rect": [
+    0.81640625,
+    0.53125,
+    0.080078125,
+    0.0439453125
+   ],
+   "size": [
+    0.22,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "office_autoridade_portuaria": {
+   "page": 1,
+   "rect": [
+    0.001953125,
+    0.5791015625,
+    0.1474609375,
+    0.0419921875
+   ],
+   "size": [
+    0.9,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "office_biblioteca_municipal": {
+   "page": 1,
+   "rect": [
+    0.1533203125,
+    0.5791015625,
+    0.1474609375,
+    0.0419921875
+   ],
+   "size": [
+    0.9,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "office_camara_municipal_de_alvar": {
+   "page": 1,
+   "rect": [
+    0.3046875,
+    0.5791015625,
+    0.1474609375,
+    0.0419921875
+   ],
+   "size": [
+    0.9,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "office_centro_de_dados_municipal": {
+   "page": 1,
+   "rect": [
+    0.4560546875,
+    0.5791015625,
+    0.1474609375,
+    0.0419921875
+   ],
+   "size": [
+    0.9,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "office_clinica_dentaria_da_fonte": {
+   "page": 1,
+   "rect": [
+    0.607421875,
+    0.5791015625,
+    0.1474609375,
+    0.0419921875
+   ],
+   "size": [
+    0.9,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "office_escola_basica_das_amoras": {
+   "page": 1,
+   "rect": [
+    0.7587890625,
+    0.5791015625,
+    0.1474609375,
+    0.0419921875
+   ],
+   "size": [
+    0.9,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "office_fiscalizacao_de_edificios": {
+   "page": 1,
+   "rect": [
+    0.001953125,
+    0.625,
+    0.1474609375,
+    0.0419921875
+   ],
+   "size": [
+    0.9,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "office_quartel_de_bombeiros": {
+   "page": 1,
+   "rect": [
+    0.1533203125,
+    0.625,
+    0.1474609375,
+    0.0419921875
+   ],
+   "size": [
+    0.9,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "office_servico_municipal_de_redes": {
+   "page": 1,
+   "rect": [
+    0.3046875,
+    0.625,
+    0.1474609375,
+    0.0419921875
+   ],
+   "size": [
+    0.9,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "office_subestacao_4": {
+   "page": 1,
+   "rect": [
+    0.4560546875,
+    0.625,
+    0.1474609375,
+    0.0419921875
+   ],
+   "size": [
+    0.9,
+    0.26
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_keep_this_door_closed": {
+   "page": 1,
+   "rect": [
+    0.607421875,
+    0.625,
+    0.087890625,
+    0.041015625
+   ],
+   "size": [
+    0.3,
+    0.14
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "chalk_datum": {
+   "page": 1,
+   "rect": [
+    0.69921875,
+    0.625,
+    0.076171875,
+    0.0400390625
+   ],
+   "size": [
+    0.42,
+    0.22
+   ],
+   "anchor": "centre",
+   "surface": "any"
+  },
+  "metro_line_2": {
+   "page": 1,
+   "rect": [
+    0.779296875,
+    0.625,
+    0.19140625,
+    0.0380859375
+   ],
+   "size": [
+    1.5,
+    0.3
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "place_annex": {
+   "page": 1,
+   "rect": [
+    0.001953125,
+    0.6708984375,
+    0.1533203125,
+    0.0380859375
+   ],
+   "size": [
+    1.4,
+    0.35
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_lost_property": {
+   "page": 1,
+   "rect": [
+    0.1591796875,
+    0.6708984375,
+    0.115234375,
+    0.03515625
+   ],
+   "size": [
+    0.42,
+    0.13
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_post_no_bills": {
+   "page": 1,
+   "rect": [
+    0.2783203125,
+    0.6708984375,
+    0.115234375,
+    0.03515625
+   ],
+   "size": [
+    0.42,
+    0.13
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_take_a_number": {
+   "page": 1,
+   "rect": [
+    0.3974609375,
+    0.6708984375,
+    0.076171875,
+    0.03515625
+   ],
+   "size": [
+    0.26,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "shop_armazens_nobre": {
+   "page": 1,
+   "rect": [
+    0.4775390625,
+    0.6708984375,
+    0.1865234375,
+    0.0322265625
+   ],
+   "size": [
+    2.4,
+    0.42
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "shop_farmacia_do_relogio": {
+   "page": 1,
+   "rect": [
+    0.66796875,
+    0.6708984375,
+    0.1865234375,
+    0.0322265625
+   ],
+   "size": [
+    2.4,
+    0.42
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "shop_lavandaria_branca": {
+   "page": 1,
+   "rect": [
+    0.001953125,
+    0.712890625,
+    0.1865234375,
+    0.0322265625
+   ],
+   "size": [
+    2.4,
+    0.42
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "shop_padaria_central": {
+   "page": 1,
+   "rect": [
+    0.1923828125,
+    0.712890625,
+    0.1865234375,
+    0.0322265625
+   ],
+   "size": [
+    2.4,
+    0.42
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "shop_papelaria_prensa": {
+   "page": 1,
+   "rect": [
+    0.3828125,
+    0.712890625,
+    0.1865234375,
+    0.0322265625
+   ],
+   "size": [
+    2.4,
+    0.42
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "shop_sapataria_lima": {
+   "page": 1,
+   "rect": [
+    0.5732421875,
+    0.712890625,
+    0.1865234375,
+    0.0322265625
+   ],
+   "size": [
+    2.4,
+    0.42
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "shop_tasca_do_sal": {
+   "page": 1,
+   "rect": [
+    0.763671875,
+    0.712890625,
+    0.1865234375,
+    0.0322265625
+   ],
+   "size": [
+    2.4,
+    0.42
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "shop_teatro_aurora": {
+   "page": 1,
+   "rect": [
+    0.001953125,
+    0.7490234375,
+    0.1865234375,
+    0.0322265625
+   ],
+   "size": [
+    2.4,
+    0.42
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_lift_motor_room": {
+   "page": 1,
+   "rect": [
+    0.1923828125,
+    0.7490234375,
+    0.08203125,
+    0.0322265625
+   ],
+   "size": [
+    0.3,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_maximum_load_400_kg_m2": {
+   "page": 1,
+   "rect": [
+    0.2783203125,
+    0.7490234375,
+    0.087890625,
+    0.0322265625
+   ],
+   "size": [
+    0.32,
+    0.12
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "sign_mind_the_step": {
+   "page": 1,
+   "rect": [
+    0.3701171875,
+    0.7490234375,
+    0.076171875,
+    0.0322265625
+   ],
+   "size": [
+    0.26,
+    0.11
+   ],
+   "anchor": "centre",
+   "surface": "wall"
+  },
+  "road_stop_line": {
+   "page": 1,
+   "rect": [
+    0.4501953125,
+    0.7490234375,
+    0.13671875,
+    0.025390625
+   ],
+   "size": [
+    3.0,
+    0.56
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "road_line_dash": {
+   "page": 1,
+   "rect": [
+    0.5908203125,
+    0.7490234375,
+    0.158203125,
+    0.0126953125
+   ],
+   "size": [
+    2.16,
+    0.18
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  },
+  "road_line_solid": {
+   "page": 1,
+   "rect": [
+    0.7529296875,
+    0.7490234375,
+    0.1826171875,
+    0.0078125
+   ],
+   "size": [
+    4.0,
+    0.18
+   ],
+   "anchor": "centre",
+   "surface": "road"
+  }
+ },
+ "leaves": {
+  "stone_pine_a": {
+   "page": 0,
+   "rect": [
+    0.00390625,
+    0.00390625,
+    0.375,
+    0.375
+   ],
+   "size": [
+    0.36,
+    0.36
+   ],
+   "anchor": "bottom",
+   "surface": "any"
+  },
+  "stone_pine_b": {
+   "page": 0,
+   "rect": [
+    0.38671875,
+    0.00390625,
+    0.375,
+    0.375
+   ],
+   "size": [
+    0.36,
+    0.36
+   ],
+   "anchor": "bottom",
+   "surface": "any"
+  },
+  "oleander_a": {
+   "page": 0,
+   "rect": [
+    0.76953125,
+    0.00390625,
+    0.1875,
+    0.330078125
+   ],
+   "size": [
+    0.26,
+    0.46
+   ],
+   "anchor": "bottom",
+   "surface": "any"
+  },
+  "olive_a": {
+   "page": 0,
+   "rect": [
+    0.00390625,
+    0.38671875,
+    0.1875,
+    0.328125
+   ],
+   "size": [
+    0.24,
+    0.42
+   ],
+   "anchor": "bottom",
+   "surface": "any"
+  },
+  "olive_b": {
+   "page": 0,
+   "rect": [
+    0.19921875,
+    0.38671875,
+    0.1875,
+    0.328125
+   ],
+   "size": [
+    0.24,
+    0.42
+   ],
+   "anchor": "bottom",
+   "surface": "any"
+  },
+  "bougainvillea_a": {
+   "page": 0,
+   "rect": [
+    0.39453125,
+    0.38671875,
+    0.1875,
+    0.26171875
+   ],
+   "size": [
+    0.3,
+    0.42
+   ],
+   "anchor": "bottom",
+   "surface": "any"
+  },
+  "bougainvillea_b": {
+   "page": 0,
+   "rect": [
+    0.58984375,
+    0.38671875,
+    0.1875,
+    0.26171875
+   ],
+   "size": [
+    0.3,
+    0.42
+   ],
+   "anchor": "bottom",
+   "surface": "any"
+  },
+  "orange_a": {
+   "page": 0,
+   "rect": [
+    0.78515625,
+    0.38671875,
+    0.1875,
+    0.25390625
+   ],
+   "size": [
+    0.28,
+    0.38
+   ],
+   "anchor": "bottom",
+   "surface": "any"
+  },
+  "orange_b": {
+   "page": 0,
+   "rect": [
+    0.00390625,
+    0.72265625,
+    0.1875,
+    0.25390625
+   ],
+   "size": [
+    0.28,
+    0.38
+   ],
+   "anchor": "bottom",
+   "surface": "any"
+  },
+  "plane_a": {
+   "page": 0,
+   "rect": [
+    0.19921875,
+    0.72265625,
+    0.1875,
+    0.205078125
+   ],
+   "size": [
+    0.42,
+    0.46
+   ],
+   "anchor": "bottom",
+   "surface": "any"
+  }
+ }
+}

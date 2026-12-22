@@ -38,13 +38,23 @@ export interface MaterialSet {
   reliefs: GPUTexture;
   decals: [GPUTexture, GPUTexture];
   decalKinds: Record<string, DecalKind>;
+  /** Leaf cards: color with coverage, normal, surface. */
+  leaves: [GPUTexture, GPUTexture, GPUTexture];
+  leafKinds: Record<string, DecalKind>;
   table: GPUBuffer;
   tints: GPUBuffer;
 }
 
-async function image(url: string): Promise<ImageBitmap> {
+/** Fetches an asset and says which one is missing. Vite answers unknown paths with the page itself, so HTML counts as missing. */
+export async function fetchAsset(url: string): Promise<Response> {
   const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  if (!r.ok) throw new Error(`${url} is missing (HTTP ${r.status})`);
+  if (r.headers.get('content-type')?.includes('text/html')) throw new Error(`${url} is missing (the server answered with a web page)`);
+  return r;
+}
+
+async function image(url: string): Promise<ImageBitmap> {
+  const r = await fetchAsset(url);
   return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
 
@@ -124,7 +134,7 @@ export class TextureLoader {
 
   /** All material sets as two families of arrays (2048 and 1024 texels), plus the parameter table for world.wgsl. */
   async materials(base: string, scale = 1): Promise<MaterialSet> {
-    const index = (await (await fetch(`${base}/materials.json`)).json()) as { materials: MaterialRow[]; details: string[]; detailTiles: Record<string, number>; tint: Record<string, [number, number, number][]>; decals: Record<string, DecalKind> };
+    const index = (await (await fetch(`${base}/materials.json`)).json()) as { materials: MaterialRow[]; details: string[]; detailTiles: Record<string, number>; tint: Record<string, [number, number, number][]>; decals: Record<string, DecalKind>; leaves: Record<string, DecalKind> };
     const { materials, details } = index;
     const relief = materials.filter((m) => m.relief);
     const families = [materials.filter((m) => m.res > 1024), materials.filter((m) => m.res <= 1024)];
@@ -169,9 +179,11 @@ export class TextureLoader {
     relief.forEach((m, layer) => add([[`${m.name}.relief.avif`, 'mipColor']], deep, [{ array: reliefs, encoding: 'bc5', src: 0, kind: 0 }], layer));
     const atlas = trio('decals', 4096 * scale, 2);
     ['decals', 'signs'].forEach((page, layer) => add([[`${page}.color.avif`, 'mipColor'], [`${page}.surface.avif`, 'mipSurface']], 4096 * scale, jobs(atlas), layer));
+    const leaves = trio('leaves', 2048 * scale, 1);
+    add([['foliage.color.avif', 'mipColor'], ['foliage.surface.avif', 'mipSurface']], 2048 * scale, jobs(leaves), 0);
     await Promise.all(work);
     atlas[1].destroy();
-    return { arrays, details: detail, reliefs, decals: [atlas[0], atlas[2]], decalKinds: index.decals, table: this.gpu.upload('materials', table, GPUBufferUsage.STORAGE), tints: this.gpu.upload('tints', Float32Array.from(hues.length ? hues : [1, 1, 1, 1]), GPUBufferUsage.STORAGE) };
+    return { arrays, details: detail, reliefs, decals: [atlas[0], atlas[2]], decalKinds: index.decals, leaves, leafKinds: index.leaves, table: this.gpu.upload('materials', table, GPUBufferUsage.STORAGE), tints: this.gpu.upload('tints', Float32Array.from(hues.length ? hues : [1, 1, 1, 1]), GPUBufferUsage.STORAGE) };
   }
 
   /** Same-sized images without mips, one per layer. */

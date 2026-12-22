@@ -10,6 +10,23 @@ const DEPTH_CODE = /* wgsl */ `
 @group(0) @binding(0) var<uniform> M: mat4x4f;
 @vertex fn vs(@location(0) p: vec3f) -> @builtin(position) vec4f { return M * vec4f(p, 1.); }`;
 
+/** Leaf cards in the sun maps: the coverage decides which texels cast. */
+const CARD_CODE = /* wgsl */ `
+struct Card { pos: vec4f, right: vec4f, up: vec4f, rect: vec4f }
+@group(0) @binding(0) var<uniform> M: mat4x4f;
+@group(1) @binding(0) var<storage, read> cards: array<Card>;
+@group(1) @binding(1) var surface: texture_2d_array<f32>;
+@group(1) @binding(2) var smp: sampler;
+struct Out { @builtin(position) clip: vec4f, @location(0) uv: vec2f }
+@vertex fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> Out {
+  let d = cards[k];
+  let c = vec2f(f32(i & 1u), f32((i >> 1u) & 1u));
+  return Out(M * vec4f(d.pos.xyz + d.right.xyz * (c.x - .5) * d.pos.w + d.up.xyz * c.y * d.right.w, 1.), d.rect.xy + c * d.rect.zw);
+}
+@fragment fn fs(v: Out) { if (textureSample(surface, smp, v.uv, 0u).y < .5) { discard; } }`;
+/** Cascades wider than this skip leaves: their texels are larger than a card. */
+const CARD_CASCADES = 3;
+
 const HALF = [5, 18, 70, 280, 950];
 const MARGIN = 0.25;
 export const MOVING_HALF = [6, 42];
@@ -34,7 +51,9 @@ export class SunShadows {
   readonly cascades: Cascade[];
   readonly moving: Cascade[];
   movingLive = false;
+  private cards: { pipeline: GPURenderPipeline; group: GPUBindGroup; count: number } | null = null;
   private readonly pipeline: GPURenderPipeline;
+  private readonly matrixLayout: GPUBindGroupLayout;
   private readonly matrices: { buffer: GPUBuffer; group: GPUBindGroup }[] = [];
 
   constructor(private readonly gpu: Gpu, readonly sun: Vector3, readonly size: number) {
@@ -45,7 +64,7 @@ export class SunShadows {
     const blank = (half: number): Cascade => ({ center: null, matrix: new Matrix4(), zMin: 0, zRange: 1, half });
     this.cascades = HALF.map(blank);
     this.moving = MOVING_HALF.map(blank);
-    const layout = gpu.device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: {} }] });
+    const layout = this.matrixLayout = gpu.device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: {} }] });
     const module = gpu.shader('shadow depth', DEPTH_CODE);
     this.pipeline = gpu.device.createRenderPipeline({
       label: 'static shadow',
@@ -58,6 +77,24 @@ export class SunShadows {
       const buffer = gpu.buffer('shadow matrix', 64, GPUBufferUsage.UNIFORM);
       this.matrices.push({ buffer, group: gpu.device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer } }] }) });
     }
+  }
+
+  setCards(buffer: GPUBuffer, count: number, surface: GPUTexture): void {
+    this.cards = null;
+    if (!count) return;
+    const { gpu } = this;
+    const bound = gpu.bind('shadow cards', [{ read: buffer }, { tex: surface.createView({ dimension: '2d-array' }), dim: '2d-array' }, { sampler: gpu.repeat }], GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT);
+    const module = gpu.shader('shadow cards', CARD_CODE);
+    const pipeline = gpu.device.createRenderPipeline({
+      label: 'shadow cards',
+      layout: gpu.device.createPipelineLayout({ bindGroupLayouts: [this.matrixLayout, bound.layout] }),
+      vertex: { module, entryPoint: 'vs' },
+      fragment: { module, entryPoint: 'fs', targets: [] },
+      primitive: { topology: 'triangle-strip', cullMode: 'none', unclippedDepth: gpu.device.features.has('depth-clip-control') },
+      depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: true },
+    });
+    this.cards = { pipeline, group: bound.group, count };
+    this.invalidate();
   }
 
   /** Centres a cascade on a point, snapped to whole texels so edges do not crawl. */
@@ -102,6 +139,11 @@ export class SunShadows {
         pass.setBindGroup(0, m.group);
         world.draw(pass, 0);
         world.draw(pass, 1);
+        if (this.cards && i < CARD_CASCADES) {
+          pass.setPipeline(this.cards.pipeline);
+          pass.setBindGroup(1, this.cards.group);
+          pass.draw(4, this.cards.count);
+        }
       });
     }
   }

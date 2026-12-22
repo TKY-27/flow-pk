@@ -8,8 +8,8 @@ import { Gpu, type Bound } from './gpu';
 import { DynamicPass } from './dynamic';
 import { Effects } from './effects';
 import { MOVING_SIZE, SunShadows } from './shadows';
-import { TextureLoader, noiseTexture, type MaterialSet } from './textures';
-import { World, frustumPlanes, worldVertexLayout, type LightFile, type WorldFile } from './world';
+import { TextureLoader, fetchAsset, noiseTexture, type DecalKind, type MaterialSet } from './textures';
+import { World, frustumPlanes, instanceMatrix, worldVertexLayout, type LightFile, type PlacedDecal, type WorldFile } from './world';
 import aoCode from './wgsl/ao.wgsl?raw';
 import cameraCode from './wgsl/camera.wgsl?raw';
 import forwardCode from './wgsl/forward.wgsl?raw';
@@ -137,13 +137,14 @@ export class FlowRenderer {
   private assets: Record<string, GPUTexture> = {};
   private materials!: MaterialSet;
   private decals: { buffer: GPUBuffer; count: number } | null = null;
+  private cards: { buffer: GPUBuffer; count: number } | null = null;
   private lightScale!: GPUBuffer;
   private zones: GPUBuffer | null = null;
   private probeList!: GPUBuffer;
   private skySampler!: GPUSampler;
   private groups: Record<string, Bound> = {};
   private pipes: Record<string, GPUComputePipeline> = {};
-  private worldPipes: { opaque: GPURenderPipeline; glass: GPURenderPipeline; dissolve: GPURenderPipeline; decals: GPURenderPipeline } | null = null;
+  private worldPipes: { opaque: GPURenderPipeline; glass: GPURenderPipeline; dissolve: GPURenderPipeline; decals: GPURenderPipeline; cards: GPURenderPipeline } | null = null;
   private presentPipe: GPURenderPipeline | null = null;
   private forward: { glass: GPURenderPipeline; particles: GPURenderPipeline } | null = null;
   private index = 0;
@@ -212,24 +213,47 @@ export class FlowRenderer {
     this.dynamicPass = new DynamicPass(this.app.renderer, gpu, this.dynamic, MOVING_SIZE);
     this.skySampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat' });
     // Stand-ins until a world is loaded.
-    this.setLight({ lightmaps: {}, probeVolumes: {}, reflectionProbes: {} }, null);
+    this.setLight(null);
   }
 
   /** Loads a world folder: world.json, chunk meshes, lightmaps, probes. Replaces the current one. */
   async loadWorld(base: string, onProgress?: (done: number, total: number) => void, copies = 0): Promise<void> {
-    const json = async <T>(name: string): Promise<T> => {
-      const r = await fetch(`${base}/${name}`);
-      if (!r.ok) throw new Error(`${base}/${name}: HTTP ${r.status}`);
-      return (await r.json()) as T;
-    };
-    const [file, light] = await Promise.all([json<WorldFile>('world.json'), json<LightFile>('light.json')]);
+    const file = (await (await fetchAsset(`${base}/world.json`)).json()) as WorldFile;
+    const light = await fetchAsset(`${base}/light.json`).then(async (r) => (await r.json()) as LightFile, (error: unknown) => {
+      console.warn(`${error instanceof Error ? error.message : String(error)}. Showing flat placeholder light; see "Bake" in docs/render.md.`);
+      return null;
+    });
     // Scale test: repeat the largest chunk further east.
     const widest = file.chunks.toSorted((a, b) => b.max[0] - b.min[0] - (a.max[0] - a.min[0]))[0];
     for (let i = 1; i <= copies && widest; i++) file.chunks.push({ ...widest, id: `${widest.id}-${i}`, offset: [i * 1700, 0, 0] });
     const ids = Object.keys(file.lightmaps);
+    await Promise.all([this.world.load(base, file, onProgress), light ? this.loadLight(base, file, light, ids) : this.placeholderLight(ids.length)]);
+    this.setLight(file);
+    this.shadows.invalidate();
+    this.cut = true;
+  }
+
+  /** Packs placed quads for the shaders: centre or stem, right, up, atlas rect; `extra` fills the spare value. */
+  private placeCards(list: PlacedDecal[], kinds: Record<string, DecalKind>, extra: (d: PlacedDecal, kind: DecalKind) => number): Float32Array<ArrayBuffer> {
+    const out = new Float32Array(Math.max(1, list.length) * 16);
+    const [right, up, normal] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    list.forEach((d, i) => {
+      const kind = kinds[d.name];
+      if (!kind) throw new Error(`world.json places unknown "${d.name}"; is public/assets/textures packed?`);
+      normal.set(...d.normal).normalize();
+      up.set(...d.up);
+      right.crossVectors(up, normal).normalize();
+      up.crossVectors(normal, right);
+      const size = d.size ?? kind.size;
+      const r = kind.rect;
+      out.set([...d.pos, size[0], right.x, right.y, right.z, size[1], up.x, up.y, up.z, extra(d, kind), ...(d.flip ? [r[0] + r[2], r[1], -r[2], r[3]] : r)], i * 16);
+    });
+    return out;
+  }
+
+  private async loadLight(base: string, file: WorldFile, light: LightFile, ids: string[]): Promise<void> {
     const size = Math.max(...Object.values(file.lightmaps).map((l) => l.size));
-    const [, lights, dirs] = await Promise.all([
-      this.world.load(base, file, onProgress),
+    const [lights, dirs] = await Promise.all([
       this.textures.layers('lightmaps', ids.map((i) => `${base}/${i}.light.avif`), size),
       this.textures.layers('light directions', ids.map((i) => `${base}/${i}.dir.avif`), size),
     ]);
@@ -238,18 +262,30 @@ export class FlowRenderer {
     const cells = light.lightmaps[ids[0]!]!.scaleSize;
     this.assets.lightPeak = this.gpu.device.createTexture({ label: 'light peak', size: [cells, cells, ids.length], format: 'r16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
     await Promise.all(ids.map(async (id, layer) => {
-      const r = await fetch(`${base}/${id}.scale.bin`);
-      if (!r.ok) throw new Error(`${base}/${id}.scale.bin: HTTP ${r.status}`);
+      const r = await fetchAsset(`${base}/${id}.scale.bin`);
       this.gpu.device.queue.writeTexture({ texture: this.assets.lightPeak!, origin: [0, 0, layer] }, await r.arrayBuffer(), { bytesPerRow: cells * 2 }, [cells, cells]);
     }));
     if (file.probeVolumes.length) await this.loadProbeVolumes(base, file, light);
     if (file.reflectionProbes.length) {
-      const raw = await Promise.all(file.reflectionProbes.map(async (p) => (await fetch(`${base}/${p.id}.reflection.bin`)).arrayBuffer()));
+      const raw = await Promise.all(file.reflectionProbes.map(async (p) => (await fetchAsset(`${base}/${p.id}.reflection.bin`)).arrayBuffer()));
       this.assets.reflections = this.prefilter(raw, light.reflectionProbes[file.reflectionProbes[0]!.id]!.size);
     }
-    this.setLight(light, file);
-    this.shadows.invalidate();
-    this.cut = true;
+  }
+
+  /** An even skylight for worlds without a bake, so geometry can be reviewed. Never ship it. */
+  private placeholderLight(layers: number): void {
+    const { device } = this.gpu;
+    const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
+    const flat = (label: string, format: GPUTextureFormat, texel: Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>): GPUTexture => {
+      const t = device.createTexture({ label, size: [1, 1, layers], format, usage });
+      for (let i = 0; i < layers; i++) device.queue.writeTexture({ texture: t, origin: [0, 0, i] }, texel, {}, [1, 1]);
+      return t;
+    };
+    this.assets.lightmaps = flat('flat light', 'rgba8unorm', new Uint8Array([225, 236, 255, 255]));
+    this.assets.lightDirs = flat('flat direction', 'rgba8unorm', new Uint8Array([128, 128, 255, 255]));
+    this.assets.lightPeak = flat('flat peak', 'r16float', new Uint16Array([0x2fae])); // 0.12
+    this.zones = null;
+    delete this.assets.reflections;
   }
 
   /** Stacks all probe volumes along z in one texture, smallest box first so a room wins over the block around it. */
@@ -264,8 +300,7 @@ export class FlowRenderer {
     zones.set([...size, volumes.length]);
     let z = 0;
     for (const [i, v] of volumes.entries()) {
-      const r = await fetch(`${base}/${v.id}.probes.bin`);
-      if (!r.ok) throw new Error(`${base}/${v.id}.probes.bin: HTTP ${r.status}`);
+      const r = await fetchAsset(`${base}/${v.id}.probes.bin`);
       this.gpu.device.queue.writeTexture({ texture, origin: [0, 0, z] }, await r.arrayBuffer(), { bytesPerRow: v.dims[0] * 8, rowsPerImage: v.dims[1] }, [v.dims[0], v.dims[1], v.dims[2] * 6]);
       zones.set([...v.min, 0, ...v.max, 0, ...v.dims, z], 4 + i * 12);
       z += v.dims[2] * 6;
@@ -274,42 +309,50 @@ export class FlowRenderer {
     this.zones = this.gpu.upload('probe zones', zones, GPUBufferUsage.UNIFORM);
   }
 
-  private setLight(light: LightFile, file: WorldFile | null): void {
+  private setLight(file: WorldFile | null): void {
     const { device } = this.gpu;
     const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
     this.assets.lightmaps ??= device.createTexture({ size: [4, 4, 1], format: 'rgba8unorm', usage });
     this.assets.lightDirs ??= device.createTexture({ size: [4, 4, 1], format: 'rgba8unorm', usage });
     this.assets.lightPeak ??= device.createTexture({ size: [1, 1, 1], format: 'r16float', usage });
     this.assets.probes ??= device.createTexture({ size: [1, 1, 6], dimension: '3d', format: 'rgba16float', usage });
-    this.assets.reflections ??= device.createTexture({ size: [4, 4, 1], format: 'rgba16float', usage });
+    const reflective = this.assets.reflections !== undefined;
+    if (!reflective) {
+      this.assets.reflections = device.createTexture({ size: [1, 1, 1], format: 'rgba8unorm', usage });
+      device.queue.writeTexture({ texture: this.assets.reflections! }, new Uint8Array([28, 42, 68, 255]), {}, [1, 1]);
+    }
     const scale = new Float32Array(16);
     scale.set(this.sky.skyIrradiance.map((v) => v / Math.PI), 4);
     scale.set(this.sky.groundRadiance, 8);
     this.lightScale = this.gpu.upload('light scale', scale, GPUBufferUsage.STORAGE);
     this.zones ??= this.gpu.upload('probe zones', new Float32Array(4 + 8 * 12), GPUBufferUsage.UNIFORM); // no volumes yet
     const list = new Float32Array(4 + 16 * 12);
-    const volumeOf = (p: WorldFile['reflectionProbes'][number]): number => (p.max[0] - p.min[0]) * (p.max[1] - p.min[1]) * (p.max[2] - p.min[2]);
-    const probes = file?.reflectionProbes ?? [];
+    const volumeOf = (p: { min: readonly [number, number, number]; max: readonly [number, number, number] }): number => (p.max[0] - p.min[0]) * (p.max[1] - p.min[1]) * (p.max[2] - p.min[2]);
+    const far = 1e5;
+    const probes = reflective && file ? file.reflectionProbes : [{ id: 'sky', pos: [0, 0, 0] as const, min: [-far, -far, -far] as const, max: [far, far, far] as const }];
     if (probes.length > 16) throw new Error('At most 16 reflection probes per world for now');
     if (probes.some((p, i) => i > 0 && volumeOf(p) < volumeOf(probes[i - 1]!))) throw new Error('world.json must list reflection probes from the smallest box to the largest');
     list[0] = probes.length;
     probes.forEach((p, i) => list.set([...p.pos, 0, ...p.min, 0, ...p.max, 0], 4 + i * 12));
     this.probeList = this.gpu.upload('reflection probes', list, GPUBufferUsage.UNIFORM);
     const decals = [...(file?.decals ?? []), ...(file?.signs ?? [])];
-    const placed = new Float32Array(Math.max(1, decals.length) * 16);
-    const [right, up, normal] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-    decals.forEach((d, i) => {
-      const kind = this.materials.decalKinds[d.name];
-      if (!kind) throw new Error(`Unknown decal "${d.name}"`);
-      normal.set(...d.normal).normalize();
-      up.set(...d.up);
-      right.crossVectors(up, normal).normalize();
-      up.crossVectors(normal, right);
-      const size = d.size ?? kind.size;
-      const r = kind.rect;
-      placed.set([...d.pos, size[0], right.x, right.y, right.z, size[1], up.x, up.y, up.z, Math.min(d.opacity ?? 1, 1) + 2 * kind.page, ...(d.flip ? [r[0] + r[2], r[1], -r[2], r[3]] : r)], i * 16);
-    });
-    this.decals = { buffer: this.gpu.upload('decals', placed, GPUBufferUsage.STORAGE), count: decals.length };
+    this.decals = { buffer: this.gpu.upload('decals', this.placeCards(decals, this.materials.decalKinds, (d, kind) => Math.min(d.opacity ?? 1, 1) + 2 * kind.page), GPUBufferUsage.STORAGE), count: decals.length };
+    const cards = [...(file?.cards ?? [])];
+    for (const it of file?.instances ?? []) {
+      const local = file!.props?.[it.prop]?.cards;
+      if (!local) continue;
+      const m = instanceMatrix(it);
+      const turn = new THREE.Matrix3().setFromMatrix4(m);
+      const s = it.scale ?? 1;
+      for (const c of local) {
+        const at = (v: PlacedDecal['pos'], f: (x: THREE.Vector3) => THREE.Vector3): PlacedDecal['pos'] => f(new THREE.Vector3(...v)).toArray();
+        const size = c.size ?? this.materials.leafKinds[c.name]?.size ?? [0.3, 0.4];
+        cards.push({ ...c, pos: at(c.pos, (v) => v.applyMatrix4(m)), normal: at(c.normal, (v) => v.applyMatrix3(turn)), up: at(c.up, (v) => v.applyMatrix3(turn)), size: [size[0] * s, size[1] * s] });
+      }
+    }
+    let random = 0.37;
+    this.cards = { buffer: this.gpu.upload('leaf cards', this.placeCards(cards, this.materials.leafKinds, () => (random = (random + 0.61803399) % 1)), GPUBufferUsage.STORAGE), count: cards.length };
+    this.shadows?.setCards(this.cards.buffer, cards.length, this.materials.leaves[2]);
     this.groups = {};
     this.worldPipes = null;
     this.targets = null;
@@ -403,6 +446,7 @@ export class FlowRenderer {
       ...[...this.materials.details, this.materials.reliefs, ...this.materials.decals].map((x) => ({ tex: v(x, { dimension: '2d-array' }), ...arr })),
       { read: this.decals!.buffer }, { read: this.materials.tints }, { tex: v(a.lightPeak!, { dimension: '2d-array' }), ...arr },
       { read: this.world.parts ?? this.lightScale },
+      ...this.materials.leaves.map((x) => ({ tex: v(x, { dimension: '2d-array' }), ...arr })), { read: this.cards!.buffer },
     ], GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT);
     g.lightCommon = gpu.bind('light common', [
       { uniform: this.frame }, { sampler: gpu.linear }, { sampler: this.skySampler }, { tex: v(a.sky!) }, { tex: v(a.air!), dim: '3d' }, { tex: v(a.noise!) },
@@ -491,7 +535,13 @@ export class FlowRenderer {
       primitive: { topology: 'triangle-strip', cullMode: 'back' },
       depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: false },
     });
-    this.worldPipes = { opaque: pipe('world', 'fs'), glass: pipe('glass', 'fsGlass'), dissolve: pipe('dissolve', 'fsDissolve'), decals };
+    this.worldPipes = { opaque: pipe('world', 'fs'), glass: pipe('glass', 'fsGlass'), dissolve: pipe('dissolve', 'fsDissolve'), decals, cards: gpu.device.createRenderPipeline({
+      label: 'leaf cards', layout,
+      vertex: { module: worldModule, entryPoint: 'vsCard' },
+      fragment: { module: worldModule, entryPoint: 'fsCard', targets: [{ format: 'rgba8unorm' }, { format: 'rgb10a2unorm' }, { format: 'rg11b10ufloat' }, { format: 'rgba8unorm' }] },
+      primitive: { topology: 'triangle-strip', cullMode: 'none' },
+      depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: true },
+    }) };
     const forwardModule = gpu.shader('forward', `${shadowCode}\n${probeCode}\n${forwardCode}`);
     const forwardLayout = gpu.device.createPipelineLayout({ bindGroupLayouts: [g.forward.layout] });
     const seeThrough = (label: string, vs: string, fs: string, buffers: GPUVertexBufferLayout[], topology: GPUPrimitiveTopology): GPURenderPipeline => gpu.device.createRenderPipeline({
@@ -527,6 +577,7 @@ export class FlowRenderer {
     if (quality.shadowSize !== old.shadowSize) {
       this.shadows.staticMap.destroy();
       this.shadows = new SunShadows(this.gpu, this.sunDirection, quality.shadowSize);
+      if (this.cards) this.shadows.setCards(this.cards.buffer, this.cards.count, this.materials.leaves[2]);
       if (this.targets) this.bindTargets(this.targets);
     }
   }
@@ -636,7 +687,15 @@ export class FlowRenderer {
       pass.setPipeline(this.worldPipes!.decals);
       pass.draw(4, this.decals.count);
     };
-    gpu.renderPass(encoder, 'world', attachments(true), (pass) => { drawWorld(pass); if (!occlusion) drawDecals(pass); });
+    gpu.renderPass(encoder, 'world', attachments(true), (pass) => {
+      drawWorld(pass);
+      if (this.cards?.count) {
+        pass.setBindGroup(0, g.world!.group);
+        pass.setPipeline(this.worldPipes!.cards);
+        pass.draw(4, this.cards.count);
+      }
+      if (!occlusion) drawDecals(pass);
+    });
     this.buildPyramid(encoder, t);
     this.pyramidValid = true;
     if (occlusion) {

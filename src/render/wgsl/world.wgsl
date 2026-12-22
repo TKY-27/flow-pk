@@ -39,6 +39,10 @@ struct Material {
 @group(0) @binding(22) var<storage, read> tints: array<vec4f>;
 @group(0) @binding(23) var lightPeak: texture_2d_array<f32>;
 @group(0) @binding(24) var<storage, read> parts: array<Part>;
+@group(0) @binding(25) var leafColor: texture_2d_array<f32>;
+@group(0) @binding(26) var leafNormal: texture_2d_array<f32>;
+@group(0) @binding(27) var leafSurface: texture_2d_array<f32>;
+@group(0) @binding(28) var<storage, read> cards: array<Decal>;  // pos: stem; up.w: random
 struct Part { anchor: vec3f, range: u32 }  // one LOD of one chunk or prop: where its distance is measured, near and far limit
 struct Decal { pos: vec4f, right: vec4f, up: vec4f, rect: vec4f }  // w: width, height, opacity + 2 x atlas page
 
@@ -409,4 +413,40 @@ struct DecalTargets { @location(0) albedo: vec4f, @location(1) normal: vec4f }
   o.albedo = vec4f(c.rgb, a);
   o.normal = vec4f(0., 0., s.x, a);
   return o;
+}
+
+// --- Leaf cards: two-sided, alpha-tested, lit by the probe volume, with light passing through ------------------------
+struct CardOut { @builtin(position) clip: vec4f, @location(0) pos: vec3f, @location(1) uv: vec2f, @location(2) @interpolate(flat) normal: vec3f, @location(3) @interpolate(flat) right: vec3f, @location(4) @interpolate(flat) look: vec2f }
+@vertex fn vsCard(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> CardOut {
+  let d = cards[k];
+  let corner = vec2f(f32(i & 1u), f32((i >> 1u) & 1u));
+  // Far trees keep fewer, larger cards, so the crown holds its density at a fraction of the cost.
+  let far = distance(F.cam, d.pos.xyz) / 45.;
+  let kept = clamp(1. / max(far, 1.), .12, 1.);
+  var o: CardOut;
+  if (d.up.w > kept) { o.clip = vec4f(0., 0., -1., 1.); return o; }
+  let grow = inverseSqrt(kept);
+  let sway = .012 * corner.y * vec3f(sin(F.time * 1.7 + d.pos.x * 2.1 + d.up.w * 9.), 0., cos(F.time * 1.3 + d.pos.z * 1.9 + d.up.w * 7.));
+  let p = d.pos.xyz + d.right.xyz * (corner.x - .5) * d.pos.w * grow + d.up.xyz * corner.y * d.right.w * grow + sway;
+  o.clip = F.rasterProj * vec4f(p, 1.);
+  o.pos = p;
+  o.uv = d.rect.xy + corner * d.rect.zw;
+  o.normal = cross(d.right.xyz, d.up.xyz);
+  o.right = d.right.xyz;
+  o.look = vec2f(d.up.w, 0.);
+  return o;
+}
+@fragment fn fsCard(v: CardOut, @builtin(front_facing) front: bool) -> GBuffer {
+  let c = textureSample(leafColor, aniso, v.uv, 0u);
+  let s = textureSample(leafSurface, aniso, v.uv, 0u);
+  let t = textureSample(leafNormal, aniso, v.uv, 0u).xy * 2. - 1.;
+  // Coverage sharpened to about a pixel; the rest dithers and temporal accumulation smooths it.
+  let a = saturate((s.y - .5) / max(fwidth(s.y), .06) + .5);
+  let N = select(-v.normal, v.normal, front);
+  let up = cross(N, v.right);
+  let n = normalize(v.right * t.x + up * t.y + N * sqrt(saturate(1. - dot(t, t))));
+  let b = baked(v.pos, n, vec2f(0.), 0u);
+  if (a < .15 + .7 * ign(v.clip.xy, F.index)) { discard; }
+  let albedo = c.rgb * c.rgb * (.82 + .36 * v.look.x);
+  return encode(albedo, 0., n, max(s.x, .35), 0., b.e, b.sun, .8, 1., .5);
 }

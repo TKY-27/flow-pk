@@ -6,7 +6,7 @@ usage: uv run --project pipeline python pipeline/bake/pack_textures.py [name ...
 <name>.surface.avif  R, G = normal x and y (OpenGL), B = roughness
 <name>.relief.avif   height for rows with relief = "parallax"
 detail.<name>.avif   close-range layers: R, G = normal, B = albedo, A = roughness, all centred on 0.5
-decals.*.avif, signs.*.avif   one 4096 page each, same channels as a material (color A = coverage)
+decals.*.avif, signs.*.avif (4096), foliage.*.avif (2048)   one page each, same channels as a material (color A = coverage)
 Rows run bottom to top, so texture v grows with UV0.v. Missing sets get a procedural placeholder.
 The runtime builds mip maps and BC7/BC5 blocks on the GPU (src/render/wgsl/compress.wgsl).
 """
@@ -146,7 +146,7 @@ def pack_atlas(kind, page, size=4096, pad=8):
         rows, cols = np.clip(np.arange(-pad, h + pad), 0, h - 1), np.clip(np.arange(-pad, w + pad), 0, w - 1)
         rgb = np.sqrt(srgb_to_linear(a[..., :3] / 255)) * 255 + .5
         block = np.concatenate([rgb, a[..., 3:]], -1).astype("u1")[rows][:, cols]
-        if kind == "decals":  # stains fade out; a sign keeps its edge
+        if kind != "signs":  # stains fade out and leaves end in air; a sign keeps its edge
             block[:pad, :, 3] = block[-pad:, :, 3] = 0
             block[:, :pad, 3] = block[:, -pad:, 3] = 0
         color[y:y + h + 2 * pad, x:x + w + 2 * pad] = block
@@ -177,10 +177,11 @@ if __name__ == "__main__":
     details = sorted({r["detail"] for r in rows if r.get("detail") and (ROOT / f"build/textures/detail/{r['detail']}.png").exists()})
     pack_details(details)
     decals = pack_atlas("decals", 0) | pack_atlas("signs", 1)
+    leaves = pack_atlas("foliage", 0, size=2048)
     detail_tiles = {n: json.loads((ROOT / f"build/textures/detail/{n}.json").read_text())["tile_m"] for n in details}
     tint = {k: [linear(c) for c in v] for k, v in tomllib.loads((ROOT / "pipeline/materials.toml").read_text()).get("tint", {}).items()}
     for r in rows:
         if r.get("tint") and r["name"] not in tint:
             print(f"warning: {r['name']} has tint = true but no hues in [tint]; it stays neutral")
-    index.write_text(json.dumps(dict(materials=[old[r["name"]] for r in rows], details=details, detailTiles=detail_tiles, tint=tint, decals=decals), indent=1))
+    index.write_text(json.dumps(dict(materials=[old[r["name"]] for r in rows], details=details, detailTiles=detail_tiles, tint=tint, decals=decals, leaves=leaves), indent=1))
     print(f"{len(rows)} materials, {sum(m['bytes'] for m in old.values()) / 1e6:.1f} MB")

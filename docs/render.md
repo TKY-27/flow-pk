@@ -68,7 +68,10 @@ What a chunk needs, beyond the contract in ARCHITECTURE.md:
 - **Coated glass** (`glass_facade`): `TEXCOORD_0.v` is 0 at a floor line. `COLOR_0` means storey height / 8 m, room width / 16 m, random id, occlusion. Red 1.0 marks an opaque panel between floors. Panes are assumed 1.5 m wide.
 - **Reflection probes** in `world.json` run from the smallest box to the largest. At most 16.
 - **Decals and signs** in `world.json`, keys `decals` and `signs`: name from `build/textures/decals` or `build/textures/signs`, centre, normal, up, optional size, opacity, flip. Stains fade out at 22 times their size, signs at 110 times.
+- **Leaf cards**: `cards` in `world.json`, or `cards` inside a prop in prop space, which every instance then repeats. Name from `build/textures/foliage`; `pos` is where the stem starts, `up` the way it grows. Two-sided, alpha-tested, lit by the probe volume with light passing through. They cast shadows within 70 m. Beyond 45 m fewer, larger cards are drawn. The bake does not see them. Each instance costs 64 bytes per card.
 - **Props**: `props` and `instances` as in `docs/city/export-format.md`. Each instance becomes a copy in the vertex pool at load, so an instance costs memory like a chunk. Chunks of kind `water` are skipped, because the lighting pass draws the sea.
+
+Without `light.json` the runtime warns in the console and shows flat placeholder light, so geometry can be reviewed before a bake. Any other missing file stops the load with its name.
 
 How it works:
 

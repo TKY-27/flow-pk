@@ -6,6 +6,7 @@ import { Matrix4, Vector3 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Bound, Gpu } from './gpu';
+import { fetchAsset } from './textures';
 import cullCode from './wgsl/cull.wgsl?raw';
 
 export type Triple = [number, number, number];
@@ -26,7 +27,7 @@ export interface WorldFile {
   chunks: { id: string; kind?: string; lightmap: string; lods: { file: string; distance: number }[]; min: Triple; max: Triple; offset?: Triple }[];
   lightmaps: Record<string, { size: number }>;
   /** Meshes placed many times by `instances`. Lit by the probe volume. */
-  props?: Record<string, { lods: { file: string; distance: number }[] }>;
+  props?: Record<string, { lods: { file: string; distance: number }[]; cards?: PlacedDecal[] }>;
   instances?: { prop: string; pos: Triple; yaw?: number; tilt?: [number, number]; scale?: number; rand?: number }[];
   probeVolumes: { id: string; min: Triple; max: Triple; spacing: number }[];
   reflectionProbes: { id: string; pos: Triple; min: Triple; max: Triple }[];
@@ -34,6 +35,8 @@ export interface WorldFile {
   decals?: PlacedDecal[];
   /** The same for build/textures/signs. */
   signs?: PlacedDecal[];
+  /** Leaf cards from build/textures/foliage. `pos` is where the stem starts, `up` the way it grows. Props carry their own list in prop space. */
+  cards?: PlacedDecal[];
   /** Boxes a player can stand in, floor at min y. Used for random review viewpoints. */
   reviewArea?: { min: Triple; max: Triple }[];
 }
@@ -192,6 +195,13 @@ export function pack(
   return { vertices, indices, clusters, anchor: anchor.toArray(), near, far };
 }
 
+/** Placement of a prop, as docs/city/export-format.md defines it. */
+export function instanceMatrix(it: { pos: Triple; yaw?: number; tilt?: [number, number]; scale?: number }): Matrix4 {
+  const [pitch, roll] = it.tilt ?? [0, 0];
+  const s = it.scale ?? 1;
+  return new Matrix4().makeTranslation(...it.pos).multiply(new Matrix4().makeRotationY(it.yaw ?? 0)).multiply(new Matrix4().makeRotationZ(-roll)).multiply(new Matrix4().makeRotationX(pitch)).multiply(new Matrix4().makeScale(s, s, s));
+}
+
 /** A placed copy of a packed prop: moves positions, normals, culling bounds and the LOD anchor. */
 export function place(p: Packed, m: Matrix4, rand: number | undefined, vertexShift: number, indexBase: number, part = 0): Packed {
   const e = m.elements;
@@ -280,8 +290,7 @@ export class World {
     let done = 0;
     const total = file.chunks.reduce((s, c) => s + c.lods.length, 0) + [...new Set(file.instances?.map((i) => i.prop))].reduce((s, p) => s + (file.props?.[p]?.lods.length ?? 0), 0);
     const read = async (name: string): Promise<{ geometry: import('three').BufferGeometry; matrix: Matrix4 }[]> => {
-      const response = await fetch(`${base}/${name}`);
-      if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+      const response = await fetchAsset(`${base}/${name}`);
       const gltf = await loader.parseAsync(await response.arrayBuffer(), '');
       gltf.scene.updateMatrixWorld(true);
       const meshes: { geometry: import('three').BufferGeometry; matrix: Matrix4 }[] = [];
@@ -322,10 +331,7 @@ export class World {
         for (const { geometry, matrix } of (await meshes)[i]!) {
           const local = pack(geometry, matrix, 0, 0, 0, new Vector3(), i === 0 ? 0 : lod.distance, lods[i + 1]?.distance ?? 65535);
           for (const it of instances) {
-            const [pitch, roll] = it.tilt ?? [0, 0];
-            const s = it.scale ?? 1;
-            const m = new Matrix4().makeTranslation(...it.pos).multiply(new Matrix4().makeRotationY(it.yaw ?? 0)).multiply(new Matrix4().makeRotationZ(-roll)).multiply(new Matrix4().makeRotationX(pitch)).multiply(new Matrix4().makeScale(s, s, s));
-            push(place(local, m, it.rand, vertexBase, indexBase, parts.length));
+            push(place(local, instanceMatrix(it), it.rand, vertexBase, indexBase, parts.length));
           }
           geometry.dispose();
         }
