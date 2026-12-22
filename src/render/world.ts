@@ -16,6 +16,8 @@ export interface WorldFile {
   lightmaps: Record<string, { size: number }>;
   probeVolumes: { id: string; min: Triple; max: Triple; spacing: number }[];
   reflectionProbes: { id: string; pos: Triple; min: Triple; max: Triple }[];
+  /** Stains and repairs from build/textures/decals, laid 2.5 mm over a flat surface. `pos` is the centre; size defaults to the decal's own. */
+  decals?: { name: string; pos: Triple; normal: Triple; up: Triple; size?: [number, number]; opacity?: number; flip?: boolean }[];
   /** Boxes a player can stand in, floor at min y. Used for random review viewpoints. */
   reviewArea?: { min: Triple; max: Triple }[];
 }

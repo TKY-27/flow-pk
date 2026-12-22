@@ -10,6 +10,8 @@ export class Loop {
   ticks = 0;
   /** Raw time between displayed frames, seconds. */
   onFrameTime: ((seconds: number) => void) | null = null;
+  /** Main-thread time spent inside one frame's ticks and draw, seconds. */
+  onWork: ((seconds: number) => void) | null = null;
 
   private accumulator = 0;
   private last = 0;
@@ -44,6 +46,7 @@ export class Loop {
 
   /** Advances by real seconds and draws once. Used by the live loop and by deterministic capture. */
   advance(seconds: number): void {
+    const begin = performance.now();
     const scaled = seconds * this.timeScale;
     this.accumulator += scaled;
     // The epsilon keeps exact multiples of STEP from slipping one tick through rounding.
@@ -53,5 +56,6 @@ export class Loop {
       this.tick();
     }
     this.draw(scaled, Math.max(0, this.accumulator) / Loop.STEP);
+    this.onWork?.((performance.now() - begin) / 1000);
   }
 }

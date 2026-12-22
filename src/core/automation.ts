@@ -1,15 +1,31 @@
 import type { App, View } from './app';
 
+export interface Distribution {
+  mean: number;
+  p50: number;
+  p95: number;
+  p99: number;
+  worst: number;
+}
+
 export interface FrameStats {
   frames: number;
-  meanMs: number;
-  p50Ms: number;
-  p95Ms: number;
-  p99Ms: number;
-  worstMs: number;
-  drawCalls: number;
+  /** Interval between displayed frames, ms. Without vsync this is the slower of CPU and GPU. */
+  interval: Distribution;
+  /** Main-thread work per frame, ms. */
+  cpu: Distribution;
+  /** First pass begin to last pass end, ms. Null when the scene has no GPU timer. */
+  gpu: Distribution | null;
+  /** Per pass. Tile GPUs overlap passes, so these can add up to more than `gpu`. */
+  passes: Record<string, Distribution>;
   triangles: number;
 }
+
+const distribution = (samples: number[]): Distribution => {
+  const sorted = samples.toSorted((a, b) => a - b);
+  const at = (q: number): number => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
+  return { mean: samples.reduce((a, b) => a + b, 0) / Math.max(1, samples.length), p50: at(0.5), p95: at(0.95), p99: at(0.99), worst: at(1) };
+};
 
 /** Remote control used by `tools/`. Only installed with `?auto=1`. */
 export interface FlowAutomation {
@@ -54,24 +70,32 @@ export function installAutomation(app: App): void {
     input: (frame) => scene.input?.(frame),
     state: () => scene.state?.() ?? null,
     measure: async (seconds) => {
-      const samples: number[] = [];
+      const interval: number[] = [];
+      const cpu: number[] = [];
+      const gpu: number[] = [];
+      const passes: Record<string, number[]> = {};
+      const timer = scene.gpuTimer?.();
       app.loop.start();
-      app.loop.onFrameTime = (s) => samples.push(s * 1000);
+      app.loop.onFrameTime = (s) => interval.push(s * 1000);
+      app.loop.onWork = (s) => cpu.push(s * 1000);
+      if (timer) {
+        timer.onTimings = (list, frameMs) => {
+          gpu.push(frameMs);
+          for (const p of list) (passes[p.name] ??= []).push(p.ms);
+        };
+      }
       await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
-      app.loop.onFrameTime = null;
-      samples.shift();
-      if (samples.length === 0) throw new Error('No frames were displayed while measuring');
-      const sorted = samples.toSorted((a, b) => a - b);
-      const at = (q: number): number => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] as number;
+      app.loop.onFrameTime = app.loop.onWork = null;
+      if (timer) timer.onTimings = null;
+      interval.shift();
+      if (interval.length === 0) throw new Error('No frames were displayed while measuring');
       return {
-        frames: samples.length,
-        meanMs: samples.reduce((a, b) => a + b, 0) / samples.length,
-        p50Ms: at(0.5),
-        p95Ms: at(0.95),
-        p99Ms: at(0.99),
-        worstMs: at(1),
-        drawCalls: app.renderer.info.render.drawCalls,
-        triangles: app.renderer.info.render.triangles,
+        frames: interval.length,
+        interval: distribution(interval),
+        cpu: distribution(cpu),
+        gpu: gpu.length ? distribution(gpu) : null,
+        passes: Object.fromEntries(Object.entries(passes).map(([k, v]) => [k, distribution(v)])),
+        triangles: timer?.drawnTriangles() ?? app.renderer.info.render.triangles,
       };
     },
   };

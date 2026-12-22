@@ -1,6 +1,7 @@
 /**
  * Renderer test bed: the block from pipeline/bake/block.py.
  * ?quality=low|medium|high|ultra  ?optics=plain  ?view=normal|irradiance|...  ?off=ao,ssr,blur,occlusion  ?props=1
+ * ?run=1 runs a loop over the roof at 7 m/s with head motion and quick turns, for temporal tests
  */
 import * as THREE from 'three/webgpu';
 import type { App, AppScene, View } from '../core/app';
@@ -48,6 +49,7 @@ const scene: AppScene = {
     if (p.get('optics') === 'plain') flow.optics = { ...PLAIN_CAMERA };
     flow.debugView = (p.get('view') ?? 'none') as DebugView;
     await flow.loadWorld('/assets/block');
+    flow.plantedLoad = Number(p.get('load') ?? 0);
     if (p.has('props')) {
       const mesh = (g: THREE.BufferGeometry, color: number, rough: number, metal: number, x: number, y: number, z: number): THREE.Mesh => {
         const m = new THREE.Mesh(g, new THREE.MeshStandardNodeMaterial({ color, roughness: rough, metalness: metal }));
@@ -69,10 +71,12 @@ const scene: AppScene = {
     clock += dt;
     flow.time = clock;
     spinner.rotation.y = clock * 6;
-    if (app.params.has('orbit') && !app.viewOverride) {
-      const a = clock * 0.35;
-      app.camera.position.set(...at(412 + Math.cos(a) * 8, 262 + Math.sin(a) * 8, 18 + EYE));
-      app.camera.rotation.set(-0.08, a * 1.7, 0, 'YXZ');
+    if (app.params.has('run') && !app.viewOverride) {
+      const a = (clock * 7) / 9; // 9 m radius
+      const step = clock * Math.PI * 2 * 1.45;
+      app.camera.position.set(...at(412.5 + Math.cos(a) * 9, 262.5 + Math.sin(a) * 9, 18 + EYE + 0.045 * Math.sin(step * 2)));
+      const glance = 0.9 * Math.sin(clock * 1.9) ** 3;
+      app.camera.rotation.set(-0.1 + 0.012 * Math.cos(step * 2), a + glance, 0.012 * Math.sin(step), 'YXZ');
     }
     lastDt = dt;
   },
@@ -93,6 +97,7 @@ const scene: AppScene = {
       };
     });
   },
+  gpuTimer: () => flow.timer,
   state: () => ({ timings: Object.fromEntries(flow.gpu.timings), gpuFrameMs: flow.gpu.gpuFrameMs, scale: flow.scale, worldTriangles: flow.world.triangles, drawnTriangles: flow.world.drawn.triangles, clusters: flow.world.clusterCount }),
 };
 let lastDt = 0;

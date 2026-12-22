@@ -5,6 +5,8 @@ usage: uv run --project pipeline python pipeline/bake/pack_textures.py [name ...
 <name>.color.avif    RGB = sqrt(linear albedo), A = metalness for metals and coated steel, occlusion for everything else
 <name>.surface.avif  R, G = normal x and y (OpenGL), B = roughness
 <name>.relief.avif   height for rows with relief = "parallax"
+detail.<name>.avif   close-range layers: R, G = normal, B = albedo, A = roughness, all centred on 0.5
+decals.*.avif        one 4096 atlas of every set in build/textures/decals, same channels as a material (color A = coverage)
 Rows run bottom to top, so texture v grows with UV0.v. Missing sets get a procedural placeholder.
 The runtime builds mip maps and BC7/BC5 blocks on the GPU (src/render/wgsl/compress.wgsl).
 """
@@ -12,6 +14,7 @@ import concurrent.futures
 import json
 import pathlib
 import sys
+import tomllib
 
 import numpy as np
 from PIL import Image
@@ -21,8 +24,6 @@ from matlib import ROOT, table
 
 OUT = ROOT / "public/assets/textures"
 MASK_IS_METAL = {"steel_painted_white", "steel_painted_dark", "galvanised", "rust", "enamel_white", "copper_patina", "aluminium_brushed"}
-STOCHASTIC = {"render_white", "render_warm", "concrete_raw", "concrete_screed", "gravel_roof", "bitumen_mineral", "asphalt", "soil", "ballast_rail", "rust", "plasterboard",
-              "carpet_office", "terrazzo", "granite_kerb", "galvanised"}
 STREAK = {"gravel_roof": .5, "asphalt": .6, "soil": 0, "ballast_rail": .3, "glass_facade": 0, "solar_glass": .3, "fabric_awning": .35, "plastic_white": .8, "aluminium_brushed": .5, "galvanised": .6}
 
 
@@ -101,9 +102,53 @@ def pack(row):
     if relief:
         total += save(f"{row['name']}.relief.avif", [h], 75, size)
     meta = json.loads((row["folder"] / "meta.json").read_text()) if real else {}
-    return dict(id=row["id"], name=row["name"], tile=row["tile_m"], res=row["res"], stochastic=row["name"] in STOCHASTIC, metalMask=masked, metal=1.0 if masked else row["metalness"], relief=relief,
+    return dict(id=row["id"], name=row["name"], tile=row["tile_m"], res=row["res"], stochastic=not row.get("pattern", False), tint=row.get("tint", False), metalMask=masked, metal=1.0 if masked else row["metalness"], relief=relief,
                 heightRange=(meta.get("height_max_mm", 6) - meta.get("height_min_mm", -6)) / 1000, detail=row.get("detail"), streak=STREAK.get(row["name"], 1.0), surface=row["surface"],
                 placeholder=not real, bytes=total)
+
+
+def pack_details(names):
+    for n in names:
+        src, dst = ROOT / f"build/textures/detail/{n}.png", OUT / f"detail.{n}.avif"
+        if not dst.exists() or src.stat().st_mtime > dst.stat().st_mtime:
+            Image.fromarray(np.asarray(Image.open(src))[::-1]).save(dst, quality=80, subsampling="4:4:4", speed=7)
+
+
+def pack_decals(size=4096, pad=8):
+    """Shelf-packs every decal at half resolution. Returns name -> rect in atlas uv, size in metres and anchor."""
+    folders = sorted(d for d in (ROOT / "build/textures/decals").glob("*") if (d / "meta.json").exists())
+    if not folders:
+        return {}
+    items = []
+    for d in folders:
+        w, h = Image.open(d / "albedo.png").size
+        items.append((d, max(4, w // 2 // 4 * 4), max(4, h // 2 // 4 * 4)))
+    items.sort(key=lambda t: -t[2])
+    color, surface = np.zeros((size, size, 4), "u1"), np.full((size, size, 3), 128, "u1")
+    color[..., :3] = 150
+    x = y = shelf = 0
+    out = {}
+    for d, w, h in items:
+        if x + w + 2 * pad > size:
+            x, y, shelf = 0, y + shelf, 0
+        if y + h + 2 * pad > size:
+            raise ValueError("decal atlas is full")
+        fit = lambda im: np.asarray(im.resize((w, h), Image.Resampling.LANCZOS))[::-1]
+        a, n, o = fit(Image.open(d / "albedo.png").convert("RGBA")), fit(Image.open(d / "normal.png").convert("RGB")), fit(Image.open(d / "orm.png").convert("RGB"))
+        rows, cols = np.clip(np.arange(-pad, h + pad), 0, h - 1), np.clip(np.arange(-pad, w + pad), 0, w - 1)
+        rgb = np.sqrt(srgb_to_linear(a[..., :3] / 255)) * 255 + .5
+        block = np.concatenate([rgb, a[..., 3:]], -1).astype("u1")[rows][:, cols]
+        block[:pad, :, 3] = block[-pad:, :, 3] = 0
+        block[:, :pad, 3] = block[:, -pad:, 3] = 0
+        color[y:y + h + 2 * pad, x:x + w + 2 * pad] = block
+        surface[y:y + h + 2 * pad, x:x + w + 2 * pad] = np.stack([n[..., 0], n[..., 1], o[..., 1]], -1)[rows][:, cols]
+        meta = json.loads((d / "meta.json").read_text())
+        out[d.name] = dict(rect=[(x + pad) / size, (y + pad) / size, w / size, h / size], size=meta["size_m"], anchor=meta["anchor"], surface=meta["surface"])
+        x, shelf = x + w + 2 * pad, max(shelf, h + 2 * pad)
+    Image.fromarray(color).save(OUT / "decals.color.avif", quality=75, subsampling="4:4:4", speed=7)
+    Image.fromarray(surface).save(OUT / "decals.surface.avif", quality=78, subsampling="4:4:4", speed=7)
+    print(f"{len(out)} decals, {(y + shelf) / size:.0%} of the atlas, {((OUT / 'decals.color.avif').stat().st_size + (OUT / 'decals.surface.avif').stat().st_size) / 1e6:.1f} MB")
+    return out
 
 
 if __name__ == "__main__":
@@ -119,5 +164,11 @@ if __name__ == "__main__":
         for m in pool.map(pack, todo):
             old[m["name"]] = m
             print(f"{m['name']:22} {'placeholder' if m['placeholder'] else 'real':12} {m['bytes'] / 1e6:.2f} MB")
-    index.write_text(json.dumps(dict(materials=[old[r["name"]] for r in rows]), indent=1))
+    for r in rows:  # flags can change without the textures changing
+        old[r["name"]] |= dict(tile=r["tile_m"], stochastic=not r.get("pattern", False), tint=r.get("tint", False), detail=r.get("detail"), relief=r.get("relief") == "parallax")
+    details = sorted({r["detail"] for r in rows if r.get("detail") and (ROOT / f"build/textures/detail/{r['detail']}.png").exists()})
+    pack_details(details)
+    decals = pack_decals()
+    tint = tomllib.loads((ROOT / "pipeline/materials.toml").read_text()).get("tint", {})
+    index.write_text(json.dumps(dict(materials=[old[r["name"]] for r in rows], details=details, tint=tint, decals=decals), indent=1))
     print(f"{len(rows)} materials, {sum(m['bytes'] for m in old.values()) / 1e6:.1f} MB")

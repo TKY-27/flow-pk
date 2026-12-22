@@ -1,6 +1,6 @@
 """Renderer test block: one white rooftop, its neighbours, a lane, a street, a glass office and a city to the horizon.
 
-usage: uv run --project pipeline python pipeline/bake/block.py
+usage: uv run --project pipeline python pipeline/bake/block.py [near]
 writes public/assets/block/{world.json,block.glb,backdrop.glb}. Pipeline axes, z up, sun from the south-west.
 """
 import json
@@ -16,19 +16,40 @@ from meshkit import X, Y, Z, Mesh, coherent, rot_z, write_glb
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT, BUILD = ROOT / "public/assets/block", ROOT / "build/block"
 (RENDER, WARM, PRECAST, RAW, SCREED, GRAVEL, MEMBRANE, BITUMEN, PAVER, ASPHALT, CALCADA, KERB, TILE, ENAMEL, GALV, WHITE_STEEL, DARK_STEEL, ALU, RUST,
- COPPER, OAK, DECK, PLY, TERRAZZO, BOARD, CEILING, CARPET, RUBBER, FACADE, CLEAR, FABRIC, PLASTIC, SOIL, BRICK, SOLAR) = range(35)
+ COPPER, OAK, DECK, PLY, TERRAZZO, BOARD, CEILING, CARPET, RUBBER, FACADE, CLEAR, FABRIC, PLASTIC, SOIL, BRICK, SOLAR, BALLAST, FOLIAGE, BARK, TERRACOTTA, COLOUR) = range(40)
 
 m = Mesh(1755)
 rng = np.random.default_rng(1755)
+decals = []
+
+
+def decal(names, p, n, up=Z, scale=1.0, opacity=1.0, size=None, chance=1.0):
+    """Lays one of the named decals (letters pick the variant) with its top edge or centre at p, whichever suits its cause."""
+    if rng.random() > chance:
+        return
+    kinds = json.loads((ROOT / "public/assets/textures/materials.json").read_text())["decals"] if not hasattr(decal, "kinds") else decal.kinds
+    decal.kinds = kinds
+    name = str(rng.choice([k for k in kinds if k.rsplit("_", 1)[0] == names]))
+    k = kinds[name]
+    s = np.array(size or [v * scale for v in k["size"]], float)
+    p = np.asarray(p, float) - (np.asarray(up, float) * s[1] / 2 if k["anchor"] == "top" else 0) + (np.asarray(up, float) * s[1] / 2 if names == "splash_base" else 0)
+    rt = lambda v: [round(float(v[0]), 4), round(float(v[2]), 4), round(float(-v[1]), 4)]
+    decals.append(dict(name=name, pos=rt(p), normal=rt(np.asarray(n, float)), up=rt(np.asarray(up, float)), size=[round(float(x), 3) for x in s], opacity=round(float(opacity), 2), flip=bool(rng.random() < .5)))
 
 
 def streaks(top_dirt, foot=0.0, height=3.0):
     """Wall weathering: dirt under the top edge and splash at the foot. The shader breaks it into runs."""
     def f(loc, p):
         h = loc[:, 1].max()
-        g = top_dirt * np.exp(-(h - loc[:, 1]) / 1.1) + foot * np.exp(-loc[:, 1] / .5) + .12
+        g = .6 * top_dirt * np.exp(-(h - loc[:, 1]) / .8) + .8 * foot * np.exp(-loc[:, 1] / .35) + .14
         return 0, g, float(rng.random()), 1
     return f
+
+
+def jambs(back, front, u, n, w, depth, h, wall):
+    """The two side faces of an opening, looking into it. back and front are its lower-left corners behind and on the wall face."""
+    m.plane(front, -n, Z, depth, h, wall, step=9, col=(.3, .2, .5, .8)) if np.cross(-n, Z) @ u > 0 else m.plane(back, n, Z, depth, h, wall, step=9, col=(.3, .2, .5, .8))
+    m.plane(back + u * w, n, Z, depth, h, wall, step=9, col=(.3, .2, .5, .8)) if np.cross(n, Z) @ u < 0 else m.plane(front + u * w, -n, Z, depth, h, wall, step=9, col=(.3, .2, .5, .8))
 
 
 def window(o, u, w, h, wall, kind="flat", depth=.16, storey=3.0, lit=None):
@@ -36,8 +57,7 @@ def window(o, u, w, h, wall, kind="flat", depth=.16, storey=3.0, lit=None):
     n = np.cross(u, Z)
     o = np.asarray(o, float)
     q = o - n * depth
-    m.plane(q, n, Z, depth, h, wall, step=9, col=(.3, .2, .5, .8))
-    m.plane(o + u * w, -n, Z, depth, h, wall, step=9, col=(.3, .2, .5, .8))
+    jambs(q, o, u, n, w, depth, h, wall)
     m.plane(o + Z * h, u, -n, w, depth, wall, step=9, col=(.3, .1, .5, .8))
     f = .055
     a, b = q + n * .002, q + n * .06
@@ -76,8 +96,20 @@ def facade(o, u, w, h, wall, floors, storey, bays, sill=.95, wh=1.45, ww=1.25, k
             todo.append((x, z, hh, tall))
     n = np.cross(u, Z)
     m.plane(o, u, Z, w, h, wall, holes, step=1.4, col=streaks(dirt, .4))
+    for _ in range(int(w * h / 45)):
+        q = o + u * rng.uniform(.8, w - .8) + Z * rng.uniform(1.5, h - 1.5)
+        if all(not (a - .9 < (q - o) @ u < c + .9 and b - .9 < q[2] - o[2] < d + .9) for a, b, c, d in holes):
+            decal(str(rng.choice(["patch_render", "crack_long", "crack_map", "buffed_paint"], p=[.4, .35, .15, .1])), q, n, scale=rng.uniform(.6, 1.2), opacity=rng.uniform(.5, .95))
+    for i in range(int(w / 3)):
+        decal("leak", o + u * rng.uniform(.6, w - .6) + Z * (h - .02), n, scale=rng.uniform(.6, 1.1), opacity=rng.uniform(.4, .9), chance=.7)
+        if o[2] < 1:
+            decal("splash_base", o + u * (1 + i * 3 + rng.uniform(0, 1)) + Z * .14, n, opacity=rng.uniform(.5, .9), chance=.8)
     for x, z, hh, tall in todo:
         window(o + u * x + Z * z, u, ww, hh, wall, kind, storey=storey)
+        if not tall:
+            decal("sill_runs", o + u * (x + ww / 2) + Z * (z - .05), n, size=(ww + .15, rng.uniform(.5, 1.15)), opacity=rng.uniform(.5, 1), chance=.8)
+        else:
+            decal("rust_weep", o + u * (x + rng.uniform(-.4, ww + .4)) + Z * (z - .22), n, scale=.8, chance=.35)
         if tall:
             c = o + u * (x - .6) + Z * (z - .2)
             bw, bd = ww + 1.2, 1.05
@@ -124,6 +156,11 @@ def parapet(x0, y0, x1, y1, z, h=1.0, t=.24, wall=RENDER, cope=PRECAST, gaps=())
         for i in range(k):  # coping stones with open joints, each a little out of line
             a = o - inward * (t + .03) - u * (t + .03) + u * (i * ln + .003) + Z * h
             m.box(a, a + u * (ln - .006) + inward * (t + .07) + Z * (.06 + rng.uniform(-.0015, .0015)), cope, .007, col=(.35, .55, None, 1))
+        for i in range(1, k):  # water leaves the coping at its joints
+            decal("leak", o - u * t + u * i * ln + Z * h, inward, size=(rng.uniform(.25, .6), rng.uniform(.35, .85) * h), opacity=rng.uniform(.4, .95), chance=.75)
+        for _ in range(int(w / 2.5)):
+            decal(str(rng.choice(["patch_render", "crack_long", "hand_grime", "splash_base"], p=[.3, .3, .15, .25])), o + u * rng.uniform(1, w - 1) + Z * rng.uniform(.42, .55), inward,
+                  size=None if h > 1.5 else (rng.uniform(.4, .8), rng.uniform(.4, .75) * h), opacity=rng.uniform(.4, .9))
         m.box(o - u * 0 + inward * .0, o + u * w + inward * .035 + Z * .17, BITUMEN if wall != MEMBRANE else MEMBRANE, .012, col=(.2, .6, None, .8))
 
 
@@ -217,8 +254,7 @@ def bulkhead(x0, y0, x1, y1, z, h, wall=RENDER):
     o, u, n = np.array([x0, y1, z]), -Y, -X
     q = o + u * door[0] + Z * door[1]
     w, hh = door[2] - door[0], door[3] - door[1]
-    m.plane(q - n * .12, n, Z, .12, hh, wall, col=(.3, .4, .5, .8))
-    m.plane(q + u * w, -n, Z, .12, hh, wall, col=(.3, .4, .5, .8))
+    jambs(q - n * .12, q, u, n, w, .12, hh, wall)
     m.plane(q + Z * hh, u, -n, w, .12, wall, col=(.3, .2, .5, .7))
     m.box(q - n * .12, q - n * .07 + u * w + Z * hh, WHITE_STEEL, .004, col=(.2, .45, None, .9))
     m.box(q - n * .07 + u * .1 + Z * .25, q - n * .062 + u * (w - .1) + Z * .7, ALU, .002, chart=False)
@@ -227,6 +263,15 @@ def bulkhead(x0, y0, x1, y1, z, h, wall=RENDER):
     m.box(q + n * .02 + u * (w / 2 - .11) + Z * (hh + .18), q + n * .12 + u * (w / 2 + .11) + Z * (hh + .3), PLASTIC, .015, chart=False)
     t = .1
     m.box((x0 - t, y0 - t, z + h), (x1 + t, y1 + t, z + h + .14), PRECAST, .012, top=MEMBRANE, col=(.4, .6, None, 1))
+    for c, d, ln in (((x0, y0), X, x1 - x0), ((x1, y0), Y, y1 - y0), ((x1, y1), -X, x1 - x0), ((x0, y1), -Y, y1 - y0)):
+        c, side = np.array([*c, z]), np.cross(d, Z)
+        for _ in range(int(ln / 1.1)):
+            decal("leak", c + d * rng.uniform(.4, ln - .4) + Z * h, side, scale=rng.uniform(.4, .8), opacity=rng.uniform(.4, .9))
+        decal("patch_render", c + d * rng.uniform(.9, ln - .9) + Z * rng.uniform(.8, 1.9), side, scale=rng.uniform(.5, .9), opacity=.8, chance=.6)
+        decal("splash_base", c + d * ln / 2 + Z * .02, side, size=(ln * .9, .42), opacity=.8)
+    decal("hand_grime", q + u * (w + .25) + Z * 1.05, n, scale=.8)
+    decal("rust_weep", np.array([x0 + 1.5, y0, z + 1.5]), -Y, scale=.8)
+    decal("rust_weep", np.array([x0 + 2.4, y0, z + 1.5]), -Y, scale=.6)
     # Louvre on the sunny side.
     lo = np.array([x0 + 1.4, y0 - .02, z + 1.5])
     m.box(lo, lo + (1.1, .05, .7), ALU, .004)
@@ -312,8 +357,8 @@ def build_block():
     for y in (-.4, 0, .4):
         laundry(np.array([405.05, 268.9 + y, Z_A + 1.98]), X, 5.9, (5, 0, 6)[round((y + .4) / .4)] or 2, .95)
     for x, y, r in ((417.2, 270.2, .17), (416.6, 270.5, .14), (417.3, 270.8, .12)):  # terracotta pots
-        m.tube([(x, y, Z_A), (x, y, Z_A + r * 1.7)], r, BRICK, 20, col=(.3, .4, None, 1))
-        m.tube([(x, y, Z_A + r * 1.5), (x, y, Z_A + r * 1.75)], r * 1.12, BRICK, 20)
+        m.tube([(x, y, Z_A), (x, y, Z_A + r * 1.7)], r, TERRACOTTA, 20, col=(.3, .4, None, 1))
+        m.tube([(x, y, Z_A + r * 1.5), (x, y, Z_A + r * 1.75)], r * 1.12, TERRACOTTA, 20)
         for k in range(70):
             a, e, l = rng.uniform(0, 6.3), rng.uniform(.4, 1.5), r * rng.uniform(1.4, 3)
             d = np.array([np.cos(a) * np.cos(e), np.sin(a) * np.cos(e), np.sin(e)])
@@ -321,7 +366,7 @@ def build_block():
             b = np.array([x, y, Z_A + r * 1.7])
             p = np.array([b + d * l * .4 - s, b + d * l * .4 + s, b + d * l + Z * -.02])
             for q in (p, p[::-1]):
-                m.add(q, np.tile(np.cross(q[1] - q[0], q[2] - q[0]) / np.linalg.norm(np.cross(q[1] - q[0], q[2] - q[0])), (3, 1)), q[:, :2], [(0, 1, 2)], SOIL, col=(0, 0, .97, .8))
+                m.add(q, np.tile(np.cross(q[1] - q[0], q[2] - q[0]) / np.linalg.norm(np.cross(q[1] - q[0], q[2] - q[0])), (3, 1)), q[:, :2], [(0, 1, 2)], FOLIAGE, col=(0, 0, None, .8))
     m.box((412.2, 270.6, Z_A), (412.75, 271.2, Z_A + .42), PLASTIC, .03, col=(.2, .4, .2, 1))
     m.box((412.2, 271.15, Z_A + .4), (412.75, 271.22, Z_A + .86), PLASTIC, .03, col=(.2, .3, .2, 1))
     for x in (401.8, 407, 419.5):  # cable tray along the north parapet
@@ -378,6 +423,22 @@ def build_block():
     m.plane((370, 246, CZ), X, Y, 22, 44, MEMBRANE, step=4, density=4)
     m.box((376, 256, CZ), (387, 270, CZ + 3.4), ENAMEL, .03, skip="z")
 
+    floor = lambda name, x, y, z, **k: decal(name, (x, y, z), Z, up=rot_z(rng.uniform(0, 360)) @ X, **k)
+    for _ in range(26):
+        floor("puddle_stain", rng.uniform(402, 424), rng.uniform(282, 296), Z_B, scale=rng.uniform(.7, 1.6), opacity=rng.uniform(.4, .9))
+        floor("puddle_stain", rng.uniform(428, 442), rng.uniform(252, 274), Z_D, scale=rng.uniform(.6, 1.4), opacity=rng.uniform(.3, .7))
+        floor("oil_stain", rng.uniform(372, 446), rng.uniform(224, 235), 0, opacity=rng.uniform(.4, .9))
+        floor("gum", rng.uniform(397, 446), rng.uniform(238, 249), .12, opacity=.7)
+        floor("bird", rng.uniform(401, 425), rng.uniform(281, 297), Z_B, scale=rng.uniform(.4, .9))
+        floor("puddle_stain", rng.uniform(401, 425), rng.uniform(277, 279), .12, scale=rng.uniform(.5, .9), opacity=rng.uniform(.4, .8))
+    for i in range(24):
+        decal("moss_edge", (400.8 + i * 1.02, 297.68, Z_B), Z, up=Y, opacity=rng.uniform(.4, 1), chance=.7)
+        decal("moss_edge", (426.8 + i * .7, 275.68, Z_D), Z, up=Y, opacity=rng.uniform(.4, 1), chance=.7)
+    for i in range(5):
+        decal("trench_patch", (376 + i * 13, 229 + (i % 2) * 2.5, 0), Z, up=Y)
+        decal("tar_strip", (380 + i * 11, 232.4, 0), Z, up=Y, scale=1.3)
+        decal("tyre_marks", (384 + i * 12, 226.5, 0), Z, up=Y)
+
     # --- Street level ------------------------------------------------------------------------------
     m.plane((396, 236, .12), X, Y, 52, 14, CALCADA, step=2, col=(0, .4, None, 1), density=6)
     m.plane((396, 250, .12), X, Y, 4, 62, CALCADA, step=2, col=(0, .4, None, 1), density=6)
@@ -403,6 +464,9 @@ def build_block():
         m.box((x, y, .2), (x + .6, y + .7, 1.1), PLASTIC, .05, col=(.2, .5, .1, 1))
         m.box((x - .03, y - .05, 1.1), (x + .63, y + .73, 1.18), PLASTIC, .03, col=(.2, .4, .1, 1))
 
+    BUILD.mkdir(parents=True, exist_ok=True)
+    (BUILD / "decals.json").write_text(json.dumps(decals))
+    print(len(decals), "decals")
     return coherent(m.finish(2048))
 
 
@@ -507,15 +571,15 @@ def build_backdrop():
 
 
 name = sys.argv[1] if len(sys.argv) > 1 else "all"
-if name == "all":  # the two chunks are independent, so build them side by side
-    jobs = [subprocess.Popen([sys.executable, __file__, n]) for n in ("block", "backdrop")]
+if name in ("all", "near"):  # the two chunks are independent, so build them side by side; "near" skips the slow backdrop
+    jobs = [subprocess.Popen([sys.executable, __file__, n]) for n in (("block", "backdrop") if name == "all" else ("block",))]
     if any([j.wait() for j in jobs]):
         sys.exit("block generation failed")
     chunks = []
     for name in ("block", "backdrop"):
         lo, hi = np.load(BUILD / f"{name}-bounds.npy")
         chunks.append(dict(id=name, lightmap=name, lods=[dict(file=f"{name}.glb", distance=0)], min=[float(lo[0]), float(lo[2]), float(-hi[1])], max=[float(hi[0]), float(hi[2]), float(-lo[1])]))
-    world = dict(version=1, chunks=chunks, lightmaps=dict(block=dict(size=2048), backdrop=dict(size=2048)),
+    world = dict(version=1, decals=json.loads((BUILD / "decals.json").read_text()), chunks=chunks, lightmaps=dict(block=dict(size=2048), backdrop=dict(size=2048)),
                  probeVolumes=[dict(id="block", min=[394, 0, -300], max=[446, 28, -236], spacing=2.0)],
                  reflectionProbes=[dict(id="roof", pos=[413, 20.4, -263], min=[370, 0, -312], max=[446, 60, -236]), dict(id="lane", pos=[412, 5, -278], min=[392, 0, -281], max=[448, 22, -275]),
                                    dict(id="street", pos=[394.5, 9, -262], min=[391.8, 0, -312], max=[400, 40, -236]), dict(id="roof_b", pos=[412, 17.6, -283.2], min=[392, 0, -314], max=[446, 50, -276])],

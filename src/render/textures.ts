@@ -16,6 +16,26 @@ interface MaterialRow {
   heightRange: number;
   detail: string | null;
   streak: number;
+  tint: boolean;
+}
+
+export interface DecalKind {
+  /** x, y, width, height in atlas uv. */
+  rect: [number, number, number, number];
+  /** Natural size in metres. */
+  size: [number, number];
+  anchor: string;
+  surface: string;
+}
+
+export interface MaterialSet {
+  /** color, normal, surface at 2048, then the same at 1024. */
+  arrays: GPUTexture[];
+  details: [GPUTexture, GPUTexture];
+  reliefs: GPUTexture;
+  decals: [GPUTexture, GPUTexture];
+  decalKinds: Record<string, DecalKind>;
+  table: GPUBuffer;
 }
 
 async function image(url: string): Promise<ImageBitmap> {
@@ -99,36 +119,52 @@ export class TextureLoader {
   }
 
   /** All material sets as two families of arrays (2048 and 1024 texels), plus the parameter table for world.wgsl. */
-  async materials(base: string, scale = 1): Promise<{ arrays: GPUTexture[]; table: GPUBuffer; surfaces: string[] }> {
-    const { materials } = (await (await fetch(`${base}/materials.json`)).json()) as { materials: MaterialRow[] };
+  async materials(base: string, scale = 1): Promise<MaterialSet> {
+    const index = (await (await fetch(`${base}/materials.json`)).json()) as { materials: MaterialRow[]; details: string[]; decals: Record<string, DecalKind> };
+    const { materials, details } = index;
+    const relief = materials.filter((m) => m.relief);
     const families = [materials.filter((m) => m.res > 1024), materials.filter((m) => m.res <= 1024)];
-    const sizes = [2048 * scale, 1024 * scale];
     const arrays: GPUTexture[] = [];
-    const table = new Float32Array(materials.length * 8);
+    const table = new Float32Array(materials.length * 12);
     const work: Promise<void>[] = [];
-    families.forEach((rows, set) => {
-      const size = sizes[set]!;
+    /** Loads images, compresses them into the given arrays. */
+    const add = (urls: [string, 'mipColor' | 'mipSurface'][], size: number, jobs: Parameters<TextureLoader['compress']>[2], layer: number): void => {
+      work.push((async () => {
+        const mips = jobs[0]!.array.mipLevelCount;
+        const bitmaps = await Promise.all(urls.map(async ([u]) => this.sized(await image(`${base}/${u}`), size)));
+        const sources = bitmaps.map((b, i) => ({ texture: this.uploadBitmap(b, mips), mip: urls[i]![1] }));
+        for (const b of bitmaps) b.close();
+        this.compress(sources, size, jobs, layer);
+      })());
+    };
+    const trio = (label: string, size: number, layers: number): [GPUTexture, GPUTexture, GPUTexture] => {
       const mips = Math.log2(size) + 1;
-      const color = this.array(`color ${size}`, size, rows.length, 'bc7-rgba-unorm', mips);
-      const normal = this.array(`normal ${size}`, size, rows.length, 'bc5-rg-unorm', mips);
-      const surface = this.array(`surface ${size}`, size, rows.length, 'bc5-rg-unorm', mips);
-      arrays.push(color, normal, surface);
+      return [this.array(`color ${label}`, size, layers, 'bc7-rgba-unorm', mips), this.array(`normal ${label}`, size, layers, 'bc5-rg-unorm', mips), this.array(`surface ${label}`, size, layers, 'bc5-rg-unorm', mips)];
+    };
+    const jobs = ([color, normal, surface]: GPUTexture[]): Parameters<TextureLoader['compress']>[2] => [
+      { array: color!, encoding: 'bc7', src: 0, kind: 0 }, { array: normal!, encoding: 'bc5', src: 1, kind: 0 }, { array: surface!, encoding: 'bc5', src: 1, kind: 1 }];
+    families.forEach((rows, family) => {
+      const size = (family === 0 ? 2048 : 1024) * scale;
+      const set = trio(String(size), size, rows.length);
+      arrays.push(...set);
       rows.forEach((m, layer) => {
-        table.set([1 / m.tile, layer, set, (m.stochastic ? 1 : 0) | (m.metalMask ? 2 : 0) | (m.detail ? 4 : 0) | (m.relief ? 8 : 0), 0, m.metal, m.streak, m.heightRange], m.id * 8);
-        work.push((async () => {
-          const pair = await Promise.all(['color', 'surface'].map(async (k) => this.sized(await image(`${base}/${m.name}.${k}.avif`), size)));
-          const [c, s] = pair.map((b) => this.uploadBitmap(b, mips)) as [GPUTexture, GPUTexture];
-          for (const b of pair) b.close();
-          this.compress([{ texture: c, mip: 'mipColor' }, { texture: s, mip: 'mipSurface' }], size, [
-            { array: color, encoding: 'bc7', src: 0, kind: 0 },
-            { array: normal, encoding: 'bc5', src: 1, kind: 0 },
-            { array: surface, encoding: 'bc5', src: 1, kind: 1 },
-          ], layer);
-        })());
+        const flags = (m.stochastic ? 1 : 0) | (m.metalMask ? 2 : 0) | (m.tint ? 4 : 0);
+        table.set([1 / m.tile, layer, family, flags, m.metal, m.streak, m.detail ? details.indexOf(m.detail) : -1, relief.indexOf(m), m.heightRange], m.id * 12);
+        add([[`${m.name}.color.avif`, 'mipColor'], [`${m.name}.surface.avif`, 'mipSurface']], size, jobs(set), layer);
       });
     });
+    const fine = 1024 * scale;
+    const detail: [GPUTexture, GPUTexture] = [this.array('detail normals', fine, details.length, 'bc5-rg-unorm', Math.log2(fine) + 1), this.array('detail tones', fine, details.length, 'bc5-rg-unorm', Math.log2(fine) + 1)];
+    // Plain averaging is right for detail and relief: they fade out long before their mips matter.
+    details.forEach((n, layer) => add([[`detail.${n}.avif`, 'mipColor']], fine, [{ array: detail[0], encoding: 'bc5', src: 0, kind: 0 }, { array: detail[1], encoding: 'bc5', src: 0, kind: 1 }], layer));
+    const deep = 2048 * scale;
+    const reliefs = this.array('relief', deep, relief.length, 'bc5-rg-unorm', Math.log2(deep) + 1);
+    relief.forEach((m, layer) => add([[`${m.name}.relief.avif`, 'mipColor']], deep, [{ array: reliefs, encoding: 'bc5', src: 0, kind: 0 }], layer));
+    const atlas = trio('decals', 4096 * scale, 1);
+    add([['decals.color.avif', 'mipColor'], ['decals.surface.avif', 'mipSurface']], 4096 * scale, jobs(atlas), 0);
     await Promise.all(work);
-    return { arrays, table: this.gpu.upload('materials', table, GPUBufferUsage.STORAGE), surfaces: materials.map((m) => m.name) };
+    atlas[1].destroy();
+    return { arrays, details: detail, reliefs, decals: [atlas[0], atlas[2]], decalKinds: index.decals, table: this.gpu.upload('materials', table, GPUBufferUsage.STORAGE) };
   }
 
   /** Same-sized images without mips, one per layer. */

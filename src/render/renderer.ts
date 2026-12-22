@@ -3,11 +3,11 @@
  * meshes added to `dynamic`. Both land in one G-buffer and are lit together. See docs/render.md.
  */
 import * as THREE from 'three/webgpu';
-import type { App } from '../core/app';
+import type { App, GpuTimer } from '../core/app';
 import { Gpu, type Bound } from './gpu';
 import { DynamicPass } from './dynamic';
 import { MOVING_SIZE, SunShadows } from './shadows';
-import { TextureLoader, noiseTexture } from './textures';
+import { TextureLoader, noiseTexture, type MaterialSet } from './textures';
 import { World, frustumPlanes, worldVertexLayout, type LightFile, type WorldFile } from './world';
 import aoCode from './wgsl/ao.wgsl?raw';
 import cameraCode from './wgsl/camera.wgsl?raw';
@@ -112,6 +112,9 @@ export class FlowRenderer {
   time = 0;
   scale: number;
   sunDirection = new THREE.Vector3();
+  /** Millions of dependent multiply-adds added to every frame, to prove that the timings respond. */
+  plantedLoad = 0;
+  readonly timer: GpuTimer;
 
   private shadows!: SunShadows;
   private dynamicPass!: DynamicPass;
@@ -123,15 +126,15 @@ export class FlowRenderer {
   private readonly canvasFormat: GPUTextureFormat;
   private sky!: SkyFile;
   private assets: Record<string, GPUTexture> = {};
-  private materialTable!: GPUBuffer;
-  private materialArrays: GPUTexture[] = [];
+  private materials!: MaterialSet;
+  private decals: { buffer: GPUBuffer; count: number } | null = null;
   private lightScale!: GPUBuffer;
   private zone!: GPUBuffer;
   private probeList!: GPUBuffer;
   private skySampler!: GPUSampler;
   private groups: Record<string, Bound> = {};
   private pipes: Record<string, GPUComputePipeline> = {};
-  private worldPipes: { opaque: GPURenderPipeline; glass: GPURenderPipeline } | null = null;
+  private worldPipes: { opaque: GPURenderPipeline; glass: GPURenderPipeline; decals: GPURenderPipeline } | null = null;
   private presentPipe: GPURenderPipeline | null = null;
   private index = 0;
   private cut = true;
@@ -142,6 +145,12 @@ export class FlowRenderer {
     const backend = app.renderer.backend as unknown as { device: GPUDevice };
     this.gpu = new Gpu(backend.device);
     this.world = new World(this.gpu);
+    const { gpu, world } = this;
+    this.timer = {
+      get onTimings() { return gpu.onTimings; },
+      set onTimings(f) { gpu.onTimings = f; },
+      drawnTriangles: () => world.drawn.triangles,
+    };
     this.textures = new TextureLoader(this.gpu);
     this.quality = quality;
     this.scale = quality.scale;
@@ -183,8 +192,7 @@ export class FlowRenderer {
     this.assets.air = device.createTexture({ label: 'aerial', size: [aw, ah, ad], dimension: '3d', format: 'rgba16float', usage });
     device.queue.writeTexture({ texture: this.assets.air }, airData, { bytesPerRow: aw * 8, rowsPerImage: ah }, [aw, ah, ad]);
     this.assets.noise = noiseTexture(gpu);
-    this.materialArrays = materials.arrays;
-    this.materialTable = materials.table;
+    this.materials = materials;
     this.sunDirection.set(...this.sky.sunDirection);
     this.shadows = new SunShadows(gpu, this.sunDirection, this.quality.shadowSize);
     this.dynamicPass = new DynamicPass(this.app.renderer, gpu, this.dynamic, MOVING_SIZE);
@@ -250,6 +258,21 @@ export class FlowRenderer {
     list[0] = probes.length;
     probes.forEach((p, i) => list.set([...p.pos, 0, ...p.min, 0, ...p.max, 0], 4 + i * 12));
     this.probeList = this.gpu.upload('reflection probes', list, GPUBufferUsage.UNIFORM);
+    const decals = file?.decals ?? [];
+    const placed = new Float32Array(Math.max(1, decals.length) * 16);
+    const [right, up, normal] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    decals.forEach((d, i) => {
+      const kind = this.materials.decalKinds[d.name];
+      if (!kind) throw new Error(`Unknown decal "${d.name}"`);
+      normal.set(...d.normal).normalize();
+      up.set(...d.up);
+      right.crossVectors(up, normal).normalize();
+      up.crossVectors(normal, right);
+      const size = d.size ?? kind.size;
+      const r = kind.rect;
+      placed.set([...d.pos, size[0], right.x, right.y, right.z, size[1], up.x, up.y, up.z, d.opacity ?? 1, ...(d.flip ? [r[0] + r[2], r[1], -r[2], r[3]] : r)], i * 16);
+    });
+    this.decals = { buffer: this.gpu.upload('decals', placed, GPUBufferUsage.STORAGE), count: decals.length };
     this.groups = {};
     this.worldPipes = null;
     this.targets = null;
@@ -324,14 +347,16 @@ export class FlowRenderer {
     const g = this.groups;
     const compute = GPUShaderStage.COMPUTE;
     const v = (x: GPUTexture, d?: GPUTextureViewDescriptor): GPUTextureView => x.createView(d);
-    const [ca, na, sa, cb, nb, sb] = this.materialArrays.map((x) => v(x, { dimension: '2d-array' })) as [GPUTextureView, GPUTextureView, GPUTextureView, GPUTextureView, GPUTextureView, GPUTextureView];
+    const [ca, na, sa, cb, nb, sb] = this.materials.arrays.map((x) => v(x, { dimension: '2d-array' })) as [GPUTextureView, GPUTextureView, GPUTextureView, GPUTextureView, GPUTextureView, GPUTextureView];
     const arr = { dim: '2d-array' as const };
     const dep = { type: 'depth' as const };
     g.world = gpu.bind('world', [
-      { uniform: this.frame }, { sampler: gpu.repeat }, { sampler: gpu.linear }, { read: this.materialTable },
+      { uniform: this.frame }, { sampler: gpu.repeat }, { sampler: gpu.linear }, { read: this.materials.table },
       { tex: ca, ...arr }, { tex: na, ...arr }, { tex: sa, ...arr }, { tex: cb, ...arr }, { tex: nb, ...arr }, { tex: sb, ...arr },
       { tex: v(a.noise!) }, { tex: v(a.lightmaps!, { dimension: '2d-array' }), ...arr }, { tex: v(a.lightDirs!, { dimension: '2d-array' }), ...arr },
       { read: this.lightScale }, { uniform: this.zone }, { tex: v(a.probes!), dim: '3d' },
+      ...[...this.materials.details, this.materials.reliefs, ...this.materials.decals].map((x) => ({ tex: v(x, { dimension: '2d-array' }), ...arr })),
+      { read: this.decals!.buffer },
     ], GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT);
     g.lightCommon = gpu.bind('light common', [
       { uniform: this.frame }, { sampler: gpu.linear }, { sampler: this.skySampler }, { tex: v(a.sky!) }, { tex: v(a.air!), dim: '3d' }, { tex: v(a.noise!) },
@@ -394,12 +419,24 @@ export class FlowRenderer {
     const layout = gpu.device.createPipelineLayout({ bindGroupLayouts: [g.world.layout] });
     const pipe = (label: string, entryPoint: string): GPURenderPipeline => gpu.device.createRenderPipeline({
       label, layout,
-      vertex: { module: worldModule, buffers: [worldVertexLayout] },
+      vertex: { module: worldModule, entryPoint: 'vs', buffers: [worldVertexLayout] },
       fragment: { module: worldModule, entryPoint, targets: [{ format: 'rgba8unorm' }, { format: 'rgb10a2unorm' }, { format: 'rg11b10ufloat' }, { format: 'rgba8unorm' }] },
       primitive: { cullMode: 'back' },
       depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: true },
     });
-    this.worldPipes = { opaque: pipe('world', 'fs'), glass: pipe('glass', 'fsGlass') };
+    const over: GPUBlendState = { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } };
+    const decals = gpu.device.createRenderPipeline({
+      label: 'decals', layout,
+      vertex: { module: worldModule, entryPoint: 'vsDecal' },
+      fragment: { module: worldModule, entryPoint: 'fsDecal', targets: [
+        { format: 'rgba8unorm', blend: over, writeMask: GPUColorWrite.RED | GPUColorWrite.GREEN | GPUColorWrite.BLUE },
+        { format: 'rgb10a2unorm', blend: over, writeMask: GPUColorWrite.BLUE }, // roughness only
+        { format: 'rg11b10ufloat', writeMask: 0 }, { format: 'rgba8unorm', writeMask: 0 },
+      ] },
+      primitive: { topology: 'triangle-strip', cullMode: 'back' },
+      depthStencil: { format: 'depth32float', depthCompare: 'greater', depthWriteEnabled: false },
+    });
+    this.worldPipes = { opaque: pipe('world', 'fs'), glass: pipe('glass', 'fsGlass'), decals };
     this.presentPipe = gpu.device.createRenderPipeline({
       label: 'present',
       layout: gpu.device.createPipelineLayout({ bindGroupLayouts: [g.camera.layout, g.present0!.layout, g.metered.layout] }),
@@ -509,11 +546,17 @@ export class FlowRenderer {
       pass.setPipeline(this.worldPipes!.glass);
       this.world.draw(pass, 1);
     };
-    gpu.renderPass(encoder, 'world', attachments(true), drawWorld);
+    const drawDecals = (pass: GPURenderPassEncoder): void => {
+      if (!this.decals?.count) return;
+      pass.setBindGroup(0, g.world!.group);
+      pass.setPipeline(this.worldPipes!.decals);
+      pass.draw(4, this.decals.count);
+    };
+    gpu.renderPass(encoder, 'world', attachments(true), (pass) => { drawWorld(pass); if (!occlusion) drawDecals(pass); });
     this.buildPyramid(encoder, t);
     if (occlusion) {
       this.world.cull(encoder, 'main late', { ...eye, pyramid: { viewProj: raster, ...pyramidInfo } }, pyramidView, true);
-      gpu.renderPass(encoder, 'world late', attachments(false), drawWorld);
+      gpu.renderPass(encoder, 'world late', attachments(false), (pass) => { drawWorld(pass); drawDecals(pass); });
     }
     // Static surfaces reproject through depth; the sentinel says "no object moved here".
     encoder.beginRenderPass({ label: 'clear motion', colorAttachments: [{ view: t.motion.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [CLEAR_MOTION, 0, 0, 0] }] }).end();
@@ -558,6 +601,7 @@ export class FlowRenderer {
       pass.setBindGroup(2, g.metered!.group);
       pass.draw(3);
     });
+    if (this.plantedLoad > 0) this.plant(encoder);
     const afterFrame = gpu.endFrame(encoder);
     device.queue.submit([encoder.finish()]);
     afterFrame();
@@ -569,6 +613,25 @@ export class FlowRenderer {
     this.index++;
     this.cut = false;
     this.adapt();
+  }
+
+  private planted: { pipeline: GPUComputePipeline; group: Bound; params: GPUBuffer } | null = null;
+  private plant(encoder: GPUCommandEncoder): void {
+    if (!this.planted) {
+      const params = this.gpu.buffer('planted', 16, GPUBufferUsage.UNIFORM);
+      const group = this.gpu.bind('planted', [{ uniform: params }, { write: this.gpu.buffer('planted out', 4096, GPUBufferUsage.STORAGE) }]);
+      const code = `@group(0) @binding(0) var<uniform> n: vec4u; @group(0) @binding(1) var<storage, read_write> o: array<f32>;
+        @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
+          var x = f32(id.x) * .001; for (var i = 0u; i < n.x; i++) { x = x * 1.0000001 + .5; if (x > 1e6) { x -= 1e6; } } o[id.x % 1024u] = x; }`;
+      this.planted = { pipeline: this.gpu.compute('planted', code, 'main', [group]), group, params };
+    }
+    const { pipeline, group, params } = this.planted;
+    this.gpu.device.queue.writeBuffer(params, 0, new Uint32Array([Math.round((this.plantedLoad * 1e6) / 65536), 0, 0, 0]));
+    this.gpu.computePass(encoder, 'planted load', (pass) => {
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, group.group);
+      pass.dispatchWorkgroups(1024);
+    });
   }
 
   private buildPyramid(encoder: GPUCommandEncoder, t: Targets): void {

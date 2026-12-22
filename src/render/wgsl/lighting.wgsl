@@ -134,7 +134,7 @@ fn background(d: vec3f) -> vec3f {
   let nv = max(dot(n, V), 1e-3);
   var direct = vec3f(0.);
   if (nl > 0.) {
-    let lit = sunLight(p, n, bakedSun, turnNoise * 2. * PI, fract(turnNoise * 7.13));
+    let lit = g3.b * sunLight(p, n, bakedSun, turnNoise * 2. * PI, fract(turnNoise * 7.13));
     if (lit > 0.) {
       let h = normalize(V + F.sunDir);
       let vh = saturate(dot(V, h));

@@ -2,12 +2,14 @@
 struct Material {
   tile: f32,       // repeats per metre
   layer: f32,      // index inside its array
-  family: f32,       // 0: 2048 array, 1: 1024 array
-  flags: f32,      // 1 stochastic tiling, 2 metal mask in alpha, 4 plaster detail, 8 relief
-  roughness: f32,  // added to the texture
+  family: f32,     // 0: 2048 array, 1: 1024 array
+  flags: f32,      // 1 stochastic tiling, 2 metal mask in alpha, 4 tinted
   metal: f32,
   streak: f32,     // how strongly dirt shows
-  height: f32,     // relief depth in metres
+  detail: f32,     // layer of the close-range array, -1 none
+  relief: f32,     // layer of the relief array, -1 none
+  depth: f32,      // relief depth in metres
+  pad0: f32, pad1: f32, pad2: f32,
 }
 
 @group(0) @binding(0) var<uniform> F: Frame;
@@ -26,6 +28,13 @@ struct Material {
 @group(0) @binding(13) var<storage, read> lightScale: array<vec4f>;
 @group(0) @binding(14) var<uniform> zone: ProbeZone;
 @group(0) @binding(15) var probes: texture_3d<f32>;
+@group(0) @binding(16) var details: texture_2d_array<f32>;
+@group(0) @binding(17) var detailTones: texture_2d_array<f32>;
+@group(0) @binding(18) var reliefs: texture_2d_array<f32>;
+@group(0) @binding(19) var decalColor: texture_2d_array<f32>;
+@group(0) @binding(20) var decalSurface: texture_2d_array<f32>;
+@group(0) @binding(21) var<storage, read> decals: array<Decal>;
+struct Decal { pos: vec4f, right: vec4f, up: vec4f, rect: vec4f }  // w: width, height, opacity, brightness
 
 struct VIn {
   @location(0) pos: vec3f,
@@ -48,7 +57,7 @@ struct GBuffer {
   @location(0) albedo: vec4f,    // sqrt(albedo or F0), a: metalness
   @location(1) normal: vec4f,    // octahedral normal, roughness, class (0 lightmapped, 1 emissive glass, 2 dynamic, 3 dynamic skin or cloth)
   @location(2) light: vec4f,     // irradiance / pi, or emitted radiance for glass
-  @location(3) extra: vec4f,     // baked sun visibility, micro occlusion, unused, unused
+  @location(3) extra: vec4f,     // baked sun visibility, micro occlusion, micro sun visibility inside relief, unused
 }
 
 @vertex fn vs(v: VIn) -> VOut {
@@ -63,7 +72,7 @@ struct GBuffer {
   return o;
 }
 
-struct Texels { albedo: vec3f, mask: f32, normal: vec2f, rough: f32 }
+struct Texels { albedo: vec3f, mask: f32, normal: vec2f, rough: f32, sun: f32 }
 
 fn fetch(m: Material, uv: vec2f, dx: vec2f, dy: vec2f) -> Texels {
   var t: Texels;
@@ -82,20 +91,59 @@ fn fetch(m: Material, uv: vec2f, dx: vec2f, dy: vec2f) -> Texels {
   t.normal = n.xy * 2. - 1.;
   t.rough = s.x;
   t.mask = s.y;
+  t.sun = 1.;
+  return t;
+}
+
+// Parallax: marches the view ray, then the sun ray, through the height map. Directions are in texture units per unit of depth.
+struct Rays { view: vec2f, sun: vec2f, strength: f32, turn: f32 }
+fn height(m: Material, uv: vec2f, lod: f32) -> f32 { return textureSampleLevel(reliefs, aniso, uv, u32(m.relief), lod).x; }
+fn fetchRelief(m: Material, uv: vec2f, dx: vec2f, dy: vec2f, r: Rays) -> Texels {
+  if (r.strength <= 0.) { return fetch(m, uv, dx, dy); }
+  let lod = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)) * 2048. * 2048.));
+  let steps = 14.;
+  let step_ = 1. / steps;
+  var depth = 0.;
+  var last = 0.;
+  var gap = 0.;
+  for (var i = 0.; i <= steps; i += 1.) {
+    depth = (i + r.turn * .6) * step_;
+    let h = 1. - height(m, uv + r.view * depth, lod);
+    if (h <= depth) {
+      let now = depth - h;
+      depth = mix(depth, last, now / max(now + gap, 1e-4));
+      break;
+    }
+    gap = h - depth;
+    last = depth;
+  }
+  depth = min(depth, 1.);
+  let q = uv + r.view * depth * r.strength;
+  var t = fetch(m, q, dx, dy);
+  var lit = 1.;
+  for (var i = 1.; i <= 6.; i += 1.) {
+    let up = depth * (i - .4 + r.turn * .5) / 6.;
+    lit = min(lit, 1. - saturate((height(m, q + r.sun * up, lod) - (1. - depth + up)) * 9.));
+  }
+  t.sun = mix(1., lit, r.strength);
+  // Light reaches the gaps between stones from a narrower part of the sky.
+  t.mask *= mix(1., 1. - .6 * depth * depth, r.strength);
   return t;
 }
 
 // Two virtual copies of the texture, shifted by a random offset per region of a slow noise, crossfaded where regions meet.
-fn fetchStochastic(m: Material, uv: vec2f, dx: vec2f, dy: vec2f, seed: f32) -> Texels {
+fn fetchStochastic(m: Material, uv: vec2f, dx: vec2f, dy: vec2f, seed: f32, r: Rays) -> Texels {
   let k = textureSampleLevel(noise, aniso, uv * .19 + seed, 0.).x * 11.;
   let i = floor(k);
   let f = smoothstep(.25, .75, fract(k));
-  if (f <= 0.) { return fetch(m, uv + hash22(vec2f(i, 3.7)), dx, dy); }
-  if (f >= 1.) { return fetch(m, uv + hash22(vec2f(i + 1., 3.7)), dx, dy); }
-  let a = fetch(m, uv + hash22(vec2f(i, 3.7)), dx, dy);
-  let b = fetch(m, uv + hash22(vec2f(i + 1., 3.7)), dx, dy);
+  let ua = uv + hash22(vec2f(i, 3.7));
+  let ub = uv + hash22(vec2f(i + 1., 3.7));
+  if (f <= 0.) { return fetchRelief(m, ua, dx, dy, r); }
+  if (f >= 1.) { return fetchRelief(m, ub, dx, dy, r); }
+  let a = fetchRelief(m, ua, dx, dy, r);
+  let b = fetchRelief(m, ub, dx, dy, r);
   let w = smoothstep(.0, 1., f + .35 * (luma(b.albedo) - luma(a.albedo)) * f * (1. - f) * 4.);
-  return Texels(mix(a.albedo, b.albedo, w), mix(a.mask, b.mask, w), mix(a.normal, b.normal, w), mix(a.rough, b.rough, w));
+  return Texels(mix(a.albedo, b.albedo, w), mix(a.mask, b.mask, w), mix(a.normal, b.normal, w), mix(a.rough, b.rough, w), mix(a.sun, b.sun, w));
 }
 
 // Tokuyoshi and Kaplanyan 2019: widen the lobe by the normal's change across the pixel.
@@ -105,12 +153,12 @@ fn filterRoughness(rough: f32, n: vec3f, dnx: vec3f, dny: vec3f) -> f32 {
   return sqrt(sqrt(saturate(a * a + min(2. * variance, .18))));
 }
 
-fn encode(albedo: vec3f, metal: f32, n: vec3f, rough: f32, class_: f32, light: vec3f, sun: f32, ao: f32) -> GBuffer {
+fn encode(albedo: vec3f, metal: f32, n: vec3f, rough: f32, class_: f32, light: vec3f, sun: f32, ao: f32, micro: f32) -> GBuffer {
   var g: GBuffer;
   g.albedo = vec4f(sqrt(saturate(albedo)), metal);
   g.normal = vec4f(octEncode(n) * .5 + .5, rough, class_ / 3.);
   g.light = vec4f(light, 1.);
-  g.extra = vec4f(sun, ao, 0., 1.);
+  g.extra = vec4f(sun, ao, micro, 1.);
   return g;
 }
 
@@ -137,30 +185,8 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
   let dy = dpdy(uv);
   let dpx = dpdx(v.pos);
   let dpy = dpdy(v.pos);
-  let px = length(fwidth(v.pos));
 
-  var t: Texels;
-  if ((flags & 1u) != 0u) { t = fetchStochastic(m, uv, dx, dy, v.color.b * 7.); } else { t = fetch(m, uv, dx, dy); }
-
-  // Large slow variation breaks up what tiling is left; nothing in a city is one flat colour for ten metres.
-  let wide = textureSampleLevel(noise, aniso, v.uv * .021 + v.color.b * 3., 0.).x + textureSampleLevel(noise, aniso, v.uv.yx * .073, 0.).y - 1.;
-  var albedo = t.albedo * (1. + .16 * wide);
-  var rough = t.rough + m.roughness + .05 * wide;
-  var nxy = t.normal;
-
-  // Dirt: vertical runs on walls, blotches and ponding on flat surfaces, amount from the vertex channel.
-  let wall = saturate(1. - abs(N.y) * 1.4);
-  let run = textureSampleLevel(noise, aniso, vec2f(v.uv.x * .47, v.uv.y * .021) + v.color.b, 0.).x * .6 + textureSampleLevel(noise, aniso, vec2f(v.uv.x * 1.9, v.uv.y * .05), 0.).y * .4;
-  let blot = textureSampleLevel(noise, aniso, v.uv * .11, 0.).x * .55 + textureSampleLevel(noise, aniso, v.uv * .53, 0.).y * .45;
-  let pattern = mix(blot, run, wall);
-  let dirt = saturate(smoothstep(.62 - v.color.g * .5, 1.02 - v.color.g * .42, pattern + .1 * (1. - t.mask)) * v.color.g * 1.5) * m.streak;
-  albedo *= mix(vec3f(1.), vec3f(.50, .46, .40), dirt * .75);
-  rough = mix(rough, .93, dirt * .5);
-  // Edges: worn and chalky where the bevel catches hands and weather.
-  let wear = saturate(v.color.r * 1.4 - .35 - .9 * textureSampleLevel(noise, aniso, v.uv * 1.7, 0.).x + .35);
-  albedo = mix(albedo, albedo * vec3f(.84, .81, .77), wear * .5);
-
-  // Cotangent frame from the UV gradient.
+  // Tangent frame from the UV gradient. T and B are unit vectors along increasing u and v.
   let r1 = cross(dpy, N);
   let r2 = cross(N, dpx);
   let duv1 = dpdx(v.uv);
@@ -170,6 +196,49 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
   let inv = inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-24));
   T *= inv;
   B *= inv;
+
+  let toCam = F.cam - v.pos;
+  let dist = length(toCam);
+  let V = toCam / dist;
+  var rays: Rays;
+  if (m.relief >= 0.) {
+    let k = m.depth * m.tile;
+    rays.view = -vec2f(dot(V, T), dot(V, B)) / max(dot(V, N), .12) * k;
+    rays.sun = vec2f(dot(F.sunDir, T), dot(F.sunDir, B)) / max(dot(F.sunDir, N), .15) * k;
+    rays.strength = saturate(2. - dist / 9.);
+    rays.turn = ign(v.clip.xy, F.index);
+  }
+  var t: Texels;
+  if ((flags & 1u) != 0u) { t = fetchStochastic(m, uv, dx, dy, v.color.b * 7., rays); } else { t = fetchRelief(m, uv, dx, dy, rays); }
+
+  // Large slow variation breaks up what tiling is left; nothing in a city is one flat colour for ten metres.
+  let wide = textureSampleLevel(noise, aniso, v.uv * .021 + v.color.b * 3., 0.).x + textureSampleLevel(noise, aniso, v.uv.yx * .073, 0.).y - 1.;
+  var albedo = t.albedo * (1. + .10 * wide);
+  var rough = t.rough + .05 * wide;
+  var nxy = t.normal;
+  let close = saturate(2.2 - dist / 1.8);
+  if (m.detail >= 0. && close > 0.) {
+    let q = v.uv * 2.;
+    let n2 = textureSampleGrad(details, aniso, q, u32(m.detail), duv1 * 2., duv2 * 2.).xy * 2. - 1.;
+    let tone = textureSampleGrad(detailTones, aniso, q, u32(m.detail), duv1 * 2., duv2 * 2.).xy * 2. - 1.;
+    nxy += n2 * close;
+    albedo *= 1. + tone.x * close * .8;
+    rough += tone.y * close * .5;
+  }
+
+  // Dirt: thin vertical runs on walls, blotches and ponding on flat surfaces, amount from the vertex channel.
+  let wall = saturate(1. - abs(N.y) * 1.4);
+  let run = textureSampleLevel(noise, aniso, vec2f(v.uv.x * .83, v.uv.y * .017) + v.color.b, 0.).x * .45 + textureSampleLevel(noise, aniso, vec2f(v.uv.x * 3.7, v.uv.y * .031), 0.).y * .35
+          + textureSampleLevel(noise, aniso, v.uv * vec2f(1.3, .9), 0.).x * .2;
+  let blot = textureSampleLevel(noise, aniso, v.uv * .11, 0.).x * .5 + textureSampleLevel(noise, aniso, v.uv * .53, 0.).y * .3 + textureSampleLevel(noise, aniso, v.uv * 2.1, 0.).x * .2;
+  let pattern = mix(blot, run, wall);
+  let dirt = smoothstep(.72 - v.color.g * .42, 1.08 - v.color.g * .42, pattern + .12 * (1. - t.mask)) * saturate(v.color.g * 1.3) * m.streak;
+  albedo *= mix(vec3f(1.), vec3f(.55, .51, .455), dirt * .62);
+  rough = mix(rough, .93, dirt * .5);
+  // Edges: worn and chalky where the bevel catches hands and weather.
+  let wear = saturate(v.color.r * 1.4 - .9 * textureSampleLevel(noise, aniso, v.uv * 1.7, 0.).x);
+  albedo = mix(albedo, albedo * vec3f(.86, .83, .79), wear * .5);
+
   let nz = sqrt(saturate(1. - dot(nxy, nxy)));
   let n = normalize(T * nxy.x + B * nxy.y + N * nz);
   rough = filterRoughness(clamp(rough, .04, 1.), n, dpdx(N), dpdy(N));
@@ -179,7 +248,7 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
   let b = baked(v.pos, N, v.uv1, v.ids.y);
   let tb = lightmapFrame(N);
   let shape = clamp(dot(N, n) + dot(b.dir, vec2f(dot(tb[0], n), dot(tb[1], n))), .08, 2.2);
-  return encode(albedo, metal, n, rough, 0., b.e * shape, b.sun, micro);
+  return encode(albedo, metal, n, rough, 0., b.e * shape, b.sun, micro, t.sun);
 }
 
 // --- Coated curtain-wall and window glass --------------------------------------------------------
@@ -278,5 +347,33 @@ fn interior(uv: vec2f, V: vec3f, T: vec3f, B: vec3f, N: vec3f, storey: f32, widt
     inside = interior(v.uv, V, T, B, N, storey, width, v.color.b, b.e, b.sun, px) * trans;
   }
   inside += (b.e + F.sunE / PI * b.sun * saturate(dot(N, F.sunDir))) * .02 * dirt;  // film of dust
-  return encode(vec3f(.11, .17, .235), 1., n, rough, 1., inside, b.sun, 1.);
+  return encode(vec3f(.11, .17, .235), 1., n, rough, 1., inside, b.sun, 1., 1.);
+}
+
+// --- Decals: stains, repairs and leaks painted over the surface below, which keeps its own light --------------------
+struct DecalOut { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) look: vec2f }
+@vertex fn vsDecal(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> DecalOut {
+  let d = decals[k];
+  let corner = vec2f(f32(i & 1u), f32((i >> 1u) & 1u));
+  let c = corner - .5;
+  let gone = distance(F.cam, d.pos.xyz) / (22. * max(d.pos.w, d.right.w));
+  let normal = cross(d.right.xyz, d.up.xyz);
+  let p = d.pos.xyz + d.right.xyz * c.x * d.pos.w + d.up.xyz * c.y * d.right.w + normal * .0025;
+  var o: DecalOut;
+  o.clip = F.rasterProj * vec4f(p, 1.);
+  o.clip.z *= 1.0004;  // towards the camera, in proportion to distance
+  if (gone > 2.) { o.clip = vec4f(0., 0., -1., 1.); }
+  o.uv = d.rect.xy + corner * d.rect.zw;
+  o.look = vec2f(d.up.w * saturate(2. - gone), 1.);
+  return o;
+}
+struct DecalTargets { @location(0) albedo: vec4f, @location(1) normal: vec4f }
+@fragment fn fsDecal(v: DecalOut) -> DecalTargets {
+  let c = textureSample(decalColor, aniso, v.uv, 0u);
+  let s = textureSample(decalSurface, aniso, v.uv, 0u);
+  let a = s.y * v.look.x;
+  var o: DecalTargets;
+  o.albedo = vec4f(c.rgb, a);
+  o.normal = vec4f(0., 0., s.x, a);
+  return o;
 }
