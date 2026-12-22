@@ -85,9 +85,9 @@ def foam():
     B = (np.array([-1040.0] * 3), np.array([1040.0] * 3))
     mesh.coarse[0] = 1.0
     m.node("soft")
-    m.add("soft", solid(f, *B, "soft", h=26, error=3.4, name="soft", bend=.5, density=.6))
+    m.add("soft", solid(f, *B, "soft", h=26, error=5.5, name="soft", bend=.5, density=.6))
     m.node("hard")
-    m.add("hard", solid(f, *B, "set", h=26, error=3.4, name="hard", bend=.5, density=.8))
+    m.add("hard", solid(f, *B, "set", h=26, error=5.5, name="hard", bend=.5, density=.8))
     # Cracks follow a cell pattern with rough walls. Neighbours share a wall, so the set lump looks whole.
     seeds = rng.normal(0, 1, (CHUNKS, 3)); seeds *= (rng.uniform(.35, .85, CHUNKS) * 1000 / np.linalg.norm(seeds, axis=1))[:, None]
     seeds[0] = 0
@@ -106,7 +106,7 @@ def foam():
         return s.meet(f, g, r=5)
     for i in range(CHUNKS):
         lo, hi = np.maximum(seeds[i] - 760, -1040), np.minimum(seeds[i] + 760, 1040)
-        p = solid(cell(i), lo, hi, "set", h=24, error=4.5, name=f"chunk_{i}", bend=.6, density=.8)
+        p = solid(cell(i), lo, hi, "set", h=24, error=7.0, name=f"chunk_{i}", bend=.6, density=.8)
         c = p.V.mean(0)
         away = c / max(np.linalg.norm(c), 1e-6) if i else np.zeros(3)
         m.node(f"chunk_{i}", pivot=c, slide=[float(away[0]), float(away[2]), float(-away[1])], travel=.05)
@@ -120,7 +120,7 @@ def foam():
         m.node(f"crumb_{i}", pivot=at / 1000)
         m.add(f"crumb_{i}", solid(rough, at - size * 1.7, at + size * 1.7, "set", h=size / 13, error=size / 60, name=f"chunk_crumb{i}", density=2.4, bend=.6))
     m.paints = dict(set=set_foam, soft=soft_foam)
-    m.atlases = dict(foam=dict(res=2048, reach=.22, edge_scale=9.0, rays=10, quality=(62, 74)))
+    m.atlases = dict(foam=dict(res=2048, reach=.22, edge_scale=9.0, rays=10, quality=(56, 62)))
     m.errors = (.008, .025, .07)
     m.extras = dict(lod=[5, 16, 45], chunks=CHUNKS, crumbs=4)
     return m

@@ -77,7 +77,7 @@ export class Gaivota {
       0, 0, info.blades, info.chord,
       info.radius, info.root, info.tip_band, 1,
       colour.r, colour.g, colour.b, across ? 1 : 0,
-      0.70, 0.157, 0.011, 0,
+      0.40, 0.125, 0.030, 0, // the tip band, muted: at full colour it reads as loose dashes in the blur
     ]);
     return { info, node, solid: solid.length ? solid : [node], disc, holder, angle: 0 };
   }

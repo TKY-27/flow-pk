@@ -118,7 +118,8 @@ DOORS = dict(front=(4330.0, 5330.0), middle=(-1010.0, 110.0))
 
 def coach_outer(grow=0.0):
     b = s.box((0, 0, (H0 + H1) / 2), (W, L, H1 - H0), 130)
-    b = s.meet(b, s.cyl((0, 6000 - 5600, -900), (0, 6000 - 5600, 4600), 5600, 1), s.cyl((0, -6000 + 9200, -900), (0, -6000 + 9200, 4600), 9200, 1), s.plane((0, 5960, 1250), (0, .988, .155)), s.mirror(s.plane((1275, 0, 1700), (.9985, 0, .055))), s.mirror(s.plane((1130, 6000, 1700), (.72, .69, .06))), r=150)
+    b = s.meet(b, s.join(s.cyl((0, 6000 - 5600, -900), (0, 6000 - 5600, 4600), 5600, 1), s.half("y", 1500)),  # the round front must not trim the back
+               s.cyl((0, -6000 + 9200, -900), (0, -6000 + 9200, 4600), 9200, 1), s.plane((0, 5960, 1250), (0, .988, .155)), s.mirror(s.plane((1275, 0, 1700), (.9985, 0, .055))), s.mirror(s.plane((1130, 6000, 1700), (.72, .69, .06))), r=150)
     return s.offset(b, grow)
 
 
@@ -200,9 +201,9 @@ def coach_glass(m, node="body"):
 
 def coach():
     m = Model("coach")
-    mesh.coarse[0] = 1.0
+    mesh.coarse[0] = 1.8
     shell, outer = coach_shell()
-    m.add("body", solid(shell, (-1290, -6020, 320), (1290, 6010, 3570), "body", h=26, error=3.2, name="shell", bend=.9))
+    m.add("body", solid(shell, (-1290, -6020, 320), (1290, 6010, 3570), "body", h=26, error=3.2, name="shell", bend=.9, span=.9))
     coach_glass(m)
     add_wheels(m, (505, 295, 285), [(sg * 1105, y) for y in AXLES for sg in (1, -1)])
     # Doors: plug leaves that swing out and stand along the side.
@@ -284,7 +285,7 @@ def coach_far():
     shell = s.cut(shell, *[s.box((1275, (a + b) / 2, 1690), (700, b - a, 2560), 30) for a, b in DOORS.values()], r=8)
     leaves = [s.box((1385, y, 1690), (46, b - a - 30, 2520), 14) for (a, b), y in zip(DOORS.values(), (4330 - 480, -450 + 1080))]
     mir = s.mirror(s.join(s.box((1370, 6140, 2430), (250, 110, 470), 45), s.capsule((1120, 5700, 3030), (1370, 6150, 2700), 24)))
-    m.add("body", solid(s.join(shell, *leaves, mir), (-1500, -6020, 320), (1500, 6210, 3570), "body", h=36, error=11, name="shell", bend=1.5))
+    m.add("body", solid(s.join(shell, *leaves, mir), (-1500, -6020, 320), (1500, 6210, 3570), "body", h=36, error=11, name="shell", bend=1.5, span=2.0))
     add_wheels(m, (505, 295, 285), [(sg * 1105, y) for y in AXLES for sg in (1, -1)], 9)
     for port in (False, True):
         m.stamps.append(Stamp((0, 0, 1925), (-1 if port else 1, 0, 0), (0, 0, 1), depth=1400, facing=.5, parts=["shell"], **coach_drawing(port)))
@@ -333,7 +334,7 @@ VAN_WIN = [(1890, 1240), (1450, 1255), (690, 1255), (690, 2010), (1235, 2010)]
 def van():
     """Panel van, white with a navy band. Rear doors and the right side door open."""
     m = Model("van")
-    mesh.coarse[0] = 1.0
+    mesh.coarse[0] = 2.0
     outer = van_outer()
     room = s.meet(s.offset(outer, -55), s.join(s.box((0, -900, 1530), (3000, 3740, 1800), 30), s.box((0, 1240, 1500), (3000, 700, 1500), 60), s.side([(900, 1080), (2050, 1080), (1330, 2380), (900, 2380)], -1500, 1500, 40)), r=15)
     f = s.cut(outer, room, r=5)
@@ -342,7 +343,7 @@ def van():
     f = s.cut(f, *[s.cyl((sg * 1200, y, 365), (sg * 700, y, 365), 425, 15) for y in VAN_AXLES for sg in (1, -1)], s.box((0, 0, 280), (1300, 3000, 220), 20), r=6)
     f = s.cut(f, s.mirror(s.move(s.box((0, 0, 0), (330, 260, 190), 40), (760, 2640, 850))), s.mirror(s.box((935, -2790, 1130), (110, 160, 520), 20)), s.box((0, 2790, 800), (900, 160, 130), 20), r=6)
     f = s.groove(f, s.box((0, 2700, 560), (3000, 700, 8), 1), 8, 3)
-    m.add("body", solid(f, (-1030, -2820, 320), (1030, 2790, 2500), "body", h=16, error=2.0, name="shell", bend=.8))
+    m.add("body", solid(f, (-1030, -2820, 320), (1030, 2790, 2500), "body", h=16, error=2.0, name="shell", bend=.8, span=.6))
     pane(m, "body", (0, 1905, 1625), (-1.0, 0, 0), np.array([0, -.643, .766]), 1600, 1010, 90, "glass", bow=60)
     for sg in (1, -1):
         c = np.array([1420.0, 1625])

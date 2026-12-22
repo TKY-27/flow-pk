@@ -113,7 +113,7 @@ def rifle():
 def baton():
     """Friction-lock baton, 530 mm open, 210 mm closed. +Y towards the tip, origin in the middle of the grip."""
     m = Model("baton")
-    mesh.coarse[0] = 1.5
+    mesh.coarse[0] = 3.0
     g = s.join(s.cyl((0, -72, 0), (0, 94, 0), 13.6, 2.5), s.cyl((0, -84, 0), (0, -70, 0), 14.6, 2), s.cone((0, 92, 0), (0, 104, 0), 13, 11, 1.5), r=1)
     rings = s.join(s.repeat(s.torus((0, 0, 0), "y", 14.2, 1.1), "y", 5.2, -13, 17))
     g = s.join(g, rings, r=.8)

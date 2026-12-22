@@ -64,7 +64,7 @@ def column():
                  Stamp((0, 143, 1040), n, (0, 0, 1), depth=10, parts=["amplifier"], **label([("230 V", "Inter", 800, 11, (0, 5)), ("PERIGO DE MORTE", "Inter", 700, 4.6, (0, -9))], (58, 34), px=10, ink=(.02, .02, .02), paper=(.70, .44, .01), corner=2)),
                  Stamp((0, 74, 1700), n, (0, 0, 1), depth=30, parts=["pole"], facing=.5, **label([("C-17", "Inter", 800, 26, (0, 0))], (92, 44), px=5, ink=(.02, .03, .07)))]
     m.paints = dict(zinc=zinc, bolt=zinc, horn=enamel((.50, .50, .48), .42, wear=.25, dirt=.9), driver=enamel((.36, .365, .36), .46, wear=.3, dirt=.9), cabinet=enamel((.40, .405, .40), .44, wear=.35, dirt=.9), cable=rubber())
-    m.atlases = dict(column=dict(res=2048, reach=.25, edge_scale=3.0, rays=8))
+    m.atlases = dict(column=dict(res=1024, reach=.25, edge_scale=3.0, rays=8))
     m.errors = (.003, .012, .04)
     m.extras = dict(lod=[7, 24, 70], points={f"horn_{i}": [float(q) for q in ((s.rot("z", a) @ np.array([0, .45, 0]))[0], z / 1000, -(s.rot("z", a) @ np.array([0, .45, 0]))[1])] for i, (a, z) in enumerate(((0, 4780), (90, 4780), (180, 4430), (270, 4430)))})
     return m

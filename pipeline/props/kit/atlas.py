@@ -304,8 +304,9 @@ def frame_at(n, e1, e2, d1, d2):
     return T * k, B * k
 
 
-def bake(model: Model, parts, res, paints, out: Path, name, reach=0.05, occluders=None, seed=1, edge_scale=0.7, rays=8, quality=(72, 78), debug=False, pad=4):
-    """Packs, paints and writes `<name>.color.avif` and `<name>.surface.avif`. Fills in final vertices and texture coordinates."""
+def bake(model: Model, parts, res, paints, out: Path, name, reach=0.05, occluders=None, seed=1, edge_scale=0.7, rays=8, quality=(72, 78), debug=False, pad=4, paint=True):
+    """Packs, paints and writes `<name>.color.avif` and `<name>.surface.avif`. Fills in final vertices and texture coordinates.
+    Without `paint` it stops there: packing gives the same result every time, so existing images still fit."""
     packed, tpm = pack(parts, res, pad)
     size = 1000 / tpm
     V, N, UV, F, E, L, LN, owner = [], [], [], [], [], [], [], []
@@ -317,6 +318,8 @@ def bake(model: Model, parts, res, paints, out: Path, name, reach=0.05, occluder
         L.append((p.local if p.local is not None else p.V)[vm]); LN.append(N[-1] @ p.R)
         owner.append(np.full(len(f), i))
         k += len(vm)
+    if not paint:
+        return
     V, N, UV, F, E, L, LN, owner = map(np.concatenate, (V, N, UV, F, E, L, LN, owner))
     tri = np.full((res, res), -1, np.int32)
     bary = np.zeros((res, res, 2), np.float32)

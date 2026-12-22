@@ -95,7 +95,7 @@ class Writer:
         inv[remap[ok]] = np.nonzero(ok)[0]
         V, N, uv = V[inv], N[inv], uv[inv]
         P = (np.round(runtime(V) / grid) * grid).astype(np.float32)
-        Q = np.round(unit(runtime(N)) * 32767).astype(np.int16)
+        Q = (np.round(unit(runtime(N)) * 2047) * 16).astype(np.int16)  # 12 bits: finer steps only cost bytes
         at = dict(POSITION=self.attribute(P, 5126, "VEC3"), NORMAL=self.attribute(Q, 5122, "VEC3", True, pad=1))
         at["TEXCOORD_0"] = self.attribute(uv.astype(np.float32), 5126, "VEC2") if wrap else self.attribute(np.round(np.clip(uv, 0, 1) * 65535).astype(np.uint16), 5123, "VEC2", True)
         self.acc.append(dict(bufferView=self.view(mo.encode_index_buffer(idx.astype(np.uint32), len(idx), len(V)), len(idx), 4, "TRIANGLES", 34963), componentType=5125, count=len(idx), type="SCALAR"))

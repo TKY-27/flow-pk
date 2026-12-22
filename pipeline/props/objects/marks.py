@@ -54,5 +54,5 @@ def build(out, n=1024, seed=7):
             prints = np.maximum(prints, np.where(r < 1, (.35 + .65 * ridge) * (1 - r ** 4), 0))
     grease = np.clip(.18 * np.clip(field(rng, n, 34), 0, 2) + .8 * wrap_blur(prints, .7), 0, 1)
     img = np.stack([grown, green, dust, grease], -1)
-    Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype(np.uint8)).save(out / "marks.avif", quality=82, speed=4, subsampling="4:4:4")
+    Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype(np.uint8)).save(out / "marks.avif", quality=62, speed=4, subsampling="4:4:4")
     print(f"  marks: {(out / 'marks.avif').stat().st_size / 1e6:.2f} MB")

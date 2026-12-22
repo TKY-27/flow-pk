@@ -18,6 +18,7 @@ Contracts between subsystems. The owner of a contract may change it in one commi
 | `src/sim/` | deterministic gameplay: player controller, traversal queries, pursuers, combat, objectives, scoring. No DOM, no rendering. Runs in Node. | core |
 | `src/render/` | renderer, uber-material, sky, sun shadows, probes, post, camera optics, effects | core |
 | `src/world/` | chunk loading, collision loading, props, navigation data | core, render |
+| `src/props/` | hero objects from `pipeline/props`: loading, detail levels, rotors, doors, needles, foam stages | render, sim types |
 | `src/character/` | rigs, procedural animation, IK, first-person body, ragdoll presentation | core, render, sim types |
 | `src/audio/` | mixer, spatialisation, acoustics, foley, music | core, sim types |
 | `src/ui/` | menus, HUD, minimap, subtitles, localisation | core, sim types |

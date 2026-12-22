@@ -120,6 +120,8 @@ cd pipeline
 uv run python -m props.build                  # everything
 uv run python -m props.build gaivota --fast   # one object, half resolution, for shape work
 uv run python -m props.build pistol --maps    # PNG copies of the images in build/hero/maps
+uv run python -m props.build van --mesh       # geometry only, keeps the images: 1 to 40 s. Shapes and atlases must be unchanged
+uv run python -m pytest -q props/tests        # meshing, charts, packing, tangent frame
 node ../tools/shot.mjs --scene hero --param only=gaivota --views gaivota-seat,gaivota-quarter
 ```
 
@@ -131,7 +133,7 @@ Scene parameters: `only=can,pistol`, `rotor=0..1`, `up=METRES`, `door=0..1`, `do
 |---|---|
 | `sdf.py` | Shapes as signed distances in millimetres. Every primitive has an edge radius. Unions can have fillets, cuts can have rounded lips. `surface()` meshes one |
 | `mesh.py` | `solid()` turns a shape into a part: mesh, simplify to an error in mm, charts. `patch()` cuts a panel with a real edge out of any curved surface, `sheet()` a pane. `pipe`, `ribbon`, `turned`, `loft`, `plate` for the rest. `Model` holds nodes, parts and stamps |
-| `atlas.py` | Packs all charts, then paints texel by texel. Each texel knows its place on the object, its exact normal from the shape, occlusion from rays, and how exposed its edge is |
+| `atlas.py` | Splits and packs all charts (own MaxRects packer: charts cannot overlap, and the same input gives the same place), then paints texel by texel. Each texel knows its place on the object, its exact normal from the shape, occlusion from rays, and how exposed its edge is |
 | `paint.py` | Surfaces (enamel over primer over metal, phosphated steel, moulded nylon, cloth, leather, rubber ...) and marks (wear, grime, dust, scratches, labels, screws, rivets) |
 | `glb.py` | One vertex buffer per node; detail levels are index ranges over it |
 
@@ -142,3 +144,28 @@ Rules that keep it looking real:
 - Wear follows `edge` and `ao`, dust follows the normal, dirt follows corners. Nothing is speckled evenly.
 - `Stamp` lays pictures on by projection. `parts=[...]` limits them to named parts.
 - Put new labels in Alvarese first, English small.
+- `mesh.coarse[0]` at the top of an object scales every shape error. Turn it up before you cut detail: the image carries the true normals.
+- Large flat shells need `span`, or slivers metres long ruin the packing.
+- A material name that starts with `glass` makes a see-through pane drawn by `flow.clear`. A name with `#lamp` makes a lamp.
+- Moving parts are painted where they rest. `Part.pose` moves one for the occlusion pass, as for the open drawer.
+- Build times on a busy M5: small objects 10 to 90 s, helicopter 5 to 9 min, coach 4 to 10 min.
+
+## State, best first
+
+Judged on 2026-12-22 and 23 in `?scene=hero` on the baked roof, at 1280x720, from the named views and for the helicopter from six random ones. Frames are in `docs/evidence/props/`. Photographs for comparison are in `reference/media/props/` (local): `heli/002` for the cabin, `heli/003`, `051` and `052` for the rotor, `pistol/001` and `003`, `radio/005` and `006`, `gear/006` for the cuffs.
+
+| Verdict | Objects | What still gives them away |
+|---|---|---|
+| Holds beside photographs at every distance the script uses | film can, archive cabinet, handgun, radio, card reader, orange, phone, cuffs | Engraving on the pistol is soft below 15 cm. The radio's corners could be more worn. The steel of the can shows no fingerprints |
+| Holds, with a weak spot | helicopter outside, helicopter cabin, Kestrel, rifle, launcher, café | Cabin: greys are close to each other and the lining looks a little mottled, like plaster. Outside: no blade shadows while the rotor turns. Kestrel: propeller blades are plain |
+| Good from the distance they are made for | van, coach, coach_far, column, foam, holster, baton | Vehicle fronts are simple and their paint has no reflective depth. Coach texels are 5.5 mm, so nothing closer than 3 m. Foam: broken faces are too smooth within 1 m |
+
+Never checked: the helicopter over a full landing in motion, instruments with a pilot in the seat, hands on any grip, frame time with all panes in view.
+
+## Discarded approaches
+
+- **xatlas** for charts and packing. It shredded simplified shapes into a thousand charts, merged charts that share a texture coordinate, and left slivers lying across others as black lines.
+- **Blade shadows while the rotor turns.** Sharp shadows that jump 38 degrees a frame leave a star of lines in the temporal filter. A soft sector drawn into the shadow map would be right; nobody has built it.
+- **Rays that start 0.02 mm above the surface.** Flats hit themselves and turned black. The start now follows the size of a texel.
+- **Occlusion for the drawer in its closed place.** It came out black inside.
+- **Mirror-like blades.** With a glossy Fresnel term the flat-seen rotor took the colour of the sky and vanished.

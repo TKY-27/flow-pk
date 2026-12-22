@@ -52,3 +52,12 @@ def test_tangent_frame_returns_the_normal_it_was_given(part):
 def test_a_shape_outside_its_box_is_refused():
     with pytest.raises(ValueError):
         sdf.surface(lambda p: p[:, 2], (-5, -5, -5), (5, 5, 5), 1.0)
+
+
+def test_shortened_mesh_stays_closed_and_keeps_its_volume():
+    shape = sdf.box((0, 0, 0), (400, 40, 20), 2)
+    p = solid(shape, (-201, -21, -11), (201, 21, 11), "x", h=2, error=.2, span=.05)
+    e = np.concatenate([p.F[:, [0, 1]], p.F[:, [1, 2]], p.F[:, [2, 0]]])
+    assert np.linalg.norm(p.V[e[:, 0]] - p.V[e[:, 1]], axis=1).max() <= .0501
+    volume = np.einsum("ij,ij->i", p.V[p.F[:, 0]], np.cross(p.V[p.F[:, 1]], p.V[p.F[:, 2]])).sum() / 6 * 1e9
+    assert volume == pytest.approx(400 * 40 * 20, rel=.01)

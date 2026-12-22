@@ -17,6 +17,8 @@ flow.resetHistory();                                         // after a teleport
 ```
 
 - **Moving objects.** Add `MeshStandard`, `MeshPhysical` or node materials to `flow.dynamic`. Skinning, instancing and morphs work. Base colour, normal, roughness, metalness and emissive are used. three.js lights are ignored: sun, probe light, shadows and reflections come from the renderer. Everything in the scene casts a shadow within 42 m. Transparent three.js materials are not supported; ask for a forward pass.
+- **See-through parts of moving objects.** `flow.clear.add(mesh, 'pane' | 'rotor' | 'beam', params)` draws a mesh over the lit image (`clear.ts`, `wgsl/clear.wgsl`): scratched acrylic, a rotor as the shutter sees it, a laser beam. `HeroLoader` does it for hero props. Not in the depth buffer, not in shadows.
+- **Baked occlusion on moving objects.** A node material may assign `property('float', 'flowShut')`, 0 open to 1 closed.
 - **Camera.** `camera.fov` is the vertical field of view through the centre of the lens. The renderer builds its own projection (reversed infinite depth, jitter, lens), so changing `near` or `far` does nothing. The near plane is 4 cm.
 - **Optics.** `flow.optics` holds distortion, shutter, glare, noise, sharpening, vignette, fringe, exposure bias and auto exposure. Each can be set to 0 alone. `ACTION_CAMERA` is the default and `PLAIN_CAMERA` switches everything off.
 - **Quality.** `QUALITY.low | medium | high | ultra`. With `minScale < scale` the renderer lowers the internal resolution when GPU frames run over 14.8 ms and raises it again below 11.5 ms.

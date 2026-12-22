@@ -83,6 +83,9 @@ runner for 27 to 48 % of it, and the longest stretch without a pursuer who sees 
 | AN-7 | S3 | animation | No hands press at the lower corners at the end of a climb-up. Hands and arms leave the picture in hangs and swings. | `node tests/anim/compare.mjs climb-up,bar-swing` | movement and animation | open |
 | AN-8 | S3 | animation | Looking back in a hang, or held by somebody in a narrow place, a sleeve fills up to a third of the picture. | `?scene=game`, lower into a hang and look away from the wall | movement and animation | open |
 | R-6 | S2 | render | The runner's own shadow shows a pattern like a net on sunlit ground. | `docs/evidence/animation/play-vault-lane-roll.jpg`, frames 9 to 11 | render | open |
+| HP-1 | S2 | props | The turning rotor throws no shadow on the roof or into the cabin. | `--scene hero --param only=gaivota --param rotor=1 --param up=3 --views gaivota-rear` | hero props, render | open |
+| HP-2 | S3 | props | The cabin lining looks slightly mottled, like plaster, in even light. | `--scene hero --param only=gaivota --views gaivota-across` | hero props | open |
+| HP-3 | S3 | props | Panes of a moving object are sorted as whole meshes, so two panes behind each other can blend in the wrong order. | look through both sliding doors from outside | render | open |
 
 ## Closed
 

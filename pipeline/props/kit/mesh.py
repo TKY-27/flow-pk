@@ -199,12 +199,12 @@ def _faired(V, N, F, turn=0.90):
     return np.where(((m * N).sum(1) > turn)[:, None], N, m)
 
 
-def solid(shape, lo, hi, mat, h=0.4, error=0.03, name="", R=None, t=(0, 0, 0), bend=0.7, axes=None, **kw):
+def solid(shape, lo, hi, mat, h=0.4, error=0.03, name="", R=None, t=(0, 0, 0), bend=0.7, axes=None, span=None, **kw):
     """Meshes a distance shape given in mm. `error` is the largest departure of the first level, in mm."""
     error *= coarse[0]
-    key = (id(shape), *map(float, lo), *map(float, hi), h, error, bend)
+    key = (id(shape), *map(float, lo), *map(float, hi), h, error, bend, span)
     if key not in _made:
-        _made[key] = shape, *_solid(shape, lo, hi, h, error, bend, axes)
+        _made[key] = shape, *_solid(shape, lo, hi, h, error, bend, axes, span)
     _, V, N, uv, F = _made[key]
     p = Part(V, N, uv, F, mat, name, shape=shape, error=error / 1000 * 4, **kw)
     return p.moved(R, t) if R is not None or np.any(t) else p
@@ -216,11 +216,41 @@ coarse = [1.0]
 _made: dict = {}
 
 
-def _solid(shape, lo, hi, h, error, bend, axes):
+def _shorten(V, F, span):
+    """Halves edges longer than `span` until none is left. Slivers metres long cannot be packed into an image."""
+    while True:
+        e = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+        u, inv = np.unique(e, axis=0, return_inverse=True)
+        cut = np.linalg.norm(V[u[:, 0]] - V[u[:, 1]], axis=1) > span
+        if not cut.any():
+            return V, F
+        mid = np.full(len(u), -1)
+        mid[cut] = len(V) + np.arange(cut.sum())
+        V = np.vstack([V, V[u[cut]].mean(1)])
+        m = mid[inv.reshape(3, -1).T]
+        out = [F[(m < 0).all(1)]]
+        for k in range(3):  # turn every triangle so that its cut edges come first, then deal with 1, 2 or 3 of them
+            a, b, c = F[:, k], F[:, (k + 1) % 3], F[:, (k + 2) % 3]
+            x, y, z = m[:, k], m[:, (k + 1) % 3], m[:, (k + 2) % 3]
+            one = (x >= 0) & (y < 0) & (z < 0)
+            out += [np.stack([a, x, c], 1)[one], np.stack([x, b, c], 1)[one]]
+            two = (x >= 0) & (y >= 0) & (z < 0)
+            out += [np.stack([x, b, y], 1)[two], np.stack([a, x, y], 1)[two], np.stack([a, y, c], 1)[two]]
+        three = (m >= 0).all(1)
+        a, b, c = F[three].T
+        x, y, z = m[three].T
+        out += [np.stack(t, 1) for t in ((a, x, z), (x, b, y), (z, y, c), (x, y, z))]
+        F = np.concatenate(out)
+
+
+def _solid(shape, lo, hi, h, error, bend, axes, span):
     V, F = sdf.surface(shape, lo, hi, h)
     N = sdf.gradient(shape, V, 0.05 * h + 0.01)
     F = simplify(V / 1000, N, F, error / 1000, bend)
     F, (V, N) = compact(F, V, N)
+    if span:
+        V, F = _shorten(V, F, span * 1000)
+        N = sdf.gradient(shape, V, 0.05 * h + 0.01)
     vm, F, uv = unwrap(V / 1000, N, F, axes)
     return V[vm] / 1000, _faired(V[vm], N[vm].astype(float), F), uv, F
 
