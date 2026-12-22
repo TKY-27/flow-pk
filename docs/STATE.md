@@ -38,9 +38,9 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 Direction changed by the user: fewer agents, brisk work without cut corners, realistic and fun, no review loops (`CLAUDE.md`, `docs/FUN.md`, `docs/QUALITY.md`).
 
 1. Movement is final (1d09062) and closed. Light of the whole city is in (95eaa64).
-2. Navigation map: the planned course is not connected yet. The autopilot (`src/sim/nav/driver.ts`) still acts for the old controller, for example it waits at a rim that the final controller no longer lets a body stroll off. The body engineer teaches it the final controller, then builds the map, plans the course (`tools/play/course.mjs` must say `planned: true`) and runs bots on it.
-3. City lead exports the final city now (91 of 91 planned roof moves work, railing in Obra 17, new ferry deck) and lights the 19 changed blocks. The map is built once, after that export.
-   Then: bots over whole runs on all difficulties, Hard made winnable, frame times, production build.
+2. Navigation map of the final city: building since 05:07 (`build/navbake.log`), with an autopilot that knows the final controller (2fa17f3, d6b2714). Body engineer plans the course afterwards and runs bots on it.
+3. City: final geometry and light are live (809850c, 2464d3b). Last sweep: ferry deck and crane surfaces, sunken dish. Collision stays as it is.
+   Then: Hard made winnable, frame times, load (about 10 MB more before play since 2464d3b), production build.
 4. The usage limit resets every five hours; loose work must be committed often.
 
 ## Status
