@@ -95,7 +95,7 @@ const plain: Setup = (prop, flow, params) => {
   for (const [name, share] of (params.get('slide') ?? '').split(',').filter(Boolean).map((x) => x.split(':') as [string, string])) prop.slide(name, Number(share));
   for (const [name, angle] of (params.get('turn') ?? '').split(',').filter(Boolean).map((x) => x.split(':') as [string, string])) prop.turn(name, Number(angle));
   if (size < 0.7) lay(flow, prop, -lo.y, 0.5);
-  else prop.group.position.set(...((STREET.has(prop.id) ? [383.5, 0.02 - lo.y, -262] : [411, ROOF + 0.02 - lo.y, -262]) as V));
+  else prop.group.position.set(...((STREET.has(prop.id) && !params.has('roof') ? [383.5, 0.02 - lo.y, -262] : [411, ROOF + 0.02 - lo.y, -262]) as V));
   if (params.has('yaw')) prop.group.rotation.y = THREE.MathUtils.degToRad(Number(params.get('yaw')));
   if (params.has('up')) prop.group.position.y += Number(params.get('up'));
   for (const name of prop.lamps.keys()) prop.lamp(name, Number(params.get('lamps') ?? 1.2), /red|warn/.test(name) ? 0xff2010 : 0xffffff);

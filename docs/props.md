@@ -125,7 +125,7 @@ uv run python -m pytest -q props/tests        # meshing, charts, packing, tangen
 node ../tools/shot.mjs --scene hero --param only=gaivota --views gaivota-seat,gaivota-quarter
 ```
 
-Scene parameters: `only=can,pistol`, `rotor=0..1`, `up=METRES`, `door=0..1`, `door_r`, `crew=0..1`, `yaw=DEGREES`, `optics=plain`, `debug=normal|albedo|occlusion|roughness`.
+Scene parameters: `only=can,pistol`, `roof=1` (vehicles on the roof: their street lies outside the block's light probes and looks washed out), `rotor=0..1`, `up=METRES`, `door=0..1`, `door_r`, `crew=0..1`, `yaw=DEGREES`, `optics=plain`, `debug=normal|albedo|occlusion|roughness`.
 
 ### How an object is made
 

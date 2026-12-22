@@ -264,13 +264,13 @@ def coach():
     for y, n in ((5985, 1), (-5990, -1)):
         m.stamps.append(Stamp((0, y, 640), (0, n, 0), (0, 0, 1), depth=140, parts=["shell"], **label([("DI-041-AL", "Inter", 700, 78, (0, 0))], (520, 112), px=.8, ink=(.02, .02, .02), paper=(.62, .62, .60), corner=10)))
     for port in (False, True):
-        m.stamps.append(Stamp((0, 0, 1925), (-1 if port else 1, 0, 0), (0, 0, 1), depth=1330, facing=.5, parts=["shell"], **coach_drawing(port)))
+        m.stamps.append(Stamp((-1230 if port else 1230, 0, 1925), (-1 if port else 1, 0, 0), (0, 0, 1), depth=170, facing=.5, parts=["shell"], **coach_drawing(port)))
     shell_paint = body_paint(coach_colour, outer)
 
     def leaf(t):
         return over(enamel(WHITE, .24, wear=.05, dirt=.5)(t), np.abs(t.p[:, 2] - 1690) > 1180, (.03, .03, .032), .6)
     m.paints = common_paints() | dict(body=shell_paint, leaf=leaf, yellow=enamel((.62, .36, .01), .35, wear=.4))
-    m.atlases = dict(coach=dict(res=4096, reach=1.2, edge_scale=14.0, rays=6, quality=(68, 72)))
+    m.atlases = dict(coach=dict(res=4096, reach=1.2, edge_scale=14.0, rays=6, quality=(56, 56)))
     m.errors = (.008, .025, .08)
     r = lambda x, y, z: [x / 1000, z / 1000, -y / 1000]
     m.extras |= dict(lod=[14, 45, 120], points=dict(driver_eye=r(-690, 4720, 2010), driver_seat=r(-690, 4720, 1230), wheel_left=r(-890, 5110, 1330), wheel_right=r(-490, 5110, 1330), door_front=r(1000, 4830, 440), door_middle=r(1000, -450, 440), aisle=r(0, 0, 970)))
@@ -396,7 +396,7 @@ def van():
         sh.text("DIREÇÃO DO INTERIOR", -.90 if port else -1.62, 1.765, .115 if port else .062, weight=800, ink=(.75, .75, .72), track=.008)
         sh.text("INTERIOR DIRECTORATE", -.90 if port else -1.62, 1.60 if port else 1.66, .045 if port else .030, weight=500, ink=(.75, .75, .72), track=.004)
         sh.text("DI 207", 1.05, .92, .075, weight=700, ink=NAVY)
-        m.stamps.append(Stamp((0, 0, 1450), (-1 if port else 1, 0, 0), (0, 0, 1), depth=1150, facing=.45, parts=["shell", "leaf"], **sh.stamp()))
+        m.stamps.append(Stamp((-960 if port else 960, 0, 1450), (-1 if port else 1, 0, 0), (0, 0, 1), depth=170, facing=.45, parts=["shell", "leaf"], **sh.stamp()))
     for y, n in ((2760, 1), (-2800, -1)):
         m.stamps.append(Stamp((0, y, 470), (0, n, 0), (0, 0, 1), depth=120, parts=["shell"], **label([("DI-207-AL", "Inter", 700, 76, (0, 0))], (520, 110), px=.9, ink=(.02, .02, .02), paper=(.62, .62, .60), corner=10)))
 
