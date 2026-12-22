@@ -37,8 +37,8 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 
 All agents stopped on the account's five-hour usage limit at about 20:00. Nine at full effort used it up in three and a half hours, so at most five run at once. Loose work is in the `wip(...)` commits 005cc29 to 982d136.
 
-1. Running: city (seven rule fixes from G1), city props lead (vehicles, plants, laundry, site), render engineer 2 (interiors, shade, shimmer), body, hero props, voice, pursuit engineer 2.
-2. Next as slots free up, at most seven at once: materials pass 2 (neutral white base, interior finishes, copper, rust), people (cloth, skin, variation, G-10), G1 critic round 2, cinema, audio report, integration pass 2 on the full district.
+1. Running: city (rule fixes, export), city props lead, render engineer 2 (R-10 first), hero props, voice retakes, pursuit engineer 2, people (cloth first).
+2. Next, at most seven at once: G1 critic round 2 after the export and bake, G2 critic, materials pass 2, cinema, audio report, integration pass 2 on the full district. `nav.bin` must be rebuilt after the export (about 7 minutes).
 3. Then the G1 and G2 critics with fresh contexts, a pursuit pacing pass on the full city (P-1 to P-4), and a second materials pass.
 
 ## Status
@@ -48,7 +48,7 @@ All agents stopped on the account's five-hour usage limit at about 20:00. Nine a
 | Wave 1 delegates (Opus 5.6, launched 2026-12-22) | running: visual reference, motion standard, render, movement, materials, city, characters, narrative and voice, audio. Next wave after these report: animation and first-person body, pursuit and combat, interface, cinema, slice critics. | `python3 -I tools/agents.py` |
 | Motion standard | done, accepted by producer. Default head motion is the `comfortable` profile; `authentic` and `motion_safe` are options. | `docs/reference/motion-standard.md` |
 | Visual standard | done, accepted by producer. Metrics catch gross errors only; the 25 ranked cues decide. Red in `compare.py` means look, not fail. | `docs/reference/visual-standard.md`, `tools/reference/compare.py` |
-| Movement | second pass done, 93 tests re-run by producer. Open: MV-4, MV-5 (S3). Not proven: 10,000 fuzzed seconds on the final controller (1,000 done), bot speed on the slice unchanged, no human has played it. | `docs/movement.md` |
+| Movement and body | controller final. G2 by its author: 12,000 fuzzed seconds without a violation, identical at four frame rates; visible body meets 2 cm on 95 % of steps only. Independent G2 critic still to come, after R-10 and cloth. | `docs/movement.md`, `docs/animation.md`, `docs/evidence/animation/` |
 | Pursuit and combat | done for a first game: five opponent kinds, squads, director, ragdolls, scoring, all in simulation. Open P-1 to P-4. Needs the full-city navigation file, compressed, and a pacing pass at 10-15 min. | `docs/pursuit.md`, `docs/evidence/pursuit/` |
 | Materials | library complete: 40 surfaces, detail layers, decals, signs. Weak: copper, leaf cards, pine bark. 13 surfaces judged only in a previewer. | `docs/materials.md` |
 | Gate G1, environment | **REJECTED** in round 1 (three S1, eight S2). District production is on hold until the rules are fixed on the slice; then one export, one bake, a second fresh critic. | `docs/evidence/critique/g1-round1.md` |
@@ -57,7 +57,6 @@ All agents stopped on the account's five-hour usage limit at about 20:00. Nine a
 | Cinema | assigned (port 5179) | `docs/cinema.md` when it appears |
 | Hero props | assigned: helicopter, handgun, drone, radio, film can, coaches | `docs/props.md` when it appears |
 | Integration | first playable complete: title to score on a 360 m stand-in course, 40 of 63 bot runs finish. Ranked list of twenty in `docs/DEFECTS.md` steers the next wave. Budget overruns: 81 of 60 MB first load, 229 of 220 MB total. | `docs/game.md`, `docs/evidence/game/` |
-| Animation | first full pass done; sprint cycle strong, first-person vaults too empty. Merged with movement under one body engineer (port 5172). | `docs/animation.md`, `docs/evidence/animation/` |
 | Cloth, skin, eyes, hair | assigned (port 5175) | `docs/characters.md` |
 | Interface | built over a mock, direction "Levels" approved. Not connected to a game. Open: title over the real city, native review of Japanese and Chinese. | `docs/interface.md`, `docs/evidence/interface/` |
 | Scaffold and harness | working; `tools/perf.mjs` reads GPU timestamps; captures use private Vite caches | smoke test, 2026-12-22 |
