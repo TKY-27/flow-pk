@@ -23,7 +23,7 @@ const EAST = -Math.PI / 2;
 const thing = (object: THREE.Object3D, update: Act['update'] = () => {}): Act => ({ object, reset: () => {}, update });
 
 export async function street(set: Set, loader: HeroLoader, places: Places, house: Door, at: { cafe: number; door: number; coaches: number }): Promise<Shot[]> {
-  const { world } = set.run!.options;
+  const { world } = set;
   const [cafe, phone, terminal, orange, coach, far, waiter, guest, officer, second, inside, driver] = await Promise.all([
     loader.load('cafe'), loader.load('phone'), loader.load('terminal'), loader.load('orange'), loader.load('coach'), loader.load('coach_far'),
     set.actor('civilian_b'), set.actor('civilian_a'), set.actor('warden'), set.actor('warden'), set.actor('civilian_a'), set.actor('civilian_b'),

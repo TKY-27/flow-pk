@@ -1,9 +1,11 @@
 /** Shots 5 to 10 of the introduction: hands and a film can, the stair, the roof door, and the runner's first breath of play. */
 import * as THREE from 'three/webgpu';
 import { CAN, FIST, KEY, LOOSE, mixShape, newShape, OPEN } from '../character/hand';
+import { headOf } from '../game/options';
 import type { Set } from '../game/stage';
 import type { HeroLoader } from '../props/hero';
-import { ASSIST, DT, HEAD } from '../sim/contract';
+import { ASSIST, DT } from '../sim/contract';
+import { loadSettings } from '../ui/settings';
 import { v3 } from '../sim/vec';
 import { type Beats, climb } from './annex';
 import type { Door } from './door';
@@ -37,8 +39,7 @@ export interface Records {
 }
 
 export async function records(set: Set, loader: HeroLoader, places: Places, beats: Beats, door: Door, words: { boiler: number; names: number; dry: number; begin: number }): Promise<Records> {
-  const { me, run } = set;
-  const { world } = run!.options;
+  const { me, world } = set;
   const [cabinet, can, lid, radio] = await Promise.all([loader.load('cabinet'), loader.load('can'), loader.load('can'), loader.load('radio')]);
   const { left, right } = me.motion.rig.arms;
 
@@ -99,8 +100,7 @@ export async function records(set: Set, loader: HeroLoader, places: Places, beat
   };
 
   // Shots 6 to 8 -----------------------------------------------------------------------------------------------------------
-  const { head = HEAD.comfortable, assistance = 'light', seed } = run!.options;
-  const walk = climb(world, places, beats, head, seed);
+  const walk = climb(world, places, beats, headOf(loadSettings()), 1);
   const E = (t: number): number => t - beats.stairs;
   const bar = (angle: number, height = 1.03): THREE.Vector3 => {
     door.open(angle);
@@ -135,10 +135,13 @@ export async function records(set: Set, loader: HeroLoader, places: Places, beat
   let taken = false;
   const takeOver = (): void => {
     taken = true;
-    run!.player.become(walk.walk.last);
-    run!.player.assist = ASSIST[assistance];
-    run!.after = { ...run!.after, player: run!.player.snapshot() };
-    run!.before = run!.after;
+    const run = set.run!;
+    const { assistance = 'light', head } = run.options;
+    run.player.become(walk.walk.last);
+    run.player.assist = ASSIST[assistance];
+    if (head) run.player.headProfile = head;
+    run.after = { ...run.after, player: run.player.snapshot() };
+    run.before = run.after;
     clock = beats.push;
     set.drive(() => walk.outside((clock += DT)));
   };

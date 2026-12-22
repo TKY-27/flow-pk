@@ -6,7 +6,7 @@
  */
 import type { App, AppScene } from '../core/app';
 import * as THREE from 'three/webgpu';
-import { AudioEngine } from '../audio';
+import { AudioEngine, CHIME } from '../audio';
 import { Actor } from '../character/actor';
 import { CastLoader } from '../character/assets/cast';
 import '../cinema';
@@ -68,6 +68,11 @@ const scene: AppScene = {
     const [{ world }, nav, course] = await Promise.all([loadWorld(read), read('nav.bin'), read('course.json').then((b) => JSON.parse(new TextDecoder().decode(b)) as Course), drawing]);
     const scripts = import.meta.glob<{ default: Script }>(['../game/story/lines.json', '../game/lines-draft.json']);
     const script = (await (scripts['../game/story/lines.json'] ?? scripts['../game/lines-draft.json'])!()).default;
+    // As the game does it: the chime is part of the line.
+    for (const l of script.lines) if (['intro.01', 'failure.01'].includes(l.id)) {
+      l.duration += CHIME;
+      l.cues = l.cues.map(([a, b]) => [a + CHIME, b + CHIME]);
+    }
     run = new Run({ world, map: loadNav(nav).map, course, seed: 1, difficulty: 'normal' });
     if (params.has('sound')) audio = await AudioEngine.create();
     dialogue = new Dialogue(script, { speak: ({ line }) => {
@@ -82,7 +87,7 @@ const scene: AppScene = {
     const extras = new THREE.Group();
     flow.dynamic.add(extras);
     const set: Set = {
-      run, camera: app.camera, playFov: verticalFov(settings.fov, flow.optics.distortion), me, flow, audio,
+      run, world, camera: app.camera, playFov: verticalFov(settings.fov, flow.optics.distortion), me, flow, audio,
       get heli() { return props.craft; },
       actor: async (id) => {
         const actor = await Actor.create(cast, id, world);
@@ -150,7 +155,7 @@ const scene: AppScene = {
     if (shown !== 'own' && step > 0) me.update(run.before.player, run.after.player, alpha, step);
     if (!shown) me.camera(app.camera);
     const { hunt, helicopter } = run.snapshot();
-    props.update(hunt, shown === 'own' ? null : helicopter, step, app.camera);
+    props.update(hunt, shown === 'own' ? null : helicopter, step, app.camera, me.group);
     if (view) {
       const [x, y, z, yaw, pitch, lens] = view as [number, number, number, number, number, number?];
       app.camera.position.set(x, y, z);

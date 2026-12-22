@@ -3,9 +3,11 @@
  * the shot began, so a film can be stopped, scrubbed and played again with the same picture.
  */
 import * as THREE from 'three/webgpu';
+import type { Actor } from '../character/actor';
 import type { Sequence, Set, Shown } from '../game/stage';
 import type { FlowRenderer, Optics } from '../render/renderer';
 import type { V3 } from '../sim/vec';
+import { loadSettings, prefersReducedMotion } from '../ui/settings';
 import { type Brief, fieldOf, type Frame, Take } from './operator';
 
 /** Something that moves during a shot: a person, a door, a line of washing. */
@@ -83,6 +85,8 @@ export interface Script {
   moments?: readonly Moment[];
   /** Where a skip lands, and what it has to say there. Skipping again after that ends the film. */
   skip?: { to: number; run(): void };
+  /** Whose body plays the runner. Somebody else may be chosen after the film was prepared. */
+  me?: Actor;
   /** Called when the picture ends or is skipped; leaves the world as the next part needs it. */
   finish?(skipped: boolean): void;
   /** Called for `! events` of the dialogue scene. */
@@ -126,6 +130,10 @@ export class Film implements Sequence {
     this.optics = { ...set.flow.optics };
     if (this.black) set.flow.optics.fade = 1;
     await this.prepare(set);
+    if (this.script?.me && this.script.me !== set.me) {
+      this.ready = null;
+      await this.prepare(set);
+    }
   }
 
   /** The time at which the film goes on after a skip, or null when it has to end. */
@@ -140,6 +148,7 @@ export class Film implements Sequence {
   private async load(set: Set): Promise<void> {
     this.set = set;
     const script = await this.make(set);
+    const calm = prefersReducedMotion(loadSettings());
     script.shots.forEach((s, i) => {
       if (i > 0 && s.at <= script.shots[i - 1]!.at) throw new Error(`${this.name}: shot ${s.name} does not come after ${script.shots[i - 1]!.name}`);
       for (const { object } of s.acts ?? []) {
@@ -150,7 +159,9 @@ export class Film implements Sequence {
     });
     this.takes = script.shots.map((s, i) => {
       const end = script.shots[i + 1]?.at ?? s.at + 30;
-      return s.take ? new Take({ ...s.take, seconds: end - s.at }) : null;
+      // Who asked for less motion gets a tripod.
+      const rig = calm && s.take?.rig === 'shoulder' ? 'sticks' : s.take?.rig;
+      return s.take && rig ? new Take({ ...s.take, rig, seconds: end - s.at }) : null;
     });
     await rehearse(set, [...new globalThis.Set(script.shots.flatMap((s) => s.acts ?? []).flatMap((a) => a.things ?? (a.object ? [a.object] : [])))]);
     this.script = script;
@@ -202,7 +213,7 @@ export class Film implements Sequence {
     }
     this.live = shot.live ?? false;
     if (set) {
-      set.flow.optics = { ...this.optics!, ...(shot.take ? FILM_CAMERA : {}), ...shot.optics };
+      set.flow.optics = { ...this.optics!, ...(shot.take ? FILM_CAMERA : {}), ...shot.optics, ...(this.optics!.shutter === 0 && { shutter: 0 }) };
       flowStop(set.flow, shot.take?.stop);
       const last = script!.shots[index - 1];
       // From eyes to the same eyes there is no cut.

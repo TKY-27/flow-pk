@@ -3,6 +3,7 @@ import type { AudioEngine } from '../audio';
 import type { Actor } from '../character/actor';
 import type { Gaivota } from '../props/gaivota';
 import type { FlowRenderer } from '../render/renderer';
+import type { CollisionWorld } from '../sim/collision';
 import type { InputFrame } from '../sim/contract';
 import type { Run } from './run';
 
@@ -10,6 +11,8 @@ import type { Run } from './run';
 export interface Set {
   /** The run under the picture. Null over the title. */
   readonly run: Run | null;
+  /** The city as bodies feel it. There before a run is. */
+  readonly world: CollisionWorld;
   readonly camera: THREE.PerspectiveCamera;
   /** Vertical angle of view that play uses, so that a sequence can end on it. */
   readonly playFov: number;

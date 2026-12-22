@@ -17,9 +17,9 @@ export async function washing(wall: Place, gust: Keys): Promise<{ shot: Omit<Sho
       acts: [shirt],
       take: {
         rig: 'jib', lens: 35, seed: 11, stop: 8,
-        place: [[0, from(wall, 0.9, -0.5, 3.1)], [1.3, from(wall, 0.9, -0.48, 3.1)], [5.4, from(wall, 0.2, 6.4, 3.6)], [6.4, from(wall, 0.2, 6.9, 3.6)]],
+        place: [[0, from(wall, 0.9, -0.5, 3.1)], [2, from(wall, 0.9, -0.47, 3.1)], [6.9, from(wall, 0.2, 6.4, 3.6)], [8, from(wall, 0.2, 6.8, 3.6)]],
         subject: (t) => {
-          const k = Math.min(1, Math.max(0, (t - 1.3) / 3.5));
+          const k = Math.min(1, Math.max(0, (t - 2) / 4.3));
           const s = (k * k * (3 - 2 * k)) ** 3;
           return { x: near.x + (far.x - near.x) * s, y: near.y + (far.y - near.y) * s, z: near.z + (far.z - near.z) * s };
         },

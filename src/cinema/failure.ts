@@ -6,14 +6,14 @@ import * as THREE from 'three/webgpu';
 import { CAN, LOOSE, mixShape, newShape, OPEN } from '../character/hand';
 import type { Set } from '../game/stage';
 import { HeroLoader } from '../props/hero';
-import { v3, type V3 } from '../sim/vec';
+import { v3, type V3, yawOf } from '../sim/vec';
 import { type Act, Film, type Script } from './film';
 import { loadPlaces } from './files';
-import { inPalm, hang, type HandKey, held, Person, standing } from './people';
+import { follow, inPalm, hang, type HandKey, held, Person, record, standing } from './people';
 import { washing } from './wall';
 
 /** Seconds: the notice starts, the glove closes on the can, the wall, the first telephone, black in the middle of a ring. */
-export const TIMES = { notice: 1.5, picked: 4.3, wall: 7.4, phones: 10.9, black: 17.9 } as const;
+export const TIMES = { notice: 1.5, picked: 4.3, wall: 8.1, phones: 12.3, black: 19.3 } as const;
 
 const RIM = mixShape(newShape(), CAN, LOOSE, 0.3);
 
@@ -41,14 +41,14 @@ class Fallen implements Act {
   }
 
   private ground(p: V3): V3 {
-    return this.set.run!.options.world.raycast({ ...p, y: p.y + 1.2 }, v3(0, -1, 0), 14)?.point ?? { ...p, y: this.eye.y - 0.25 };
+    return this.set.world.raycast({ ...p, y: p.y + 1.2 }, v3(0, -1, 0), 14)?.point ?? { ...p, y: this.eye.y - 0.25 };
   }
 
   reset(): void {
     const { set, officer } = this;
     const { camera } = set;
     if (!this.person) {
-      const { world } = set.run!.options;
+      const { world } = set;
       this.start.copy(camera.position);
       this.from.copy(camera.quaternion);
       const s = set.run!.after.player;
@@ -71,8 +71,13 @@ class Fallen implements Act {
       const feet = this.ground({ x: this.rest.x + f.x * 0.5 + r.x * 0.16, y: low.y, z: this.rest.z + f.z * 0.5 + r.z * 0.16 });
       const back = this.heading + Math.PI;
       const hand = (up: number, out: number): HandKey['to'] => ({ at: [this.rest.x + f.x * out, this.rest.y + up, this.rest.z + f.z * out], fingers: [-f.x * 0.5 + r.x * 0.2, -0.86, -f.z * 0.5 + r.z * 0.2], palm: [-f.x * 0.7, -0.6, -f.z * 0.7], shape: RIM, from: 'world', elbow: [r.x * 0.6, 0.7, r.z * 0.6] });
+      const far = [0.6, -0.6, 1.5, -1.5].map((a) => v3(-Math.sin(this.heading + a), 0, -Math.cos(this.heading + a))).find((d) => (world.raycast({ ...feet, y: feet.y + 0.9 }, d, 4.2)?.dist ?? 9) > 4 && Math.abs(this.ground({ x: feet.x + d.x * 3.6, y: feet.y, z: feet.z + d.z * 3.6 }).y - feet.y) < 0.2);
+      const come = far && record(world, { at: this.ground({ x: feet.x + far.x * 3.6, y: feet.y, z: feet.z + far.z * 3.6 }), yaw: yawOf(v3(-far.x, 0, -far.z)) }, TIMES.wall, follow({ points: [feet], pace: [[0, 0.5]], end: { ...this.rest, y: this.rest.y + 0.3 } }));
+      // His feet stay where they stopped, and he turns to what lies there.
+      const arrives = come ?? standing(world, feet, back);
       this.person = new Person(officer, {
-        body: standing(world, feet, back), gaze: () => (this.clock < TIMES.picked + 0.8 ? this.rest : this.eye),
+        // He comes up while the can is still rolling.
+        body: arrives, gaze: () => (this.clock < TIMES.picked + 0.8 ? this.rest : this.eye),
         lean: [[0, 0], [2.6, 0], [3.7, 62], [TIMES.picked + 0.3, 62], [TIMES.picked + 1.5, 10]], sink: [[0, 0], [2.6, 0], [3.7, 0.46], [TIMES.picked + 0.3, 0.46], [TIMES.picked + 1.6, 0.02]],
         right: [{ t: 3.6, take: 0.9, to: hand(0.1, 0.02) }, { t: TIMES.picked, take: 0.4, to: hand(0.04, 0.01) }, { t: TIMES.picked + 1.4, take: 1.1, to: { at: [0.02, 1.16, 0.3], fingers: [-0.9, 0.1, 0.3], palm: [-0.1, 0.55, -0.8], shape: CAN } }],
         // Wipes it with the other glove. It is evidence now.
