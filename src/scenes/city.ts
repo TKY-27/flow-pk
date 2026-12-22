@@ -53,6 +53,7 @@ const scene: AppScene = {
     flow.time = clock;
     lastDt = dt;
   },
+  gpuTimer: () => flow.timer,
   render() {
     flow.render(app.camera, lastDt);
   },

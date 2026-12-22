@@ -206,7 +206,7 @@ fn toneCurve(x: vec3f) -> vec3f {
   let straight = .34;
   let start = m + straight;
   let k = 1. / (1. - start);
-  let toe = m * pow(max(x, vec3f(1e-5)) / m, vec3f(1.24));
+  let toe = m * pow(max(x, vec3f(1e-5)) / m, vec3f(1.38));
   let shoulder = 1. - (1. - start) * exp(-k * (x - start));
   let w0 = 1. - smoothstep(vec3f(0.), vec3f(m), x);
   let w2 = step(vec3f(start), x);
@@ -216,9 +216,7 @@ fn develop(c: vec3f) -> vec3f {
   var x = c * metered.exposure * C.balance;
   // Sensor channels overlap: strong light of any colour drifts towards white instead of clipping one channel at a time.
   let l = luma(x);
-  // Shadows lose their blue cast: raw skylight on white is far bluer than any finished photograph shows. Other dark colours stay.
-  let cool = saturate((x.b - x.r) / max(l, 1e-3) * 1.5);
-  x = mix(vec3f(l), x, mix(1.08 - .38 * cool, 1.08, smoothstep(.02, .36, l)) - .40 * smoothstep(.9, 6., l));
+  x = mix(vec3f(l), x, 1.16 - .45 * smoothstep(.9, 6., l));
   return toneCurve(x);
 }
 fn toSrgb(c: vec3f) -> vec3f { return select(1.055 * pow(max(c, vec3f(1e-6)), vec3f(1. / 2.4)) - .055, c * 12.92, c <= vec3f(.0031308)); }

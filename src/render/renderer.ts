@@ -66,7 +66,7 @@ export interface Optics {
   local: number;
 }
 
-export const ACTION_CAMERA: Optics = { distortion: 0.055, shutter: 1 / 160, glare: 0.03, noise: 0.28, sharpen: 0.5, vignette: 0.16, fringe: 0.7, exposureBias: 0, autoExposure: true, local: 0.34 };
+export const ACTION_CAMERA: Optics = { distortion: 0.055, shutter: 1 / 160, glare: 0.012, noise: 0.28, sharpen: 0.5, vignette: 0.16, fringe: 0.7, exposureBias: 0, autoExposure: true, local: 0.34 };
 export const PLAIN_CAMERA: Optics = { distortion: 0, shutter: 0, glare: 0, noise: 0, sharpen: 0, vignette: 0, fringe: 0, exposureBias: 0, autoExposure: true, local: 0 };
 
 export type DebugView = 'none' | 'albedo' | 'normal' | 'irradiance' | 'occlusion' | 'roughness' | 'reflection' | 'bakedSun' | 'lightmap' | 'direction' | 'weathering';

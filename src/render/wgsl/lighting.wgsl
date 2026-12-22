@@ -175,6 +175,13 @@ fn background(d: vec3f) -> vec3f {
   let specular = textureLoad(reflection, px, 0).rgb * (f0 * brdf.x + brdf.y) * specVisible;
 
   var c = direct + ambientDiffuse + specular + emission;
+  // Raw skylight on white is far bluer than any finished photograph shows. Shaded surfaces lose part of that cast here,
+  // in white-balanced colour, so the sky itself keeps its blue.
+  let balance = vec3f(.915, 1., 1.09);
+  let seen = c * balance;
+  let level = luma(seen);
+  let cool = saturate((seen.b - seen.r) / max(level, 1e-3) * 1.5);
+  c = mix(vec3f(level), seen, mix(1. - .4 * cool, 1., smoothstep(.02, .36, level))) / balance;
   let fog = aerial(&F, air, smp, -V, dist * F.mist.x);
   c = c * fog.a + fog.rgb;
   let view = u32(F.flags.w);
