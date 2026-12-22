@@ -31,7 +31,9 @@ fn cascadeLight(s: ptr<uniform, Shadows>, map: texture_depth_2d_array, cmp: samp
   var hits = 0.;
   let few = max(6, taps / 2);
   for (var i = 0; i < few; i++) {
-    let d = textureLoad(map, vec2i((uv + vogel(f32(i), f32(few), turn) * search * toUv) * dims), layer, 0);
+    // The first look goes straight to the sun: a hand or a rail is smaller than the distance between the others.
+    let o = select(vogel(f32(i), f32(few), turn), vec2f(0.), i == 0);
+    let d = textureLoad(map, vec2i((uv + o * search * toUv) * dims), layer, 0);
     if (d > z + bias) { sum += d; hits += 1.; }
   }
   if (hits == 0.) { return 1.; }

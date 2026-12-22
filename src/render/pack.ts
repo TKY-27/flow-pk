@@ -9,6 +9,9 @@ const CLUSTER_TRIANGLES = 128;
 export const CLUSTER_WORDS = 8;
 const GLASS_FACADE = 28;
 const GLASS_CLEAR = 29;
+/** Swings in the vertex shader, by at most this many metres. */
+const SHEET_CLOTH = 44;
+const SWING = 0.07;
 
 /** One level of a chunk or prop, ready for the pools. */
 export interface Packed {
@@ -147,7 +150,7 @@ export function pack(geometry: import('three').BufferGeometry, matrix: Matrix4, 
     const o = c * CLUSTER_WORDS;
     const [ox, oy] = octahedral(ax, ay, az).map((v) => Math.round(v * 32767) & 0xffff) as [number, number];
     // The slack covers the rounding of positions and of the axis.
-    cf.set([cx, cy, cz, r + step], o);
+    cf.set([cx, cy, cz, r + step + (mat.getX(src[start * 3] as number) === SHEET_CLOTH ? SWING : 0)], o);
     cu[o + 4] = (ox | (oy << 16)) >>> 0;
     cf[o + 5] = narrow > 0.1 ? Math.sqrt(1 - narrow * narrow) + 3e-4 : 2;
     cu[o + 6] = start * 3;

@@ -23,6 +23,8 @@
 @group(1) @binding(10) var<uniform> S: Shadows;
 @group(1) @binding(11) var output: texture_storage_2d<rgba16float, write>;
 
+// Set where a moving object holds off the sun. The resolve must not trust history there.
+var<private> movingShade = false;
 fn sunLight(p: vec3f, n: vec3f, bakedSun: f32, turn: f32, dither: f32) -> f32 {
   let q = lightSpace(&S, p, F.sunDir);
   var lit = bakedSun;
@@ -38,7 +40,11 @@ fn sunLight(p: vec3f, n: vec3f, bakedSun: f32, turn: f32, dither: f32) -> f32 {
     break;
   }
   for (var i = STATIC_CASCADES; i < STATIC_CASCADES + 2; i++) {
-    if (covers(&S, i, q)) { return min(lit, cascadeLight(&S, movingMap, cmp, i - STATIC_CASCADES, i, p, n, F.sunDir, turn, 12)); }
+    if (covers(&S, i, q)) {
+      let moving = cascadeLight(&S, movingMap, cmp, i - STATIC_CASCADES, i, p, n, F.sunDir, turn, 12);
+      movingShade = movingShade || moving < min(lit, .97);
+      return min(lit, moving);
+    }
   }
   return lit;
 }
@@ -112,6 +118,8 @@ fn background(d: vec3f) -> vec3f {
   let g3 = textureLoad(gExtra, px, 0);
   let n = octDecode(g1.xy * 2. - 1.);
   let rough = max(g1.z, .04);
+  // 0 the static world, 1 glass with a room behind it, 2 moving objects, 3 moving objects with an answer to light of their own: skin,
+  // hair. Class 3 has g3.r (flowKind) free for a parameter. Its place is where `direct` and `ambientDiffuse` are computed below.
   let class_ = u32(g1.w * 3. + .5);
   let base = g0.rgb * g0.rgb;
   let metal = g0.a;
@@ -141,7 +149,6 @@ fn background(d: vec3f) -> vec3f {
       let h = normalize(V + F.sunDir);
       let vh = saturate(dot(V, h));
       let nh = saturate(dot(n, h));
-      let a = rough * rough;
       let fr = fresnel(f0, vh);
       // Fujii's qualitative Oren-Nayar: rough mineral surfaces stay flat and bright towards the edge.
       let sigma = select(rough * .45, 0., metal > .5);
@@ -150,7 +157,7 @@ fn background(d: vec3f) -> vec3f {
       let ab = 1. / (1. + (.5 - 2. / (3. * PI)) * sigma);
       let diffuse = albedo * ab * (1. + sigma * s / t) * (1. - luma(fr));
       // The disc is not a point: widen mirror-like lobes by its radius and keep their energy.
-      let wide = min(a + .0024, 1.);
+      let wide = min(rough * rough + .0024, 1.);
       let spec = distributionGGX(nh, wide) * visibilityGGX(nl, nv, wide) * fr;
       direct = (diffuse / PI + min(spec, vec3f(400.))) * nl * F.sunE * lit;
     }
@@ -188,5 +195,5 @@ fn background(d: vec3f) -> vec3f {
   let view = u32(F.flags.w);
   if (view == 1u) { c = base; } else if (view == 2u) { c = n * .5 + .5; } else if (view == 3u || view >= 8u) { c = irradiance; } else if (view == 4u) { c = vec3f(visible); }
   else if (view == 5u) { c = vec3f(rough); } else if (view == 6u) { c = textureLoad(reflection, px, 0).rgb; } else if (view == 7u) { c = vec3f(bakedSun); }
-  textureStore(output, px, vec4f(max(c, vec3f(0.)), dist));
+  textureStore(output, px, vec4f(max(c, vec3f(0.)), select(dist, -dist, movingShade)));
 }

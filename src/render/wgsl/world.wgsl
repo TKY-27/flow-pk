@@ -62,17 +62,25 @@ struct GBuffer {
 }
 
 const GLASS_FACADE = 28u;  // its colour channels hold room data
+const SHEET_CLOTH = 44u;   // hangs on a line: red is how far it swings, 0 at the line, 1 at 1.2 m below it
 
 @vertex fn vs(@builtin(vertex_index) index: u32) -> VOut {
   let c = corner(index);
   var o: VOut;
-  o.clip = F.rasterProj * vec4f(c.pos, 1.);
   o.pos = c.pos;
   o.normal = cornerNormal(c);
   o.uv = cornerUv(c);
   o.uv1 = cornerLightUv(c);
   o.color = cornerColor(c);
   o.ids = vec4u(cornerMaterial(c), gInstances[c.instance].layer, c.part, c.instance);
+  if (o.ids.x == SHEET_CLOTH) {
+    // At most 7 cm; pack.ts gives the culling bounds of this material that much room.
+    let gust = .5 + .5 * sin(F.time * .37 + c.pos.x * .11 + c.pos.z * .07);
+    let a = F.time * 1.9 + c.pos.x * 1.3 + c.pos.z * 1.7;
+    o.pos += vec3f(sin(a), .12 * sin(a * 1.7), cos(a * .83)) * o.color.r * o.color.r * (.012 + .05 * gust);
+    o.color.r = 0.;
+  }
+  o.clip = F.rasterProj * vec4f(o.pos, 1.);
   if ((gInstances[c.instance].flags & 1u) != 0u && o.ids.x != GLASS_FACADE) {
     let r = f32(gInstances[c.instance].look >> 24u) / 255.;
     o.color.b = r;

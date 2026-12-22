@@ -3,13 +3,14 @@
 // image is reconstructed directly from jittered samples and is never resampled a second time.
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var smp: sampler;
-@group(0) @binding(2) var color: texture_2d<f32>;       // rgb radiance, a distance
+@group(0) @binding(2) var color: texture_2d<f32>;       // rgb radiance, a distance, negative in the shadow of a moving object
 @group(0) @binding(3) var depthTex: texture_depth_2d;
 @group(0) @binding(4) var motion: texture_2d<f32>;      // moving objects: uv delta in render space; x > 4 means "static, use depth"
 @group(0) @binding(5) var history: texture_2d<f32>;     // rgb, a: accumulated sample count
 @group(0) @binding(6) var output: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(7) var velocityOut: texture_storage_2d<rgba16float, write>;  // xy: output-space uv delta, z: view distance
-// What the neighbourhood of a pixel has looked like lately: darkest and brightest luma, and the view distance it belongs to.
+// What the neighbourhood of a pixel has looked like lately: darkest and brightest luma, the view distance they belong to, and
+// how lately the shadow of a moving object lay here.
 @group(0) @binding(8) var seen: texture_2d<f32>;
 @group(0) @binding(9) var seenOut: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(10) var<storage, read> meter: vec4f;  // x: exposure of the last frame
@@ -79,11 +80,14 @@ fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
   var nearest = -1.;
   var nearestAt = base;
   var confidence = 0.;
+  var shaded = 0.;
   let limit = vec2i(F.size) - 1;
   for (var y = -1; y <= 1; y++) {
     for (var x = -1; x <= 1; x++) {
       let q = clamp(base + vec2i(x, y), vec2i(0), limit);
-      let c = toYcc(squash(textureLoad(color, q, 0).rgb));
+      let sample_ = textureLoad(color, q, 0);
+      let c = toYcc(squash(sample_.rgb));
+      shaded = max(shaded, f32(sample_.a < 0.));
       let d = (vec2f(q) - at_) * kernel;
       let w = exp(-1.9 * dot(d, d));
       sum += c * w;
@@ -122,6 +126,7 @@ fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
   var result = now;
   var count = 1.;
   var range = vec2f(lo.x, hi.x);
+  var hold = 0.;
   if (onScreen && F.index > 0.) {
     let past = sharpHistory(uvWas);
     var h = toYcc(squash(past.rgb));
@@ -134,20 +139,23 @@ fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
       let o = (vec2f(f32(i & 1), f32(i >> 1u)) - .5) * 2.2 * F.invOutSize;
       pastMean += toYcc(squash(textureSampleLevel(history, smp, uvWas + o, 0.).rgb)).x * .25;
     }
-    let recent = textureSampleLevel(seen, smp, uvWas, 0.).xyz;
-    let sameSurface = wasFar > 0. && abs(recent.z - wasFar) < .03 * wasFar;
-    let usual = max(sigma.x, select(0., .3 * (recent.y - recent.x), sameSurface));
+    let recent = textureSampleLevel(seen, smp, uvWas, 0.);
+    // Where the shadow of a moving object lies or lay a moment ago, history is not to be trusted.
+    hold = max(shaded, recent.w * .85);
+    // Elsewhere, on the same surface, what comes and goes is geometry thinner than a pixel, and history knows its average.
+    let same = select(0., 1. - hold, wasFar > 0. && abs(recent.z - wasFar) < .03 * wasFar);
+    let usual = max(sigma.x, .3 * (recent.y - recent.x) * same);
     let changed = smoothstep(2., 3., abs(pastMean - m1.x) / (usual + .004));
-    let strict = max(moving, changed);
-    let gamma = mix(3.6, mix(1.6, .9, saturate(max(speed / 6., changed))), strict);
+    let strict = max(moving, max(changed, hold));
+    let gamma = mix(3.6, mix(1.6, .9, saturate(max(speed / 6., max(changed, hold)))), strict);
     let slack = mix(2.4, .2, strict);
     var a = max(m1 - sigma * gamma, lo - sigma * slack);
     var b = min(m1 + sigma * gamma, hi + sigma * slack);
     // A wire thinner than a pixel is missing from most frames. The average that history holds is right all the same, so the box
     // stays open to what was seen here in the last few frames, as long as it is the same surface under the same light.
-    if (sameSurface) {
+    if (same > 0.) {
       range = vec2f(min(lo.x, mix(recent.x, lo.x, .1)), max(hi.x, mix(recent.y, hi.x, .1)));
-      let open = (1. - changed) * vec2f(max(a.x - range.x, 0.), max(range.y - b.x, 0.));
+      let open = (1. - changed) * same * vec2f(max(a.x - range.x, 0.), max(range.y - b.x, 0.));
       let tint = .4 * max(open.x, open.y);
       a -= vec3f(open.x, tint, tint);
       b += vec3f(open.y, tint, tint);
@@ -158,7 +166,8 @@ fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
     let over = max(max(abs(v.x), abs(v.y)), abs(v.z));
     if (over > 1.) { h = center + (h - center) / over; }
     let keep = select(past.a, min(past.a, 6.), over > 1.8);
-    count = min(mix(keep, min(keep, 1.), changed) + confidence, mix(28., 9., saturate(speed / 24.)));
+    // A gentle step: pixels that jump judge their neighbours by it, and rows of them would lock into a pattern.
+    count = min(mix(keep, min(keep, 3.), changed) + confidence, mix(28., 9., saturate(speed / 24.)));
     let alpha = max(confidence / count, .03);
     // Ground uncovered a moment ago has no history to smooth its jitter, so it borrows from its neighbours at first.
     result = mix(h, mix(now, m1, .6 * saturate(1.5 - count * .5)), saturate(alpha));
@@ -168,5 +177,5 @@ fn sharpHistory(uv: vec2f) -> vec4f {  // Catmull-Rom in five bilinear taps
   textureStore(output, id.xy, vec4f(max(unsquash(fromYcc(result)), vec3f(0.)), count));
   let far = select(F.mist.w / max(nearest, 1e-9), 1e5, nearest <= 0.);
   textureStore(velocityOut, id.xy, vec4f(delta, far, 0.));
-  textureStore(seenOut, id.xy, vec4f(range, far, 0.));
+  textureStore(seenOut, id.xy, vec4f(range, far, hold));
 }

@@ -31,10 +31,12 @@ export class DynamicPass {
     const oct = n.z.lessThan(0).select(wrapped, p);
     this.outputs = mrt({
       albedo: vec4(diffuseColor.rgb.saturate().sqrt(), metalness),
-      normal: vec4(oct.mul(0.5).add(0.5), roughness, CLASS_DYNAMIC / 3),
+      // `flowLayered` 1 marks skin, hair and the like: class 3. The lighting pass still lights it like class 2; see there.
+      normal: vec4(oct.mul(0.5).add(0.5), roughness, property('float', 'flowLayered').add(CLASS_DYNAMIC).div(3)),
       light: vec4(emissive, 1),
       // A material may write how shut in a point is, 0 open to 1 closed. Unwritten, it stays 0.
-      extra: vec4(1, property('float', 'flowShut').oneMinus(), 1, 0),
+      // `flowThin`: share of light that passes through a thin sheet, 0 to 1. `flowKind`: free for class 3, 0 to 1.
+      extra: vec4(property('float', 'flowKind'), property('float', 'flowShut').oneMinus(), 1, property('float', 'flowThin')),
       velocity: vec4((velocity as unknown as ReturnType<typeof vec2>).mul(vec2(0.5, -0.5)), 0, 0),
     });
     this.target = new THREE.RenderTarget(1, 1, { count: NAMES.length, depthBuffer: true, generateMipmaps: false });
@@ -50,6 +52,8 @@ export class DynamicPass {
     this.shadowCameras = [0, 1].map(() => this.prepare(new THREE.Camera()));
     this.prepare(this.camera);
     scene.background = null;
+    // Compute work that an object starts in `onBeforeRender` can time itself with this.
+    scene.userData.gpu = gpu;
   }
 
   /** Stops three.js from recomputing matrices we set ourselves. */
