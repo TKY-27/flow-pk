@@ -12,7 +12,7 @@ export type Triple = [number, number, number];
 
 export interface WorldFile {
   version: number;
-  chunks: { id: string; lightmap: string; lods: { file: string; distance: number }[]; min: Triple; max: Triple; offset?: Triple }[];
+  chunks: { id: string; kind?: string; lightmap: string; lods: { file: string; distance: number }[]; min: Triple; max: Triple; offset?: Triple }[];
   lightmaps: Record<string, { size: number }>;
   /** Meshes placed many times by `instances`. Lit by the probe volume. */
   props?: Record<string, { lods: { file: string; distance: number }[] }>;
@@ -250,6 +250,7 @@ export class World {
 
   async load(base: string, file: WorldFile, onProgress?: (done: number, total: number) => void): Promise<void> {
     this.file = file;
+    file.chunks = file.chunks.filter((c) => c.kind !== 'water'); // the lighting pass draws the sea
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const lightmapIds = Object.keys(file.lightmaps);
     const parts: Packed[] = [];
@@ -274,11 +275,13 @@ export class World {
       vertexBase += p.vertices.byteLength / VERTEX_BYTES;
       indexBase += p.indices.length;
     };
-    for (const chunk of file.chunks) {
+    // Fetch and decode everything at once, then pack in file order so buffers do not depend on network timing.
+    const chunkMeshes = file.chunks.map((c) => Promise.all(c.lods.map((lod) => read(lod.file))));
+    for (const [index, chunk] of file.chunks.entries()) {
       const anchor = new Vector3().fromArray(chunk.min).add(new Vector3().fromArray(chunk.max)).multiplyScalar(0.5);
       const move = new Matrix4().makeTranslation(...(chunk.offset ?? [0, 0, 0]));
       anchor.applyMatrix4(move);
-      const meshes = await Promise.all(chunk.lods.map((lod) => read(lod.file)));
+      const meshes = await chunkMeshes[index]!;
       chunk.lods.forEach((lod, i) => {
         for (const { geometry, matrix } of meshes[i]!) {
           push(pack(geometry, matrix.clone().premultiply(move), lightmapIds.indexOf(chunk.lightmap), vertexBase, indexBase, anchor, i === 0 ? 0 : lod.distance, chunk.lods[i + 1]?.distance ?? 65535));
@@ -287,11 +290,14 @@ export class World {
       });
     }
     const placed = Map.groupBy(file.instances ?? [], (i) => i.prop);
-    for (const [name, instances] of placed) {
+    const propMeshes = [...placed].map(([name, instances]) => {
       const lods = file.props?.[name]?.lods;
       if (!lods) throw new Error(`world.json places unknown prop "${name}"`);
+      return { instances, lods, meshes: Promise.all(lods.map((lod) => read(lod.file))) };
+    });
+    for (const { instances, lods, meshes } of propMeshes) {
       for (const [i, lod] of lods.entries()) {
-        for (const { geometry, matrix } of await read(lod.file)) {
+        for (const { geometry, matrix } of (await meshes)[i]!) {
           const local = pack(geometry, matrix, 0, 0, 0, new Vector3(), i === 0 ? 0 : lod.distance, lods[i + 1]?.distance ?? 65535);
           for (const it of instances) {
             const [pitch, roll] = it.tilt ?? [0, 0];

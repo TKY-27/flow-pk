@@ -56,7 +56,7 @@ G-buffer: albedo or F0 as a square root plus metalness; octahedral normal, rough
 ```
 uv run --project pipeline python pipeline/bake/atmosphere.py        # only when world.toml changes
 uv run --project pipeline python pipeline/bake/pack_textures.py     # when build/textures changes
-tools/gpu-lock.sh blender -b --factory-startup -P pipeline/bake/bake.py -- <world dir> <raw dir> [draft] [--only lightmaps,probes,reflections] [--chunks a,b]
+tools/gpu-lock.sh blender -b --factory-startup -P pipeline/bake/bake.py -- <world dir> <raw dir> [draft] [--only lightmaps,probes,reflections] [--pages lm0,lm1]
 uv run --project pipeline python pipeline/bake/finish.py <world dir> <raw dir>
 ```
 

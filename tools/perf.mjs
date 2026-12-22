@@ -24,7 +24,8 @@ const f = (v) => Number(v.toFixed(2));
 
 async function measure(game, view, time = seconds) {
   await game.page.evaluate((v) => window.__flow.setView(v), view);
-  await game.page.evaluate(() => window.__flow.measure(0.8)); // warm-up: pipelines, shadow cascades, exposure
+  // Warm-up in frames, not seconds: the first one compiles every pipeline and can take a second on a busy machine.
+  await game.page.evaluate(() => window.__flow.advance(0.8, 48));
   return game.page.evaluate((t) => window.__flow.measure(t), time);
 }
 const pickViews = async (game) => {

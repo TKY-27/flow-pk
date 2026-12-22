@@ -1,6 +1,6 @@
 """Path-traced light for one world folder. Runs inside Blender:
 
-blender -b --factory-startup -P pipeline/bake/bake.py -- <world dir> <out dir> [--quality draft|final] [--only lightmaps,probes,reflections] [--chunks a,b]
+blender -b --factory-startup -P pipeline/bake/bake.py -- <world dir> <out dir> [--quality draft|final] [--only lightmaps,probes,reflections] [--pages lm0,lm1]
 
 Writes linear float32 .npy files that finish.py denoises, repairs and encodes. Irradiance is stored divided by pi, so it is
 the radiance of a white Lambertian surface. The sun reaches a texel only after at least one bounce; its direct light is a
@@ -22,7 +22,7 @@ argv = sys.argv[sys.argv.index("--") + 1:]
 WORLD, OUT = pathlib.Path(argv[0]), pathlib.Path(argv[1])
 DRAFT = "draft" in argv
 ONLY = argv[argv.index("--only") + 1].split(",") if "--only" in argv else ["lightmaps", "probes", "reflections"]
-CHUNKS = argv[argv.index("--chunks") + 1].split(",") if "--chunks" in argv else None
+PAGES = argv[argv.index("--pages") + 1].split(",") if "--pages" in argv else None
 OUT.mkdir(parents=True, exist_ok=True)
 world = json.loads((WORLD / "world.json").read_text())
 sky = json.loads((ROOT / "public/assets/sky/sky.json").read_text())
@@ -208,6 +208,7 @@ def prop_matrix(i):
 
 
 t0 = time.time()
+world["chunks"] = [c for c in world["chunks"] if c.get("kind") != "water"]  # the sea is drawn by the renderer
 chunks = {c["id"]: read_glb(WORLD / c["lods"][0]["file"]) for c in world["chunks"]}
 objects = {k: build(k, g) for k, g in chunks.items()}
 props = {k: build(f"prop {k}", read_glb(WORLD / v["lods"][0]["file"])) for k, v in world.get("props", {}).items()}
@@ -224,7 +225,7 @@ if "lightmaps" in ONLY:
     for page, info in world["lightmaps"].items():
         # Chunks without a single chart (props, clear glass) are lit by the probe volume.
         ids = [c["id"] for c in world["chunks"] if c["lightmap"] == page and chunks[c["id"]]["uv1"].any()]
-        if not ids or (CHUNKS and not set(ids) & set(CHUNKS)):
+        if not ids or (PAGES and page not in PAGES):
             continue
         near = any(c.get("kind") != "backdrop" for c in world["chunks"] if c["id"] in ids)
         obs, size = [objects[i] for i in ids], info["size"]
