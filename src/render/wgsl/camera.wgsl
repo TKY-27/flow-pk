@@ -123,11 +123,11 @@ var<workgroup> sums: array<vec2f, 256>;
   if (any(id.xy >= dims)) { return; }
   let uv = (vec2f(id.xy) + .5) / vec2f(dims);
   let t = 1. / vec2f(textureDimensions(image));
-  var c = textureSampleLevel(image, smp, uv, 0.).rgb * .25;
+  var c = min(textureSampleLevel(image, smp, uv, 0.).rgb, vec3f(500.)) * .25;
   for (var i = 0; i < 4; i++) {
     let s = vec2f(f32(i & 1) * 2. - 1., f32(i >> 1u) * 2. - 1.);
-    c += min(textureSampleLevel(image, smp, uv + s * t, 0.).rgb, vec3f(60.)) * .125;
-    c += min(textureSampleLevel(image, smp, uv + vec2f(s.x + s.y, s.x - s.y) * t, 0.).rgb, vec3f(60.)) * .0625;
+    c += min(textureSampleLevel(image, smp, uv + s * t, 0.).rgb, vec3f(500.)) * .125;
+    c += min(textureSampleLevel(image, smp, uv + vec2f(s.x + s.y, s.x - s.y) * t, 0.).rgb, vec3f(500.)) * .0625;
   }
   textureStore(target_, id.xy, vec4f(c, 1.));
 }

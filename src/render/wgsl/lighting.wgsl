@@ -46,11 +46,12 @@ fn sea(d: vec3f) -> vec3f {
   let t = -F.cam.y / d.y;
   let p = F.cam.xz + d.xz * t;
   let w = F.time;
-  // Slopes of four wave bands from the noise texture; whatever is too fine for the pixel turns into roughness.
+  // Slopes of four wave bands from the noise texture, 0.029 mean square in total: Cox and Munk's sea in a 5 m/s wind.
+  // Whatever is too fine for the pixel turns into roughness.
   let foot = t * F.invOutSize.y * 1.6 / max(-d.y, .02);
   var slope = vec2f(0.);
   var lost = 0.;
-  let bands = array<vec4f, 4>(vec4f(.0061, .055, .9, .21), vec4f(.021, .07, -.7, .43), vec4f(.083, .085, .5, 1.1), vec4f(.31, .075, -1.2, 2.));
+  let bands = array<vec4f, 4>(vec4f(.0061, .065, .9, .21), vec4f(.021, .083, -.7, .43), vec4f(.083, .1, .5, 1.1), vec4f(.31, .089, -1.2, 2.));
   for (var i = 0; i < 4; i++) {
     let b = bands[i];
     let flow = vec2f(cos(b.z), sin(b.z)) * w * b.w * .02;
