@@ -120,3 +120,33 @@ describe('the runner has eyes', () => {
     expect(past(0.8).z).toBeLessThan(14);
   });
 });
+
+describe('never stuck, never left lying', () => {
+  it('walks away from a post that has got inside the body, whatever the side (MV-2)', () => {
+    for (const off of [0.01, 0.06, 0.15]) {
+      for (const yaw of [0, 1.6, 3.1]) {
+        const w = env.worldOf((g) => {
+          g.block(-6, 6, -1, 0, 6, -20, MAT.asphalt);
+          g.pipe({ x: off, y: 0, z: -0.02 }, { x: off, y: 2.2, z: -0.02 }, 0.03);
+        });
+        const { snapshots } = env.run(w, 1.5, () => ({ moveY: 1, yaw }), { yaw });
+        const { com } = snapshots.at(-1) as PlayerSnapshot;
+        expect(Math.hypot(com.x, com.z), `${off} m off, yaw ${yaw}`).toBeGreaterThan(2.5);
+      }
+    }
+  });
+
+  it('gets up again when a roll meets a low wall, and rolls short when the wall is close (MV-3)', () => {
+    for (let at = 9; at < 15; at += 0.4) {
+      const w = env.worldOf((g) => {
+        g.block(-3, 3, 0, 3, 4, -4, MAT.concrete);
+        g.block(-6, 6, -1, 0, 4, -60, MAT.asphalt);
+        g.block(-3, 3, 0, 0.6, -at, -at - 0.3, MAT.brick);
+      });
+      const { snapshots } = env.run(w, 6, (s, t) => (t > 5 ? {} : { ...env.GO, crouch: s.mode === 'air' && s.altitude < 1.6 }), { at: { x: 0, y: 3, z: 0 } });
+      const end = snapshots.at(-1) as PlayerSnapshot;
+      expect([at.toFixed(1), end.mode]).toEqual([at.toFixed(1), 'ground']);
+      expect(end.stature, `wall at ${at.toFixed(1)}`).toBeGreaterThan(0.85);
+    }
+  });
+});

@@ -341,11 +341,22 @@ export class Body {
   /** Works the hull out of geometry it overlaps, at most 8 mm per tick so nothing ever visibly jumps. */
   separate(): void {
     const [a, b] = this.hull();
-    const worst = this.world.overlaps(a, b, (this.thin ? 0.14 : BODY.radius) - 0.001)[0];
+    const radius = (this.thin ? 0.14 : BODY.radius) - 0.001;
+    const all = this.world.overlaps(a, b, radius);
+    const worst = all[0];
     if (!worst) return;
-    this.p = mad(this.p, worst.normal, Math.min(worst.depth, 0.008));
-    const into = dot(this.v, worst.normal);
-    if (into < 0) this.v = mad(this.v, worst.normal, -into);
+    let { normal } = worst;
+    let { depth } = worst;
+    // A post that has got inside the hull has faces pushing every way at once. Leave it by the side the body is on.
+    const slim = all.filter((o) => o.depth > radius * 0.5);
+    if (slim.some((o) => dot(o.normal, normal) < -0.3)) {
+      const centre = mul(slim.reduce((s, o) => add(s, o.point), v3()), 1 / slim.length);
+      normal = norm(v3(this.p.x - centre.x, 0, this.p.z - centre.z), mul(this.heading, -1));
+      depth = radius;
+    }
+    this.p = mad(this.p, normal, Math.min(depth, 0.008));
+    const into = dot(this.v, normal);
+    if (into < 0) this.v = mad(this.v, normal, -into);
   }
 
   /** Whether the hull would fit at `p` with the given posture. */
