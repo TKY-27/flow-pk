@@ -197,7 +197,7 @@ export class Probe {
         return { x: (x * s * 9) / 16, y: y * s };
       });
       const best = at.reduce((a, b) => (Math.max(Math.abs(b.x), Math.abs(b.y)) < Math.max(Math.abs(a.x), Math.abs(a.y)) ? b : a));
-      return { ...best, inside: Math.abs(best.x) < 1 && Math.abs(best.y) < 1, active: c.active, eta: c.eta, miss };
+      return { ...best, inside: Math.abs(best.x) < SEEN && Math.abs(best.y) < SEEN, active: c.active, eta: c.eta, miss };
     };
     return {
       at: s.tick / 120, verb: s.verb, mode: s.mode, gaze: (pitch * 180) / Math.PI,
@@ -210,6 +210,8 @@ export class Probe {
   }
 }
 
+/** A fingertip in the last pixels at the edge is there for the machine only. */
+const SEEN = 0.9;
 /** As in src/game/options.ts and Game.project. */
 const LENS = { k: 0.055, centre: (Math.tan((104 * Math.PI) / 360) * (1 - 0.055 * (16 / 9) ** 2)) / (16 / 9) } as const;
 const UP = new Vector3(0, 1, 0);

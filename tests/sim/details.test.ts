@@ -237,4 +237,15 @@ describe('never stuck, never left lying', () => {
       }
     }
   });
+
+  it('steps round the end of a railing from standing right in front of it', () => {
+    for (const off of [-0.12, 0, 0.12]) {
+      const w = env.worldOf((g) => {
+        g.block(-6, 6, -1, 0, 9, -40, MAT.asphalt);
+        g.block(off - 0.03, off + 0.03, 0, 1.1, -2, -12, MAT.steel);
+      });
+      const { snapshots } = env.run(w, 2, () => ({ moveY: 1 }), { at: { x: 0, y: 0, z: -1.6 } });
+      expect((snapshots.at(-1) as PlayerSnapshot).com.z, `railing ${off} m to the side`).toBeLessThan(-4);
+    }
+  });
 });

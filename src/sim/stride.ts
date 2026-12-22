@@ -947,7 +947,8 @@ export class Stride implements ModeRun {
 
 /** Half a step aside, as anybody does for a pole without thinking, when that is all it takes to pass. */
 function sidestep(b: Body, away: number): V3 | null {
-  if (b.assist.aim < 0.1 || b.jumpWanted || b.speed < 2 || away < 0.2) return null;
+  const slow = b.speed < 2;
+  if (b.assist.aim < 0.1 || b.jumpWanted || (away < 0.2 && !slow)) return null;
   const right = yawRight(yawOf(b.wish));
   const ahead = mul(b.wish, away + 0.6);
   const free = (off: number): boolean => {
@@ -955,7 +956,7 @@ function sidestep(b: Body, away: number): V3 | null {
     return b.world.clear(b.p, at) && !b.world.sweep({ ...at, y: at.y - 0.3 }, { ...at, y: at.y + 0.45 }, 0.25, ahead);
   };
   // The nearer side first: the smaller the step, the less anybody notices.
-  for (const off of [0.2, -0.2, 0.42, -0.42]) if (free(off)) return mul(right, clamp((off * b.speed) / Math.max(0.4, away - 0.9), -2.6, 2.6));
+  for (const off of [0.2, -0.2, 0.42, -0.42]) if (free(off)) return mul(right, slow ? Math.sign(off) * 1.3 : clamp((off * b.speed) / Math.max(0.4, away - 0.9), -2.6, 2.6));
   return null;
 }
 
