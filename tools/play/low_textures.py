@@ -15,7 +15,8 @@ def shrink(path: Path) -> int:
     out = OUT / path.name
     if not out.exists() or out.stat().st_mtime < path.stat().st_mtime:
         im = Image.open(path)
-        im.reduce(4).save(out, quality=62, subsampling="4:2:0" if im.mode != "RGBA" else "4:4:4", speed=7)
+        # Channel by channel: reduce() multiplies colour by alpha, and our alpha is a mask of bare metal, so paint would turn black.
+        Image.merge(im.mode, [c.reduce(4) for c in im.split()]).save(out, quality=62, subsampling="4:2:0" if im.mode != "RGBA" else "4:4:4", speed=7)
     return out.stat().st_size
 
 

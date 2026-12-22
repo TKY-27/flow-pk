@@ -13,6 +13,7 @@ The runtime builds mip maps and BC7/BC5 blocks on the GPU (src/render/wgsl/compr
 import concurrent.futures
 import json
 import pathlib
+import subprocess
 import sys
 import tomllib
 
@@ -23,8 +24,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from matlib import ROOT, table
 
 OUT = ROOT / "public/assets/textures"
-MASK_IS_METAL = {"steel_painted_white", "steel_painted_dark", "galvanised", "rust", "enamel_white", "copper_patina", "aluminium_brushed"}
-STREAK = {"gravel_roof": .5, "asphalt": .6, "soil": 0, "ballast_rail": .3, "glass_facade": 0, "solar_glass": .3, "fabric_awning": .35, "plastic_white": .8, "aluminium_brushed": .5, "galvanised": .6}
+MASK_IS_METAL = {"sheet_vehicle", "sheet_kit", "steel_painted_white", "steel_painted_dark", "galvanised", "rust", "enamel_white", "copper_patina", "aluminium_brushed"}
+STREAK = {"car_paint": .85, "sheet_vehicle": .7, "sheet_cloth": .15, "sheet_leaf": .3, "gravel_roof": .5, "asphalt": .6, "soil": 0, "ballast_rail": .3, "glass_facade": 0, "solar_glass": .3, "fabric_awning": .35, "plastic_white": .8, "aluminium_brushed": .5, "galvanised": .6}
 
 
 def periodic_noise(n, beta, rng, lo=1, hi=None):
@@ -187,3 +188,5 @@ if __name__ == "__main__":
             print(f"warning: {r['name']} has tint = true but no hues in [tint]; it stays neutral")
     index.write_text(json.dumps(dict(materials=[old[r["name"]] for r in rows], details=details, detailTiles=detail_tiles, tint=tint, decals=decals, leaves=leaves), indent=1))
     print(f"{len(rows)} materials, {sum(m['bytes'] for m in old.values()) / 1e6:.1f} MB")
+    # The game starts with small copies and stops if one is missing.
+    subprocess.run([sys.executable, str(ROOT / "tools/play/low_textures.py")], check=True)
