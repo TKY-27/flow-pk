@@ -544,9 +544,11 @@ export class Master {
         for (let c = 0; c < 2; c++) {
           const x = c === 0 ? l : r;
           this.bass[c]!.run(x);
-          // Even and odd harmonics of the lows, nothing above the vowel range; then the lows themselves are cut.
-          this.tame[c]!.run(Math.tanh(5 * this.bass[c]!.low + 0.6) - 0.537);
-          const rich = x + 0.3 * this.tame[c]!.low;
+          // Harmonics of the lows, nothing above the vowel range; then the lows themselves are cut. Subtracting the
+          // curve's value and slope at rest leaves only what the bend adds.
+          const b = Math.max(-0.35, Math.min(0.35, this.bass[c]!.low));
+          this.tame[c]!.run(Math.tanh(5 * b + 0.6) - 0.537 - 3.558 * b);
+          const rich = x + this.tame[c]!.low;
           this.cut[c]!.run(rich);
           const y = x + p.small * (this.cut[c]!.high - x);
           if (c === 0) l = y;
