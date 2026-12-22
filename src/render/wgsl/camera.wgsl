@@ -46,7 +46,9 @@ var<workgroup> sums: array<vec2f, 256>;
   if (i == 0u) {
     let average = exp2(sums[0].x / sums[0].y);
     // A meter pulls only part of the way to middle grey: a white city should look white.
-    let target_ev = clamp(pow(average / .30, -.55), C.minExposure, C.maxExposure) * exp2(C.bias);
+    // Shade is opened further than sun is held back, which is how these cameras behave.
+    let pull = select(.5, .66, average < .30);
+    let target_ev = clamp(pow(average / .30, -pull), C.minExposure, C.maxExposure) * exp2(C.bias);
     let was = meter.exposure;
     let rate = select(C.adaptUp, C.adaptDown, target_ev < was);
     let next = was * pow(target_ev / max(was, 1e-4), 1. - exp(-F.mist.z * rate));

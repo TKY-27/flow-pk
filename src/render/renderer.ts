@@ -508,7 +508,7 @@ export class FlowRenderer {
       1, Math.atan2(this.sunDirection.x, -this.sunDirection.z), Math.max(dt, 1e-4), NEAR,
     ], 80);
     device.queue.writeBuffer(this.frame, 0, f);
-    const [darkest, brightest] = o.autoExposure ? [0.6, 3.2] : [1.05, 1.05];
+    const [darkest, brightest] = o.autoExposure ? [0.6, 10] : [1.05, 1.05];
     device.queue.writeBuffer(this.cameraBuffer, 0, new Float32Array([
       dt > 0 ? Math.min(o.shutter / Math.max(dt, 1e-3), 1) : 0, o.glare, o.noise, o.sharpen,
       0.86, 1, 1.24, o.exposureBias,

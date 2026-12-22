@@ -107,6 +107,16 @@ class Mesh:
             self.add(p, nn, np.stack([p @ u, p @ v], 1), q, top if top is not None and name == "Z" else mat,
                      self.chart(2 * hu, 2 * hv, density) if chart and big else None, loc, cc.T)
 
+    def repeat(self, first, offsets):
+        """Copies everything added since part number `first` to each offset. Copies carry no lightmap charts."""
+        made = self.parts[first:]
+        base = made[0][3].min()
+        p, n, uv, tri, mat, _, cuv, col = (np.concatenate(a) for a in zip(*made))
+        k, c = len(offsets), len(p)
+        self.parts.append(((p[None] + offsets[:, None]).reshape(-1, 3), np.tile(n, (k, 1)), np.tile(uv, (k, 1)),
+                           (tri[None] - base + self.count + np.arange(k)[:, None, None] * c).reshape(-1, 3), np.tile(mat, k), np.full(k * c, -1), np.zeros((k * c, 2)), np.tile(col, (k, 1))))
+        self.count += k * c
+
     def tube(self, pts, r, mat, seg=10, caps=True, chart=False, col=(.1, .2, None, 1)):
         pts = np.asarray(pts, float)
         pts = pts[np.concatenate([[True], np.linalg.norm(np.diff(pts, axis=0), axis=1) > 1e-6])]

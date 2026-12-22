@@ -40,26 +40,32 @@ class Denoiser:
         self.dev = lib.oidnNewDevice(0)
         lib.oidnCommitDevice(self.dev)
 
-    def __call__(self, rgb, kind=b"RT", hdr=True):
-        a = np.ascontiguousarray(rgb, "f4")
-        h, w = a.shape[:2]
+    def __call__(self, rgb, normal=None):
+        """Removes noise from irradiance. A constant albedo tells the network that any fine pattern it sees is noise, not texture."""
+        h, w = rgb.shape[:2]
         lib = self.lib
-        buf = lib.oidnNewBuffer(self.dev, a.nbytes)
-        lib.oidnWriteBuffer(buf, 0, a.nbytes, a.ctypes.data)
-        f = lib.oidnNewFilter(self.dev, kind)
-        for n in (b"color", b"output"):
-            lib.oidnSetFilterImage(f, n, buf, 3, w, h, 0, 0, 0)
-        if kind == b"RT":
-            lib.oidnSetFilterBool(f, b"hdr", hdr)
+        up = np.zeros((h, w, 3), "f4")
+        up[..., 2] = 1
+        planes = {b"color": np.ascontiguousarray(rgb, "f4"), b"albedo": np.ones((h, w, 3), "f4"), b"normal": up if normal is None else np.ascontiguousarray(normal, "f4")}
+        f = lib.oidnNewFilter(self.dev, b"RT")
+        buffers = {}
+        for n, a in {**planes, b"output": None}.items():
+            buffers[n] = lib.oidnNewBuffer(self.dev, h * w * 12)
+            if a is not None:
+                lib.oidnWriteBuffer(buffers[n], 0, a.nbytes, a.ctypes.data)
+            lib.oidnSetFilterImage(f, n, buffers[n], 3, w, h, 0, 0, 0)
+        lib.oidnSetFilterBool(f, b"hdr", True)
+        lib.oidnSetFilterBool(f, b"cleanAux", True)
         lib.oidnCommitFilter(f)
         lib.oidnExecuteFilter(f)
-        out = np.empty_like(a)
-        lib.oidnReadBuffer(buf, 0, a.nbytes, out.ctypes.data)
+        out = np.empty((h, w, 3), "f4")
+        lib.oidnReadBuffer(buffers[b"output"], 0, out.nbytes, out.ctypes.data)
         msg = ctypes.c_char_p()
         if lib.oidnGetDeviceError(self.dev, ctypes.byref(msg)):
             raise RuntimeError(msg.value.decode())
         lib.oidnReleaseFilter(f)
-        lib.oidnReleaseBuffer(buf)
+        for x in buffers.values():
+            lib.oidnReleaseBuffer(x)
         return out
 
 

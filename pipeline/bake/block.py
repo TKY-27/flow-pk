@@ -58,7 +58,7 @@ def window(o, u, w, h, wall, kind="flat", depth=.16, storey=3.0, lit=None):
     o = np.asarray(o, float)
     q = o - n * depth
     jambs(q, o, u, n, w, depth, h, wall)
-    m.plane(o + Z * h, u, -n, w, depth, wall, step=9, col=(.3, .1, .5, .8))
+    m.plane(o + Z * h + u * w, -u, -n, w, depth, wall, step=9, col=(.3, .1, .5, .8))
     f = .055
     a, b = q + n * .002, q + n * .06
     frame = DARK_STEEL if kind == "dark" else WHITE_STEEL
@@ -255,7 +255,7 @@ def bulkhead(x0, y0, x1, y1, z, h, wall=RENDER):
     q = o + u * door[0] + Z * door[1]
     w, hh = door[2] - door[0], door[3] - door[1]
     jambs(q - n * .12, q, u, n, w, .12, hh, wall)
-    m.plane(q + Z * hh, u, -n, w, .12, wall, col=(.3, .2, .5, .7))
+    m.plane(q + Z * hh + u * w, -u, -n, w, .12, wall, col=(.3, .2, .5, .7))
     m.box(q - n * .12, q - n * .07 + u * w + Z * hh, WHITE_STEEL, .004, col=(.2, .45, None, .9))
     m.box(q - n * .07 + u * .1 + Z * .25, q - n * .062 + u * (w - .1) + Z * .7, ALU, .002, chart=False)
     m.tube([q - n * .07 + u * (w - .1) + Z * 1.02, q - n * .02 + u * (w - .1) + Z * 1.02, q - n * .02 + u * (w - .22) + Z * 1.02], .009, ALU, 8)
@@ -482,7 +482,8 @@ def build_backdrop():
         wall = wall if wall is not None else int(rng.choice([RENDER, WARM, PRECAST, TILE, ENAMEL], p=[.45, .25, .15, .08, .07]))
         st, cz = rng.uniform(2.9, 3.4), (x0 + w / 2 - 420, y0 + d / 2 - 260)
         far = np.hypot(*cz)
-        sill, ww = rng.uniform(.8, 1.0), rng.uniform(1.0, 1.6)
+        sill, ww, wh = rng.uniform(.85, 1.0), rng.uniform(.95, 1.5), rng.uniform(1.25, 1.55)
+        frame = WHITE_STEEL if rng.random() < .7 else DARK_STEEL
         for o, u, ln, n in (((x0, y0), X, w, -Y), ((x0 + w, y0), Y, d, X), ((x0 + w, y0 + d), -X, w, Y), ((x0, y0 + d), -Y, d, -X)):
             o = np.array([*o, z])
             m.plane(o, u, Z, ln, h, wall, step=max(6, far / 12), col=streaks(.5, .2))
@@ -492,13 +493,32 @@ def build_backdrop():
             if nf < 1:
                 continue
             F, B = (q.ravel() for q in np.meshgrid(np.arange(nf), np.arange(nb)))
-            a = o + u * (ln * (B + .5) / nb - ww / 2)[:, None] + Z * (F * st + sill)[:, None] + n * .03
-            p = np.stack([a, a + u * ww, a + u * ww + Z * 1.4, a + Z * 1.4], 1).reshape(-1, 3)
-            shut = np.repeat(rng.random(len(F)) < .3, 4)
-            uv = np.tile([(0, sill), (ww, sill), (ww, sill + 1.4), (0, sill + 1.4)], (len(F), 1))
-            k = np.arange(len(F))[:, None, None] * 4
-            m.add(p, np.tile(n, (len(p), 1)), uv, (k + [(0, 1, 2), (0, 2, 3)]).reshape(-1, 3), np.where(shut, PLASTIC, FACADE),
-                  col=(np.where(shut, .2, st / 8), np.where(shut, .3, 3.4 / 16), np.repeat(rng.random(len(F)), 4), np.where(shut, 1, .6)))
+            corner = o + u * (ln * (B + .5) / nb - ww / 2)[:, None] + Z * (F * st + sill)[:, None]
+            k = len(F)
+            tone = np.repeat(rng.random(k), 4)
+
+            def quads(x0_, z0_, x1_, z1_, out, mat, col):
+                """One quad per window, in window coordinates; bounds may be arrays."""
+                x0_, z0_, x1_, z1_ = (np.broadcast_to(np.asarray(v, float), k)[:, None] for v in (x0_, z0_, x1_, z1_))
+                p = np.stack([corner + u * x + Z * zz + n * out for x, zz in ((x0_, z0_), (x1_, z0_), (x1_, z1_), (x0_, z1_))], 1).reshape(-1, 3)
+                uv = np.stack([np.concatenate([x, zz + sill], 1) for x, zz in ((x0_, z0_), (x1_, z0_), (x1_, z1_), (x0_, z1_))], 1).reshape(-1, 2)
+                m.add(p, np.tile(n, (len(p), 1)), uv, (np.arange(k)[:, None, None] * 4 + [(0, 1, 2), (0, 2, 3)]).reshape(-1, 3), mat, col=col)
+            glass = (st / 8, 3.4 / 16, tone, .5)
+            if far > 420:
+                quads(0, 0, ww, wh, .03, FACADE, glass)
+            else:  # frame, two lights, a roller shutter part of the way down, a sill that throws a shadow
+                quads(0, 0, ww, wh, .02, frame, (.1, .2, .5, .7))
+                quads(.06, .06, ww / 2 - .03, wh - .06, .024, FACADE, glass)
+                quads(ww / 2 + .03, .06, ww - .06, wh - .06, .024, FACADE, glass)
+                drop = np.where(rng.random(k) < .55, rng.choice([.12, .25, .4, .7, 1.0], k), .06) * (wh - .04)
+                quads(.03, wh - drop, ww - .03, wh, .034, PLASTIC, (0, .25, .3, .8))
+                first, c = len(m.parts), corner[0] - u * .06 - Z * .06
+                w_, d_, h_ = ww + .12, .11, .055
+                for o_, v_, ln_, fn in ((c + n * d_, Z, h_, n), (c + n * d_ + Z * h_, -n, d_, Z), (c, n, d_, -Z)):  # front, top, underside
+                    p = np.array([o_, o_ + u * w_, o_ + u * w_ + v_ * ln_, o_ + v_ * ln_])
+                    m.add(p, np.tile(fn, (4, 1)), np.array([(0, 0), (w_, 0), (w_, ln_), (0, ln_)]), [(0, 1, 2), (0, 2, 3)], PRECAST, col=(.3, .4, .5, .9))
+                if k > 1:
+                    m.repeat(first, corner[1:] - corner[0])
         m.plane((x0, y0, z + h - .7), X, Y, w, d, int(rng.choice([GRAVEL, MEMBRANE, BITUMEN, PAVER])), step=max(8, far / 10))
         for o, u, ln in (((x0 + .3, y0 + .3), X, w - .6), ((x0 + w - .3, y0 + .3), Y, d - .6), ((x0 + w - .3, y0 + d - .3), -X, w - .6), ((x0 + .3, y0 + d - .3), -Y, d - .6)):
             o = np.array([*o, z + h - .7])
