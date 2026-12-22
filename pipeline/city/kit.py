@@ -48,7 +48,7 @@ class Face:
 
     @property
     def side(self) -> str:
-        return "snew"[[self.n[1] < -0.7, self.n[1] > 0.7, self.n[0] > 0.7, self.n[0] < -0.7].index(True)]
+        return "snew"[int(np.argmax([-self.n[1], self.n[1], self.n[0], -self.n[0]]))]
 
     def pt(self, s, z, out=0.0):
         s, z, out = (np.asarray(v, float)[..., None] for v in (s, z, out))
@@ -128,9 +128,12 @@ class Face:
             L = np.array([l[:5] for l in leaves])
             rail = 0.035 if fs[0]["kind"] in ("fix", "shop") else 0.05
             g.ring_frame(b, self.pt(L[:, 0], L[:, 1], L[:, 4]), self.d, L[:, 2], L[:, 3], [(0, 0), (rail, 0), (rail, -0.022)], frame, lods=(0,))
-            for gm in {l[5]["col"] for l in leaves}:
+            for gm in sorted({l[5]["col"] for l in leaves}):
                 m = np.array([l[5]["col"] == gm for l in leaves])
-                g.panes(b, self.pt(L[m, 0] + 0.03, L[m, 1] + 0.03, L[m, 4] - 0.018), self.d, L[m, 2] - 0.06, L[m, 3] - 0.06, gm, back=gm == CLEAR, floor=self.room(L[m, 1])[0], storey=self.room(L[m, 1])[1])
+                g.panes(b, self.pt(L[m, 0] + 0.03, L[m, 1] + 0.03, L[m, 4] - 0.018), self.d, L[m, 2] - 0.06, L[m, 3] - 0.06, gm, back=gm == CLEAR, col=gm != CLEAR, floor=self.room(L[m, 1])[0], storey=self.room(L[m, 1])[1])
+                if gm == CLEAR:  # a body can go through these, so the game keeps them, not the static collision
+                    for s, z, w, h, out in L[m]:
+                        b.fact("panes", centre=tuple(self.pt(s + w / 2, z + h / 2, out - 0.018)), toward=self.n, half=[round(w / 2 - 0.03, 3), round(h / 2 - 0.03, 3)])
             if bars:
                 B = np.array(bars)
                 self.blocks(*B.T, frame, 0.003, "k", lods=(0, 1), chart=False)
@@ -185,6 +188,8 @@ class Face:
 
     def leaf(self, s0, s1, z0, z1, plane, mat, panels=2, handle=True):
         """Door leaf in a frame, with a kick plate, lever and hinges."""
+        low = z0 < self.base + 0.6
+        self.b.fact("doors", "street" if self.street and low else "roof", pos=self.pt((s0 + s1) / 2, z0, 0.35), toward=self.n, width=round(float(s1 - s0), 3), height=round(float(z1 - z0), 3))
         self.blocks([s0, s1 - 0.06, s0 + 0.06], [s0 + 0.06, s1, s1 - 0.06], [z0, z0, z1 - 0.06], [z1, z1, z1], plane - 0.02, plane + 0.07, mat, 0.005, "k", lods=(0, 1))
         self.block(s0 + 0.064, s1 - 0.064, z0 + 0.012, z1 - 0.064, plane - 0.02, plane + 0.03, mat, 0.004, "k")
         if panels:
@@ -559,6 +564,7 @@ def washing(b: Builder, p, q, load=0.7, sag=0.06, seed=0):
     line = p + (q - p) * t[:, None] - np.array([0, 0, 1]) * (4 * sag * t * (1 - t))[:, None]
     g.tube(b, line, 0.0025, PLASTIC, lods=(0,), col=False, sides=3)
     b.rod(p, q, 0.004, PLASTIC)
+    b.fact("lines", a=tuple(p), b=tuple(q))
     rng = np.random.default_rng([seed, int(abs(p[0] * 10)), int(abs(p[1] * 10))])
     L = np.linalg.norm(q - p)
     yaw = np.degrees(np.arctan2(*(q - p)[1::-1]))

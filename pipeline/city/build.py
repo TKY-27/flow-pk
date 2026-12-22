@@ -20,9 +20,9 @@ from geo import export as ex
 from geo.mesh import NO_CHART, Builder
 from geo.weather import Rays, triangles
 
-from . import backdrop, infra, marks, plan, props, q14, q15, q16, views
+from . import backdrop, infra, marks, plan, props, q01, q14, q15, q16, views
 from .mass import massing
-from .streets import build_ground
+from .streets import build_ground, build_town_ground
 from .viaduct import build_viaduct
 
 HERE = Path(__file__).parent
@@ -49,11 +49,15 @@ def recipes(everyone):
     quarters = functools.cache(lambda: {b.name: b for b in backdrop.quarters()})
     all_ = list(everyone.values())
     out = {}
+    zones: dict[str, list] = {}
     for r in all_:
-        for mod in (q14, q15, q16):
-            if r.id in mod.BUILDERS:
-                out[r.slug] = (mod, lambda r=r, f=mod.BUILDERS[r.id]: f(r, everyone))
-        out.setdefault(r.slug, ("mass", lambda r=r: massing(r, everyone)))
+        zones.setdefault(r.chunk, []).append(r)
+    for chunk, houses in zones.items():
+        for mod in (q01, q14, q15, q16):
+            if houses[0].id in mod.BUILDERS:
+                out[chunk] = (mod, lambda r=houses[0], f=mod.BUILDERS[houses[0].id]: f(r, everyone))
+        out.setdefault(chunk, ("mass", lambda c=chunk, h=houses: massing(c, h, everyone)))
+    out["q01_1_in"] = (q01, lambda: q01.annex_inside(everyone["Q01.1"], everyone))
     out["q16_1_in"] = (q16, lambda: q16.q16_1_inside(everyone["Q16.1"], everyone))
     out["structures_slice"] = (infra, lambda: infra.slice_structures("structures_slice"))
 
@@ -63,7 +67,7 @@ def recipes(everyone):
         return b
 
     out["ground_slice"] = (infra, streets)
-    out["ground_district"] = ("streets", lambda: far(build_ground("ground_district", (0, 0, 1000, 700), all_, without=GROUND_SLICE, cell=30)))
+    out["ground_district"] = ("streets", lambda: build_town_ground("ground_district", all_, plan.yards(), GROUND_SLICE))
     v0, v1 = (plan.LINHA["x0"] + k * plan.LINHA["span"] for k in (16, 24))
     out["linha2_slice"] = ("viaduct", lambda: build_viaduct("linha2_slice", v0, v1))
     out["linha2_west"] = ("viaduct", lambda: far(build_viaduct("linha2_west", plan.LINHA["x0"], v0)))
@@ -74,7 +78,7 @@ def recipes(everyone):
 
 
 # --- caching -----------------------------------------------------------------------------------------------------------------
-_COMMON = ("kit.py", "house.py", "facades.py", "marks.py", "plan.py", "buildings.tbl", "district.tbl", "parts.tbl")
+_COMMON = ("kit.py", "house.py", "facades.py", "marks.py", "plan.py", "fabric.py", "grow.py", "buildings.tbl", "district.tbl", "parts.tbl")
 
 
 def _digest(*parts) -> str:
@@ -92,7 +96,7 @@ def _base() -> str:
 
 def source_key(name: str, owner) -> str:
     f = HERE / f"{owner}.py" if isinstance(owner, str) else Path(owner.__file__)
-    extra = [HERE / "q14.py"] if f.name in ("q16.py", "infra.py", "backdrop.py") else [HERE / "q15.py"] if f.name == "mass.py" else []
+    extra = [HERE / "q14.py"] if f.name in ("q16.py", "infra.py", "backdrop.py") else [HERE / "q14.py", HERE / "q15.py"] if f.name in ("mass.py", "q01.py") else []
     return _digest(name, _base(), f, *extra)
 
 
@@ -106,7 +110,7 @@ def _build_one(job):
         _todo = recipes({b.id: b for b in plan.load()})
     b = _todo[name][1]()
     if not b.far and b.kind == "building":
-        r = next(r for r in plan.load() if r.slug == name)
+        r = next(r for r in plan.load() if r.chunk == name)
         marks.apply(b, r.soil, r.year)
     elif name == "ground_slice":
         marks.weather_street(b, np.random.default_rng(1756), infra.gz, plan.ground)
@@ -151,7 +155,7 @@ def assemble(names: set[str] | None = None, dev: bool = False) -> tuple[list[Bui
             if old != f:
                 old.unlink()
     chunks = [pickle.loads(f.read_bytes()) for f in files.values()]
-    return [trim(b) for b in chunks], props.build_props(), {r.slug: r.soil for r in everyone.values()}, keys
+    return [trim(b) for b in chunks], props.build_props(), {r.chunk: r.soil for r in everyone.values()}, keys
 
 
 # --- export ------------------------------------------------------------------------------------------------------------------

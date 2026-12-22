@@ -816,6 +816,31 @@ def car_van(b):
     car(b, ENAMEL, 4.5, 1.82, 1.86, van=True)
 
 
+@prop
+def door_roof_bar(b):
+    """Steel roof door, hinge at the origin, leaf along +X, 1.0 x 2.1 m. The push bar is on the -Y side, inside."""
+    g.box(b, 0.004, -0.024, 0.008, 0.99, 0.024, 2.09, GALV, 0.004)
+    for z in (0.25, 1.05, 1.85):
+        g.tube(b, [(0, 0.028, z - 0.06), (0, 0.028, z + 0.06)], 0.011, GALV, lods=(0, 1), col=False)
+    for x in (0.12, 0.88):
+        g.box(b, x - 0.03, -0.085, 0.98, x + 0.03, -0.024, 1.08, DARK, 0.006, "k", lods=(0, 1), col=False)
+    g.tube(b, [(0.12, -0.085, 1.03), (0.88, -0.085, 1.03)], 0.016, ALU, col=False)
+    g.box(b, 0.05, -0.027, 0.02, 0.94, -0.024, 0.28, ALU, 0.001, "k", lods=(0,), col=False)
+
+
+@prop
+def door_street(b):
+    """Panelled house door, hinge at the origin, leaf along +X, 0.95 x 2.1 m. Letter flap and knob on the +Y side, outside."""
+    g.box(b, 0.004, -0.022, 0.008, 0.944, 0.022, 2.09, OAK, 0.004)
+    for y, d in ((0.022, (-1.0, 0.0, 0.0)), (-0.022, (1.0, 0.0, 0.0))):
+        for z, h in ((0.16, 0.72), (1.06, 0.88)):
+            x0 = 0.83 if y > 0 else 0.12
+            g.ring_frame(b, (x0, y, z), d, 0.71, h, [(0, 0), (0.012, 0.01), (0.03, 0.01), (0.045, -0.006)], OAK, lods=(0, 1))
+    g.box(b, 0.33, 0.022, 0.94, 0.61, 0.028, 1.0, ALU, 0.002, "f", lods=(0, 1), col=False)
+    for y in (0.055, -0.055):
+        g.lathe(b, [(0, -0.026), (0.022, -0.018), (0.027, 0.0), (0.022, 0.018), (0, 0.026)], ALU, x=0.87, y=y, z=1.0, lods=(0, 1), col=False, flat=0.2)
+
+
 # --- office ------------------------------------------------------------------------------------------------------------------
 @prop
 def desk(b):

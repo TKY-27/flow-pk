@@ -61,6 +61,8 @@ def flatten(chunks, props, lod=0):
 
 
 class Clay:
+    gain = 0.40
+
     def __init__(self, mesh):
         self.m = mesh
         self.scene = rtcs.EmbreeScene()
@@ -146,7 +148,7 @@ class Clay:
             d = f + a[:, None] * r + c[:, None] * u
             d /= np.linalg.norm(d, axis=1, keepdims=True)
             acc += np.minimum(self.shade(np.tile(np.array(view["eye"], float), (w * h, 1)), d, bounce, rng), 4)
-        c = acc / spp * 0.40
+        c = acc / spp * self.gain
         c = c * (1 + c / 1.7) / (1 + c)  # soft shoulder
         srgb = np.where(c < .0031308, 12.92 * c, 1.055 * np.clip(c, 1e-6, None) ** (1 / 2.4) - .055)
         return Image.fromarray((np.clip(srgb, 0, 1).reshape(h, w, 3) * 255).astype(np.uint8))
@@ -159,6 +161,7 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--cam", action="append", default=[], help="x,y,z,tx,ty,tz[,fov]")
     ap.add_argument("--only", help="build just these chunks")
+    ap.add_argument("--inside", action="store_true", help="rooms: clear panes left out, exposure for lamplight")
     ap.add_argument("--near", action="store_true", help="leave out everything far from the slice")
     ap.add_argument("--region", default=",".join(map(str, plan.SLICE)))
     ap.add_argument("--size", default="760x428")
@@ -170,7 +173,11 @@ def main():
         x0, y0, x1, y1 = plan.SLICE
         c = [b.finest().parts[0][1] for b in chunks]
         chunks = [b for b, p in zip(chunks, c) if p[:, 0].max() > x0 - 90 and p[:, 0].min() < x1 + 90 and p[:, 1].max() > y0 - 90 and p[:, 1].min() < y1 + 90 and b.kind != "backdrop"]
-    c = Clay(flatten(chunks, lib))
+    mesh = flatten(chunks, lib)
+    if a.inside:
+        mesh["F"] = mesh["F"][mesh["M"][mesh["F"][:, 0]] != MAT["glass_clear"]]
+    c = Clay(mesh)
+    c.gain = 2.6 if a.inside else 0.40
     todo = [v for v in preview.NAMED if a.views and (v["name"] in a.views.split(",") or a.views == "all")]
     for i, s in enumerate(a.cam):
         q = list(map(float, s.split(",")))

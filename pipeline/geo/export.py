@@ -267,7 +267,20 @@ def write_index(out: Path, chunks, regions, where, pages, props, results, facts,
     # The renderer's atlas holds stains and repairs only. Signs wait in their own list until it takes them.
     signs = [d for d in marks if d["name"].startswith(SIGNS)]
     marks = [d for d in marks if not d["name"].startswith(SIGNS)]
-    doc = dict(version=1, lightmaps={f"lm{i}": dict(size=PAGE) for i in range(pages)}, **facts, chunks=entries, props=lib, instances=inst, decals=marks, signs=signs)
+    game = dict(places={}, doors=[], lines=[], panes=[])
+    for b in chunks:
+        for kind, name, data in b.facts:
+            e = {k: runtime(np.array(v)).round(4).tolist() if isinstance(v, list) and len(v) == 3 else v for k, v in data.items()}
+            t = e.pop("toward", None)
+            if kind == "panes":
+                e["normal"] = t
+            elif t:  # yaw 0 looks north, positive turns left
+                e["yaw"] = round(float(np.arctan2(-t[0], -t[2])), 5)
+            if kind == "places":
+                game["places"][name] = e
+            else:
+                game[kind].append(({"kind": name} if name else {}) | e | dict(chunk=b.name))
+    doc = dict(version=1, lightmaps={f"lm{i}": dict(size=PAGE) for i in range(pages)}, **facts, chunks=entries, props=lib, instances=inst, decals=marks, signs=signs, places=game["places"], doors=game["doors"], layout=dict(lines=game["lines"], panes=game["panes"]))
     (out / "world.json").write_text(json.dumps(doc, separators=(",", ":")))
     (out / "rods.json").write_text(json.dumps(rods, separators=(",", ":")))
     written = {f for r in results.values() for f in r["files"]}
@@ -281,4 +294,4 @@ def write_index(out: Path, chunks, regions, where, pages, props, results, facts,
     return dict(slice_lod0=tri(near, 0), slice_lod1=tri(near, 1), city_finest=sum(results[n]["lods"][0]["tris"] for n in names), city_lod2=tri(names, 2),
                 props_lod0=sum(results[f"prop:{i['prop']}"]["lods"][0]["tris"] for i in inst), collision=sum(results[n]["hits"] for n in names),
                 megabytes=round(sum(d["bytes"] for r in results.values() for d in r["lods"]) / 1e6, 1), pages=pages, texels=sum(r[1][0] * r[1][1] for r in regions),
-                rods=len(rods), instances=len(inst), decals=len(marks), signs=len(signs), chunks=len(entries), props=len(lib))
+                rods=len(rods), instances=len(inst), decals=len(marks), signs=len(signs), **{k: len(v) for k, v in game.items()}, chunks=len(entries), props=len(lib))

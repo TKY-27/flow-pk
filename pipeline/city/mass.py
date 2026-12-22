@@ -8,24 +8,32 @@ import numpy as np
 import shapely
 
 from geo import shapes as g
-from geo.mesh import MAT
+from geo.mesh import MAT, Builder
 
 from . import facades as fc
 from . import kit
 from .house import House, bays
 from .kit import ALU, DARK, ENAMEL, GALV, GLASS, PRECAST, RAW, RENDER, WHITE
-from .plan import Building, in_slice
+from .plan import Building
+from .traverse import Node, sweeps_ladder
 
 ROOFS = {"gravel": ("gravel", 0.55, "precast"), "terrace": ("terrace", 1.0, "stone"), "deck": ("membrane", 0.6, "alu"), "plant": ("membrane", 0.9, "alu"), "acoteia": ("screed", 0.9, "render"),
          "sawtooth": ("felt", 0.4, "metal"), "vaults": ("membrane", 0.6, "stone"), "site": ("screed", 1.1, "precast")}
 
 
-def massing(r: Building, everyone: dict[str, Building]):
+def massing(chunk: str, houses: list[Building], everyone: dict[str, Building]) -> Builder:
+    """One export chunk with every house of a zone."""
+    b = Builder(chunk)
+    b.far = True
+    for r in houses:
+        one_house(r, everyone, b)
+    return b
+
+
+def one_house(r: Building, everyone: dict[str, Building], b: Builder):
     rng = np.random.default_rng([1755, *r.id.encode()])
     kind, parapet, cap = ROOFS[r.roof]
-    h = House(r, everyone)
-    b = h.b
-    b.far = not in_slice(r)
+    h = House(r, everyone, b)
     h.shell(parapet, 0.22, cap)
     b.small_props = False
     for f in h.faces:
@@ -36,7 +44,31 @@ def massing(r: Building, everyone: dict[str, Building]):
     b.small_props = True
     for i, roof in enumerate(h.roofs):
         dress_roof(h, roof, i, kind, rng)
-    return b
+    sweeps_ladders(h, everyone)
+
+
+def sweeps_ladders(h: House, everyone):
+    """Iron rungs on the party wall wherever `traverse.sweeps_ladder` promises them: from this roof up to a higher one."""
+    r = h.r
+    for poly, z, _ in r.regions():
+        me = Node("Q", "", poly, z, z, "")
+        for o in [r, *(everyone[n] for n in r.neighbours)]:
+            for q, zq, _ in o.regions():
+                if zq <= z or not sweeps_ladder(me, Node("Q", "", q, zq, zq, ""), poly.distance(q), zq - z):
+                    continue
+                wall = q.boundary.intersection(poly.buffer(0.08))
+                line = max((k for k in getattr(shapely.line_merge(wall) if wall.geom_type == "MultiLineString" else wall, "geoms", [wall]) if k.geom_type == "LineString"), key=lambda k: k.length, default=None)
+                if line is None or line.length < 1.0:
+                    continue
+                a, c = line.interpolate(0.5, normalized=True), line.interpolate(min(line.length, line.length / 2 + 0.3))
+                d = np.array([c.x - a.x, c.y - a.y])
+                d /= max(np.linalg.norm(d), 1e-6)
+                if poly.contains(shapely.Point(a.x - d[1] * 0.3, a.y + d[0] * 0.3)):  # local +Y must point into the wall
+                    d = -d
+                    a = shapely.Point(a.x, a.y)
+                n = np.array([-d[1], d[0]])
+                with h.b.at(a.x - n[0] * 0.17, a.y - n[1] * 0.17, 0, np.degrees(np.arctan2(d[1], d[0]))):
+                    g.ladder(h.b, z, zq)
 
 
 def front(h: House, f, rng):
@@ -72,7 +104,7 @@ def front(h: House, f, rng):
                 for s in bays(f.len, 2.6 + (r.year % 3) * 0.3, 0.3):
                     f.opening(s, r.level(k) + 0.95, 2.35, hh - 1.45, "slide", 0.14, sill=False, frame=ALU)
                 f.band(r.level(k) + 0.6, [(0, 0), (0.05, 0), (0.05, 0.3), (0, 0.3)], PRECAST)
-    elif f.street and f.len > 14 and f.side in "ns":
+    elif f.street and f.len > 11.5 and r.floors > 3:
         fc.loggias(h, f, bay=5.1 + (r.year % 3) * 0.2, enclosed=0.35)
         for i, s in enumerate(bays(f.len, 4.2, 0.4)):
             f.opening(s, f.base + 0.4, 3.0, r.gf - 1.2, "garage" if i % 3 == 1 else "shop", 0.12, blind=1.0 if i % 3 == 1 else None, sill=False, frame=DARK)

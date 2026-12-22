@@ -72,6 +72,8 @@ class Builder:
         #: Printed or stained quads laid over a surface, and the walls and roofs that still wait for theirs.
         self.decals: list[dict] = []
         self.walls: list = []
+        #: Named places, doors, washing lines and breakable panes, for the game rather than the picture.
+        self.facts: list[tuple] = []
         self.surfaces: list[tuple] = []
         #: Far chunks are never seen from nearby and carry no LOD0. `small_props` off drops people's clutter.
         self.far, self.small_props = False, True
@@ -171,6 +173,15 @@ class Builder:
         p = self.R @ np.asarray(pos, float) + self.t
         n, u = self.R @ np.asarray(normal, float), self.R @ np.asarray(up, float)
         self.decals.append(dict(name=name, pos=p.tolist(), normal=n.tolist(), up=u.tolist(), size=[float(size[0]), float(size[1])], opacity=float(opacity), flip=bool(flip)))
+
+    def fact(self, kind: str, name: str = "", toward=None, **data):
+        """Record something the game needs. Tuples of three are points; `toward` is the direction it faces."""
+        for k, v in data.items():
+            if isinstance(v, (tuple, np.ndarray)) and len(v) == 3:
+                data[k] = (self.R @ np.asarray(v, float) + self.t).tolist()
+        if toward is not None:
+            data["toward"] = (self.R @ np.asarray(toward, float)).tolist()
+        self.facts.append((kind, name, data))
 
     def pack(self):
         """Join the many small pieces into one block per layer."""

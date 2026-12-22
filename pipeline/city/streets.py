@@ -85,7 +85,7 @@ def build_town_ground(name: str, buildings: list[Building], yards, without) -> B
     plots = unary_union([x.poly for x in buildings])
     courts = unary_union([x.court for x in buildings if x.court] or [shapely.Polygon()])
     open_ = area.difference(plots).union(courts)
-    asphalt = unary_union([p for _, p in roads()]).intersection(open_)
+    asphalt = unary_union([p for p in shapely.get_parts(unary_union([p for _, p in roads()]).intersection(open_)) if p.geom_type == "Polygon"])
     narrow = unary_union([fabric._ribbon(p, w) for p, w in fabric.LANES.values()]).difference(asphalt)
     squares = unary_union(list(fabric.SQUARES.values())).difference(asphalt)
     green = unary_union([y for i, y in enumerate(yards) if i % 3 == 0] or [shapely.Polygon()]).intersection(open_).buffer(-0.5)

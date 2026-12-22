@@ -19,9 +19,9 @@ class Roof:
 
 
 class House:
-    def __init__(self, r: Building, everyone: dict[str, Building]):
+    def __init__(self, r: Building, everyone: dict[str, Building], b: Builder | None = None):
         self.r, self.all = r, everyone
-        self.b = Builder(r.slug)
+        self.b = Builder(r.slug) if b is None else b
         self.mat = MAT[r.wall]
         self.tone = float(self.b.rng.random())
         self.faces: list[kit.Face] = []
@@ -45,7 +45,9 @@ class House:
                 d = (q - p) / line.length
                 out = np.array([d[1], -d[0]])
                 cuts = {0.0, line.length}
-                for shape in [g for g, *_ in regions if g is not poly] + [o.poly for o in others]:
+                # Outside the slice a neighbour counts roof by roof. The slice keeps the cuts its light was baked with.
+                around = [(g, z) for o in others for g, z, _ in o.regions()] if self.b.far else [(o.poly, o.top) for o in others]
+                for shape in [g for g, *_ in regions if g is not poly] + [g for g, _ in around]:
                     for c in np.asarray(shape.exterior.coords):
                         s = float(np.dot(c - p, d))
                         if abs(np.dot(c - p, out)) < 0.05 and 0.05 < s < line.length - 0.05:
@@ -57,7 +59,7 @@ class House:
                     a, c = p + d * s0, p + d * s1
                     m = Point((a + c) / 2 + out * 0.06)
                     inner = next((z for g, z, _ in regions if g is not poly and g.contains(m)), None)
-                    party_z = next((o.top for o in others if o.poly.contains(m)), None)
+                    party_z = next((z for g, z in around if g.contains(m)), None)
                     if inner is not None and inner > top - 0.01:
                         continue  # the higher part of the house owns this wall, and terraces of one level run through
                     low = inner if inner is not None else r.low

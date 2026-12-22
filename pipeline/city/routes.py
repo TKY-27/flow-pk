@@ -82,7 +82,7 @@ def walk(rays: Rays, path, z) -> tuple[float, float, float]:
 
 def stair_lines():
     """Stairs a runner can take from bottom to top: name, start height, goal height, path."""
-    from . import plan, q16
+    from . import plan, q01, q16
 
     r = next(r for r in plan.load() if r.id == "Q16.1")
     x0, y0, x1, y1 = q16.SHAFT
@@ -90,6 +90,8 @@ def stair_lines():
     turn = [(e, y1 - 0.7), (e, y1 - 1.45), (e, y0 + 0.6), (w, y0 + 0.6), (w, y1 - 1.45), (w, y1 - 0.7)]
     up = [(506.3, 326.0), (506.3, 304.0), (503.2, 303.0), (503.2, y1 - 0.4)]
     yield "avenue, lobby, stair, plant roof of Q16.1", float(plan.ground(0, 326)) + 0.12, r.top, up + turn * r.floors + [(504.12, y1 - 0.5), (504.12, y1 + 1.6)]
+    a = next(r for r in plan.load() if r.id == "Q01.1")
+    yield "archive drawer to the roof of the annex", q01.FLOOR, a.top, q01.WALK
     s = next(r for r in plan.load() if r.id == "Q16.2")
     zs, xa, sy = [s.level(k) for k in range(s.floors + 1)], 500.0, 225.7
     way = [(xa, 222.6), (xa, 225.0), (xa + 0.7, 225.2)]
