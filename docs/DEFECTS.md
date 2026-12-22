@@ -22,6 +22,7 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 | P-1 | S2 | pursuit | Hands on the runner hardly ever end a run (1 of 90). Being caught is a threat without teeth. | `node tests/pursuit/matrix.mjs --seeds 10` | pursuit | open |
 | P-2 | S2 | pursuit | Wardens in the street run back and forth below a runner on the roofs. | `node tests/pursuit/replay.mjs --seed 2 --skill expert`, blue lines | pursuit | open |
 | P-3 | S3 | pursuit | A runner held or tethered at a roof edge can be dragged over it. | `node tests/pursuit/replay.mjs --seed 5 --difficulty hard --skill average` | pursuit | open |
+| P-4 | S2 | pursuit | On Hard the pressure reaches its maximum after about a minute and never lets up. There is no quiet, so nothing stands out. | `docs/evidence/pursuit/replay-hard-seed7.png`, orange line and phase band | pursuit | open, for the pacing pass on the full city |
 
 ## Closed
 

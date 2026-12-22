@@ -25,7 +25,7 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | materials | 5174 |
 | characters | 5175 |
 | audio | 5176 |
-| pursuit and combat | 5177 |
+| hero props | 5177 (pursuit is idle) |
 | interface | 5178 |
 | animation | 5178 (interface is idle) |
 | integration | 5187 |
@@ -41,6 +41,8 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | Motion standard | done, accepted by producer. Default head motion is the `comfortable` profile; `authentic` and `motion_safe` are options. | `docs/reference/motion-standard.md` |
 | Visual standard | done, accepted by producer. Metrics catch gross errors only; the 25 ranked cues decide. Red in `compare.py` means look, not fail. | `docs/reference/visual-standard.md`, `tools/reference/compare.py` |
 | Movement | second pass done, 93 tests re-run by producer. Open: MV-4, MV-5 (S3). Not proven: 10,000 fuzzed seconds on the final controller (1,000 done), bot speed on the slice unchanged, no human has played it. | `docs/movement.md` |
+| Pursuit and combat | done for a first game: five opponent kinds, squads, director, ragdolls, scoring, all in simulation. Open P-1 to P-4. Needs the full-city navigation file, compressed, and a pacing pass at 10-15 min. | `docs/pursuit.md`, `docs/evidence/pursuit/` |
+| Hero props | assigned: helicopter, handgun, drone, radio, film can, coaches | `docs/props.md` when it appears |
 | Integration | first playable in progress (port 5187) | `docs/game.md` when it appears |
 | Animation | in progress, first Actor API committed | `src/character/` |
 | Interface | built over a mock, direction "Levels" approved. Not connected to a game. Open: title over the real city, native review of Japanese and Chinese. | `docs/interface.md`, `docs/evidence/interface/` |

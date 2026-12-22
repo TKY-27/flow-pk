@@ -27,6 +27,7 @@ Contracts between subsystems. The owner of a contract may change it in one commi
 | `pipeline/city/` | master plan, building grammar, interiors, props, collision and graph export | geo |
 | `pipeline/textures/` | procedural PBR material synthesis | numpy |
 | `pipeline/bake/` | Cycles lightmaps, probe volume, reflection probes | Blender |
+| `pipeline/props/` | hero objects seen close up: helicopter, weapons, drone, radio, film can, vehicles | Blender, numpy |
 | `pipeline/audio/` | synthesis, voice, music | numpy |
 | `pipeline/characters/` | character conversion, retargeting, animation authoring | Blender |
 | `tools/` | browser harness, screenshots, recordings, profiling, image comparison | playwright |
