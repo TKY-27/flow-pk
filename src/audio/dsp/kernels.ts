@@ -396,6 +396,13 @@ export const MACHINES = {
     tones: [[49.2, 0.12, false], [98.6, 0.16, false], [197, 0.06, false], [295.8, 0.035, false]],
     wander: 0.003,
   },
+  /** Coach engine at idle, 600 rpm. The shaft here is the camshaft, so that each of the six cylinders keeps its own voice. */
+  diesel: {
+    rotors: [{ hz: 5, blades: 6, level: 0.3, edge: 7, noise: 0.5 }],
+    air: [[130, 0.7, 0.6], [420, 0.6, 0.3], [1700, 0.6, 0.08]],
+    tones: [[30, 0.10, false], [60, 0.07, false]],
+    wander: 0.012,
+  },
   /** Centrifugal extract fan in a duct. */
   extract: {
     rotors: [{ hz: 24.1, blades: 11, level: 0.10, edge: 1.2, noise: 0.12 }],

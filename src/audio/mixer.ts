@@ -172,6 +172,22 @@ export class Mixer {
     this.setTone(s.seconds / 3);
   }
 
+  /** Silences everything, tails included, on one sample `delay` seconds from now. */
+  cut(delay = 0): void {
+    const g = this.masterVolume.gain;
+    const at = this.context.currentTime + delay;
+    g.cancelScheduledValues(at);
+    g.setValueAtTime(0, at);
+  }
+
+  /** Undoes `cut`. The mix state is untouched. */
+  uncut(): void {
+    const g = this.masterVolume.gain;
+    g.cancelScheduledValues(this.context.currentTime);
+    g.setValueAtTime(0, this.context.currentTime);
+    this.apply(this.settings);
+  }
+
   /** 1 is real time. Slow motion closes the top end; pitch is handled by the voices. */
   setTimeScale(scale: number): void {
     if (Math.abs(scale - this.timeScale) < 0.005) return;

@@ -1,16 +1,17 @@
 import type { PlayerSnapshot, SimEvent } from '../sim/contract';
 import type { V3 } from '../sim/vec';
-import { SPACES, Surroundings, type AcousticWorld } from './acoustics';
+import { Rng } from '../core/rng';
+import { airCutoff, SPACES, SPEED_OF_SOUND, Surroundings, trace, type AcousticWorld } from './acoustics';
 import { Bank } from './bank';
 import { City, type CitySources } from './city';
 import { DEFAULT_SETTINGS, Mixer, perBlock, type AudioSettings, type MixName } from './mixer';
 import { Runner } from './runner';
 import { Score, type ScoreDrive } from './score';
-import { Voices } from './voices';
+import { Voices, type Voice } from './voices';
 import workletUrl from './worklet.ts?worker&url';
 
 export type { AcousticWorld } from './acoustics';
-export type { Aircraft, CitySources } from './city';
+export type { Aircraft, CitySources, Prop } from './city';
 export type { AudioSettings, MixName } from './mixer';
 export { DEFAULT_SETTINGS } from './mixer';
 export type { Act, Cue } from './score';
@@ -34,11 +35,13 @@ export interface AudioFrame {
   camera?: { position: V3; yaw: number; pitch: number };
 }
 
-export type Treatment = 'earpiece' | 'radio' | 'world' | 'none';
+export type Treatment = 'earpiece' | 'radio' | 'world' | 'loudspeaker' | 'none';
 export interface LineOptions {
   treatment: Treatment;
-  /** Mouth position for `world`, or the handset for a `radio` heard in the world. */
-  at?: V3;
+  /** Mouth position for `world`, the handset for a `radio` in the world, or every horn that carries a `loudspeaker` line. */
+  at?: V3 | V3[];
+  /** Opens the line with the Directorate's two-tone chime. */
+  chime?: boolean;
   db?: number;
 }
 
@@ -64,6 +67,7 @@ export class AudioEngine {
   private momentum = 0;
   private exposure = 0;
   private speaking = 0;
+  private channel: Voice | null = null;
   private settings: AudioSettings;
   /** Main-thread cost of `update`, milliseconds, smoothed. */
   cost = 0;
@@ -155,33 +159,75 @@ export class AudioEngine {
    * Plays a spoken line. Music and effects make room for it by themselves. Resolves when it has ended.
    * Lines should arrive dry, mono, at −20 LUFS; the treatment is applied here so that it can follow the situation.
    */
-  async say(source: AudioBuffer | string, { treatment, at, db = 0 }: LineOptions): Promise<void> {
+  async say(source: AudioBuffer | string, { treatment, at, db = 0, chime = false }: LineOptions): Promise<void> {
     const { context, mixer } = this;
     const buffer = typeof source === 'string' ? await context.decodeAudioData(await (await fetch(source)).arrayBuffer()) : source;
     const node = new AudioBufferSourceNode(context, { buffer });
-    let head: AudioNode = node;
+    // Line and chime share one entry, so that both come out of the same horn.
+    const entry = new GainNode(context);
+    node.connect(entry);
+    let head: AudioNode = entry;
     const chain = (n: AudioNode): void => {
       head.connect(n);
       head = n;
     };
-    if (treatment === 'earpiece' || treatment === 'radio') {
-      const [lo, hi, drive] = treatment === 'earpiece' ? [260, 4200, 1.6] : [480, 2900, 4];
+    if (treatment !== 'world' && treatment !== 'none') {
+      const [lo, hi, drive] = { earpiece: [260, 4200, 1.6], radio: [480, 2900, 4], loudspeaker: [330, 3800, 2.4] }[treatment] as [number, number, number];
       chain(new BiquadFilterNode(context, { type: 'highpass', frequency: lo, Q: 0.8 }));
       chain(new BiquadFilterNode(context, { type: 'peaking', frequency: 1900, Q: 0.9, gain: 5 }));
       chain(new WaveShaperNode(context, { curve: Float32Array.from({ length: 257 }, (_, i) => Math.tanh((drive * (i - 128)) / 128) / Math.tanh(drive)), oversample: '2x' }));
       chain(new BiquadFilterNode(context, { type: 'lowpass', frequency: hi, Q: 0.9 }));
     }
     chain(new GainNode(context, { gain: Math.pow(10, db / 20) }));
+    let late = 0;
+    const lead = chime ? 1.45 : 0;
+    if (chime) {
+      const tone = this.bank.slice('chime', new Rng(1));
+      if (tone) {
+        const bell = new AudioBufferSourceNode(context, { buffer: tone.buffer });
+        bell.connect(new GainNode(context, { gain: 0.7 })).connect(entry);
+        bell.start(0, tone.start, tone.duration);
+      }
+    }
     if (at) {
-      chain(new PannerNode(context, { panningModel: this.settings.output === 'headphones' ? 'HRTF' : 'equalpower', distanceModel: 'inverse', refDistance: 2.5, positionX: at.x, positionY: at.y, positionZ: at.z }));
-      node.connect(new GainNode(context, { gain: 0.5 })).connect(mixer.reverb);
+      const horn = treatment === 'loudspeaker';
+      for (const p of Array.isArray(at) ? at : [at]) {
+        // Each horn is late by its own distance, and that smear is what makes a public address sound like a city.
+        const path = trace(this.world, p, this.ear);
+        const delay = horn ? path.distance / SPEED_OF_SOUND : 0;
+        late = Math.max(late, delay);
+        const air = new BiquadFilterNode(context, { type: 'lowpass', frequency: Math.min(airCutoff(path.distance), path.cutoff), Q: 0.5 });
+        const level = new GainNode(context, { gain: Math.pow(10, path.gainDb / 20) });
+        const pan = new PannerNode(context, { panningModel: this.settings.output === 'headphones' ? 'HRTF' : 'equalpower', distanceModel: 'inverse', refDistance: horn ? 38 : 2.5, positionX: path.from.x, positionY: path.from.y, positionZ: path.from.z });
+        head.connect(new DelayNode(context, { delayTime: delay, maxDelayTime: Math.max(0.01, delay + 0.01) })).connect(air).connect(level).connect(pan).connect(mixer.inputs.voice);
+        level.connect(new GainNode(context, { gain: horn ? 0.25 : 0.5 })).connect(mixer.reverb);
+      }
     } else if (treatment === 'earpiece') chain(new StereoPannerNode(context, { pan: -0.35 })); // the bud sits in the left ear
-    head.connect(mixer.inputs.voice);
-    this.speaking = Math.max(this.speaking, buffer.duration);
-    node.start();
+    if (!at) head.connect(mixer.inputs.voice);
+    this.speaking = Math.max(this.speaking, lead + buffer.duration + late);
+    node.start(context.currentTime + lead);
     await new Promise((resolve) => {
       node.onended = resolve;
     });
+  }
+
+  /** The other side of the radio opens (true) or lets go (false). Heard in the earpiece. */
+  carrier(open: boolean): void {
+    if (open) {
+      this.channel ??= this.voices.play('carrier', { bus: 'voice', db: -17, pan: -0.35, cutoff: 3400, send: 0, early: false, priority: 20 });
+      return;
+    }
+    this.channel?.stop(0.004);
+    this.channel = null;
+    this.voices.play('carrier.drop', { bus: 'voice', db: -12, pan: -0.35, cutoff: 3400, send: 0, early: false, priority: 20 });
+  }
+
+  /** Hard cut: every sound, tail and echo stops on one sample, `delay` seconds from now. `uncut()` opens it again. */
+  cut(delay = 0): void {
+    this.mixer.cut(delay);
+  }
+  uncut(): void {
+    this.mixer.uncut();
   }
 
   /** Two clicks of the transmit key: how the runner says yes, and the last sound of the game when the handler sends them. */

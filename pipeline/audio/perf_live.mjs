@@ -18,14 +18,17 @@ try {
       return p ? { underruns: p.underrunEvents, lost: p.underrunDuration, latency: p.averageLatency } : null;
     };
     const costs = [];
+    const dropouts = [];
     const before = read();
     const t0 = window.__audioContext.currentTime;
     const w0 = performance.now();
     for (let i = 0; i < s * 4; i++) {
       await new Promise((r) => setTimeout(r, 250));
       costs.push(window.__flow.state().updateMs);
+      const now = read();
+      if (now && now.underruns > (dropouts.at(-1)?.count ?? before.underruns)) dropouts.push({ at: Number(((performance.now() - w0) / 1000).toFixed(1)), count: now.underruns });
     }
-    return { before, after: read(), clock: (window.__audioContext.currentTime - t0) / ((performance.now() - w0) / 1000), update: Math.max(...costs), base: window.__audioContext.baseLatency, out: window.__audioContext.outputLatency };
+    return { before, after: read(), dropouts, clock: (window.__audioContext.currentTime - t0) / ((performance.now() - w0) / 1000), update: Math.max(...costs), base: window.__audioContext.baseLatency, out: window.__audioContext.outputLatency };
   }, seconds);
   console.log('live', JSON.stringify(live));
   await page.evaluate(() => window.__flow.advance(0, 1));

@@ -30,9 +30,13 @@ export interface CitySources {
   poles?: V3[];
   /** Points on the quay where water meets stone. */
   water?: V3[];
+  /** Coaches standing with their engines running. The nearest three are live, the rest are one mass. */
+  coaches?: V3[];
   /** Places on Linha 2 from which a bell may be heard. */
   tram?: V3[];
 }
+
+export type Prop = 'can.film' | 'can.lid' | 'can.turn' | 'zip' | 'drawer' | 'pushbar' | 'door.wind' | 'door.heli';
 
 const away = (a: V3, b: V3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
@@ -74,7 +78,8 @@ class Emitter {
     this.gain.connect(this.wet).connect(mixer.reverb);
   }
 
-  update(world: AcousticWorld | null, ear: V3, dt: number): number {
+  /** `shut` 0..1 puts a cabin wall between the machine and the ear. */
+  update(world: AcousticWorld | null, ear: V3, dt: number, shut = 0): number {
     const { mixer } = this;
     const path = trace(world, this.at, ear);
     if (this.last >= 0 && dt > 0) {
@@ -82,9 +87,9 @@ class Emitter {
       this.doppler += (SPEED_OF_SOUND / (SPEED_OF_SOUND - closing) - this.doppler) * Math.min(1, dt * 12);
     }
     this.last = path.distance;
-    mixer.to(this.tone.frequency, Math.min(path.cutoff, airCutoff(path.distance)), 0.08);
-    mixer.to(this.gain.gain, dbToGain(this.db + path.gainDb), 0.08);
-    mixer.to(this.wet.gain, Math.sqrt(this.reference) / Math.max(1, path.distance / 6), 0.1);
+    mixer.to(this.tone.frequency, Math.min(path.cutoff, airCutoff(path.distance)) * Math.pow(0.016, shut), 0.04);
+    mixer.to(this.gain.gain, dbToGain(this.db + path.gainDb - 11 * shut), 0.04);
+    mixer.to(this.wet.gain, ((1 - shut) * Math.sqrt(this.reference)) / Math.max(1, path.distance / 6), 0.06);
     mixer.to(this.panner.positionX, path.from.x, 0.04);
     mixer.to(this.panner.positionY, path.from.y, 0.04);
     mixer.to(this.panner.positionZ, path.from.z, 0.04);
@@ -108,6 +113,8 @@ export interface Aircraft {
   spin: number;
   /** 0..1: climbing, braking or hovering in ground effect. */
   load: number;
+  /** 0 in the open air, 1 inside with the door shut. Ramp it over the closing of the door. */
+  cabin: number;
   remove(): void;
 }
 
@@ -115,6 +122,7 @@ export interface Aircraft {
 export class City {
   world: AcousticWorld | null = null;
   private sources: CitySources = {};
+  private diesels: Machine[] = [];
   private readonly rng = new Rng(1755);
   private readonly plant = new Map<Machine | ThinThing, { emitter: Emitter; speed: number | null }>();
   private readonly aircraft = new Map<Aircraft, Emitter>();
@@ -126,6 +134,7 @@ export class City {
   private nextTram = 25;
   private seeds = 10;
   private listing = 0;
+  private mass: Voice | null = null;
 
   constructor(
     private readonly mixer: Mixer,
@@ -136,6 +145,10 @@ export class City {
     for (const p of this.plant.values()) p.emitter.dispose();
     this.plant.clear();
     this.sources = sources;
+    this.mass?.stop(0.3);
+    this.mass = null;
+    // Idle speed differs a little from coach to coach, always the same for the same coach.
+    this.diesels = (sources.coaches ?? []).map((at, i) => ({ kind: 'diesel', at, speed: 0.94 + 0.12 * ((i * 0.618) % 1) }));
   }
 
   update(ear: V3, dt: number, air: V3, around: Surroundings): void {
@@ -152,13 +165,17 @@ export class City {
     this.bed('tone.carpark', -12 + share('carpark', 'hall'));
 
     this.runMachines(ear, dt, wind);
+    let cabin = 0;
     for (const [craft, emitter] of this.aircraft) {
       emitter.at = craft.at;
-      const d = emitter.update(this.world, ear, dt);
+      const d = emitter.update(craft.cabin > 0.5 ? null : this.world, ear, dt, craft.cabin);
+      cabin = Math.max(cabin, craft.cabin * craft.spin);
       emitter.set('speed', craft.spin * emitter.doppler);
       emitter.set('load', craft.load);
       emitter.set('near', Math.max(0, 1 - d / 90) ** 1.5);
     }
+    this.bed('tone.cabin', cabin > 0.02 ? -3 + 20 * Math.log10(cabin) : -80, 0.12);
+    this.line(ear);
     if (inside < 0.5) this.gulls(ear);
     this.flagpoles(ear, wind);
     const tram = this.sources.tram ?? [];
@@ -178,6 +195,7 @@ export class City {
       at,
       spin: 1,
       load: 0.4,
+      cabin: 0,
       remove: () => {
         emitter.dispose();
         this.aircraft.delete(craft);
@@ -250,6 +268,19 @@ export class City {
     this.voices.play('radio', { at, db: -6, reference: 1.2 });
   }
 
+  /**
+   * Things handled in the cinematics. Without a position they are in the runner's own hands, close and dry.
+   * The helicopter door meets its seal 0.62 s after the call: ramp `Aircraft.cabin` to 1 over the 0.4 s around that.
+   */
+  prop(name: Prop, at?: V3): Voice | null {
+    return this.voices.play(name, at ? { at, db: 2, reference: 1.5, priority: 12 } : { db: -5, send: 0.12, early: false, pan: 0.08, priority: 12 });
+  }
+
+  /** Every phone in the city, unanswered. Seven seconds that end inside a ring; follow it with `AudioEngine.cut(7)`. */
+  phones(): Voice | null {
+    return this.voices.play('phones', { bus: 'world', db: 0, send: 0, early: false, priority: 30 });
+  }
+
   /** Somebody else's feet, `force` 0..1. An interceptor on your roof should be heard before he is seen. */
   footstep(at: V3, surface: number, force: number): void {
     this.voices.play(`strike.${surfaceProps(surface).class}.${force > 0.5 ? 'hard' : 'soft'}`, { at, db: -6 + 7 * force, reference: 1.4, priority: 2, rate: this.rng.range(0.86, 0.98) });
@@ -265,14 +296,32 @@ export class City {
     return new AudioWorkletNode(this.mixer.context, name, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: options });
   }
 
-  private bed(clip: string, db: number): void {
+  /** The mass of idling coaches sits at the middle of the line, weighted towards the listener. */
+  private line(ear: V3): void {
+    const coaches = this.sources.coaches ?? [];
+    if (!coaches.length) return;
+    let sum = 0;
+    const at = { x: 0, y: 0, z: 0 };
+    for (const c of coaches) {
+      const w = 1 / Math.max(4, away(c, ear)) ** 2;
+      sum += w;
+      at.x += c.x * w;
+      at.y += c.y * w;
+      at.z += c.z * w;
+    }
+    const middle = { x: at.x / sum, y: at.y / sum, z: at.z / sum };
+    if (this.mass && !this.mass.ended) this.mass.move(middle);
+    else this.mass = this.voices.play('coaches', { at: middle, db: 4, reference: 9, attack: 1, bus: 'world', priority: 2 });
+  }
+
+  private bed(clip: string, db: number, tau = 0.3): void {
     const v = this.beds.get(clip);
     if (db < -50) {
       v?.stop(0.6);
       this.beds.delete(clip);
-    } else if (v && !v.ended) v.setLevel(db, 0.3);
+    } else if (v && !v.ended) v.setLevel(db, tau);
     else {
-      const next = this.voices.play(clip, { bus: 'bed', db, attack: 1.2, send: 0, priority: 1 });
+      const next = this.voices.play(clip, { bus: 'bed', db, attack: tau * 4, send: 0, priority: 1 });
       if (next) this.beds.set(clip, next);
     }
   }
@@ -317,7 +366,7 @@ export class City {
           .sort((a, b) => a.d - b.d)
           .slice(0, limit)
           .map((x) => x.m);
-      const machines = nearest(this.sources.machines ?? [], 4);
+      const machines = [...nearest(this.sources.machines ?? [], 4), ...nearest(this.diesels, 3)];
       const thin = nearest(this.sources.thin ?? [], 2);
       const keep = new Set<Machine | ThinThing>([...machines, ...thin]);
       for (const [m, p] of this.plant) {

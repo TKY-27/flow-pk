@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import body, foley, rirs, world
+from . import body, foley, props, rirs, world
 from .dsp import SR, Array, rms_norm, secs
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -88,6 +88,12 @@ def jobs() -> list[Job]:
     out += shot("world", "halyard", 4, world.halyard) + shot("world", "tram", 2, world.tram_bell)
     out += shot("world", "door.open", 2, world.door, True) + shot("world", "door.close", 2, world.door, False)
     out += shot("world", "baton.swing", 3, world.baton, False) + shot("world", "baton.hit", 3, world.baton, True) + shot("world", "radio", 3, world.radio_click) + shot("world", "ptt", 6, world.ptt)
+    for name, fn in (("can.film", props.can_film), ("can.lid", props.can_lid), ("can.turn", props.can_turn), ("zip", props.zipper), ("drawer", props.drawer),
+                     ("pushbar", props.push_bar), ("door.wind", props.door_wind), ("door.heli", props.door_heli), ("carrier.drop", props.carrier_drop)):
+        out += shot("world", name, 2, fn)
+    out += shot("world", "chime", 1, props.chime)
+    out += [("world", "coaches", props.coaches, (), -22.0, True), ("world", "carrier", props.carrier, (), -24.0, True)]
+    out += [("beds", "phones", props.phones, (), None, False), ("beds", "tone.cabin", props.cabin, (), -22.0, True)]
     out.append(("world", "flag", world.flag, (8.0,), -22.0, True))
     out += [("beds", "sea", world.sea, (26.0,), -24.0, True), ("beds", "traffic", world.traffic, (22.0,), -24.0, True)]
     out += [("beds", f"tone.{k}", world.room_tone, (k, 9.0), -24.0, True) for k in ("office", "stair", "corridor", "carpark")]
