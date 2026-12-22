@@ -37,9 +37,9 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 
 Direction changed by the user: fewer agents, brisk work without cut corners, realistic and fun, no review loops (`CLAUDE.md`, `docs/FUN.md`, `docs/QUALITY.md`).
 
-1. Running: body engineer (five severity 1 defects of G2, rules 1 and 2), city lead (main lines, rule 4), integration engineer (free run, ghost, release), people (finish the interrupted export).
+1. Running: body engineer (five severity 1 defects of G2, rules 1 and 2), city lead (main lines, rule 4), integration engineer (free run, ghost, release), cinema (final pass).
 2. Running without an agent: light of the exported city (`build/lightbake.log`), navigation map (`build/navbake.log`).
-3. Then: cinema (one short pass on the finished Annex), one export and light of the difference, navigation once more with the final controller, whole-course runs, release.
+3. Then: one export and light of the difference, navigation once more with the final controller, whole-course runs, release.
 4. The usage limit resets every five hours; loose work must be committed often.
 
 ## Status
@@ -60,7 +60,7 @@ Direction changed by the user: fewer agents, brisk work without cut corners, rea
 | City props | rebuilt: 124 props, 20 MB. Vehicles, plants, roof machines, laundry, site. Placement of chute, netting, pipe curbs is with the city lead. | `docs/city/props.md`, `docs/evidence/city-props/` |
 | Hero props | done: 24 models, 24.8 MB. Film can, cabin and handgun hold close-ups. Not yet in play. Open: HP-1 rotor shadow, HP-2 cabin lining, HP-3 pane sorting. | `docs/props.md`, `docs/evidence/props/` |
 | Integration | first playable complete: title to score on a 360 m stand-in course, 40 of 63 bot runs finish. Ranked list of twenty in `docs/DEFECTS.md` steers the next wave. Budget overruns: 81 of 60 MB first load, 229 of 220 MB total. | `docs/game.md`, `docs/evidence/game/` |
-| Cloth, skin, eyes, hair | assigned (port 5175) | `docs/characters.md` |
+| People | closed. Seventeen characters with moving clothes, new skin, eyes and hair. Cost of skin and hair unmeasured; measure in the final run. | `docs/characters.md` |
 | Interface | built over a mock, direction "Levels" approved. Not connected to a game. Open: title over the real city, native review of Japanese and Chinese. | `docs/interface.md`, `docs/evidence/interface/` |
 | Scaffold and harness | working; `tools/perf.mjs` reads GPU timestamps; captures use private Vite caches | smoke test, 2026-12-22 |
 
