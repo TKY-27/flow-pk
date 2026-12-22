@@ -625,7 +625,8 @@ export class Motion {
       } else if (Math.abs(wrap(s.yaw - l.yaw)) > 0.7) l.yaw += wrap(s.yaw - l.yaw) * (1 - Math.exp(-6 * dt));
       if (down && contact.normal.y < 0.5 && s.mode !== 'wall') this.brace(l, s, hip, point);
       l.aim.copy(point).add(l.pin);
-      l.aimed = false;
+      // A step that ends somewhere else than announced: the foot is already coming down on its mark.
+      l.aimed = stride && !down;
     } else if (w === 0) l.aimed = false;
     const kneel = this.biased.kneel.x;
     if (kneel > 0.01 && side === 'right' && c.active) l.aim.addScaledVector(this.fwd, -0.52 * kneel).addScaledVector(this.right, 0.03 * kneel);
