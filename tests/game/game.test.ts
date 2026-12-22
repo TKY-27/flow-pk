@@ -200,6 +200,18 @@ describe('tutorial', () => {
 });
 
 describe('helicopter', () => {
+  it('lands with its right door towards the runner', () => {
+    const run = newRun(freshWorld());
+    const pad = course.sites[1]!.at;
+    Object.assign(run.helicopter.position, v3(pad.x + 20, pad.y + 25, pad.z + 30));
+    run.hunt.helicopter.state = 'landing';
+    const { x, z } = run.hunt.player.position;
+    for (let i = 0; i < 8 * 120; i++) run.helicopter.step();
+    const { yaw, position } = run.helicopter.snapshot();
+    const d = Math.hypot(x - pad.x, z - pad.z);
+    expect((Math.cos(yaw) * (x - pad.x) - Math.sin(yaw) * (z - pad.z)) / d).toBeGreaterThan(0.999);
+    expect(dist(position, pad)).toBeLessThan(0.05);
+  });
   it('blows outwards along the roof and not at all far away', () => {
     const run = newRun(freshWorld());
     Object.assign(run.helicopter.position, v3(0, 12, 0));

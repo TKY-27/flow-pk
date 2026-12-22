@@ -80,6 +80,7 @@ const scene: AppScene = {
     flow.dynamic.add(extras);
     const set: Set = {
       run, camera: app.camera, playFov: verticalFov(settings.fov, flow.optics.distortion), me, flow, audio,
+      get heli() { return props.craft; },
       actor: async (id) => {
         const actor = await Actor.create(cast, id, world);
         extras.add(actor.group);
@@ -123,7 +124,7 @@ const scene: AppScene = {
     if (shown !== 'own' && step > 0) me.update(run.before.player, run.after.player, alpha, step);
     if (!shown) me.camera(app.camera);
     const { hunt, helicopter } = run.snapshot();
-    props.update(hunt, helicopter, step, app.camera);
+    props.update(hunt, shown === 'own' ? null : helicopter, step, app.camera);
     if (view) {
       const [x, y, z, yaw, pitch, lens] = view as [number, number, number, number, number, number?];
       app.camera.position.set(x, y, z);

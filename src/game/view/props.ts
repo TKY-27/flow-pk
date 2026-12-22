@@ -54,7 +54,7 @@ const vec = (p: V3): THREE.Vector3 => new THREE.Vector3(p.x, p.y, p.z);
 
 export class Props {
   readonly group = new THREE.Group();
-  private craft: Gaivota | null = null;
+  craft: Gaivota | null = null;
   /** Who shows what now, and meshes of each kind that nobody uses. Nothing is thrown away between runs. */
   private readonly pool = new Map<string, { kind: string; mesh: THREE.Object3D }>();
   private readonly free = new Map<string, THREE.Object3D[]>();
@@ -111,7 +111,8 @@ export class Props {
     this.rounds.push({ mesh, path, along: 0, length, speed: e.weapon === 'rifle' ? 700 : 340 });
   }
 
-  update(h: HuntSnapshot, heli: HelicopterSnapshot, dt: number, camera: THREE.PerspectiveCamera): void {
+  /** Without `heli` somebody else flies the helicopter. */
+  update(h: HuntSnapshot, heli: HelicopterSnapshot | null, dt: number, camera: THREE.PerspectiveCamera): void {
     const eye = camera.position;
     this.clock += dt;
     this.used = new Set();
@@ -171,7 +172,7 @@ export class Props {
     this.fly(dt);
     for (const name of this.pool.keys()) if (!this.used.has(name)) this.giveBack(name);
 
-    this.aircraft(heli, dt, camera);
+    if (heli) this.aircraft(heli, dt, camera);
   }
 
   private aircraft(h: HelicopterSnapshot, dt: number, camera: THREE.PerspectiveCamera): void {

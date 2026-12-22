@@ -103,6 +103,8 @@ export class Game implements UiHost {
   private readonly stage: Stage;
   private driven: (() => InputFrame) | null = null;
   private released = Infinity;
+  /** The last input a sequence gave, for the blend into the player's. */
+  private handed: InputFrame = NO_INPUT;
   private last: InputFrame = { ...NO_INPUT };
   private scripted: Partial<InputFrame> & Partial<ActionFrame> | null = null;
   private failed = false;
@@ -419,6 +421,7 @@ export class Game implements UiHost {
   // Cinema -------------------------------------------------------------------------------------------------------------
 
   private dress(): { set: StageSet; clear: () => void } {
+    this.handed = NO_INPUT;
     const extras = new THREE.Group();
     this.flow.dynamic.add(extras);
     const { app } = this;
@@ -428,6 +431,7 @@ export class Game implements UiHost {
       playFov: verticalFov(this.ui.settings.fov, this.flow.optics.distortion),
       me: this.people.me,
       flow: this.flow,
+      heli: this.props.craft,
       audio: this.audio,
       say: (id) => this.dialogue?.say(id) ?? 0,
       actor: async (id) => {
@@ -534,7 +538,7 @@ export class Game implements UiHost {
     const gun = run!.hunt.gun;
     const own = this.controls.frame(DT, gun.held, gun.rounds === 0);
     if (this.driven) {
-      const given = this.driven();
+      const given = (this.handed = this.driven());
       // Whoever moves early has control at once.
       if (Math.hypot(own.input.moveX, own.input.moveY) < 0.3 && !own.input.jump) {
         this.controls.face(given.yaw, given.pitch);
@@ -550,8 +554,9 @@ export class Game implements UiHost {
     if (this.released < HANDOVER) {
       this.released += DT;
       const w = Math.min(1, this.released / HANDOVER);
-      own.input.moveX *= w;
-      own.input.moveY *= w;
+      own.input.moveX = this.handed.moveX * (1 - w) + own.input.moveX * w;
+      own.input.moveY = this.handed.moveY * (1 - w) + own.input.moveY * w;
+      own.input.sprint ||= this.handed.sprint;
     }
     return own;
   }
@@ -612,7 +617,7 @@ export class Game implements UiHost {
     this.people.update(run, snapshot, alpha, dt, camera.position, staged === 'own');
     if (!staged) this.eyes(run, real);
     if (this.state !== 'paused') this.caption(real);
-    this.props.update(snapshot.hunt, snapshot.helicopter, dt, camera);
+    this.props.update(snapshot.hunt, staged === 'own' ? null : snapshot.helicopter, dt, camera);
     camera.updateMatrixWorld();
     this.app.loop.timeScale = this.state === 'paused' ? 0 : snapshot.hunt.timeScale * (this.state === 'run' ? this.tutorial.timeScale : 1);
     this.tutorial.real(real);

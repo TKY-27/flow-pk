@@ -1,6 +1,7 @@
 import type * as THREE from 'three/webgpu';
 import type { AudioEngine } from '../audio';
 import type { Actor } from '../character/actor';
+import type { Gaivota } from '../props/gaivota';
 import type { FlowRenderer } from '../render/renderer';
 import type { InputFrame } from '../sim/contract';
 import type { Run } from './run';
@@ -16,6 +17,8 @@ export interface Set {
   readonly me: Actor;
   /** Exposure through `optics`, `resetHistory()` at a cut, effects. `optics` goes back to the player's settings at the end. */
   readonly flow: FlowRenderer;
+  /** The helicopter of the run. The game leaves it alone while `frame` returns 'own'. Null only if its file could not be fetched. */
+  readonly heli: Gaivota | null;
   /** Null where the browser gives no sound. */
   readonly audio: AudioEngine | null;
   /** Adds a person to the scene for this sequence. Ids are the files of src/character/assets. */

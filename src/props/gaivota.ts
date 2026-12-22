@@ -84,7 +84,7 @@ export class Gaivota {
 
   pose(s: { position: { x: number; y: number; z: number }; yaw: number; pitch: number; roll: number }): void {
     this.group.position.set(s.position.x, s.position.y, s.position.z);
-    this.group.rotation.set(s.pitch, s.yaw, s.roll);
+    this.group.rotation.set(s.pitch, s.yaw, -s.roll); // the simulation counts right side down as positive
   }
 
   update(dt: number, f: Flight): void {

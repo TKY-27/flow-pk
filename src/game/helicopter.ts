@@ -38,7 +38,7 @@ export class Helicopter {
   private load = 0.5;
   private phase: Phase = 'inbound';
   private clock = 0;
-  private from: { p: V3; v: V3 } = { p: v3(), v: v3() };
+  private from: { p: V3; v: V3; yaw: number; turn: number } = { p: v3(), v: v3(), yaw: 0, turn: 0 };
 
   constructor(private readonly hunt: Hunt, private readonly course: Course) {
     // It comes from its base over the sea, south-east of the city.
@@ -49,16 +49,19 @@ export class Helicopter {
 
   step(): void {
     const { hunt, course } = this;
+    const first = course.sites[0]!.at;
+    const last = course.sites[course.sites.length - 1]!.at;
     const state: Phase = hunt.outcome === 'extracted' ? 'lifting' : hunt.helicopter.state;
     if (state !== this.phase) {
       this.phase = state;
       this.clock = 0;
-      this.from = { p: { ...this.position }, v: { ...this.velocity } };
+      // The pilot sits on the right and pulls the runner in by that door, so the right side comes round to them.
+      const { x, z } = hunt.player.position;
+      const beside = yawOf(v3(x - last.x, 0, z - last.z)) + Math.PI / 2;
+      this.from = { p: { ...this.position }, v: { ...this.velocity }, yaw: this.yaw, turn: wrapAngle(beside - this.yaw) };
     }
     this.clock += DT;
     this.rotor = (this.rotor + 40.1 * DT) % (2 * Math.PI);
-    const first = course.sites[0]!.at;
-    const last = course.sites[course.sites.length - 1]!.at;
     const runner = hunt.player.position;
     switch (state) {
       case 'inbound': {
@@ -131,7 +134,9 @@ export class Helicopter {
     const a = v3(clamp((speed.x - this.velocity.x) / DT, -6, 6), clamp((speed.y - this.velocity.y) / DT, -4, 4), clamp((speed.z - this.velocity.z) / DT, -6, 6));
     Object.assign(this.position, next);
     Object.assign(this.velocity, speed);
-    this.attitude(a, pad, 1 - t);
+    this.attitude(a, null, 1 - t);
+    const w = Math.min(1, t / 0.9);
+    this.yaw = this.from.yaw + this.from.turn * w * w * (3 - 2 * w);
     this.load += (0.85 - this.load) * DT * 1.5;
   }
 
@@ -140,8 +145,7 @@ export class Helicopter {
     const v = this.velocity;
     const speed = lenH(v);
     const wanted = face && speed < 16 ? yawOf(v3(face.x - this.position.x, 0, face.z - this.position.z)) : speed > 4 ? yawOf(v) : this.yaw;
-    // Close over the pad the pilot keeps the nose where it is.
-    if (!face || distH(face, this.position) > 7) this.yaw += clamp(wrapAngle(wanted - this.yaw), -0.7, 0.7) * DT * 1.6;
+    this.yaw += clamp(wrapAngle(wanted - this.yaw), -0.7, 0.7) * DT * 1.6;
     const fx = a.x + v.x * 0.085;
     const fz = a.z + v.z * 0.085;
     const s = M.sin(this.yaw);

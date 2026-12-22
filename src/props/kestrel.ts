@@ -57,7 +57,7 @@ export class Kestrel {
   update(s: Pick<KestrelSnapshot, 'position' | 'yaw' | 'pitch' | 'roll' | 'throttle' | 'gaze' | 'intent' | 'sees' | 'tether'>, dt: number): void {
     const { group, prop } = this;
     group.position.set(s.position.x, s.position.y, s.position.z);
-    group.rotation.set(s.pitch, s.yaw, s.roll);
+    group.rotation.set(s.pitch, s.yaw, -s.roll); // the simulation counts right side down as positive
     group.updateMatrixWorld(true);
     const dead = s.intent === 'fall' || s.intent === 'wreck';
     const open = this.flow.optics.shutter || 1 / 480;
