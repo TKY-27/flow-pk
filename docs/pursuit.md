@@ -97,7 +97,8 @@ Differences in kind, see `rules.ts`. **Easy**: they chase what they see, do not 
 ```sh
 node src/sim/nav/bake.mjs --yard 1                  # test quarter, build/yard-1.nav.bin, about 1 min
 node src/sim/nav/bake.mjs --city --slice            # finished block, build/slice.nav.bin
-node src/sim/nav/bake.mjs --city --since COMMIT     # only what lies within 12 m of a change since COMMIT, the export the present file was built from; about 4 min
+node src/sim/nav/bake.mjs --city --since COMMIT     # only what lies within 12 m of a change since COMMIT, the export the present file was built from; 4 to 12 min
+#   --world FOLDER on any of these tools works on an export that is not live yet; its nav.bin and course.json go there too
 node src/sim/nav/bake.mjs --city                    # whole export, public/assets/world/nav.bin
 node tests/pursuit/travel.mjs --mover 1             # people on random ways: arrivals, falls, why lost
 node tests/pursuit/run.mjs --seeds 2 --log          # one hunt as a log

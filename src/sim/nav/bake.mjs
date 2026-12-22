@@ -4,13 +4,13 @@
 //   node src/sim/nav/bake.mjs --city --since COMMIT      (or the folder of a copy of that world)
 // The second form keeps every way that begins further than 12 m from anything that changed since the commit whose world the
 // present file was built from. That is only valid while the controller, the driver and the search are the same.
-// With --yard N it builds the test quarter N of src/sim/pursuit/yard.ts into build/yard-N.nav.bin instead.
+// `--world FOLDER` works on an export that is not live yet. With --yard N it builds the test quarter N of src/sim/pursuit/yard.ts into build/yard-N.nav.bin instead.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { flag, navFile, readWorld, region, root, run, worldAt } from '../../../tests/pursuit/node.mjs';
 
 const yard = process.argv.includes('--city') ? 0 : flag('yard', 1);
-const target = root + flag('out', navFile());
+const target = root + navFile();
 
 /** Metres round a change within which every way is tried again. */
 const MARGIN = 12;
@@ -47,7 +47,7 @@ async function present(load, commit, bounds) {
   const { loadNav } = await load('/src/sim/nav/file.ts');
   const { loadWorld, parseCollision } = await load('/src/sim/load.ts');
   const { changedBoxes } = await load('/src/sim/nav/changed.ts');
-  const b = await readFile(root + navFile());
+  const b = await readFile(target);
   const { map, triangles } = loadNav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
   const before = worldAt(commit);
   const { world } = await loadWorld(before);

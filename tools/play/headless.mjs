@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { flag, has, readWorld, root, run } from '../../tests/pursuit/node.mjs';
+import { flag, has, readWorld, root, run, worldFolder } from '../../tests/pursuit/node.mjs';
 
 const list = (name, all) => flag(name, all).split(',');
 const jobs = flag('jobs', 1);
@@ -19,7 +19,7 @@ if (jobs > 1) {
   const share = Array.from({ length: jobs }, (_, j) => tasks.filter((_, i) => i % jobs === j)).filter((t) => t.length);
   await Promise.all(share.map((mine, j) => new Promise((resolve) => {
     const file = `${out}.${j}`;
-    const p = spawn('nice', ['-n', '10', 'node', new URL(import.meta.url).pathname, '--tasks', JSON.stringify(mine), '--out', file, '--limit', String(flag('limit', 1200))], { stdio: ['ignore', 'inherit', 'inherit'] });
+    const p = spawn('nice', ['-n', '10', 'node', new URL(import.meta.url).pathname, '--tasks', JSON.stringify(mine), '--out', file, '--world', worldFolder, '--limit', String(flag('limit', 1200))], { stdio: ['ignore', 'inherit', 'inherit'] });
     p.on('exit', async () => {
       results.push(...JSON.parse(await readFile(file, 'utf8').catch(() => '[]')));
       await rm(file, { force: true });
@@ -40,10 +40,9 @@ if (jobs > 1) {
     const { playRun } = await load('/tests/game/headless.ts');
     const { loadWorld } = await load('/src/sim/load.ts');
     const { loadNav } = await load('/src/sim/nav/file.ts');
-    const b = await readFile(`${root}public/assets/world/nav.bin`);
-    const { map } = loadNav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    const { map } = loadNav(await readWorld('nav.bin'));
     const { world, index } = await loadWorld(readWorld);
-    const course = JSON.parse(await readFile(`${root}public/assets/world/course.json`, 'utf8'));
+    const course = JSON.parse(new TextDecoder().decode(await readWorld('course.json')));
     const script = JSON.parse(await readFile(`${root}src/game/story/lines.json`, 'utf8').catch(() => readFile(`${root}src/game/lines-draft.json`, 'utf8')));
     const tasks = flag('tasks', '') ? JSON.parse(flag('tasks', '')) : list('difficulty', 'normal').flatMap((d) => list('skill', 'average').flatMap((s) => Array.from({ length: flag('seeds', 1) }, (_, i) => [d, s, flag('from', 1) + i])));
     const reports = [];

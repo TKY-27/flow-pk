@@ -21,9 +21,11 @@ export const flag = (name, fallback) => {
   return typeof fallback === 'number' ? Number(value) : value;
 };
 export const has = (name) => process.argv.includes(`--${name}`);
-/** Reads below public/assets/world, or the folder after `--world`, as an aligned ArrayBuffer. */
+/** The world the tools work on: the shipped one, or an export that is not live yet with `--world FOLDER`. */
+export const worldFolder = flag('world', 'public/assets/world');
+/** Reads below that folder as an aligned ArrayBuffer. */
 export const readWorld = async (path) => {
-  const b = await readFile(`${root}${flag('world', 'public/assets/world')}/${path}`);
+  const b = await readFile(`${root}${worldFolder}/${path}`);
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 };
 /** Reads the world folder as it was at a commit, or a copy of it in another folder. */
@@ -40,7 +42,7 @@ export const region = () => {
   const [x0, x1, z0, z1] = text.split(',').map(Number);
   return { x: [x0, x1], z: [z0, z1] };
 };
-export const navFile = () => (has('city') ? (has('slice') ? 'build/slice.nav.bin' : 'public/assets/world/nav.bin') : `build/yard-${flag('yard', 1)}.nav.bin`);
+export const navFile = () => (has('city') ? (has('slice') ? 'build/slice.nav.bin' : `${worldFolder}/nav.bin`) : `build/yard-${flag('yard', 1)}.nav.bin`);
 async function city(load) {
   const { loadWorld } = await load('/src/sim/load.ts');
   const { loadNav } = await load('/src/sim/nav/file.ts');
