@@ -41,7 +41,7 @@ export interface Report {
   minHealth: number;
   shots: number;
   hits: number;
-  /** Shots at the runner without a call in the 12 s before. */
+  /** Strings of shots at the runner that began without a call. */
   unwarned: number;
   /** Rounds that hit although the shooter had seen the runner for less than half a second. */
   snap: number;
@@ -152,7 +152,11 @@ function count(r: Report, h: Hunt, e: HuntEvent, warned: Map<number, number>): v
   } else if (e.type === 'shot' && e.by !== 'runner') {
     r.shots++;
     const u = h.units.find((x) => x.id === e.by);
-    if (u?.kind === 'warden' && e.tick - (warned.get(e.by) ?? -1e9) > 12 * 120) r.unwarned++;
+    // A string of shots counts as warned from its first call until the gun has been quiet for five seconds.
+    if (u?.kind === 'warden') {
+      if (e.tick - (warned.get(e.by) ?? -1e9) > 5 * 120) r.unwarned++;
+      warned.set(e.by, e.tick);
+    }
   } else if (e.type === 'hurt' && e.cause === 'round') {
     r.hits++;
   } else if (e.type === 'hold' && e.phase === 'start') r.grabs++;

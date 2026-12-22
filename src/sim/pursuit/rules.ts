@@ -56,6 +56,8 @@ export interface Rules {
     rest: readonly [number, number];
     /** Seconds pressure may last before it has to let go. */
     peak: number;
+    /** Seconds between two decisions to send somebody, least and most. */
+    cadence: readonly [number, number];
     /** Put people ahead of the runner, and not only behind. */
     ahead: boolean;
     /** Bring somebody new while the runner is badly hurt. */
@@ -91,7 +93,7 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     regenRate: 0.16,
     secure: 3.4,
     struggle: 1.5,
-    director: { rest: [35, 60], peak: 35, ahead: false, merciless: false, combine: false },
+    director: { rest: [35, 60], peak: 35, cadence: [9, 18], ahead: false, merciless: false, combine: false },
   },
   /** A competent service on an ordinary bad day. They talk to each other and get in front of you. */
   normal: {
@@ -118,7 +120,7 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     regenRate: 0.11,
     secure: 2.3,
     struggle: 1.15,
-    director: { rest: [22, 45], peak: 55, ahead: true, merciless: false, combine: true },
+    director: { rest: [22, 45], peak: 55, cadence: [6, 13], ahead: true, merciless: false, combine: true },
   },
   /** People who have done this before. Quiet until they have you, patient when they do not. */
   hard: {
@@ -145,6 +147,6 @@ export const RULES: Readonly<Record<Difficulty, Rules>> = {
     regenRate: 0.075,
     secure: 1.6,
     struggle: 0.95,
-    director: { rest: [14, 30], peak: 80, ahead: true, merciless: true, combine: true },
+    director: { rest: [14, 30], peak: 80, cadence: [4, 9], ahead: true, merciless: true, combine: true },
   },
 };

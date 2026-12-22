@@ -456,7 +456,8 @@ function handgun(h: Hunt, u: Unit, t: Track): void {
   const off = Math.abs(wrapAngle(yawOf(sub(t.at, u.com)) - u.player.yaw));
   u.aimT = steady && off < 0.5 ? u.aimT + DT : Math.max(0, u.aimT - DT * 2);
   // Every string of shots starts with a warning. The first round follows it by about a second.
-  if (h.tick - u.warnedAt > secs(12)) {
+  // A string ends when the gun has been quiet for a while; the next one needs a new call.
+  if (h.tick - u.warnedAt > secs(4)) {
     if (u.aimT < 0.3) return;
     if (!h.speech.say(h.tick, 'fire_warning', u, [`${u.voice}a`], () => u.intent === 'shoot')) return;
     u.warnedAt = h.tick;
@@ -465,7 +466,7 @@ function handgun(h: Hunt, u: Unit, t: Track): void {
     return;
   }
   if (h.tick < u.fireAt || !u.sees || u.aimT < 0.4) return;
-  u.warnedAt = Math.max(u.warnedAt, h.tick - secs(6));
+  u.warnedAt = h.tick;
   u.fireAt = h.tick + secs(u.rng.range(0.55, 1.15) * (u.voice === 'w1' ? 1.5 : 1));
   if (h.colleagueInLine(u, t.at)) return;
   const d = dist(u.eye, t.at);

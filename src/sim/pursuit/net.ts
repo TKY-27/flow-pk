@@ -190,6 +190,18 @@ export class Net {
     const taken: V3[] = [];
     for (const u of near) {
       const mine = this.reach(u, tile);
+      // Somebody on the way to a place stays on the way to it while it still makes sense. Half of cutting off is not dithering.
+      const o = u.order;
+      if (o && (o.kind === 'cut' || o.kind === 'cover') && !u.sees && tick - o.since < 14 * 120) {
+        const k = this.map.of[o.cell]!;
+        const theirs = f.flood.time[k]! - since;
+        if (theirs > 1 && theirs < 22 && this.along(f, k) > -0.2 && (o.kind === 'cover' || cut < this.rules.cutters)) {
+          o.until = tick + 4 * 120;
+          taken.push(this.map.grid.at(o.cell));
+          if (o.kind === 'cut') cut++;
+          continue;
+        }
+      }
       // Somebody on the runner's heels stays there; the next one thinks about getting ahead.
       if (press < this.pressers && (u.sees || mine < 25)) {
         this.order(u, 'press', here, tick, 3);

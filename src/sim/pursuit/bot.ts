@@ -76,6 +76,10 @@ export class RunnerBot {
       }
       if (h.things.foamed(at) || h.things.foamed(grid.at(links[i]!.to))) cost += 30;
       return cost;
+    }, (tile) => {
+      // The street belongs to people with vans.
+      const c = h.map.centre[tile]!;
+      return c.y < h.streetY(c) + 2.5 ? 3.5 : 1;
     });
     this.judged = -1;
     if (!way || way.stages.length === 0) {

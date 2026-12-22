@@ -23,7 +23,7 @@ import { DebugFigure } from './gym-figure';
  *   world=yard|city   slice=1   yard=N   seed=N   difficulty=easy|normal|hard
  *   bot=novice|average|expert   lets a bot run; without it the devices drive (click to capture the mouse)
  *   cam=fp|chase|top   skip=SECONDS (simulate before the first frame)   hud=0
- * The yard needs `node src/sim/nav/build.mjs --yard N` once, the city `node src/sim/nav/build.mjs --city [--slice]`.
+ * The yard needs `node src/sim/nav/bake.mjs --yard N` once, the city `node src/sim/nav/bake.mjs --city [--slice]`.
  */
 const COLOUR = { warden: 0x2c4a78, interceptor: 0xb4571e, marksman: 0x5f3a86 } as const;
 const BONES: readonly (readonly [string, string, number])[] = [

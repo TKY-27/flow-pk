@@ -619,7 +619,7 @@ export class Hunt {
     this.suppression = clamp01(this.suppression + 0.4 * (1 - near.distance / 2.2));
     this.events.push({ type: 'whiz', tick: this.tick, at: near.at, distance: near.distance });
     this.score.whiz();
-    this.director.add(0.05);
+    this.director.add(0.07);
   }
 
   launch(u: Unit, at: V3): void {

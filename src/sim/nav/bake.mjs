@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds public/assets/world/nav.bin from the exported collision and the stair cores in pipeline/city/*.tbl.
-//   node src/sim/nav/build.mjs --city [--slice] [--jobs 5]
+//   node src/sim/nav/bake.mjs --city [--slice] [--jobs 5]
 // With --yard N it builds the test quarter N of src/sim/pursuit/yard.ts into build/yard-N.nav.bin instead.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Draws one hunt from above as SVG, and as PNG when qlmanage is there: who went where, who saw whom, where it went wrong.
+// Draws one hunt from above as SVG, and as PNG: who went where, who saw whom, where it went wrong.
 //   node tests/pursuit/replay.mjs [--seed 3] [--difficulty normal] [--skill average] [--limit 900] [--t0 0 --t1 900] [--out build/replay]
-import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
 import { flag, place, root, run } from './node.mjs';
 
 const COLOUR = { warden: '#2f6db5', interceptor: '#c8651b', marksman: '#7a3fa0', kestrel: '#1c8f7a' };
@@ -117,10 +117,13 @@ await run(async (load) => {
   const file = `${root}${flag('out', 'build/replay')}`;
   await mkdir(new URL('.', `file://${file}`), { recursive: true });
   await writeFile(`${file}.svg`, svg);
+  const browser = await chromium.launch({ channel: 'chrome' });
   try {
-    execFileSync('qlmanage', ['-t', '-s', '1900', '-o', new URL('.', `file://${file}`).pathname, `${file}.svg`], { stdio: 'ignore' });
-  } catch {
-    console.log('no PNG: qlmanage failed');
+    const page = await browser.newPage({ viewport: { width: Math.ceil(w), height: Math.ceil(h + H + 26) } });
+    await page.goto(`file://${file}.svg`);
+    await page.screenshot({ path: `${file}.png` });
+  } finally {
+    await browser.close();
   }
-  console.log(`${file}.svg`, JSON.stringify({ outcome: report.outcome, seconds: Math.round(report.seconds), shots: report.shots, hits: report.hits, grabs: report.grabs, escapes: report.escapes, takedowns: report.takedowns }));
+  console.log(`${file}.png`, JSON.stringify({ outcome: report.outcome, seconds: Math.round(report.seconds), shots: report.shots, hits: report.hits, grabs: report.grabs, escapes: report.escapes, takedowns: report.takedowns }));
 });

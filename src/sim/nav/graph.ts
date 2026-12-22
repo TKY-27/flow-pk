@@ -70,6 +70,8 @@ export interface Flood {
 /** Personal cost of a link in seconds on top of its time: fear, a refusal, a colleague already on it. */
 export type Dread = (link: number) => number;
 const NO_DREAD: Dread = () => 0;
+/** Factor on walking through a tile, for ground that somebody would rather not cross. */
+export type Shun = (tile: number) => number;
 
 /** Tiles walked before the way is looked at again. */
 const LONG_WALK = 9;
@@ -177,15 +179,15 @@ export class NavMap {
   }
 
   /** Coarse route between two cells as tiles and links, or null. */
-  route(from: number, to: number, mover: Mover, dread: Dread = NO_DREAD): Hop[] | null {
-    return this.search(from, to, mover, dread)?.hops ?? null;
+  route(from: number, to: number, mover: Mover, dread: Dread = NO_DREAD, shun?: Shun): Hop[] | null {
+    return this.search(from, to, mover, dread, shun)?.hops ?? null;
   }
   /** Seconds a person of this kind needs for the best way. Infinity when there is none. */
   eta(from: number, to: number, mover: Mover): number {
     return from < 0 || to < 0 ? Infinity : (this.search(from, to, mover, NO_DREAD)?.time ?? Infinity);
   }
 
-  private search(from: number, to: number, mover: Mover, dread: Dread): { hops: Hop[]; time: number } | null {
+  private search(from: number, to: number, mover: Mover, dread: Dread, shun?: Shun): { hops: Hop[]; time: number } | null {
     const a = this.of[from]!;
     const b = this.of[to]!;
     if (a === b) return { hops: [{ cluster: a, link: -1 }], time: 0 };
@@ -212,7 +214,7 @@ export class NavMap {
         before[n] = k;
         this.heap.push(n, sum + guess(n));
       };
-      for (const n of this.beside[k]!) if (!done[n]) relax(n, this.walkTime(k, n, mover), -1);
+      for (const n of this.beside[k]!) if (!done[n]) relax(n, this.walkTime(k, n, mover) * (shun ? shun(n) : 1), -1);
       for (const i of this.out[k]!) {
         const n = this.of[this.links[i]!.to]!;
         if (!done[n]) relax(n, this.linkTime(i, k, n, mover, dread), i);
@@ -379,9 +381,9 @@ export class NavMap {
   }
 
   /** Route and stages in one go. Null when there is no way for this kind of person. */
-  way(from: number, to: number, mover: Mover, dread?: Dread, reach?: number): { stages: Stage[]; done: boolean } | null {
+  way(from: number, to: number, mover: Mover, dread?: Dread, shun?: Shun, reach?: number): { stages: Stage[]; done: boolean } | null {
     if (from < 0 || to < 0) return null;
-    const route = this.route(from, to, mover, dread);
+    const route = this.route(from, to, mover, dread, shun);
     return route && this.stages(from, to, route, reach);
   }
 

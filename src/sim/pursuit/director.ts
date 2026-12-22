@@ -51,8 +51,13 @@ export class Director {
     if (h.tick % 12 !== 5) return;
     const dt = 0.1;
     this.phaseT += dt;
-    const near = h.units.filter((u) => u.able && u.sees && dist(u.com, h.player.position) < 16).length;
-    this.stress = clamp01(this.stress + dt * (near * 0.035 + (h.holds.length > 0 ? 0.15 : 0) + (h.runnerHealth.value < 0.4 ? 0.05 : 0) - 0.035));
+    // What presses on somebody who runs: eyes, steps behind, a dot on the chest, hands, wounds.
+    const seers = h.units.filter((u) => u.able && u.sees);
+    const close = seers.filter((u) => u.intent !== 'post' && dist(u.com, h.player.position) < 28).length;
+    const aimed = h.units.some((u) => u.laser !== null || (u.intent === 'shoot' && u.sees));
+    const eyes = seers.length + h.kestrels.filter((k) => k.sees).length;
+    const rise = Math.min(3, close) * 0.045 + (eyes > 0 ? 0.012 : 0) + (aimed ? 0.06 : 0) + (h.holds.length > 0 ? 0.15 : 0) + (h.runnerHealth.value < 0.4 ? 0.03 : 0);
+    this.stress = clamp01(this.stress + dt * (rise - (eyes > 0 ? 0.012 : 0.04)));
     this.breathe();
     this.story();
     this.recycle();
@@ -182,7 +187,7 @@ export class Director {
   /** Decides whom to send next, if anybody. */
   private call(): void {
     const { h } = this;
-    this.nextAt = h.tick + secs(h.rng.range(2.5, 6));
+    this.nextAt = h.tick + secs(h.rng.range(...h.rules.director.cadence));
     const act = (h.act - 1) as 0 | 1 | 2;
     const { rules } = h;
     if (this.phase === 'rest' || h.outcome) return;
