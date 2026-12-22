@@ -249,7 +249,7 @@ def membrane_white(tile, name):
     grime = 0.42 * rank(tile.noise("grime", 60, 900, 1.6)) + 0.12 * tile.noise("mottle", 3, 70, 1.1)
     dirt = np.clip(0.6 * silt + 0.65 * against + grime, 0, 0.85)
     colour = rgb("dfdeda") * (1 + 0.012 * tile.noise("sheet", 300, 3000, 2) + 0.012 * np.where(y % 3000 > 1500, 1, -1))[..., None]
-    colour = mix(colour, rgb("8d8371"), dirt * 0.66)
+    colour = mix(colour, rgb("87827a"), dirt * 0.64)
     colour = mix(colour, rgb("b9b2a4"), 0.25 * track)
     m = 260
     cx, cy = scatter(tile, rng, m)

@@ -72,7 +72,7 @@ def render_white(tile, name):
     dirt = np.clip(dirt, 0, 0.7)
     white = mix(rgb("e3e0d9"), rgb("e0dfd9"), smooth(-1, 1, tile.noise("batch", 400, 3000, 1.5)))
     colour = white * (1 + 0.018 * coat)[..., None]
-    colour = mix(colour, rgb("a59d8e"), dirt * 0.62)
+    colour = mix(colour, rgb("9b968d"), dirt * 0.56)
     colour = mix(colour, rgb("6e665b"), np.clip(open_ * 0.5, 0, 0.42))
     rough = 0.74 + 0.03 * coat + 0.16 * dirt
     return write(name, tile, np.clip(colour, 0.05, 0.80), h, rough, reach=30)
@@ -161,7 +161,7 @@ def cast_colour(tile, base, h, rng, strength=1.0):
     bleed = tile.noise("bleed", 14, 260, 1.7, stretch=5, angle=90)
     tone = 0.085 * cloud + 0.03 * fleck + 0.035 * bleed
     warm = tile.noise("warm", 200, 2500, 2)
-    c = base * np.exp(strength * tone)[..., None] * (1 + 0.006 * warm[..., None] * np.array([1, 0, -1.3], np.float32))
+    c = base * np.exp(strength * tone)[..., None] * (1 + 0.003 * warm[..., None] * np.array([1, 0, -1.3], np.float32))
     return c, tone
 
 
@@ -271,7 +271,7 @@ def concrete_raw(tile, name):
     wash = np.clip(wash / np.percentile(wash, 99.3), 0, 1)
     bloom = smooth(0.9, 2.2, tile.noise("bloom", 20, 500, 1.6, stretch=2.5, angle=90)) * 0.5
     colour = mix(colour, rgb("5d5850"), wash * 0.30)
-    colour = mix(colour, rgb("cdc9c0"), bloom * 0.5)
+    colour = mix(colour, rgb("cdc9c0"), bloom * 0.28)
     rough = 0.80 + 0.12 * sandy + 0.05 * grain * late - 0.05 * tone / 0.09 * 0.5
     return write(name, tile, np.clip(colour, 0.04, 0.75), h, np.clip(rough, 0.6, 0.97), reach=30)
 
@@ -298,35 +298,47 @@ def floor_detail(tile, name):
 
 @surface("concrete_screed")
 def concrete_screed(tile, name):
+    """Power-floated slab. The blades close a thin skin of paste; feet and wheels wear it through where the blade
+    chattered, so the darker, sandier paste below shows in crisp patches that follow the strokes."""
     rng = tile.rng("main")
     h = tile.noise("level", 500, 3000, 2.4) * 0.9 + tile.noise("ripple", 30, 250, 2.0) * 0.06
-    # power-float blades sweep overlapping circles about a metre across; each pass closes and darkens the paste
-    burnish = tile.zeros()
-    for k in range(3):
-        h, ident, score = drag(tile, f"blade{k}", h, 260, (90, 200), (400, 2200), (360, 520), (0.25, 0.6), (0.012, 0.04), (0.04, 0.16), 0.0007, base=tile.blur(h, 40))
-        burnish = burnish * 0.6 + np.r_[tile.rng(f"b{k}").normal(0, 1, 260), 0][ident] * 0.45 + unit(score) * 0.40
-    burnish = unit(tile.blur(burnish, 1.5))
+    chatter, tone = tile.zeros(), tile.zeros()
+    for k in range(2):
+        h, ident, score = drag(tile, f"blade{k}", h, 420, (90, 190), (250, 1300), (360, 520), (0.2, 0.5), (0.012, 0.04), (0.02, 0.10), 0.0006,
+                               rough=0.35, base=tile.blur(h, 40))
+        chatter = chatter * 0.5 + unit(score)
+        tone = tone * 0.5 + np.r_[tile.rng(f"b{k}").normal(0, 1, 420), 0][ident]
+    walk = tile.noise("walk", 120, 1500, 1.9)
+    skin = 0.55 * tile.noise("skin", 3, 45, 1.15) + 0.42 * unit(chatter) + 0.55 * tile.noise("weak", 40, 420, 1.7) + 0.35 * walk
+    skin = unit(skin)
+    worn = 0.55 * smooth(0.35, 0.60, skin) + 0.45 * smooth(1.25, 1.45, skin)
+    sand_, pile = sand(tile, "grit", 3, 9, 0.5, proud=0.0)
+    shown = (pile.id >= 0) & (skin > 1.35)
+    h += -0.16 * worn + 0.05 * tile.noise("tooth", 3, 8, 0.4) * worn + shown * 0.12
+
     f1, f2, _ = tile.worley("craze", 26, 0.95)
     wx, wy = tile.noise("wx", 6, 60, 1.6) * 2.2, tile.noise("wy", 6, 60, 1.6) * 2.2
     craze = tile.warp(np.exp(-((f2 - f1) / 0.8) ** 2), wx, wy) * smooth(0.5, 1.5, tile.noise("crazed", 120, 900, 1.8))
-    d, w = cracks(tile, "crack", 3, (500, 1500), tile.noise("weak", 80, 600, 1.6))
-    open_ = np.exp(-(d / 1.1) ** 2) * w
-    n = 1500
+    d, w = cracks(tile, "crack", 2, (500, 1500), tile.noise("weakness", 300, 1500, 2.0), turn=0.035)
+    open_ = np.exp(-(d / 1.0) ** 2) * w
+    n = 2200
     px, py = scatter(tile, rng, n)
-    pit = np.sqrt(np.clip(1 - spots(tile, px, py, power_radii(rng, n, 1.2, 10, 2.9), rng, wobble=0.35), 0, 1))
+    pit = np.sqrt(np.clip(1 - spots(tile, px, py, power_radii(rng, n, 1.1, 8, 2.9), rng, wobble=0.35), 0, 1))
     h -= 0.6 * open_ + 0.9 * pit + 0.05 * craze
 
-    colour, tone = cast_colour(tile, rgb("9c978d"), h, rng, 0.9)
-    colour = colour * np.exp(-0.075 * burnish)[..., None]
-    colour = mix(colour, rgb("5e5951"), 0.5 * craze * 0.6 + 0.7 * open_ + 0.5 * pit)
-    # splash marks dry from the edge inward: a darker rim and a faint veil inside
-    m = 26
+    colour, _ = cast_colour(tile, rgb("a19c92"), h, rng, 0.55)
+    colour = colour * np.exp(-0.022 * unit(tone))[..., None]
+    colour = mix(colour, colour * 0.79 * np.exp(0.07 * tile.noise("pepper", 2.9, 9, 0.4))[..., None], worn)
+    colour = mix(colour, pile.pick(mix(rgb("a9a296"), rgb("6d6860"), rng.random(len(pile.radius)))), 0.75 * shown)
+    m = 14
     px, py = scatter(tile, rng, m)
-    ring = tile.warp(spots(tile, px, py, power_radii(rng, m, 25, 190, 1.8), rng, wobble=0.35), wx * 3, wy * 3)
-    tide = np.exp(-((ring - 1) / 0.035) ** 2) * 0.35 + smooth(1.0, 0.8, ring) * 0.10
-    colour = mix(colour, rgb("665f55"), tide * smooth(-1, 1, tile.noise("tidefade", 60, 500, 1.6)) * 0.8)
-    # dust gathers in the hollows, feet polish the rest
-    dust = np.clip(smooth(-1.2, 2.0, tile.noise("dust", 50, 1800, 1.9) - h * 0.8) * 0.45, 0, 1)
-    colour = mix(colour, rgb("b3aa9a"), dust * 0.38)
-    rough = 0.60 - 0.06 * burnish + 0.20 * dust + 0.15 * pit + 0.1 * craze
+    ring = tile.warp(spots(tile, px, py, power_radii(rng, m, 25, 170, 1.8), rng, wobble=0.3), wx * 3, wy * 3)
+    tide = np.exp(-((ring - 1) / 0.03) ** 2) * 0.3 + smooth(1.0, 0.8, ring) * 0.10
+    dirt = np.clip(0.30 * craze + 0.75 * open_ + 0.7 * pit + 0.6 * tide, 0, 0.85)
+    colour = mix(colour, rgb("59544c"), dirt)
+    marks, _, _ = drag(tile, "scuff", tile.zeros(), 46, (1.5, 14), (40, 420), (400, 6000), 1.0, 0.0, 0.0, base=tile.zeros() + 1)
+    colour = mix(colour, rgb("4d4944"), 0.22 * marks * smooth(-0.2, 1.5, tile.noise("rub", 2.9, 24, 0.8)))
+    dust = smooth(-0.6, 2.2, tile.noise("dust", 12, 700, 1.5) - 0.5 * h) * 0.4
+    colour = mix(colour, rgb("b0a89b"), dust * 0.42)
+    rough = 0.56 + 0.16 * worn + 0.20 * dust + 0.15 * pit + 0.1 * craze
     return write(name, tile, np.clip(colour, 0.04, 0.7), h, np.clip(rough, 0.38, 0.95), reach=30)
