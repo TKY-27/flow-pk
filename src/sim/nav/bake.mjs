@@ -1,26 +1,30 @@
 #!/usr/bin/env node
 // Builds public/assets/world/nav.bin from the exported collision and the stair cores in pipeline/city/*.tbl.
 //   node src/sim/nav/bake.mjs --city [--slice] [--jobs 5]
+//   node src/sim/nav/bake.mjs --city --since COMMIT      (or the folder of a copy of that world)
+// The second form keeps every way that begins further than 12 m from anything that changed since the commit whose world the
+// present file was built from. That is only valid while the controller, the driver and the search are the same.
 // With --yard N it builds the test quarter N of src/sim/pursuit/yard.ts into build/yard-N.nav.bin instead.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { flag, navFile, readWorld, region, root, run } from '../../../tests/pursuit/node.mjs';
+import { flag, navFile, readWorld, region, root, run, worldAt } from '../../../tests/pursuit/node.mjs';
 
 const yard = process.argv.includes('--city') ? 0 : flag('yard', 1);
-const target = root + navFile();
+const target = root + flag('out', navFile());
 
-const prepare = async (load) => {
+/** Metres round a change within which every way is tried again. */
+const MARGIN = 12;
+
+const theWorld = async (load) => {
   if (yard) {
-    const build = await load('/src/sim/nav/build.ts');
     const { CollisionWorld } = await load('/src/sim/collision.ts');
     const { buildQuarter } = await load('/src/sim/pursuit/yard.ts');
     const quarter = buildQuarter(yard);
     const world = new CollisionWorld();
     world.addChunk('quarter', quarter.mesh, quarter.rods);
-    return { world, build, bounds: quarter.bounds, cores: quarter.cores, ...build.survey(world, quarter.bounds) };
+    return { world, bounds: quarter.bounds, cores: quarter.cores };
   }
   const { loadWorld } = await load('/src/sim/load.ts');
-  const build = await load('/src/sim/nav/build.ts');
   const only = region();
   const { world, index } = await loadWorld(readWorld, only);
   const lo = [Infinity, Infinity, Infinity];
@@ -35,9 +39,36 @@ const prepare = async (load) => {
   if (only) {
     [lo[0], hi[0], lo[2], hi[2]] = [Math.max(lo[0], only.x[0]), Math.min(hi[0], only.x[1]), Math.max(lo[2], only.z[0]), Math.min(hi[2], only.z[1])];
   }
-  const bounds = { min: { x: lo[0], y: lo[1], z: lo[2] }, max: { x: hi[0], y: hi[1], z: hi[2] } };
-  return { world, build, bounds, ...build.survey(world, bounds) };
+  return { world, bounds: { min: { x: lo[0], y: lo[1], z: lo[2] }, max: { x: hi[0], y: hi[1], z: hi[2] } } };
 };
+
+/** The present file and which of its ground is touched by what changed since the commit it was built from. */
+async function present(load, commit, bounds) {
+  const { loadNav } = await load('/src/sim/nav/file.ts');
+  const { loadWorld, parseCollision } = await load('/src/sim/load.ts');
+  const { changedBoxes } = await load('/src/sim/nav/changed.ts');
+  const b = await readFile(root + navFile());
+  const { map, triangles } = loadNav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  const before = worldAt(commit);
+  const { world } = await loadWorld(before);
+  if (world.triangleCount !== triangles) throw new Error(`nav.bin was not built from ${commit}: ${triangles} triangles against ${world.triangleCount}`);
+  const old = map.grid.bounds;
+  for (const k of ['x', 'y', 'z']) if (bounds.min[k] < old.min[k] - 1e-3 || bounds.max[k] > old.max[k] + 1e-3) throw new Error('The city has grown beyond the present file; build it whole');
+  const { grid } = map;
+  const touched = new Uint8Array(grid.nx * grid.nz);
+  const cell = (v, lo) => Math.floor((v - lo) / grid.size);
+  for (const [x0, z0, x1, z1] of await changedBoxes(before, readWorld, parseCollision)) {
+    const [i0, i1, k0, k1] = [cell(x0 - MARGIN, old.min.x), cell(x1 + MARGIN, old.min.x), cell(z0 - MARGIN, old.min.z), cell(z1 + MARGIN, old.min.z)];
+    for (let k = Math.max(0, k0); k <= Math.min(grid.nz - 1, k1); k++) touched.fill(1, k * grid.nx + Math.max(0, i0), k * grid.nx + Math.max(0, Math.min(grid.nx - 1, i1) + 1));
+  }
+  return { map, touched };
+}
+
+/** The ways of the present file that still stand, on the cells of the new grid. */
+function kept({ map, touched }, grid) {
+  const now = (c) => grid.inColumn(map.grid.column[c], map.grid.y[c], 0.02);
+  return map.links.filter((l) => l.kind !== 'stair' && !touched[map.grid.column[l.from]]).map((l) => ({ ...l, from: now(l.from), to: now(l.to) })).filter((l) => l.from >= 0 && l.to >= 0);
+}
 
 /** Stair cores of the plan. The street door is on the wall nearest to the core. */
 async function cores(bounds) {
@@ -58,17 +89,46 @@ async function cores(bounds) {
   return out;
 }
 
-if (isMainThread) {
-  const jobs = flag('jobs', 5);
+/** Hands the squares to the workers, the next one to whoever is free. Returns the ways of each square in the order given. */
+async function tryAll(parts, map, jobs) {
+  const out = parts.map(() => []);
+  const total = parts.reduce((n, p) => n + p.list.length, 0);
   const began = performance.now();
-  const parts = Array.from({ length: jobs }, (_, share) => new Promise((resolve, reject) => {
-    const w = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2), workerData: { share, jobs } });
-    w.once('message', resolve);
-    w.once('error', reject);
-  }));
+  let next = 0;
+  let tried = 0;
+  await Promise.all(Array.from({ length: Math.min(jobs, parts.length) }, () => new Promise((resolve, reject) => {
+    const w = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2), workerData: map });
+    w.on('error', reject);
+    w.on('message', (done) => {
+      if (done) {
+        out[done.k] = done.links;
+        const before = tried;
+        tried += parts[done.k].list.length;
+        if (Math.floor((tried * 10) / total) > Math.floor((before * 10) / total)) console.log(`${Math.floor((tried * 100) / total)} % of ${total} tried, ${((performance.now() - began) / 60000).toFixed(1)} min`);
+      }
+      if (next < parts.length) w.postMessage({ k: next, ...parts[next++] });
+      else w.terminate().then(resolve);
+    });
+  })));
+  return out.flat();
+}
+
+if (isMainThread) {
+  const began = performance.now();
+  const since = flag('since', '');
   await run(async (load) => {
-    const { build, world, grid, found, bounds, cores: known } = await prepare(load);
+    const build = await load('/src/sim/nav/build.ts');
     const { saveNav } = await load('/src/sim/nav/file.ts');
+    const { world, bounds: fresh, cores: known } = await theWorld(load);
+    const old = since ? await present(load, since, fresh) : null;
+    const bounds = old ? old.map.grid.bounds : fresh;
+    const { grid, found } = build.survey(world, bounds, old ? (g) => (c) => old.touched[g.column[c]] === 1 || old.map.grid.inColumn(g.column[c], g.y[c], 0.02) < 0 : undefined);
+    const still = old ? kept(old, grid) : [];
+    if (old) console.log(`${still.length} of ${old.map.links.filter((l) => l.kind !== 'stair').length} ways stand, ${found.length} to try, ${((100 * old.touched.reduce((a, b) => a + b, 0)) / old.touched.length).toFixed(1)} % of the ground touched`);
+    const stand = build.squares(grid, still);
+    const parts = [...build.squares(grid, found)].map(([key, list]) => ({ list, known: stand.get(key) ?? [] }));
+    const crossings = [...still, ...(await tryAll(parts, saveNav(grid, [], 0), flag('jobs', 5)))];
+
     const plan = known ? [] : await cores(bounds);
     // The plan has no absolute heights here: the highest cell at the core is the roof, the lowest at the door the street.
     for (const c of plan) {
@@ -89,19 +149,23 @@ if (isMainThread) {
       if (beside >= 0) c.roof = grid.at(beside);
     }
     const usable = known ?? plan.filter((c) => Number.isFinite(c.street.y) && Number.isFinite(c.roof.y));
-    const links = (await Promise.all(parts)).flat().sort((a, b) => a.index - b.index).map((x) => x.link);
-    const all = [...links, ...build.stairLinks(grid, usable)];
+    const all = [...crossings, ...build.stairLinks(grid, usable)];
     const file = saveNav(grid, all, world.triangleCount);
     await mkdir(new URL('.', `file://${target}`), { recursive: true });
     await writeFile(target, file);
     const kinds = {};
     for (const l of all) kinds[l.kind] = (kinds[l.kind] ?? 0) + 1;
-    console.log(`${grid.count} cells, ${found.length} candidates, ${links.length} crossings survived simulation, ${all.length - links.length} stairs`, kinds);
+    console.log(`${grid.count} cells, ${found.length} candidates, ${crossings.length} crossings survived simulation, ${all.length - crossings.length} stairs`, kinds);
     console.log(`${(file.length / 1024).toFixed(0)} KB in ${((performance.now() - began) / 1000).toFixed(1)} s`);
   });
 } else {
   await run(async (load) => {
-    const { build, world, grid, found } = await prepare(load);
-    parentPort.postMessage(build.verifyShare(world, grid, found, workerData.share, workerData.jobs));
+    const { loadNav } = await load('/src/sim/nav/file.ts');
+    const { verifier } = await load('/src/sim/nav/build.ts');
+    const { world } = await theWorld(load);
+    const attempt = verifier(world, loadNav(workerData.buffer).map.grid);
+    parentPort.on('message', ({ k, list, known }) => parentPort.postMessage({ k, links: attempt(list, known) }));
+    parentPort.postMessage(null);
+    await new Promise(() => {});
   });
 }

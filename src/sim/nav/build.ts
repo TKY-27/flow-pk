@@ -12,10 +12,10 @@ export interface StairCore {
   storeys: number;
 }
 
-/** Everything geometric, before anybody has tried it. The same for every worker. */
-export function survey(world: CollisionWorld, bounds: Bounds): { grid: NavGrid; found: Candidate[] } {
+/** Everything geometric, before anybody has tried it. `fresh` limits the search to ways that start on those cells. */
+export function survey(world: CollisionWorld, bounds: Bounds, fresh?: (grid: NavGrid) => (cell: number) => boolean): { grid: NavGrid; found: Candidate[] } {
   const grid = NavGrid.sample(world, bounds);
-  return { grid, found: candidates(world, grid, clusters(grid).of) };
+  return { grid, found: candidates(world, grid, clusters(grid).of, fresh?.(grid)) };
 }
 
 /** Two crossings of one kind between the same two floors are the same crossing when both ends lie this close, metres. */
@@ -23,41 +23,49 @@ const SAME = 6;
 /** Work is dealt out in squares of this size, so that one worker sees all crossings that could stand in for each other. */
 const SQUARE = 48;
 
-/**
- * Tries the candidates of this share, easiest first. A trial costs 0.2 s, so one is skipped when its twin a few steps along
- * the edge has worked. Only then: more than half of all trials fail, and the twin of a failure may be the only way across.
- */
-export function verifyShare(world: CollisionWorld, grid: NavGrid, found: readonly Candidate[], share: number, shares: number, skip: (index: number) => boolean = () => false, known: readonly Link[] = []): { index: number; link: Link }[] {
-  const floor = clusters(grid, grid.nx + grid.count).of;
-  const groups = new Map<string, V3[][]>();
-  const groupOf = (x: { kind: string; from: number; to: number }): { list: V3[][]; ends: V3[] } => {
-    const ends = [grid.at(x.from), grid.at(x.to)];
-    const key = `${x.kind} ${floor[x.from]} ${floor[x.to]} ${Math.floor(ends[0]!.x / SQUARE)} ${Math.floor(ends[0]!.z / SQUARE)}`;
-    if (!groups.has(key)) groups.set(key, []);
-    return { list: groups.get(key)!, ends };
-  };
-  // One way that works between two tiles is enough, whatever its kind.
-  const tile = clusters(grid).of;
-  const pair = (x: { from: number; to: number }): number => tile[x.from]! * 1048576 + tile[x.to]!;
-  const joined = new Set<number>(known.map(pair));
-  const near = (p: V3, q: V3): boolean => distH(p, q) < SAME && Math.abs(p.y - q.y) < 0.6;
-  for (const l of known) {
-    const { list, ends } = groupOf(l);
-    list.push(ends);
-  }
-  const out: { index: number; link: Link }[] = [];
-  found.forEach((x, index) => {
+/** The candidates of each square, the fullest square first. The order inside a square stays. */
+export function squares<T extends { from: number }>(grid: NavGrid, found: readonly T[]): Map<string, T[]> {
+  const all = Map.groupBy(found, (x) => {
     const p = grid.at(x.from);
-    if (Math.abs(Math.floor(p.x / SQUARE) * 31 + Math.floor(p.z / SQUARE) * 17) % shares !== share || joined.has(pair(x)) || skip(index)) return;
-    const { list, ends } = groupOf(x);
-    if (list.some((e) => near(e[0]!, ends[0]!) && near(e[1]!, ends[1]!))) return;
-    const link = verify(world, grid, x);
-    if (!link) return;
-    list.push(ends);
-    joined.add(pair(x));
-    out.push({ index, link });
+    return `${Math.floor(p.x / SQUARE)} ${Math.floor(p.z / SQUARE)}`;
   });
-  return out;
+  return new Map([...all].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1)));
+}
+
+/**
+ * Makes the function that tries the candidates of one square, easiest first. A trial costs 0.2 s, so one is skipped when its
+ * twin a few steps along the edge has worked. Only then: more than half of all trials fail, and the twin of a failure may be
+ * the only way across. `known` are the ways that were proved before.
+ */
+export function verifier(world: CollisionWorld, grid: NavGrid): (found: readonly Candidate[], known?: readonly Link[]) => Link[] {
+  const floor = clusters(grid, grid.nx + grid.count).of;
+  const tile = clusters(grid).of;
+  const near = (p: V3, q: V3): boolean => distH(p, q) < SAME && Math.abs(p.y - q.y) < 0.6;
+  return (found, known = []) => {
+    const groups = new Map<string, V3[][]>();
+    const joined = new Set<number>();
+    const groupOf = (x: Candidate | Link): V3[][] => {
+      const key = `${x.kind} ${floor[x.from]} ${floor[x.to]}`;
+      if (!groups.has(key)) groups.set(key, []);
+      return groups.get(key)!;
+    };
+    // One way that works between two tiles is enough, whatever its kind.
+    const pair = (x: Candidate | Link): number => tile[x.from]! * 1048576 + tile[x.to]!;
+    const note = (l: Link): void => {
+      groupOf(l).push([grid.at(l.from), grid.at(l.to)]);
+      joined.add(pair(l));
+    };
+    known.forEach(note);
+    const out: Link[] = [];
+    for (const x of found) {
+      if (joined.has(pair(x)) || groupOf(x).some((e) => near(e[0]!, grid.at(x.from)) && near(e[1]!, grid.at(x.to)))) continue;
+      const link = verify(world, grid, x);
+      if (!link) continue;
+      note(link);
+      out.push(link);
+    }
+    return out;
+  };
 }
 
 /** Stairs inside buildings, both ways. Only the Directorate has the keys. */
@@ -82,5 +90,6 @@ export function stairLinks(grid: NavGrid, cores: readonly StairCore[]): Link[] {
 /** The whole job in one process, for small worlds. */
 export function buildNav(world: CollisionWorld, bounds: Bounds, cores: readonly StairCore[] = []): { grid: NavGrid; links: Link[] } {
   const { grid, found } = survey(world, bounds);
-  return { grid, links: [...verifyShare(world, grid, found, 0, 1).map((x) => x.link), ...stairLinks(grid, cores)] };
+  const attempt = verifier(world, grid);
+  return { grid, links: [...[...squares(grid, found).values()].flatMap((part) => attempt(part)), ...stairLinks(grid, cores)] };
 }

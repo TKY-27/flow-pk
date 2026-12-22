@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { GymBuilder } from '../../src/sim/gym';
+import { type GymBuilder, MAT } from '../../src/sim/gym';
 import { survey } from '../../src/sim/nav/build';
 import { type LinkKind, RUNNER } from '../../src/sim/nav/links';
 import { attempt } from '../../src/sim/nav/verify';
@@ -36,5 +36,19 @@ describe('the autopilot knows the controller', () => {
     expect(ways.length).toBeGreaterThan(0);
     const tries = ways.flatMap((c) => [1, 2, 3].map((seed) => attempt(world, grid, c, RUNNER, seed)));
     expect(tries.filter((t) => t.ok).length / tries.length, [...new Set(tries.map((t) => t.why))].join(', ')).toBeGreaterThan(0.79);
+  });
+
+  it('starts its run-up on a saw-tooth roof on the slope, not in the valley behind it', () => {
+    const world = worldOf((g) => {
+      g.block(-5, 5, -12, 0, 14, 5);
+      // Two metres up from the eaves to the ridge, and the valley right behind it.
+      g.quad({ x: -5, y: 2, z: 5 }, { x: 5, y: 2, z: 5 }, { x: 5, y: 0, z: 0 }, { x: -5, y: 0, z: 0 }, MAT.concrete);
+      g.quad({ x: -5, y: 0, z: 5 }, { x: 5, y: 0, z: 5 }, { x: 5, y: 2, z: 5 }, { x: -5, y: 2, z: 5 }, MAT.concrete);
+      g.block(-5, 5, -12, 0, -3, -14);
+    });
+    const { grid, found } = survey(world, { min: { x: -5, y: -11, z: -25 }, max: { x: 5, y: 12, z: 15 } });
+    const ways = found.filter((c) => c.kind === 'jump' && c.dir === 6 && Math.abs(grid.at(c.from).x) < 3.5 && grid.at(c.to).z < -3);
+    expect(ways.length).toBeGreaterThan(0);
+    expect(ways.flatMap((c) => [1, 2, 3].map((seed) => attempt(world, grid, c, RUNNER, seed).why))).toEqual(ways.flatMap(() => ['', '', '']));
   });
 });

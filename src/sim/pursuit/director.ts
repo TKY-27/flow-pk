@@ -163,7 +163,8 @@ export class Director {
       const cell = h.map.grid.near(second.at, 3, 2, 2);
       this.away = h.map.eta(h.map.locate(p), cell, RUNNER);
     }
-    if (heli.state === 'holding' && (this.away < 45 || left < 45)) {
+    // On a short course he first has to come round from where he broke off.
+    if (heli.state === 'holding' && (this.away < 45 || left < 45) && h.tick - this.turnAt > secs(26)) {
       heli.state = 'landing';
       this.turnAt = h.tick;
       say('helicopter-landing');

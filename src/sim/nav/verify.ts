@@ -40,6 +40,10 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
   const across = { x: -dir.z, y: 0, z: dir.x };
   const line = mad(off, dir, -run);
   const start = mad(line, across, side);
+  // At the height of the ground there, which slopes. A saw-tooth roof has another floor two metres lower right behind it.
+  let back = c.from;
+  for (let n = g.next(back, (c.dir + 4) & 7); n >= 0 && distH(g.at(n), off) < run + 0.1; n = g.next(n, (c.dir + 4) & 7)) back = n;
+  start.y = g.y[back]!;
   const under = g.near(start, 0.6);
   if (under >= 0) Object.assign(start, g.room[under] === 0 ? g.at(under) : { y: g.y[under]! });
   const stages: Stage[] = [{ at, narrow: g.narrow(c.to), cross: { kind: c.kind, off, gap: c.gap, rise: c.rise, index: 0, out: runOut(g, c.to, c.dir) } }];
@@ -76,11 +80,12 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
   const p = player.position;
   // A roll carries far, but it has to end on the ground that the link promises.
   const rest = g.near({ x: p.x, y: p.y - BODY.stand, z: p.z }, 0.8);
-  const same = rest >= 0 && (rest === c.to || g.straight(c.to, rest) || distH(p, at) < 3);
+  const level = Math.abs(p.y - BODY.stand - at.y) < 0.9;
+  const same = rest >= 0 && (rest === c.to || g.straight(c.to, rest) || (level && distH(p, at) < 3));
   const why = hurt || player.dead ? 'hurt'
     : driver.state !== 'arrived' ? `gave up: ${driver.why}`
     : player.mode !== 'ground' || Math.abs(player.velocity.y) >= 1 ? 'does not come to rest'
-    : !same || Math.abs(p.y - BODY.stand - at.y) >= 0.9 || distH(p, at) >= 10 ? 'ends somewhere else' : '';
+    : !same || distH(p, at) >= 10 ? 'ends somewhere else' : '';
   return { ok: why === '', time: t, end: { ...p }, why };
 }
 

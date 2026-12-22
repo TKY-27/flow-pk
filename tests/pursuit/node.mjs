@@ -1,5 +1,8 @@
 // Runs TypeScript of this repository in Node: `await run(async (load) => { const m = await load('/src/...'); })`.
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { createServer } from 'vite';
 
 export const root = new URL('../..', import.meta.url).pathname;
@@ -18,9 +21,16 @@ export const flag = (name, fallback) => {
   return typeof fallback === 'number' ? Number(value) : value;
 };
 export const has = (name) => process.argv.includes(`--${name}`);
-/** Reads below public/assets/world as an aligned ArrayBuffer. */
+/** Reads below public/assets/world, or the folder after `--world`, as an aligned ArrayBuffer. */
 export const readWorld = async (path) => {
-  const b = await readFile(`${root}public/assets/world/${path}`);
+  const b = await readFile(`${root}${flag('world', 'public/assets/world')}/${path}`);
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+};
+/** Reads the world folder as it was at a commit, or a copy of it in another folder. */
+export const worldAt = (from) => async (path) => {
+  const { stdout: b } = existsSync(`${root}${from}`)
+    ? { stdout: await readFile(`${root}${from}/${path}`) }
+    : await promisify(execFile)('git', ['show', `${from}:public/assets/world/${path}`], { cwd: root, encoding: 'buffer', maxBuffer: 2 ** 28 });
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 };
 /** `--region x0,x1,z0,z1` limits the city; `--slice` is the block that was finished first. */

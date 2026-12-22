@@ -358,6 +358,12 @@ export class Driver {
     if (this.t <= DT * 1.5) this.leap = open && link.gap <= leapReach(link.rise) && reached < neededSpeed(link.gap, link.rise);
     // Up on a parapet at the rim, with the gap still ahead: from there it is a leap as well.
     if (mode === 'ground' && (!this.leap || this.flown) && feet - link.off.y > 0.35 && along > 0.1 && along < span && lenH(v) < 1.2) {
+      // Too far for that: back down and another run-up, not hops on the spot.
+      if (open && link.gap - 0.4 > leapReach(stage.at.y - feet)) {
+        this.lose('up on the parapet');
+        player.assist = SAFE;
+        return this.brake(player);
+      }
       this.leap = true;
       this.committed = this.flown = false;
       this.eased = 0;
@@ -413,8 +419,9 @@ export class Driver {
       player.assist = SAFE;
       return this.brake(player);
     }
-    const lowest = Math.min(link.off.y, stage.at.y);
-    if ((mode === 'ground' && this.flown && feet < lowest - 0.9) || this.t > (link.kind === 'ladder' ? 14 : 7)) this.lose(this.flown && feet < lowest - 0.9 ? 'fell below' : 'took too long');
+    // The ground over there may slope.
+    const below = this.flown && feet < Math.min(link.off.y, stage.at.y) - 0.9 - 0.25 * beyond;
+    if ((mode === 'ground' && below) || this.t > (link.kind === 'ladder' ? 14 : 7)) this.lose(below ? 'fell below' : 'took too long');
 
     // Hold the line of the run-up until the edge, then look at the landing.
     const lead = along < -0.5 ? mad(link.off, dir, Math.min(0, along + 2.5)) : stage.at;
@@ -499,7 +506,7 @@ export class Driver {
       if (this.rolls(player, stage.at.y)) return { ...this.go(3, player), crouch: true };
       return room < 2.5 && along > 0.2 ? still : this.go(rolling ? 4 : 2, player);
     }
-    if (this.flown && p.y - BODY.stand < stage.at.y - 0.9) this.lose('fell below');
+    if (this.flown && p.y - BODY.stand < stage.at.y - 0.9 - 0.25 * distH(p, stage.at)) this.lose('fell below');
     else if (this.t > 9 || this.tries > 3) this.lose('no way down');
     // Down, and only the knees still have to straighten.
     if (this.flown && p.y - BODY.stand < link.off.y - depth * 0.6) return still;

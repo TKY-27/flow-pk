@@ -110,11 +110,11 @@ export interface Candidate {
   run: number;
 }
 
-/** Looks from every rim cell for places a body could reach without walking. Geometry only; nothing here is trusted yet. */
-export function candidates(world: CollisionWorld, g: NavGrid, of: Int32Array): Candidate[] {
+/** Looks from every rim cell, or those that are `wanted`, for places a body could reach without walking. Geometry only; nothing here is trusted yet. */
+export function candidates(world: CollisionWorld, g: NavGrid, of: Int32Array, wanted: (cell: number) => boolean = () => true): Candidate[] {
   const found: Candidate[] = [];
   for (let c = 0; c < g.count; c++) {
-    if (g.room[c]! > 0 || (!PERCHES && g.narrow(c))) continue;
+    if (g.room[c]! > 0 || (!PERCHES && g.narrow(c)) || !wanted(c)) continue;
     const a = g.at(c);
     for (let d = 0; d < 8; d++) {
       // Diagonals only matter where a corner is all there is; both straight neighbours missing.
@@ -122,7 +122,7 @@ export function candidates(world: CollisionWorld, g: NavGrid, of: Int32Array): C
       across(world, g, of, c, a, d, found);
       if (d & 1) continue;
       const [dx, dz] = DIRS[d] as readonly [number, number];
-      const hold = ladderNear(world, { x: a.x, y: a.y + BODY.stand, z: a.z }, v3(dx, 0, dz), 0.8);
+      const hold = ladderNear(world, { x: a.x, y: a.y + BODY.stand, z: a.z }, v3(dx, 0, dz), 1.1);
       if (!hold) continue;
       const top = hold.rungs[hold.rungs.length - 1] as V3;
       const beyond = g.near({ x: top.x - hold.out.x * 0.7, y: top.y, z: top.z - hold.out.z * 0.7 }, 0.8, 1.2, 0.6);
@@ -208,7 +208,7 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
       // A railing or a coping thinner than the grid. Low enough, it is part of the crossing.
       const top = summit(world, a, b);
       // On the edge of a higher roof it is part of the climb.
-      const climbed = rise > 0.9 && top - b.y < 1.2 && top - a.y < 3.5;
+      const climbed = rise > 0.3 && top - b.y < 1.2 && top - a.y < 3.5;
       if ((top - a.y > 1.5 && !climbed) || !world.clear({ x: a.x, y: top + 0.3, z: a.z }, { x: b.x, y: top + 0.3, z: b.z })) return;
       peak = Math.max(peak, top);
     }
@@ -218,8 +218,8 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
       if (top - b.y > FALL_MAX) continue;
       // Under a roof with the way barred at the knees: nothing to vault.
       if (gap < 1.6 && Math.abs(rise) < 0.6 && top - a.y > 1.5) continue;
-      // Nobody springs off a parapet into a fall that hurts. They stop on it and leap from there.
-      if (top - a.y > 0.42 && top - b.y > 2.3 && hole - 0.4 > leapReach(b.y - top)) continue;
+      // Nobody springs off a parapet into a fall that hurts, unless there is room to roll. They stop on it and leap from there.
+      if (top - a.y > 0.42 && top - b.y > 2.3 && hole - 0.4 > leapReach(b.y - top) && runOut(g, best, d) < 8) continue;
     }
     if (hole > leapReach(rise) && Math.sqrt(2 * 4.6 * (run + 0.4)) < 0.85 * neededSpeed(hole, rise)) continue;
     // Walking gets there as well: not a link.
