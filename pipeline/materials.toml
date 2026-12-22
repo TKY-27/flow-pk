@@ -9,66 +9,79 @@ name = "render_white"          # painted mineral render, trowel relief, hairline
 tile_m = 3.0
 res = 2048
 surface = "plaster"
+detail = "sand_render"
 [[material]]
 id = 1
 name = "render_warm"           # older limewash, brushed, warmer, chalky
 tile_m = 3.0
 res = 2048
 surface = "plaster"
+detail = "limewash"
 [[material]]
 id = 2
 name = "precast_white"         # smooth white precast concrete, formwork seams, tie holes
 tile_m = 3.6
 res = 2048
 surface = "concrete"
+detail = "cast_concrete"
 [[material]]
 id = 3
 name = "concrete_raw"          # board-marked or steel-formed structural concrete
 tile_m = 3.0
 res = 2048
 surface = "concrete"
+detail = "cast_concrete"
 [[material]]
 id = 4
 name = "concrete_screed"       # floated floor, car park, stair treads
 tile_m = 3.0
 res = 2048
 surface = "concrete"
+detail = "floor_concrete"
 [[material]]
 id = 5
 name = "gravel_roof"           # ballast 16-32 mm over membrane
 tile_m = 2.0
 res = 2048
 surface = "gravel"
+relief = "parallax"
 [[material]]
 id = 6
 name = "membrane_white"        # welded PVC or TPO roofing, seams, ponding stains
 tile_m = 3.0
 res = 2048
 surface = "membrane"
+detail = "membrane"
 [[material]]
 id = 7
 name = "bitumen_mineral"       # mineral-surfaced bitumen felt, lapped
 tile_m = 2.0
 res = 2048
 surface = "bitumen"
+detail = "granules"
 [[material]]
 id = 8
 name = "paver_roof"            # 500 mm concrete pavers on pedestals
 tile_m = 2.0
 res = 2048
 surface = "concrete"
+detail = "cast_concrete"
+relief = "parallax"
 [[material]]
 id = 9
 name = "asphalt"
 tile_m = 3.0
 res = 2048
 surface = "asphalt"
+detail = "asphalt_fine"
 [[material]]
 id = 10
 name = "calcada"               # Portuguese limestone sett paving, hand laid
 tile_m = 2.0
 res = 2048
 surface = "stone"
+detail = "stone_rough"
+relief = "parallax"
 [[material]]
 id = 11
 name = "granite_kerb"          # kerbs, steps, quay copings
@@ -219,3 +232,4 @@ name = "ballast_rail"
 tile_m = 2.0
 res = 1024
 surface = "gravel"
+relief = "parallax"
