@@ -193,8 +193,8 @@ fn localGain(c: vec3f, uv: vec2f) -> f32 {
   let base = select(g.x / max(g.y, 1e-3), l, g.y < .02);
   let stops = base + log2(metered.exposure) - log2(.42);  // distance of this region from a comfortable mid level
   // Highlights give way first; deep shade is opened, but never to the brightness of the sun.
-  // Ordinary sun and shade, about three stops, keep their full contrast.
-  return exp2(-C.local * (clamp(stops + 2.5, -5., 0.) + clamp(stops - .75, 0., 4.) * 1.15));
+  // Ordinary sun and shade, about two stops, keep their contrast.
+  return exp2(-C.local * (clamp(stops + 1.9, -5., 0.) + clamp(stops - .75, 0., 4.) * 1.15));
 }
 
 @vertex fn screen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i & 1u) * 4. - 1., f32(i >> 1u) * 4. - 1., 0., 1.); }
@@ -205,7 +205,7 @@ fn toneCurve(x: vec3f) -> vec3f {
   let straight = .34;
   let start = m + straight;
   let k = 1. / (1. - start);
-  let toe = m * pow(max(x, vec3f(1e-5)) / m, vec3f(1.36));
+  let toe = m * pow(max(x, vec3f(1e-5)) / m, vec3f(1.24));
   let shoulder = 1. - (1. - start) * exp(-k * (x - start));
   let w0 = 1. - smoothstep(vec3f(0.), vec3f(m), x);
   let w2 = step(vec3f(start), x);
@@ -215,7 +215,8 @@ fn develop(c: vec3f) -> vec3f {
   var x = c * metered.exposure * C.balance;
   // Sensor channels overlap: strong light of any colour drifts towards white instead of clipping one channel at a time.
   let l = luma(x);
-  x = mix(vec3f(l), x, 1.06 - .40 * smoothstep(.9, 6., l));
+  // Shadows lose colour too: raw skylight on white is far bluer than any finished photograph shows.
+  x = mix(vec3f(l), x, mix(.66, 1.05, smoothstep(.03, .5, l)) - .40 * smoothstep(.9, 6., l));
   return toneCurve(x);
 }
 fn toSrgb(c: vec3f) -> vec3f { return select(1.055 * pow(max(c, vec3f(1e-6)), vec3f(1. / 2.4)) - .055, c * 12.92, c <= vec3f(.0031308)); }

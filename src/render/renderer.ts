@@ -556,7 +556,7 @@ export class FlowRenderer {
     const [darkest, brightest] = o.autoExposure ? [0.6, 10] : [1.05, 1.05];
     device.queue.writeBuffer(this.cameraBuffer, 0, new Float32Array([
       dt > 0 ? Math.min(o.shutter / Math.max(dt, 1e-3), 1) : 0, o.glare, o.noise, o.sharpen,
-      0.905, 1, 1.15, o.exposureBias,
+      0.915, 1, 1.09, o.exposureBias,
       darkest, brightest, 1.6, 3.4,
       o.vignette, o.fringe, this.cut ? 1 : 0, this.debugView === 'none' ? 0 : 1,
       o.local, 0, 0, 0,

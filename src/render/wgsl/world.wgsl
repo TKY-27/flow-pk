@@ -353,13 +353,13 @@ fn interior(uv: vec2f, V: vec3f, T: vec3f, B: vec3f, N: vec3f, storey: f32, widt
   let dirt = textureSampleLevel(noise, aniso, v.uv * vec2f(.6, .09), 0.).x;
   let nv = saturate(dot(n, V));
   let spandrel = v.color.r > .99;  // opaque back-painted panel between floors
-  var inside = vec3f(.018, .026, .038) * (b.e * 2. + F.sunE / PI * b.sun * saturate(dot(N, F.sunDir)));
+  var inside = vec3f(.022, .026, .031) * (b.e * 2. + F.sunE / PI * b.sun * saturate(dot(N, F.sunDir)));
   if (!spandrel) {
-    let trans = vec3f(.42, .49, .49) * (1. - pow(1. - nv, 4.));
+    let trans = vec3f(.44, .48, .47) * (1. - pow(1. - nv, 4.));
     inside = interior(v.uv, V, T, B, N, storey, width, v.color.b, b.e, b.sun, px) * trans;
   }
   inside += (b.e + F.sunE / PI * b.sun * saturate(dot(N, F.sunDir))) * .02 * dirt;  // film of dust
-  return encode(vec3f(.145, .18, .205), 1., n, rough, 1., inside, b.sun, 1., 1., 0.);
+  return encode(vec3f(.175, .19, .20), 1., n, rough, 1., inside, b.sun, 1., 1., 0.);
 }
 
 // --- Decals: stains, repairs and leaks painted over the surface below, which keeps its own light --------------------
