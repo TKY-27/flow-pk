@@ -7,9 +7,11 @@ A page spans 16 m of texture space (`tile_m`), so a texel is wide enough for the
 from __future__ import annotations
 
 import functools
+import hashlib
 import json
 import sys
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -18,6 +20,7 @@ from scipy import ndimage
 from .core import SHEET, Skin
 
 PX, PAD = 2048, 8
+LOCK = Path(__file__).with_name("layout.json")
 #: sheet -> item -> (width, height, painter). Painters are registered beside the props that use them.
 SHEETS: dict[str, dict] = {"sheet_vehicle": {}, "sheet_kit": {}, "sheet_cloth": {}, "sheet_leaf": {}}
 
@@ -142,6 +145,11 @@ def layout(sheet):
     return out
 
 
+def digest(sheet) -> str:
+    """Names the layout. `layout.json` keeps the one that was last painted, and a test compares the two."""
+    return hashlib.sha1(repr(sorted(layout(sheet).items())).encode()).hexdigest()[:12]
+
+
 def where(name):
     for sheet, items in SHEETS.items():
         if name in items:
@@ -199,6 +207,7 @@ def paint(sheet):
     save("orm.png", (np.stack([np.ones_like(rough), rough, metal], -1) * 255 + .5).astype("u1"))
     save("height.png", np.full((PX, PX), 128, "u1"))
     (out / "meta.json").write_text(json.dumps(dict(name=sheet, albedo_mean=[.3, .3, .3], roughness_mean=.5, height_min_mm=0, height_max_mm=1)))
+    LOCK.write_text(json.dumps(json.loads(LOCK.read_text() if LOCK.exists() else "{}") | {sheet: digest(sheet)}, indent=1, sort_keys=True) + "\n")
     print(sheet, len(layout(sheet)), "pictures,", f"{sum(w * h for _, _, w, h in layout(sheet).values()) / PX ** 2:.0%} full")
 
 

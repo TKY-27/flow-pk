@@ -17,7 +17,7 @@ from pathlib import Path
 
 from geo.mesh import Builder
 
-from . import bikes, laundry, leaves, plant_room, plants, roof, site, street, works, cars as v  # noqa: F401  leaves registers its cards
+from . import bikes, laundry, leaves, plant_room, plants, roof, sheets, site, street, works, cars as v  # noqa: F401  leaves registers its cards
 
 HERE = Path(__file__).parent
 CACHE = HERE.parents[2] / "build/cache/objects"
@@ -201,6 +201,8 @@ def key(name) -> str:
     h = hashlib.sha1(re.sub(r" at 0x[0-9a-f]+", "", repr((name, LIB[name]))).encode())
     for p in files:
         h.update(p.read_bytes())
+    # A new picture moves its neighbours on the page, so every prop depends on the whole layout.
+    h.update(repr([sheets.digest(n) for n in sheets.SHEETS]).encode())
     return h.hexdigest()[:16]
 
 

@@ -113,7 +113,7 @@ def scooter(b, old=False, plate_no=0, age=.9, box_on=False):
     # Wheels, engine and swing arm, silencer, shock absorber, stand.
     for x in (xf, xr):
         at = (x / 1000, 0, R / 1000)
-        t.add(round_wheel(R / 1000, .095, .135).moved(at), "polymer_black")
+        t.add(round_wheel(R / 1000, .095, .135).moved(at), "polymer_black", hit=True, hit_error=.02)
         t.add(swatch(lathe([(0, -.03), (.045, -.03), (.05, -.012), (.120, -.008), (.128, -.028), (.138, -.032)], 24, axis="y").moved(at), "silver"), SV, (0, 1, 2), dirt=1.2)
         t.add(swatch(lathe([(0, -.03), (.045, -.03), (.05, -.012), (.120, -.008), (.128, -.028), (.138, -.032)], 24, axis="y").moved(at, np.diag([1.0, -1, 1])), "silver"), SV, (0, 1, 2), dirt=1.2)
     for sg in (1, -1):
@@ -208,6 +208,8 @@ def motorbike(b, plate_no=2, age=1.0):
         w = .085 if x > 0 else .105
         t.add(round_wheel(R, w, .222).moved((x, 0, R)), "polymer_black")
         t.add(swatch(_cast(.224), "steel").moved((x, 0, R)), SV, (0, 1, 2), dirt=1.2)
+        t.hit(lathe([(0, -.045), (R, -.045), (R, .045), (0, .045)], 12, axis="y").moved((x, 0, R)), "polymer_black", 0)
+    t.hit(tube([(.27, -.36, 1.03), (.40, 0, .97), (.27, .36, 1.03)], .015, 6), "steel_painted_dark", 0)
     for sg in (1, -1):
         t.add(swatch(lathe([(.075, 0), (.118, 0), (.118, .004), (.075, .004)], 24, axis="y").moved((xf, sg * .048, R)), "chrome"), SV, (0, 1), ao=.7)
     lamp = mesh(s.box((0, 0, 0), (46, 130, 66), 18), (-24, -66, -34), (24, 66, 34), 7, .8).moved((-.86, 0, .735))
@@ -292,6 +294,8 @@ def bicycle(b, basket=True, age=.8):
             t.add(_guard(20 if x > 0 else 10, 150 if x > 0 else 170, R + .022, .052).moved((x, 0, R)), paint, (0, 1, 2))
         t.hit(k.moved((x, 0, R)), "polymer_black", .02)
     t.hit(join(*(tube([p, q], .016, 6) for p, q, _ in tubes)), "paint_colour", 0)
+    e = .17 if basket else .33
+    t.hit(tube([(e, -.285, .99), (.33, 0, 1.02), (e, .285, .99)], .014, 6), "steel_painted_dark", 0)
     if basket:
         for sg in (1, -1):
             t.add(swatch(tube([(-.70, sg * .055, .72), (xr, sg * .062, R)], .005, 6), "black"), SV, (0, 1))
