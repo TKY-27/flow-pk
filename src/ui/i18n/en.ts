@@ -189,7 +189,7 @@ export const en = {
   'score.behind': '{t} behind your best',
   'score.first': 'First finished run',
   'score.again': 'Run again',
-  'score.assistance': 'Movement assistance',
+  'score.terms': '{difficulty} · Movement assistance: {assistance}',
   'score.sea': 'Sea level',
   'score.length': '{n} m of roofs',
   'score.bestLine': 'Your best run',
@@ -199,7 +199,7 @@ export const en = {
   'mark.seen': 'Seen',
   'mark.lost': 'Lost them',
   'mark.hit': 'Hit',
-  'mark.turn': 'Waved off',
+  'mark.turn': '{place}, waved off',
   'mark.end': 'Lift-off',
 
   'prompt.move': '{@move} Move',

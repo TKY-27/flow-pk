@@ -326,7 +326,7 @@ const place = (id: string, lang: Lang): string => {
 export function markWords(s: Pick<Shell, 'lang' | 't'>, m: RouteMark): string {
   const n = m.value === undefined ? undefined : number(s.lang, m.value, 1);
   if (m.kind === 'fall' || m.kind === 'gap') return s.t(`mark.${m.kind}`, { n: n ?? '?' });
-  return m.kind === 'turn' ? `${place('hospital', s.lang)}${s.lang === 'en' ? ', ' : '　'}${s.lang === 'en' ? s.t('mark.turn').toLowerCase() : s.t('mark.turn')}` : s.t(`mark.${m.kind}`);
+  return m.kind === 'turn' ? s.t('mark.turn', { place: place('hospital', s.lang) }) : s.t(`mark.${m.kind}`);
 }
 
 const level = (s: Shell, y: number): string => `+${number(s.lang, y, 1)}`;
@@ -361,7 +361,7 @@ function score(s: Shell): Screen {
           heading(s.t(`score.${run.outcome}`)),
           h('p', { class: 'time' }, h('span', { class: 'sr' }, `${s.t('score.time')} `), clock(run.time)),
           h('p', { class: 'against' }, best && levelMark('mark here'), !before ? s.t('score.first') : best ? s.t('score.best') : s.t('score.behind', { t: clock(run.time - before.time) }),
-            h('span', { class: 'terms' }, `${s.t(`difficulty.${run.difficulty}`)}${s.lang === 'en' ? ' · ' : '　'}${s.t('score.assistance')}: ${s.t(`assistance.${run.assistance}`)}`)),
+            h('span', { class: 'terms' }, s.t('score.terms', { difficulty: s.t(`difficulty.${run.difficulty}`), assistance: s.t(`assistance.${run.assistance}`) }))),
           figures(s, run)),
         d.plan),
       h('div', { class: 'cut' }, d.section,

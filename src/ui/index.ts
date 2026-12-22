@@ -39,7 +39,7 @@ export class FlowUi implements Ui, Shell {
   /** Where `back` leads, innermost last. Each entry remembers its focused line. */
   private trail: { name: ScreenName; focus: string }[] = [];
   private phase: 'boot' | 'menu' | 'starting' | 'run' | 'cinematic' | 'ended' = 'boot';
-  private held = { time: 0, shown: 0, keys: new Set<string>() };
+  private held = { time: 0, shown: 0, keys: new Set<string>(), spent: false };
   private capturing: ((input: string | number | null) => void) | null = null;
   private captureUntil = 0;
   private captureTick: ((left: number) => void) | null = null;
@@ -135,6 +135,7 @@ export class FlowUi implements Ui, Shell {
   start(command: Parameters<Shell['start']>[0]): void {
     if (this.phase === 'starting') return;
     this.phase = 'starting';
+    this.held.spent = true;
     this.send({ type: 'sound', cue: 'choose' });
     this.wall.dataset.state = 'in';
     // The game may stall the page while it resets, so it only hears of this once the wall is really up.
@@ -359,7 +360,10 @@ export class FlowUi implements Ui, Shell {
     const skipping = this.phase === 'cinematic';
     const name = skipping ? 'up' : 'restart';
     const { desk, pad } = this.settings.bindings;
-    const down = (skipping || this.phase === 'run') && (this.held.keys.has(desk[name] ?? '') || this.nav.pressed.includes(pad[name] ?? -1));
+    const pressed = this.held.keys.has(desk[name] ?? '') || this.nav.pressed.includes(pad[name] ?? -1);
+    // One press starts one run. It has to be let go before it can count again.
+    if (!pressed) this.held.spent = false;
+    const down = pressed && !this.held.spent && (skipping || this.phase === 'run');
     this.held.time = down ? this.held.time + dt : 0;
     const visible = down || (skipping && now < this.held.shown);
     if (visible !== (this.hold.dataset.state === 'on') || (visible && this.hold.dataset.for !== `${name}${this.lang}${this.device}`)) {
@@ -372,7 +376,7 @@ export class FlowUi implements Ui, Shell {
     this.hold.style.setProperty('--at', String(Math.min(1, this.held.time / HOLD)));
     if (this.held.time < HOLD) return;
     this.held.time = 0;
-    this.held.keys.clear();
+    this.held.spent = true;
     if (skipping) this.send({ type: 'skip' });
     else this.start({ type: 'restart' });
   }

@@ -187,7 +187,7 @@ export const zhHant: Table = {
   'score.behind': '比最佳慢 {t}',
   'score.first': '第一次跑完',
   'score.again': '再跑一次',
-  'score.assistance': '動作輔助',
+  'score.terms': '{difficulty}　動作輔助：{assistance}',
   'score.sea': '海平面',
   'score.length': '屋頂上 {n} 公尺',
   'score.bestLine': '你的最佳紀錄',
@@ -197,7 +197,7 @@ export const zhHant: Table = {
   'mark.seen': '被發現',
   'mark.lost': '甩掉他們了',
   'mark.hit': '中彈',
-  'mark.turn': '放棄降落',
+  'mark.turn': '{place}　放棄降落',
   'mark.end': '起飛',
 
   'prompt.move': '{@move} 移動',

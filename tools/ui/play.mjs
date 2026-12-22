@@ -117,6 +117,21 @@ const checks = {
     return page;
   },
 
+  async 'a restart key that stays down restarts once, and again only after a new press'() {
+    const page = await open('lang=en&screen=dead');
+    const restarts = async () => (await sent(page)).filter((t) => t === 'restart').length;
+    await page.keyboard.down('KeyR');
+    await page.waitForSelector('.ui.live');
+    await page.waitForTimeout(1500);
+    assert.equal(await restarts(), 1);
+    await page.keyboard.up('KeyR');
+    await page.waitForTimeout(200);
+    await page.keyboard.down('KeyR');
+    await page.waitForFunction(() => window.__ui.log.filter((c) => c.type === 'restart').length === 2);
+    await page.keyboard.up('KeyR');
+    return page;
+  },
+
   async 'holding skips a cinematic and a tap does not'() {
     const page = await open('lang=en&screen=skip');
     await press(page, 'Space');
@@ -153,6 +168,37 @@ const checks = {
     assert.equal(await page.locator('footer .cut-line').count(), 2);
     await tap(1);
     assert.equal(await screen(page), 'title');
+    return page;
+  },
+
+  async 'a browser without WebGPU is told so, in its own language'() {
+    const context = await browser.newContext({ locale: 'zh-TW' });
+    const page = await context.newPage();
+    page.errors = [];
+    await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }));
+    await page.goto(`http://127.0.0.1:${args.port}/?scene=ui`);
+    await page.waitForSelector('#boot[data-state=failed] h1');
+    assert.equal(await page.locator('#boot h1').innerText(), '這個瀏覽器無法執行 FlowPK');
+    await page.locator('#boot [data-id=lang-ja]').click();
+    assert.match(await page.locator('#boot h1').innerText(), /このブラウザー/);
+    return page;
+  },
+
+  async 'little memory is announced before the title, and Low is one press away'() {
+    const page = await open('lang=en&screen=memory', { init: () => Object.defineProperty(navigator, 'deviceMemory', { value: 4 }) });
+    await page.evaluate(() => { document.querySelector('.ui').removeAttribute('data-screen'); window.__ui.ui.event({ type: 'ready' }); });
+    await page.waitForSelector('.ui[data-screen=memory]');
+    await press(page, 'Enter');
+    assert.equal(await screen(page), 'title');
+    assert.equal((await settings(page)).quality, 'low');
+    return page;
+  },
+
+  async 'something is on screen long before the scripts have run'() {
+    const page = await open('lang=en&boot=1');
+    const t = await page.evaluate(() => ({ paint: performance.getEntriesByName('first-contentful-paint')[0]?.startTime, module: performance.getEntriesByType('resource').find((r) => r.name.includes('/src/ui/index.ts'))?.responseEnd }));
+    console.log(`      first paint ${Math.round(t.paint)} ms, interface module ${Math.round(t.module)} ms`);
+    assert.ok(t.paint < t.module, JSON.stringify(t));
     return page;
   },
 

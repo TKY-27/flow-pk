@@ -52,6 +52,7 @@ export class Nav {
     const pad = navigator.getGamepads().find((p) => p?.connected && p.mapping === 'standard');
     if (!pad) {
       this.wasPressed = new Set();
+      this.pressed = [];
       return [];
     }
     const down = pad.buttons.flatMap((b, i) => (b.pressed || b.value > 0.5 ? [i] : []));

@@ -60,7 +60,8 @@ kbd { display: inline-block; min-width: 1.75em; padding: 0 0.45em; border-radius
 .ui:not([data-screen]) .sheet { visibility: hidden; }
 .ui:not([data-screen]) .sheet::before { transform: translateX(-100%); transition: none; }
 .body { position: absolute; top: 0; bottom: 0; left: 0; width: var(--w); padding: var(--pad); display: flex; flex-direction: column; pointer-events: auto; isolation: isolate; }
-.body.enters > * { animation: enter 0.42s var(--settle) backwards; }
+/* The words wait until the sheet is under them. */
+.body.enters > * { animation: enter 0.42s var(--settle) 0.09s backwards; }
 @keyframes enter { from { opacity: 0; transform: translateX(calc(-22 * var(--u))); } }
 .body h1 { font-size: calc(54 * var(--u)); font-weight: 600; line-height: 1.1; letter-spacing: -0.022em; outline: none; text-wrap: balance; }
 .body:not(:lang(en)) h1 { letter-spacing: 0; font-size: calc(48 * var(--u)); }
@@ -141,7 +142,7 @@ footer { margin-top: auto; padding-top: calc(24 * var(--u)); display: flex; flex
 .range input::-webkit-slider-thumb { appearance: none; width: calc(18 * var(--u)); height: calc(17 * var(--u)); margin-top: calc(1 * var(--u)); background: var(--ink); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .range input::-moz-range-track { height: calc(2 * var(--u)); background: var(--quiet); }
 .range input::-moz-range-thumb { width: calc(18 * var(--u)); height: calc(17 * var(--u)); border: 0; border-radius: 0; background: var(--ink); clip-path: polygon(0 0, 100% 0, 50% 100%); transform: translateY(calc(-9 * var(--u))); }
-.settings .note { margin-top: calc(26 * var(--u)); min-height: 4.6em; }
+.on-settings .note { margin-top: calc(26 * var(--u)); min-height: 4.6em; }
 .curve { margin-top: calc(14 * var(--u)); width: calc(200 * var(--u)); }
 .curve path { fill: none; stroke: var(--ink); stroke-width: 3; }
 .curve .axis { stroke: var(--quiet); stroke-width: 1.5; }

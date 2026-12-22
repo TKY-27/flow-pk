@@ -187,7 +187,7 @@ export const ja: Table = {
   'score.behind': '自己ベストから +{t}',
   'score.first': '初めての完走',
   'score.again': 'もう一度走る',
-  'score.assistance': '動作アシスト',
+  'score.terms': '{difficulty}　動作アシスト：{assistance}',
   'score.sea': '海面',
   'score.length': '屋上を {n} m',
   'score.bestLine': '自己ベスト',
@@ -197,7 +197,7 @@ export const ja: Table = {
   'mark.seen': '見つかった',
   'mark.lost': '振り切った',
   'mark.hit': '被弾',
-  'mark.turn': '着陸中止',
+  'mark.turn': '{place}　着陸中止',
   'mark.end': '離陸',
 
   'prompt.move': '{@move} 移動',
