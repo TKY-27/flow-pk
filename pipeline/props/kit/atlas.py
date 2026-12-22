@@ -212,9 +212,9 @@ def frame_at(n, e1, e2, d1, d2):
     return T * k, B * k
 
 
-def bake(model: Model, parts, res, paints, out: Path, name, reach=0.05, occluders=None, seed=1, edge_scale=0.7, rays=8, quality=(80, 88), debug=False, levels=()):
+def bake(model: Model, parts, res, paints, out: Path, name, reach=0.05, occluders=None, seed=1, edge_scale=0.7, rays=8, quality=(80, 88), debug=False, pad=4):
     """Packs, paints and writes `<name>.color.avif` and `<name>.surface.avif`. Fills in final vertices and texture coordinates."""
-    packed, tpm = pack(parts, res)
+    packed, tpm = pack(parts, res, pad)
     size = 1000 / tpm
     V, N, UV, F, E, L, LN, owner = [], [], [], [], [], [], [], []
     k = 0
@@ -263,7 +263,7 @@ def bake(model: Model, parts, res, paints, out: Path, name, reach=0.05, occluder
         if not len(j):
             continue
         tx = texels(j, p, seed * 1000 + i)
-        r = paints[p.mat](tx)
+        r = paints[p.mat.split("#")[0]](tx)
         for s in model.stamps:
             if (s.node and s.node != nodes.get(id(p))) or (s.parts and p.name not in s.parts):
                 continue

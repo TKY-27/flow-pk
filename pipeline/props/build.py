@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from .kit import atlas, glb
+from .objects import marks
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "public/assets/hero"
@@ -26,6 +27,9 @@ OBJECTS = dict(can="papers", pistol="pistol", radio="radio", gaivota="gaivota", 
 
 def build(name, fast=False, maps=False):
     t0 = time.time()
+    if not (OUT / "marks.avif").exists():
+        OUT.mkdir(parents=True, exist_ok=True)
+        marks.build(OUT)
     model = getattr(importlib.import_module(f"props.objects.{OBJECTS[name]}"), name)()
     see_through = lambda p: p.mat.startswith("glass")
     own = lambda p: p.atlas or name
@@ -36,7 +40,7 @@ def build(name, fast=False, maps=False):
             spec["rays"] = 4
         parts = [p for p in model.parts if own(p) == a and not see_through(p)]
         atlas.bake(model, parts, paints=model.paints, out=OUT, name=a, occluders=[p for p in model.parts if not see_through(p)], debug=maps, **spec)
-    tris = glb.export(model, OUT, model.errors, lambda p: None if see_through(p) else own(p))
+    tris = glb.export(model, OUT, model.errors, lambda p: None if see_through(p) else own(p) + p.mat[p.mat.index("#"):] if "#" in p.mat else own(p) if not see_through(p) else None)
     parts = [p.V for p in model.parts]
     lo, hi = (glb.runtime(f([getattr(v, k)(0) for v in parts], axis=0)) for f, k in ((min_, "min"), (max_, "max")))
     entry = dict(atlases=list(model.atlases), triangles=tris, bounds=[[min(a, b) for a, b in zip(lo, hi)], [max(a, b) for a, b in zip(lo, hi)]],

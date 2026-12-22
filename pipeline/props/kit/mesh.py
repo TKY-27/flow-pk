@@ -198,13 +198,28 @@ def _faired(V, N, F, turn=0.90):
 
 def solid(shape, lo, hi, mat, h=0.4, error=0.03, name="", R=None, t=(0, 0, 0), bend=0.7, axes=None, **kw):
     """Meshes a distance shape given in mm. `error` is the largest departure of the first level, in mm."""
+    error *= coarse[0]
+    key = (id(shape), *map(float, lo), *map(float, hi), h, error, bend)
+    if key not in _made:
+        _made[key] = shape, *_solid(shape, lo, hi, h, error, bend, axes)
+    _, V, N, uv, F = _made[key]
+    p = Part(V, N, uv, F, mat, name, shape=shape, error=error / 1000 * 4, **kw)
+    return p.moved(R, t) if R is not None or np.any(t) else p
+
+
+#: Factor on every shape's error. Large objects can afford more, because the image carries the true normals.
+coarse = [1.0]
+#: Meshes of shapes used more than once. Holds the shape too, so its id stays its own.
+_made: dict = {}
+
+
+def _solid(shape, lo, hi, h, error, bend, axes):
     V, F = sdf.surface(shape, lo, hi, h)
     N = sdf.gradient(shape, V, 0.05 * h + 0.01)
     F = simplify(V / 1000, N, F, error / 1000, bend)
     F, (V, N) = compact(F, V, N)
     vm, F, uv = unwrap(V / 1000, N, F, axes)
-    p = Part(V[vm] / 1000, _faired(V[vm], N[vm].astype(float), F), uv, F, mat, name, shape=shape, error=error / 1000 * 4, **kw)
-    return p.moved(R, t) if R is not None or np.any(t) else p
+    return V[vm] / 1000, _faired(V[vm], N[vm].astype(float), F), uv, F
 
 
 # --- generated surfaces -------------------------------------------------------------------------------------------
@@ -263,13 +278,14 @@ def _ring_normals(r):
     return np.column_stack([t[:, 1], -t[:, 0]])  # outside of a counter-clockwise ring
 
 
-def patch(S, poly, h, mat, lip=0.003, depth=0.02, back=False, metric=None, name="", h_edge=None, flip=False, **kw):
+def patch(S, poly, h, mat, lip=0.003, depth=0.02, back=False, metric=None, name="", h_edge=None, flip=False, trim=0.0006, **kw):
     """A panel cut from a surface S(p) -> (points, outward normals) along a polygon in its parameters.
 
     The rim turns over a small radius `lip` and runs `depth` inwards, so a gap between two panels is a real gap.
     `metric(p)` maps parameters to chart metres. `back` closes the panel with an inner face.
     """
     he = h_edge or (h if np.isscalar(h) else min(h))
+    poly = poly.simplify(trim)
     poly = shapely.geometry.polygon.orient(Polygon(dense(poly.exterior.coords, he), [dense(i.coords, he) for i in poly.interiors]))
     P, T, counts = fill(poly, h)
     rings, k = [], 0
@@ -318,6 +334,14 @@ def patch(S, poly, h, mat, lip=0.003, depth=0.02, back=False, metric=None, name=
     bad = (g * N[F].sum(1)).sum(1) < 0
     F = np.where(bad[:, None], F[:, ::-1], F)
     return Part(V, N, UV, F, mat, name, edge=E, **kw)
+
+
+def sheet(S, poly, h, mat, metric=None, name="", **kw):
+    """A surface without thickness, for panes: light passes it once."""
+    poly = shapely.geometry.polygon.orient(Polygon(dense(poly.exterior.coords, h), [dense(i.coords, h) for i in poly.interiors]))
+    P, T, _ = fill(poly, h)
+    X, N = S(P)
+    return _wound([X], [N], [P if metric is None else metric(P)], [T], mat, name, solid=False, **kw)
 
 
 def plate(poly, thickness, mat, lip=0.002, h=0.5, R=None, t=(0, 0, 0), back=True, **kw):

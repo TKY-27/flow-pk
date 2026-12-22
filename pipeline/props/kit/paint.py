@@ -278,7 +278,7 @@ def screw_head(d=6.0, px=16.0, kind="cross", seed=0):
     n = int(d * 1.25 * px)
     y, x = (np.mgrid[:n, :n] + 0.5) / px - d * 1.25 / 2
     r = np.hypot(x, y)
-    a = np.random.default_rng(seed).uniform(0, np.pi)
+    a = np.random.default_rng(abs(seed)).uniform(0, np.pi)
     u, v = x * np.cos(a) + y * np.sin(a), -x * np.sin(a) + y * np.cos(a)
     if kind == "hex":
         q = np.maximum(np.abs(u), np.abs(u) * 0.5 + np.abs(v) * 0.866)

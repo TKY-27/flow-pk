@@ -405,12 +405,25 @@ def project(f, P, steps=3, e=0.02):
 
 
 def surface(f, lo, hi, h):
-    """Closed surface net at cell size h: vertices, faces. Only blocks near the surface are evaluated."""
+    """Closed surface net at cell size h: vertices, faces. Only blocks near the surface are evaluated.
+
+    Some shapes overstate their distance far away. When that hides a block, the search widens."""
+    lo, hi = np.asarray(lo, F), np.asarray(hi, F)
+    for grow in (0, .06, .2, .5):
+        pad = grow * (hi - lo).max()
+        for margin in (1.25, 3) if grow < .5 else (9,):
+            r = _net(f, lo - pad, hi + pad, h, margin)
+            if r:
+                return r
+    raise ValueError(f"The shape does not fit its box {lo} {hi}, or its distance jumps")
+
+
+def _net(f, lo, hi, h, margin):
     lo, hi = np.asarray(lo, F) - 1.5 * h, np.asarray(hi, F) + 1.5 * h
     n, m = 8, np.ceil((hi - lo) / (8 * h)).astype(int)
     B = np.stack(np.meshgrid(*(np.arange(k) for k in m), indexing="ij"), -1).reshape(-1, 3)
     d = evaluate(f, lo + (B + 0.5) * n * h)
-    B = B[np.abs(d) < n * h * 0.5 * np.sqrt(3) * 1.25]
+    B = B[np.abs(d) < n * h * 0.5 * np.sqrt(3) * margin]
     dims = m * n
     L = np.stack(np.meshgrid(*(np.arange(n + 1),) * 3, indexing="ij"), -1).reshape(-1, 3)
     cells, verts, quads = [], [], []
@@ -454,7 +467,7 @@ def surface(f, lo, hi, h):
     cells, verts = cells[order], verts[order]
     idx = np.searchsorted(cells, quads)
     if idx.max() >= len(cells) or not np.array_equal(cells[idx], quads):
-        raise ValueError("The shape's distance jumps: a block next to the surface was skipped")
+        return None
     V = project(f, verts.astype(F))
     short = np.linalg.norm(V[idx[:, 0]] - V[idx[:, 2]], axis=1) < np.linalg.norm(V[idx[:, 1]] - V[idx[:, 3]], axis=1)
     T = np.where(short[:, None, None], idx[:, [[0, 1, 2], [0, 2, 3]]], idx[:, [[0, 1, 3], [1, 2, 3]]]).reshape(-1, 3)
