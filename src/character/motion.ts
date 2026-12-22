@@ -902,7 +902,7 @@ export class Motion {
       const moved = a.grip.point.distanceTo(t1.set(c.point.x, c.point.y, c.point.z)) > 0.004;
       const under = CLIMB.has(s.verb) || s.verb === 'swing' || s.verb === 'zipline' || s.verb === 'underbar' || s.verb === 'hand-over-hand';
       const below = shoulder.y < c.point.y - 0.1;
-      const letDown = a.gripped && a.touching && c.active && under && below && !a.below;
+      const letDown = a.gripped && a.touching && c.active && a.grip.kind === 'press' && under && below && !a.below;
       if (letDown) {
         a.from.copy(a.at);
         a.travel = 0;

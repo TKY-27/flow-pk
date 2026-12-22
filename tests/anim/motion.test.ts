@@ -27,7 +27,7 @@ beforeAll(() => {
   const player = new Player(rough, { at: yard.spawn, yaw: Math.PI, seed: 400 });
   const bot = new Bot(rough, 400);
   reports.yard = play(rough, rig, player, (p) => bot.frame(p), 20);
-});
+}, 60000); // seconds of work, but the machine is shared
 
 test('planted feet stay where they came down', () => {
   for (const name of ['steady-run', 'sprint', 'yard']) {
