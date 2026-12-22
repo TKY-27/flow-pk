@@ -11,6 +11,13 @@ WALL = [[0, 0, 0], [4, 0, 0], [0, 3, 0]]
 PIPE = [[1, 1, 0.1], [1.03, 1, 0.1], [1, 2, 0.1]]
 
 
+def test_bounds_are_in_the_axes_of_world_json(monkeypatch):
+    monkeypatch.setattr(plan, "read_glb", lambda path: dict(index=np.array([[0, 1, 2]]), position=np.array([[5, 100, 7], [6, 100, 7], [5, 101, 8]], "f4"),
+                                                            uv1=np.zeros((3, 2), "f4"), mat=np.zeros(3, int), color=np.zeros((3, 4), "f4")))
+    m = plan.Mesh("x", plan.table())
+    assert m.lo.tolist() == [[5, 7, -101]] and m.hi.tolist() == [[6, 8, -100]]
+
+
 def key(monkeypatch, triangles, turn=0):
     p = np.array(triangles, "f4").reshape(-1, 3)
     index = np.roll(np.arange(len(p)).reshape(-1, 3), turn, 1)

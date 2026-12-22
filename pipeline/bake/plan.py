@@ -49,7 +49,8 @@ class Mesh:
         turn = (mix(*p.reshape(-1, 3).T).reshape(-1, 3).argmin(1)[:, None] + np.arange(3)) % 3
         f, p = np.take_along_axis(f, turn, 1), np.take_along_axis(p, turn[..., None], 1)
         mat = g["mat"][f[:, 0]]
-        self.lo, self.hi = g["position"][f].min(1), g["position"][f].max(1)
+        seen = g["position"][f][..., [0, 2, 1]] * np.float32([1, 1, -1])  # read_glb turns to pipeline axes, world.json has runtime ones
+        self.lo, self.hi = seen.min(1), seen.max(1)
         self.hash = mix(*p.reshape(-1, 9).T, mat, tint_numbers(mats, mat, g["color"][f[:, 0], 2]))
         uv = g["uv1"][f].astype(float) * page
         lit = uv.any((1, 2))
