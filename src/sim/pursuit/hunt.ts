@@ -843,20 +843,25 @@ export class Hunt {
     const from = this.map.locate(u.com);
     if (from < 0) return -1;
     let best = -1;
-    let value = this.world.clear(u.eye, p) ? distH(u.com, p) - 4 : 1e9;
+    const blind = !this.world.clear(u.eye, p);
+    let value = blind ? 1e9 : distH(u.com, p) - 4;
+    let edge = -1;
+    let near = distH(u.com, p) - 1;
     for (let i = 0; i < 8; i++) {
       const way = yawDir((i * Math.PI) / 4);
-      for (const far of [4, 9]) {
+      for (const far of [2, 4, 9]) {
         const c = grid.near(mad(grid.at(from), way, far), 0.6, 0.5, 0.5);
         if (c < 0 || grid.room[c]! < 1 || !grid.straight(from, c)) break;
         const at = grid.at(c);
         const d = distH(at, p);
+        if (d < near) [near, edge] = [d, c];
         if (d >= value || d < 7 || !this.world.clear({ ...at, y: at.y + 1.6 }, p)) continue;
         value = d;
         best = c;
       }
     }
-    return best;
+    // Nothing to be seen from anywhere around here: as near as the roof goes.
+    return best < 0 && blind ? edge : best;
   }
 
   /** A high place with a long view over the way ahead of where the runner is believed to be. */

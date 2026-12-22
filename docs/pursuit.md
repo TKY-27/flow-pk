@@ -117,34 +117,59 @@ Node and Chrome agree until the first rounding difference in `Math.exp` or `sin`
 
 ## Measured
 
-`matrix.mjs --seeds 10`, test quarter, 2026-12-22: 90 runs, 12,759 simulated seconds. The runner is `pursuit/bot.ts`, not a person.
+`presence.mjs --seeds 6`, 2026-12-23, 18 bot runs per setting and version (six seeds, three skills). Same base for both: the
+stand-in world of `HEAD`, the controller of 4a7828b, navigation and course made for exactly these two. "Before" is the hunt of
+05ff9eb. The targets were written down before the tuning; a star marks a miss.
 
-| | Easy | Normal | Hard |
-|---|---|---|---|
-| Runs that end in the helicopter | 77 % | 53 % | 27 % |
-| Seen by somebody, share of the run | 14-25 % | 36-44 % | 43-51 % |
-| Seen by somebody within 25 m | 1-3 % | 10-20 % | 13-23 % |
-| Rounds per minute, share that hits | 0.1-0.5 | 1.5-2.0, 17-27 % | 3.2-6.1, 14-25 % |
+| | Target | Easy | Normal | Hard |
+|---|---|---|---|---|
+| Somebody readable in the picture (nearer than 35 m, 37 of 1080 lines tall) | 15-25, 25-35, 30-45 % | 1 -> 19 % | 4 -> 37 % * | 4 -> 41 % |
+| In the picture within 15 m | 4-8, 10-18, 15-25 % | 0 -> 9 % * | 0 -> 18 % | 0 -> 18 % |
+| Near catches per minute (3 m or a hand, and away again) | 0.7-1.5, 1.5-3, 2-4 | 0 -> 2.0 * | 0.04 -> 2.5 | 0 -> 2.4 |
+| Hands closed per minute | | 0 -> 0.6 | 0.08 -> 1.2 | 0 -> 1.6 |
+| Quiet spells of 8 s or more per minute | 0.5, 0.35, 0.25 | 0.57 -> 0.75 | 0.50 -> 0.52 | 0.41 -> 0.19 * |
+| Length of a quiet spell, mean | | 24 s | 15 s | 12 s |
+| Dangers seen or heard 0.8 s before | 90 % | 98 % | 98 % | 91 % |
+| Ended by hands, by rounds | | 0, 0 | 11, 0 % | 44, 6 % |
+| Ended by a fall | | 17 -> 11 % | 17 -> 22 % | 39 -> 6 % |
+| Reached the helicopter | | 78 -> 89 % | 72 -> 67 % | 44 -> 44 % |
 
-- Fairness: 436 rounds, no string without a call, no hit by somebody who had seen the runner for under half a second.
-- Plausibility: 1,310 arrivals, none in the runner's line of sight, nearest 23 m.
-- Ways: 0 of 48,838 unit seconds stuck, 30 hard landings, 30 refusals, 33 collisions, 7 out of breath.
-- Cost with 14 active people, `cost.mjs`: mean 0.47 ms, p95 1.0, p99 3.7 per tick, on a machine at load 20. In ordinary runs with up to 16 people the mean is 0.10 to 0.31 ms.
-- Pictures: `docs/evidence/pursuit/`.
+- On Hard hands or rounds end 4 of 6 novice runs, 3 of 6 average and 2 of 6 expert ones. On Normal it is 0, 1 and
+  1 of 6: too few to say that skill pays there.
+- Nobody came into being in the runner's sight: 0 of 124 arrivals in 12 runs, nearest 18 m. Closest two standing bodies: 0.68 m.
+- Nobody fell within 1.5 s of being held, in the same 12 runs.
+- Wardens on the street of the test quarter turn back 0.9 times per minute, before 2.3, and spend 3.2 instead of 5.7 minutes there.
+- Cost: mean 0.25 ms per tick, p99.9 3.8, from one run on Hard with little else running. Measure again under the lock.
+- "Quiet" is what a runner can tell: nobody readable in the picture, no running steps within 18 m, no round, no laser, no drone.
+- What the numbers hide: the meter once said 20 % when the sheet showed nobody. Watch `film.mjs` before you believe `presence.mjs`.
+
+Pictures: `docs/evidence/pursuit/people/`. `run-*.jpg` are six whole runs through the runner's eyes, `hold-by-hand.jpg` a hold torn
+loose by hand, `handgun-by-hand.jpg` raise, miss, duck, hit, empty, throw away.
+
+## What a runner feels
+
+- **First steps.** Somebody stands on a roof against the sky and talks into his radio about a dog. Then he points.
+- **A hand.** The world swings round and there is a face. It takes a second or two to get off, and one knows how it was done.
+- **Down a stair with voices above.** "You take the roof. I'll take the landing." Nobody is in the picture, and it is the best part.
+- **Out into the light, and they are there already**, one balancing on a rail, one waiting where the bridge ends.
+- **Caught.** Three of them, close, polite. One understands it: there were two pairs of hands.
 
 ## What is weak
 
-1. **The bots are not players.** Within a setting, better bots do not do better: faster ones fall and get shot more. Difficulty separates the settings, not yet the skills. Balance needs people.
-2. **Capture is rare**, 1 in 90 runs. Runs end by falling or by gunfire. One pair of hands is always shaken off; a second pair seldom arrives in time. Try `Hold` in `combat/runner.ts` and `Net.pressers`.
-3. **Pace is untested at full length.** The quarter takes a bot 2 to 3 minutes. Rests of 14 to 60 s and peaks of 35 to 80 s are set for 10 to 15 minutes and have never been played at that length.
-4. **Falls while held or tethered** feel unfair near edges. The cable was made weaker once already.
-5. A route search takes about a millisecond and lands in one tick. Spread it if p99 matters on slower machines.
-6. Wardens on the street run to and fro under a runner on the roofs before they take a stair.
-7. Interceptors know no hang drop and no bar.
+1. **Nobody has played it.** About a minute of play by hand from pictures, the rest is bots. Mouse, stick, sound, fear and fun are unjudged.
+   How it feels when the view is pulled round needs a person with a mouse first of all.
+2. **Hard hardly ever lets go**: a quiet spell in 3 of 18 runs. On open roofs there is nowhere to hide, so the rest is a stand-off.
+3. **Running alongside is rare**, 1 to 4 % of a run. The stand-in has few parallel roofs. `Net.beside` finds them where they exist.
+4. **Length.** Waves of about 75 s have been seen once or twice per run. Judge them on 10 to 15 minutes.
+5. Doors do not open: people walk in from a door that is out of sight. With leaves as props (CN-2) they could come out in view.
+6. The open stair shaft of Obra 17 has no rail, and most of the falls that are left on Normal happen there (DEFECTS, G-21).
+7. Interceptors know no hang drop and no bar. A lookout on a stair house cannot come down.
+8. A route search takes about a millisecond and lands in one tick.
 
 ## Waiting for the full city
 
 - Nav for the whole district: run `bake.mjs --city`. Extrapolated from the slice it is about 33 MB raw and 3 MB with Brotli, so it must be shipped compressed (one file may not exceed 25 MiB) and unpacked in `loadNav`'s caller.
 - Door positions. Stair cores come from the plan tables; the exporter should list roof doors and street doors in `world.json`, so that people come out of real ones.
+- After every bake `course.mjs` too: with a stale pair bots stand on the first roof, or jump at links that are not there any more.
 - `layout` (laundry lines and breakable panes) from `world.json`. Panes must then be left out of the static collision.
 - `district(p)` for the dispatcher's place names, with the keys of the `last_seen` pool, and `streetY(p)`, because streets there are not level.

@@ -100,6 +100,8 @@ export class Unit {
   recoil = 0;
   /** When running steps close by last made this one jump. */
   startled = -1e9;
+  /** Next time somebody who stands and watches looks for a better place. */
+  shiftAt = 0;
   /** Next time the hands may say something. */
   signAt = 0;
   /** Laser, for marksmen. */

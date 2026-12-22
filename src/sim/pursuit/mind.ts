@@ -183,11 +183,11 @@ function stand(h: Hunt, u: Unit, t: Track): void {
   u.intent = 'cover';
   u.lookAt = mad(t.at, { x: 0, y: 1, z: 0 }, 0.4);
   u.target = null;
-  if (h.tick - u.plannedAt > secs(3.5)) {
+  if (h.tick >= u.shiftAt) {
     const cell = h.vantage(u, mad(t.at, t.velocity, 1.8));
     if (cell >= 0) u.goTo(cell);
     else if (u.goal < 0) u.halt();
-    u.plannedAt = h.tick;
+    u.shiftAt = h.tick + secs(3.5);
   }
   if (u.gesture !== 'none' || h.tick < u.signAt) return;
   u.signAt = h.tick + secs(u.rng.range(2.2, 5));
@@ -303,6 +303,11 @@ function lost(h: Hunt, u: Unit, t: Track): void {
     h.speech.say(h.tick, 'lost', u, lines, () => !u.sees);
   }
   if (u.driver.crossing) return;
+  if (h.net.time(u, guess) > 30) {
+    // Up here, with no way down that he would take: to the edge, and look over it.
+    stand(h, u, { ...t, at: guess });
+    return;
+  }
   const cell = h.map.locate(guess);
   if (cell >= 0 && u.goal !== cell && h.tick - u.plannedAt > secs(1.2) && distH(u.com, h.map.grid.at(cell)) > 2) u.goTo(cell);
   if (distH(u.com, guess) < 3 || u.arrived) {

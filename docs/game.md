@@ -122,10 +122,10 @@ says anything about a run of 10 to 15 minutes.
 
 - The planned course needs collision, the mole and a new `nav.bin`. After an export: nav bake, `course.mjs`, `headless.mjs`. The
   city lead announces it.
-- `nav.bin` was baked before the movement changes of 21:43 and later. It is not in git (11 MB): bake it on a fresh checkout.
+- `nav.bin` and `course.json` fit neither the controller of 23:03 nor the export of 23:58, 2026-12-22: bake, then `course.mjs`. Bot runs in
+  this checkout mean nothing until then. It is not in git (11 MB): bake it on a fresh checkout.
 - Voices: the game takes `src/game/story/lines.json` as soon as it exists; `lines-draft.json` stands in. Loudspeaker lines are
   played with the plain `world` treatment; the slap-back of `treatments` in lines.json is not wired.
-- "Drop the gun" in the controls does nothing: the simulation has no such action.
 - Interface sounds are a radio click. Panes and washing lines are wired (`layoutOf`) but not in an export yet.
 - `turn` plays over live play without a camera.
 - Not tried: a real gamepad, a person, headphones, Safari, Edge, another machine, the looks of Low and Medium.
