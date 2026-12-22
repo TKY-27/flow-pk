@@ -90,9 +90,9 @@ def handle(m, side, M):
         m.add("body", p.moved(M) if side == "l" else p)
 
 
-def ellipse_rings(tab, n=40, base=None):
-    """Closed rings from rows (y, z centre, half width, half height up, half height down, exponent)."""
-    f = np.linspace(0, 2 * np.pi, n, endpoint=False)
+def ellipse_rings(tab, n=40, under=np.pi):
+    """Rings from rows (y, z centre, half width, half height up, half height down, exponent). `under` < pi leaves them open below."""
+    f = np.linspace(0, 2 * np.pi, n, endpoint=False) if under == np.pi else np.linspace(-under, np.pi + under, n)
     c, q = np.cos(f), np.sin(f)
     out = []
     for y, z, w, hu, hd, e in tab:
@@ -113,7 +113,7 @@ def cowling(m: Model):
     """Engines and gearbox under one fairing. It stands on the roof with a joint a finger's breadth wide."""
     rows = [(1.02, 1.985, .10, .02, .06, 2.0), (0.95, 1.985, .27, .10, .06, 2.2), (0.75, 1.98, .40, .245, .1, 2.4), (0.45, 1.97, .485, .415, .1, 2.6), (0.12, 1.96, .53, .545, .1, 2.7),
             (-0.25, 1.96, .555, .575, .1, 2.8), (-0.75, 1.96, .565, .555, .1, 2.8), (-1.25, 1.96, .54, .495, .1, 2.7), (-1.75, 1.955, .465, .405, .1, 2.6), (-2.2, 1.95, .35, .285, .1, 2.4), (-2.6, 1.95, .22, .165, .1, 2.2), (-2.85, 1.955, .12, .085, .06, 2.0)]
-    m.add("body", loft(ellipse_rings(smooth_rows(rows, 46), 56), "paint", name="cowl", caps=True))
+    m.add("body", loft(ellipse_rings(smooth_rows(rows, 46), 44, .45), "paint", name="cowl", closed=False))
     # Skirt: a dark seam where the cowling meets the roof.
     # Mast fairing and swashplate boot.
     fair = turned([(.30, 2.44), (.245, 2.53), (.20, 2.60), (.172, 2.685), (.168, 2.70), (.13, 2.70), (.13, 2.60)], "paint", (0, 0.0, 0), sides=32, name="mast_fairing")
@@ -272,13 +272,15 @@ def fittings(m: Model):
         m.add("body", pipe([(x, 2.44, .80), (x, 2.52, .735), (x, 2.60, .73), (x, 2.735, .73)], [.013, .011, .0095, .0085], "steel", sides=10, bend=4, name="pitot", levels=2))
     # Wipers rest at the foot of each screen.
     for sg, side in ((1, "r"), (-1, "l")):
-        foot = skin([[float(k.u_of(2.545)), float(k.g_of(2.545, 1.155))]], .012)[0][0] * [sg, 1, 1]
+        foot = skin([[float(k.u_of(2.56)), float(k.G - .14 * k.G / np.interp(k.u_of(2.56), k._u, k._LEN))]], .012)[0][0] * [sg, 1, 1]
         m.node(f"wiper_{side}", pivot=foot, axis=[0, .72, -.69], range=[0, 1.15 * sg])
-        y = np.linspace(2.50, 1.62, 12)
-        g = np.linspace(float(k.g_of(2.50, 1.235)), float(k.G - .15), 12)
+        # Parked upright beside the centre post, out of the crew's way.
+        y = np.linspace(2.49, 1.93, 12)
+        L = np.interp(k.u_of(y), k._u, k._LEN)
+        g = k.G - np.linspace(.115, .075, 12) * k.G / L
         arm = skin(np.column_stack([k.u_of(y), g]), .020)[0] * [sg, 1, 1]
         rub = skin(np.column_stack([k.u_of(y[2:]), g[2:]]), .006)[0] * [sg, 1, 1]
-        m.add(f"wiper_{side}", pipe(np.vstack([foot, arm]), [.007, .006, .004], "steel_dark", sides=6, levels=2), pipe(rub, .0055, "seal", sides=5, levels=2))
+        m.add(f"wiper_{side}", pipe(np.vstack([foot, arm]), [.0065, .005, .0035], "aerial", sides=6, levels=2), pipe(rub, .0045, "seal", sides=5, levels=2))
 
 
 def build(m: Model):

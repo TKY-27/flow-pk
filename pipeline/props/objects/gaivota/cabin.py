@@ -108,12 +108,17 @@ def seat(back=720, wide=440, lean=11):
     frame = s.join(s.box((0, -48, back / 2 - 10), (wide - 26, 24, back - 30), 9), r=4)
     frame = s.cut(frame, s.repeat(s.box((0, 0, 0), (wide - 170, 60, 88), 16), "z", 150, 1, 4), r=3)
     up = lambda f: s.move(f, (0, -196, H + 26), R)
+    # Back of the shell: a cloth pocket with charts in it, a net below, a grab strap on top.
+    pocket = s.join(s.box((0, -78, back * .34), (wide - 120, 34, 250), 14), s.box((0, -84, back * .34 + 118), (wide - 104, 40, 20), 7), r=5)
+    pocket = s.warp(pocket, (60, -96, back * .34 - 40), (90, 60, 80), (0, -14, 0))
+    papers = s.join(s.move(s.box((0, 0, 0), (212, 9, 250), 1.5), (-34, -74, back * .34 + 86), s.rot("y", 4)), s.move(s.box((0, 0, 0), (150, 6, 212), 1), (62, -66, back * .34 + 112), s.rot("y", -7)))
+    strap = s.tube([(-88, -58, back - 58), (-60, -92, back - 50), (60, -92, back - 50), (88, -58, back - 58)], 9, 6)
     leg = s.join(*[s.tube([(x, y0, 6), (x, y1, H - 14)], 13) for x in (wide / 2 - 46, -wide / 2 + 46) for y0, y1 in ((150, 120), (-150, 100))], *[s.box((x, 0, 9), (30, 390, 16), 4) for x in (wide / 2 - 46, -wide / 2 + 46)], r=6)
     leg = s.join(leg, *[s.join(s.cyl((x, y, 0), (x, y, 26), 15, 2), s.box((x, y + 24, 20), (12, 40, 8), 3), r=3) for x in (wide / 2 - 46, -wide / 2 + 46) for y in (150, -150)], r=2)
     w = wide / 2 + 14
     return [(pan, (-w, -240, H - 40), (w, 240, H + 120), "seat_shell", 5, .8, "pan"), (cushion, (-w, -220, H - 10), (w, 246, H + 140), "upholstery", 4, .7, "cushion"),
             (up(pad), (-w, -430, H - 40), (w, -60, H + back + 60), "upholstery", 4, .7, "backrest"), (s.join(up(head), up(stay)), (-160, -460, H + back - 80), (160, -240, H + back + 190), "upholstery", 4, .7, "headrest"),
-            (up(frame), (-w, -420, H - 20), (w, -150, H + back + 40), "seat_shell", 5, .9, "seat_back"), (leg, (-w, -240, -4), (w, 240, H + 6), "seat_leg", 3.4, .5, "legs")]
+            (up(frame), (-w, -420, H - 20), (w, -150, H + back + 40), "seat_shell", 5, .9, "seat_back"), (up(pocket), (-w, -440, H + 60), (w, -200, H + back - 80), "pocket", 4, .7, "pocket"), (up(papers), (-190, -420, H + 60), (190, -200, H + back), "chart", 3, .4, "charts"), (up(strap), (-120, -470, H + back - 160), (120, -240, H + back + 20), "vinyl", 3, .4, "grab"), (leg, (-w, -240, -4), (w, 240, H + 6), "seat_leg", 3.4, .5, "legs")]
 
 
 def buckle():
@@ -249,6 +254,37 @@ def floor_paint(t):
     return over(r, .30 * smooth(-.2, .8, t.noise(26, 5, 10)) * (.4 + .6 * way), (.27, .245, .205), .93)  # roof dust off boots
 
 
+def moulding(color):
+    """Moulded lining: an even fine grain; boots scuff it low down, hands grease it round the openings."""
+    def f(t):
+        g = t.noise(1.7, 2, 1)
+        r = base(t, color, .58, 0, .035 * g)
+        tone(r, .05 * g + .035 * t.noise(220, 3, 2))
+        low = smooth(1000, 690, t.w[:, 2])
+        q = t.sub(slice(None)); q.p = t.p / np.array([1.0, 6.0, 1.0])
+        over(r, low * smooth(.12, .55, q.noise(16, 4, 5)) * .8, (.055, .052, .048), .5)
+        over(r, low * smooth(.55, .8, q.noise(6, 3, 6)) * .7, np.array(color) * 1.35, .5)
+        over(r, .30 * smooth(.35, .8, t.noise(90, 4, 7)), np.array(color) * (.62, .58, .50), .5)
+        over(r, scratches(t, .8, 5.0) * .35, np.array(color) * .55, .6)
+        over(r, worn(t, .3, 9) * .6, np.array(color) * 1.25, .42)
+        a, c = grime(t, .55, (.075, .065, .052))
+        return over(over(r, a, c, .8), dust(t, .22), (.33, .30, .26), .85)
+    return f
+
+
+def charts(t):
+    """Folded maps and a checklist, their edges showing."""
+    left = t.p[:, 0] < 40
+    r = base(t, (.60, .58, .50), .7)
+    over(r, left, (.55, .60, .52), .6)
+    n = t.noise(26, 4, 3)
+    over(r, left & (np.abs(n) < .05), (.12, .25, .42), .6)
+    over(r, left & (n > .32), (.50, .55, .34), .6)
+    lines = (np.mod(t.p[:, 2], 7) < 1.6) & ~left & (t.noise(9, 1, 5) > -.4)
+    over(r, lines, (.06, .06, .07), .7)
+    return over(r, worn(t, .5, 4) * .5, (.66, .64, .58), .8)
+
+
 def quilt(t):
     """Grey insulation blanket, stitched in diamonds, held by studs."""
     p = t.p
@@ -257,7 +293,7 @@ def quilt(t):
     a, b = (u + v) / 92, (u - v) / 92
     fa, fb = np.abs(a - np.round(a)), np.abs(b - np.round(b))
     pillow = np.sqrt(np.clip(np.minimum(fa, fb) * 2, 0, 1))
-    r = fabric((.215, .218, .215), 1.2, (0, 1), .92, .05, .15, .30)(t)
+    r = fabric((.34, .345, .335), 1.2, (0, 1), .92, .05, .10, .16)(t)
     r["height"] += 5.0 * pillow + .5 * t.noise(30, 3, 4)
     tone(r, .22 * (pillow - .7))
     stitch = np.minimum(fa, fb) * 92 < .9
@@ -272,8 +308,8 @@ def upholstery(t):
     """Blue-grey wool cloth on the cushions with grey leather at the sides; sweat, coffee and oil of many crews."""
     side = np.abs(t.p[:, 0]) > 150
     head = np.zeros(len(t.p), bool) if t.part != "headrest" else np.ones(len(t.p), bool)
-    a = fabric((.075, .092, .115), 1.5, (0, 1) if t.part == "cushion" else (0, 2), .93, .16, .35, .55)(t)
-    b = leather((.070, .070, .072), .46, .06, 2.4)(t)
+    a = fabric((.062, .098, .150), 1.5, (0, 1) if t.part == "cushion" else (0, 2), .93, .16, .35, .55)(t)
+    b = leather((.052, .053, .056), .46, .06, 2.4)(t)
     k_ = (side | head)[:, None]
     r = {q: np.where(k_ if q == "color" else k_[:, 0], b[q], a[q]) for q in a}
     seat_ = np.exp(-(np.hypot(t.p[:, 0] / 130, (t.p[:, 1] - 10) / 130)) ** 2) * (t.n[:, 2] > .5)
@@ -328,7 +364,7 @@ def build(m: Model):
     seats = dict(pilot=(.365, 1.250), left=(-.365, 1.250), runner=(-.405, BULK + .455), rear=(.405, BULK + .455))
     for name, (x, y) in seats.items():
         for f, lo, hi, mat, h, e, n in spec:
-            if n == "seat_back" and name in ("runner", "rear"):
+            if n in ("seat_back", "pocket", "charts", "grab") and name in ("runner", "rear"):
                 continue
             m.add("body", part(f, lo, hi, mat, h=h, error=e, t=(x, y, k.FLOOR), name=n, density=1.35 if mat == "upholstery" else .9))
         harness(m, f"belt_{name}", (x, y, k.FLOOR))
@@ -355,9 +391,9 @@ def build(m: Model):
     e = lambda n, p: m.node(n, pivot=p)
     e("seat_pilot", (.365, 1.21, k.FLOOR + .425)); e("seat_runner", (-.405, BULK + .415, k.FLOOR + .425)); e("eye_runner", (-.405, BULK + .47, k.FLOOR + 1.06)); e("eye_pilot", (.365, 1.29, k.FLOOR + 1.06))
     e("grip", (float(wall_x([1.10], [1.47])[0]) - .097, 1.10, 1.47)); e("grip_l", (-float(wall_x([1.10], [1.47])[0]) + .097, 1.10, 1.47)); e("crew", (.18, .30, k.FLOOR))
-    m.paints |= dict(floor=floor_paint, sill=tread_plate, track=track, lining=polymer((.235, .240, .238), .04, .60, 2.2, .25), quilt=quilt, upholstery=upholstery, seat_shell=enamel((.115, .120, .125), .5, wear=.35, dirt=.7),
+    m.paints |= dict(floor=floor_paint, sill=tread_plate, track=track, lining=moulding((.36, .355, .335)), trim=moulding((.44, .43, .40)), pocket=fabric((.10, .115, .13), 1.4, (0, 2), .86, .14, .3, .35), chart=charts, quilt=quilt, upholstery=upholstery, seat_shell=enamel((.27, .275, .27), .5, wear=.35, dirt=.5),
                      seat_leg=enamel((.20, .205, .21), .42, wear=.42, dirt=.8), webbing=webbing(), chrome=steel((.58, .575, .56), .24), cup=enamel((.10, .16, .125), .38, under=(.03, .03, .03), under_metal=0.0, wear=.3), vinyl=leather((.022, .022, .023), .52, .03, 1.4),
-                     grip=rubber((.60, .33, .02), .62), extinguisher=extinguisher, pack=pack, cabinet=enamel((.36, .365, .36), .36, wear=.35, dirt=.6), rope=rope, bottle=plain((.30, .36, .40), .18), lens_white=plain((.66, .65, .60), .3, 0, .1))
+                     grip=rubber((.60, .33, .02), .62), extinguisher=extinguisher, pack=pack, cabinet=enamel((.50, .505, .49), .36, wear=.35, dirt=.6), rope=rope, bottle=plain((.30, .36, .40), .18), lens_white=plain((.66, .65, .60), .3, 0, .1))
 
 
 def track(t):

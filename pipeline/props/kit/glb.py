@@ -109,7 +109,9 @@ class Writer:
                    buffers=[dict(byteLength=len(self.blob)), dict(byteLength=self.raw, extensions=dict(EXT_meshopt_compression=dict(fallback=True)))], bufferViews=self.views, accessors=self.acc)
         js = json.dumps(doc, separators=(",", ":")).encode()
         js += b" " * (-len(js) % 4)
-        path.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(js) + len(self.blob)) + struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(self.blob), b"BIN\0") + self.blob)
+        tmp = path.with_suffix(".part")
+        tmp.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(js) + len(self.blob)) + struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(self.blob), b"BIN\0") + self.blob)
+        tmp.replace(path)
         return path.stat().st_size
 
 

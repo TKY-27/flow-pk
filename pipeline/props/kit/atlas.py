@@ -13,6 +13,7 @@ import xatlas
 from numba import njit, prange
 from PIL import Image
 from scipy import ndimage
+from scipy.spatial import cKDTree
 
 from geo.weather import Rays
 
@@ -29,10 +30,11 @@ def pack(parts, res, pad=4, fill=0.80):
         a = p.UV[p.F]
         area += 0.5 * np.abs(cross2(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0])).sum() * p.density ** 2
     tpm = res * np.sqrt(fill / max(area, 1e-12))
+    # The packer takes faces that share a texture coordinate for one chart, so each chart gets ground of its own first.
+    apart = [_spread(p.UV, p.F) for p in parts]
     for _ in range(40):
         at = xatlas.Atlas()
-        for p in parts:
-            uv = p.UV - p.UV.min(0)
+        for p, uv in zip(parts, apart):
             at.add_uv_mesh((uv * p.density * tpm).astype(np.float32), p.F.astype(np.uint32))
         o = xatlas.PackOptions()
         o.texels_per_unit, o.padding, o.resolution, o.bruteForce = 1.0, pad, res, False
@@ -45,7 +47,17 @@ def pack(parts, res, pad=4, fill=0.80):
     out = []
     for i, p in enumerate(parts):
         vmap, F, uv = at[i]
-        out.append((vmap.astype(np.int64), F.astype(np.int64), uv.astype(float) * [at.width, at.height]))
+        F, uv = F.astype(np.int64), uv.astype(float) * [at.width, at.height]
+        # Slivers without area are not placed and keep their old coordinates. Left alone they draw lines across other charts.
+        placed = np.asarray(at.get_mesh_vertex_assignment(i)[0]).astype(np.int64) == 0
+        if not placed.any():
+            raise ValueError(f"Nothing of part {i} was placed")
+        if not placed.all():
+            near = cKDTree(p.V[vmap[placed]]).query(p.V[vmap[~placed]])[1]
+            uv[~placed] = uv[np.nonzero(placed)[0][near]]
+            f = F[~placed[F].all(1)]
+            uv[f] = uv[f[:, :1]]
+        out.append((vmap.astype(np.int64), F, uv))
     return out, tpm
 
 
@@ -112,8 +124,10 @@ def _soften(a, chart, k):
     return out
 
 
-def occlusion(P, N, rays, reach, count=8, seed=3, chunk=400_000):
-    """Cosine-weighted share of the hemisphere that is open within `reach` metres. Distant blockers count less."""
+def occlusion(P, N, rays, reach, lift, count=8, seed=3, chunk=400_000):
+    """Cosine-weighted share of the hemisphere that is open within `reach` metres. Distant blockers count less.
+
+    `lift` is how far rays start above the surface: too little, and flats hit themselves and turn black."""
     rng = np.random.default_rng(seed)
     out = np.zeros(len(P), np.float32)
     for s in range(0, len(P), chunk):
@@ -127,7 +141,7 @@ def occlusion(P, N, rays, reach, count=8, seed=3, chunk=400_000):
             u, phi = (k + rng.random(m)) / count, 2 * np.pi * (turn + k * 0.618034)
             r = np.sqrt(u)
             d = t * (r * np.cos(phi))[:, None] + b * (r * np.sin(phi))[:, None] + n * np.sqrt(1 - u)[:, None]
-            hit = rays.distance(p + n * reach * 4e-4, d, reach)
+            hit = rays.distance(p + n * lift, d, reach)
             out[s:s + chunk] += np.where(hit >= reach, 1.0, (hit / reach) ** 1.0 * 0.5)
     return out / count
 
@@ -249,11 +263,11 @@ def bake(model: Model, parts, res, paints, out: Path, name, reach=0.05, occluder
         true[j] = g @ p.R.T
         c = sdf.curvature(p.shape, q, max(edge_scale, 1.2 * size))
         curv[j] = np.clip(c, -1.5, 1.5)
-    solids = [o.V[o.F] for o in (occluders if occluders is not None else parts) if o.solid]
+    solids = [(o.V + o.pose)[o.F] for o in (occluders if occluders is not None else parts) if o.solid]
     ao_px = np.ones((res, res), np.float32)
     chart = np.full((res, res), -1, np.int32)
     chart[yy, xx] = _charts(F, len(V))[t]
-    ao_px[yy, xx] = occlusion(P, true, Rays(np.concatenate(solids)), reach, rays)
+    ao_px[yy, xx] = occlusion(P + np.array([p.pose for p in parts], float)[who], true, Rays(np.concatenate(solids)), reach, max(size * 3e-4, 3e-5), rays)
     ao = _soften(ao_px, chart, 3)[yy, xx]
     n = len(P)
     col, rough, metal, height = np.zeros((n, 3), np.float32), np.full(n, 0.5, np.float32), np.zeros(n, np.float32), np.zeros(n, np.float32)
@@ -316,8 +330,10 @@ def bake(model: Model, parts, res, paints, out: Path, name, reach=0.05, occluder
     surf[yy, xx, 2] = np.clip(rough * 255 + 0.5, 0, 255)
     rgba, surf = rgba[tuple(near)], surf[tuple(near)]
     out.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(rgba).save(out / f"{name}.color.avif", quality=quality[0], speed=4, subsampling="4:4:4")
-    Image.fromarray(surf).save(out / f"{name}.surface.avif", quality=quality[1], speed=4, subsampling="4:4:4")
+    for image, kind, q in ((rgba, "color", quality[0]), (surf, "surface", quality[1])):
+        tmp = out / f".{name}.{kind}.avif"
+        Image.fromarray(image).save(tmp, quality=q, speed=4, subsampling="4:4:4")
+        tmp.replace(out / f"{name}.{kind}.avif")  # whoever has the game open never reads half a file
     if debug:
         d = Path(__file__).resolve().parents[3] / "build/hero/maps"
         d.mkdir(parents=True, exist_ok=True)
@@ -331,6 +347,19 @@ def bake(model: Model, parts, res, paints, out: Path, name, reach=0.05, occluder
         print(f"  WARNING {name}: {twice} texels are claimed by two faces", flush=True)
     kb = sum((out / f"{name}.{x}.avif").stat().st_size for x in ("color", "surface")) / 1e6
     print(f"  {name}: {len(parts)} parts, {res} px, {size:.2f} mm per texel, {100 * n / res ** 2:.0f} % used, {kb:.2f} MB", flush=True)
+
+
+def _spread(UV, F):
+    """Moves the charts of a part side by side."""
+    lab = np.zeros(len(UV), np.int64)
+    lab[F] = _charts(F, len(UV))[:, None]
+    _, lab = np.unique(lab, return_inverse=True)
+    n = lab.max() + 1
+    lo, hi = np.full((n, 2), np.inf), np.full((n, 2), -np.inf)
+    np.minimum.at(lo, lab, UV); np.maximum.at(hi, lab, UV)
+    w = hi[:, 0] - lo[:, 0]
+    start = np.concatenate([[0], np.cumsum(w + 0.01 * w.max())[:-1]])
+    return UV - lo[lab] + np.column_stack([start[lab], np.zeros(len(UV))])
 
 
 def _charts(F, n):

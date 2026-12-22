@@ -26,7 +26,7 @@ fn sunOn(p: vec3f, fallback: f32) -> f32 {
   return lit;
 }
 
-// Acrylic. a: tint rgb, thickness of tint. b: scratches, dust, grease, tile in metres.
+// Acrylic. a: tint rgb, thickness of tint. b: scratches, dust, grease, tile in metres. c.x: share of the outer world it can mirror.
 @fragment fn fsPane(v: ClearOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let V = normalize(F.cam - v.pos);
   var n = normalize(v.normal);
@@ -38,7 +38,7 @@ fn sunOn(p: vec3f, fallback: f32) -> f32 {
   let m = textureSample(marks, smp, v.uv / O.b.w);
   let amb = ambientAt(v.pos, n);
   let sun = sunOn(v.pos + n * .02, amb.a);
-  var c = probeLight(v.pos, r, .06) * f;
+  var c = probeLight(v.pos, r, .06) * f * O.c.x;
   let h = normalize(V + F.sunDir);
   c += F.sunE * sun * f * min(distributionGGX(saturate(dot(n, h)), .006), 3000.) * .25 * saturate(dot(n, F.sunDir));
 
@@ -80,7 +80,10 @@ fn chordAt(r: f32) -> f32 {
   let turn = 2. * PI / O.a.z;
   var th = atan2(q.y, q.x) - O.a.x;
   th -= turn * round(th / turn);
-  let half = chordAt(r) * .5 / r;
+  let V = normalize(F.cam - v.pos);
+  let slant = max(abs(dot(normalize(v.normal), V)), .02);
+  // A blade is an eighth as thick as it is wide, so a flat ray meets more of it than its chord.
+  let half = chordAt(r) * (.5 + .06 * sqrt(1. - slant * slant) / slant) / r;
   let edge = max(fwidth(r) , length(vec2f(dpdx(q.x), dpdy(q.y)))) / r + 1e-4;
   let swept = max(abs(O.a.y), edge);
   // Share of the exposure during which a blade covers this direction, summed over the neighbours it may reach.
@@ -90,13 +93,10 @@ fn chordAt(r: f32) -> f32 {
     cover += max(0., min(x + swept * .5, half) - max(x - swept * .5, -half)) / swept;
   }
   cover = saturate(cover) * smoothstep(O.b.x, O.b.x - max(fwidth(r), .004), r) * O.b.w;
-  let V = normalize(F.cam - v.pos);
   var n = normalize(v.normal);
   let above = dot(n, V) > 0.;
   if (!above) { n = -n; }
   let nv = max(abs(dot(n, V)), .02);
-  // Seen flat, the disc hides more of what is behind it: the same blades take up less of the picture's height.
-  cover = min(1., cover * mix(1.0, 1.6, pow(1. - nv, 6.)));
   let band = smoothstep(O.b.x - O.b.z - .02, O.b.x - O.b.z, r) * step(r, O.b.x - O.b.z * .35);
   let base = mix(O.c.rgb, O.d.rgb, band);
   let amb = ambientAt(v.pos, n);

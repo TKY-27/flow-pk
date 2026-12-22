@@ -87,7 +87,7 @@ def can():
     lid = wall(R, 0, -H / 2 + 9.0, H / 2, -1)
     # A press ring on the lid, for stiffness, and the dents of a long working life.
     lid = s.join(lid, s.torus((0, 0, H / 2 - 0.42), "z", 40.5, 0.62), r=0.5)
-    for c, rad, v in (((-41, 22, 11), (9, 9, 6), (1.0, -0.6, -1.0)), ((18, 26, 12), (13, 10, 9), (0.0, 0.0, -0.8)), ((46, -12, 2), (6, 11, 9), (-1.3, 0.3, 0.0)), ((-12, -47, 8), (10, 6, 7), (0.2, 0.9, -0.2))):
+    for c, rad, v in (((-41, 22, 11), (16, 16, 9), (.55, -.3, -.6)), ((18, 26, 12), (15, 12, 9), (0, 0, -.8)), ((46, -12, 2), (12, 17, 9), (-.7, .15, 0)), ((-12, -47, 8), (17, 11, 8), (.1, .55, -.15)), ((-24, -14, 12), (9, 13, 9), (0, 0, -.45))):
         lid = s.warp(lid, c, rad, v)
     box = (np.array([-49, -49, -13]), np.array([49, 49, 13]))
     m.add("body", solid(bottom, *box, "aluminium", h=0.42, error=0.07, name="base"))
@@ -105,4 +105,72 @@ def can():
     m.atlases = dict(can=dict(res=2048, reach=0.012, edge_scale=0.5))
     m.errors = (0.00015, 0.0006, 0.002)
     m.extras = dict(points=dict(label=[0, H / 2000, 0]), size=[2 * R / 1000, H / 1000], mass=0.31)
+    return m
+
+
+def archive_paint(t):
+    """Office green over steel, forty years of knuckles and trolleys."""
+    from ..kit.paint import enamel
+    r = enamel((.155, .185, .165), .36, wear=.42, dirt=.8, primer=(.20, .07, .035), peel=.012)(t)
+    pull = np.exp(-((t.p[:, 0] / 95) ** 2)) * (t.ln[:, 1] > .5)
+    over(r, pull * smooth(-.1, .6, t.noise(26, 4, 31)) * .5, (.235, .26, .235), .30)
+    q = t.sub(slice(None)); q.p = t.p / np.array([1.0, 1.0, 22.0])
+    return over(r, smooth(.5, .75, q.noise(3.4, 3, 33)) * smooth(.1, .6, t.noise(70, 3, 34)) * (np.abs(t.ln[:, 1]) > .5) * .7, (.32, .325, .32), .42, None, -.05)
+
+
+def cabinet():
+    """Steel cabinet for film, nine drawers on ball rails. The one at hand height stands open; one can is missing from its rows.
+
+    The front looks along +Y. Origin on the floor under the front edge, in the middle."""
+    m = Model("cabinet")
+    from ..kit import mesh
+    from ..kit.paint import enamel, label, screw_head
+    mesh.coarse[0] = 1.6
+    W, D, H, N, P0 = 470.0, 640.0, 1330.0, 9, 74.0
+    pitch = (H - P0 - 26) / N
+    case = s.cut(s.box((0, -D / 2, H / 2), (W, D, H), 3), s.box((0, -D / 2 + 6, (H + P0) / 2 - 10), (W - 26, D, H - P0 - 28), 2), s.box((0, 0, 28), (W - 60, 90, 70), 2), r=1.2)
+    m.add("body", solid(case, (-W / 2 - 3, -D - 3, -3), (W / 2 + 3, 4, H + 3), "archive", h=6, error=.7, name="case"))
+    hand = 6
+    z0 = lambda i: P0 + pitch * i
+    m.node("drawer", pivot=(0, 0, z0(hand) / 1000), slide=[0, 0, -1], travel=.56, axis=[1, 0, 0])
+    for i in range(N):
+        node = "drawer" if i == hand else "body"
+        z = z0(i) + pitch / 2
+        front = s.join(s.box((0, 9, z), (W - 32, 20, pitch - 5), 3.2), r=1)
+        lipf = s.join(front, s.cut(s.box((0, 28, z + 6), (118, 26, 34), 6), s.box((0, 24, z - 3), (108, 28, 30), 4), r=1.5), s.box((0, 20.5, z + 40), (96, 4, 36), 1.4), r=1.5)
+        lipf = s.cut(lipf, s.box((0, 23, z + 40.5), (84, 5, 26), .6), r=.4)
+        m.add(node, solid(lipf, (-W / 2 + 10, -4, z - pitch / 2), (W / 2 - 10, 46, z + pitch / 2 + 6), "archive", h=2.6, error=.35, name=f"front_{i}", density=1.3))
+    z = z0(hand)
+    tray = s.cut(s.box((0, -290, z + 52), (W - 52, 580, 92), 2), s.box((0, -290, z + 58), (W - 56, 576, 96), 1.5))
+    rails = s.mirror(s.join(s.box((W / 2 - 20, -290, z + 44), (9, 580, 34), 1.5), s.box((W / 2 - 14, -290, z + 44), (4, 580, 14), 1)))
+    m.add("drawer", solid(tray, (-W / 2 + 20, -584, z), (W / 2 - 20, 4, z + 104), "tray", h=3.6, error=.5, name="tray"), solid(rails, (-W / 2 + 10, -584, z + 20), (W / 2 - 10, 4, z + 66), "rail", h=2.6, error=.4, name="rails", levels=2))
+    # Cans on edge in four rows between wire dividers. The gap is where the film was.
+    disc = s.join(s.cyl((0, -11.4, 0), (0, 11.4, 0), 47.4, 1.6), s.cyl((0, -2, 0), (0, 11.8, 0), 48.6, 1.2), s.torus((0, 11.4, 0), "y", 40.5, .7), r=.4)
+    rng = np.random.default_rng(4112)
+    k = 0
+    for c in range(4):
+        x = -153 + c * 102
+        for j in range(18):
+            y = -30 - j * 29.5
+            if (c, j) == (2, 6):
+                gap = (x, y)
+                continue
+            if rng.random() < .10:
+                continue
+            tilt = s.rot("x", 9 + rng.normal(0, 1.6)) @ s.rot("y", rng.uniform(0, 360))
+            m.add("drawer", solid(disc, (-50, -13, -50), (50, 13.5, 50), "aluminium", h=1.8, error=.28, R=tilt, t=np.array([x + rng.normal(0, .8), y, z + 58]) / 1000, name="stored", density=.8, levels=2))
+            k += 1
+    m.extras = dict(lod=[2.5, 9, 28], points=dict(gap=[gap[0] / 1000, (z + 58) / 1000, -gap[1] / 1000], handle=[0, (z + pitch / 2 + 2) / 1000, -.036]), cans=k)
+    for p in m.nodes["drawer"].parts:
+        p.pose = (0, .54, 0)
+    n, u = (0, 1, 0), (0, 0, 1)
+    names = ["ÓBITOS", "NASCIMENTOS", "PLANTAS", "CADASTRO", "LICENÇAS", "OBRAS", "RECENSEAMENTO", "MAPAS", "DIVERSOS"]
+    for i in range(N):
+        zc = z0(i) + pitch / 2 + 40.5
+        lines = [(names[i], "CourierPrime-Regular", None, 5.2, (0, 5)), (["1900-1938", "1939-1961", "A-L", "M-Z", "1962-1980", "1981-1999", "4001-4199", "R. 1-60", "S/ DATA"][i], "CourierPrime-Regular", None, 4.4, (0, -5))]
+        m.stamps.append(Stamp((0, 21.6, zc), n, u, depth=3, parts=[f"front_{i}"], **label(lines, (82, 24), px=12, ink=(.05, .05, .07), paper=(.60, .56, .44))))
+    m.stamps.append(Stamp((0, 1, H - 13), n, u, depth=5, parts=["case"], **label([("ARQUIVO CENTRAL   MICROFILME", "Inter", 700, 6, (0, 0))], (210, 14), px=9, ink=(.55, .55, .50))))
+    m.paints = dict(archive=archive_paint, tray=enamel((.30, .31, .30), .42, wear=.4, dirt=.9), rail=steel((.44, .435, .42), .36, 1), aluminium=aluminium_sheet)
+    m.atlases = dict(cabinet=dict(res=2048, reach=.09, edge_scale=2.0, rays=10))
+    m.errors = (.0015, .006, .02)
     return m

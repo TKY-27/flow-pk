@@ -192,13 +192,12 @@ def flank(port):
             ImageDraw.Draw(sh.groove).ellipse((X - e, Y - e, X + e, Y + e), outline=170, width=w)
         sh.text("JET A-1", -.90, 1.345, .016); sh.text("560 L   COMBUSTÍVEL  FUEL", -.90, 1.322, .009, weight=600)
     # Lettering.
-    sh.text("SALVAMENTO", -2.02 if not port else -2.02, 1.735, .125, weight=800, ink=NAVY, track=.006, lean=.10)
-    sh.text("RESCUE", -1.52, 1.62, .040, weight=700, ink=NAVY, track=.010, lean=.10) if False else None
+    sh.text("SALVAMENTO", -2.02, 1.735, .125, weight=800, ink=NAVY, track=.006, lean=.10)
     sh.text("AL-SGV", -4.12, 1.83, .150, weight=800, ink=(.80, .79, .77), track=.012)
-    sh.text("GAIVOTA", .16, 2.27, .085, weight=700, ink=NAVY, track=.016, lean=.10)
+    sh.text("GAIVOTA", -.50, 2.285, .095, weight=700, ink=NAVY, track=.016, lean=.10)
     sh.text("SERVIÇO CIVIL DE SALVAMENTO DE ALVAR", .30, .845, .036, weight=600, ink=(.80, .79, .77), track=.003)
     sh.text("ALVAR CIVIL RESCUE SERVICE", .30, .790, .022, weight=500, ink=(.80, .79, .77), track=.003)
-    mark(sh, -6.27 if port else -6.27, 2.42 if False else 2.30, .24)
+    mark(sh, -6.27, 2.30, .24)
     # Placards a hand would look for.
     for y, z, s in ((1.27, .955, "PUXAR  PULL"), (.90, .955, "ABRIR  OPEN"), (-1.62, 1.375, "ACESSO CONTROLOS  CONTROL ACCESS"), (.33, 2.115, "NÃO PISAR  NO STEP"), (-5.78, 2.02, "PERIGO ROTOR  DANGER ROTOR"), (-.86, .725, "BATERIA  BATTERY 24 V")):
         sh.text(s, y, z, .0105 if z != 2.02 else .020, weight=700, ink=(.62, .02, .01) if "PERIGO" in s else (.012, .012, .014))
@@ -236,7 +235,6 @@ def belly():
 
 
 def stamps(m):
-    c = lambda sh, x: (x, (sh["size"][0] / 2 - 7000), 0)
     for port in (False, True):
         d = flank(port)
         at = np.array([0, (-7.0 + 2.85) / 2, (.42 + 3.15) / 2]) * 1000
@@ -289,7 +287,7 @@ def mesh_wire(t):
 
 def paints():
     lens = lambda c: plain(c, .08, 0, .05)
-    return dict(paint=painted, frit=plain((.008, .008, .009), .16, 0, .1), seal=rubber((.016, .016, .017), .72), seal_in=rubber((.030, .030, .032), .75), trim=polymer((.30, .305, .30), .02, .55, 1.4, .2),
+    return dict(paint=painted, frit=plain((.008, .008, .009), .16, 0, .1), seal=rubber((.016, .016, .017), .72), seal_in=rubber((.030, .030, .032), .75),
                 handle=enamel((.05, .05, .052), .4, wear=.45), rail=steel((.50, .50, .49), .36, 1), exhaust=exhaust, soot=plain((.012, .011, .010), .95), steel_dark=steel((.16, .16, .165), .45), steel=steel(), mesh=mesh_wire,
                 gearbox=enamel((.22, .23, .235), .45, wear=.3, dirt=.8), skid=skid_paint, clamp=enamel((.030, .031, .033), .46, wear=.4, dirt=.8), shoe=steel((.36, .35, .34), .42, 1), tread=tread, boot=rubber((.022, .022, .023), .8),
                 aerial=plain((.03, .03, .032), .4), lens_red=lens((.35, .008, .006)), lens_green=lens((.01, .22, .05)), lens_clear=lens((.62, .62, .60)))

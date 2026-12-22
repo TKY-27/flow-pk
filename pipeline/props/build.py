@@ -6,6 +6,7 @@ without loading a model: pivots, axes, contact points and detail levels.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import importlib
 import json
 import subprocess
@@ -21,8 +22,8 @@ OUT = ROOT / "public/assets/hero"
 INDEX = ROOT / "src/props/hero.json"
 
 #: name -> module that has a function of the same name
-OBJECTS = dict(can="papers", pistol="pistol", radio="radio", gaivota="gaivota", kestrel="kestrel", rifle="arms", baton="arms", bodyradio="radio", cuffs="arms",
-               launcher="arms", foam="foam", coach="vehicles", van="vehicles", column="street", cabinet="papers", phone="table", terminal="table", cafe="table")
+OBJECTS = dict(can="papers", pistol="pistol", case="pistol", holster="pistol", radio="radio", gaivota="gaivota", kestrel="kestrel", rifle="arms", baton="arms", bodyradio="radio", cuffs="arms", canister="arms",
+               launcher="arms", foam="foam", coach="vehicles", coach_far="vehicles", van="vehicles", column="street", grille="street", cabinet="papers", phone="table", terminal="table", cafe="table", orange="table")
 
 
 def build(name, fast=False, maps=False):
@@ -45,9 +46,11 @@ def build(name, fast=False, maps=False):
     lo, hi = (glb.runtime(f([getattr(v, k)(0) for v in parts], axis=0)) for f, k in ((min_, "min"), (max_, "max")))
     entry = dict(atlases=list(model.atlases), triangles=tris, bounds=[[min(a, b) for a, b in zip(lo, hi)], [max(a, b) for a, b in zip(lo, hi)]],
                  nodes={n.name: dict(parent=n.parent, pivot=glb.runtime(n.pivot).round(5).tolist(), **n.extras) for n in model.nodes.values() if n.parent}, **model.extras)
+    INDEX.parent.mkdir(parents=True, exist_ok=True)
+    lock = open(ROOT / "build/hero.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)  # builds of several objects may end together
     index = json.loads(INDEX.read_text()) if INDEX.exists() else {}
     index[name] = json.loads(json.dumps(entry, default=float), parse_float=lambda x: round(float(x), 5))
-    INDEX.parent.mkdir(parents=True, exist_ok=True)
     INDEX.write_text(json.dumps(dict(sorted(index.items())), indent=1, ensure_ascii=False) + "\n")
     print(f"{name}: {time.time() - t0:.0f} s", flush=True)
 

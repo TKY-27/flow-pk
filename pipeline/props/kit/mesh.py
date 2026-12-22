@@ -51,13 +51,14 @@ class Part:
     solid: bool = True              # throws occlusion on others
     local: np.ndarray | None = None  # coordinates handed to the paint instead of model space, metres
     atlas: str = ""                 # image this part is painted in, by default the model's own
+    pose: tuple = (0, 0, 0)         # where the part stands while occlusion is measured: a drawer is painted open
 
     def moved(self, R=None, t=(0, 0, 0)):
         R = np.eye(3) if R is None else np.asarray(R, float)
         t = np.asarray(t, float)
         flip = np.linalg.det(R) < 0
         return Part(self.V @ R.T + t, self.N @ R.T, self.UV, self.F[:, ::-1] if flip else self.F, self.mat, self.name, self.edge, self.shape,
-                    R @ self.R, R @ self.t + t, self.density, self.levels, self.error, self.solid, self.V if self.local is None else self.local, self.atlas)
+                    R @ self.R, R @ self.t + t, self.density, self.levels, self.error, self.solid, self.V if self.local is None else self.local, self.atlas, self.pose)
 
 
 @dataclass
@@ -131,7 +132,9 @@ def unwrap(V, N, F, axes=None, small=0.02):
     a, b, c = (V[F[:, k]] for k in range(3))
     g = np.cross(b - a, c - a)
     area = np.linalg.norm(g, axis=1)
-    dot = unit(N[F].sum(1)) @ A.T  # the true normals: those of slivers mean nothing
+    span = np.max([((b - a) ** 2).sum(1), ((c - b) ** 2).sum(1), ((a - c) ** 2).sum(1)], 0)
+    sliver = area < 0.02 * span  # its own normal means nothing, so it takes the one of its corners
+    dot = np.where(sliver[:, None], unit(N[F].sum(1)), g / np.maximum(area, 1e-20)[:, None]) @ A.T
     label = dot.argmax(1)
     e = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
     who = np.tile(np.arange(len(F)), 3)
@@ -296,8 +299,7 @@ def patch(S, poly, h, mat, lip=0.003, depth=0.02, back=False, metric=None, name=
     sg = -1.0 if flip else 1.0
     N = N * sg
     UV = P if metric is None else metric(P)
-    e0 = np.zeros(len(P))
-    e0[:k] = 1
+    e0 = np.zeros(len(P))  # wear stays on the turned-over rim: between face points it would smear over centimetres
     Vs, Ns, Us, Fs, Es, n = [X], [N], [UV], [T], [e0], len(X)
     for r in rings:
         q = P[r]

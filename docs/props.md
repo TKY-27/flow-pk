@@ -59,6 +59,60 @@ Anchors: `seat_pilot`, `seat_runner` (hip point on the cushion), `eye_pilot`, `e
 
 Lamps: `beacon`, `strobe`, `nav_l`, `nav_r`, `landing`, `dome`, `map`, and legends `warn_*`.
 
+## Handgun, `pistol`
+
+Service pistol, model 09. The origin is the middle of the closed hand on the grip. The bore runs along −Z, 46 mm above it.
+
+| Node | Moves |
+|---|---|
+| `slide` | `slide('slide', 0..1)`, 46 mm back. The sights ride on it |
+| `barrel` | tips down 2° and moves 3.5 mm when the slide opens |
+| `trigger` | `turn` 0 to 0.30 rad |
+| `hammer` | `turn` 0 (down) to −0.95 (cocked) |
+| `slide_stop`, `safety`, `magazine_catch` | small levers |
+| `magazine` | `slide` 0..1, 130 mm out along the grip. Children `round_top`, `round_second`: hide them as it empties |
+| `round_chambered` | visible or not |
+
+Points for fingers and effects: `palm`, `web`, `middle_finger`, `little_finger`, `trigger_finger` (on the trigger), `finger_rest` (straight along the frame), `thumb_right`, `thumb_left`, `support_palm`, `support_index`, `muzzle`, `port`, `eject_direction`, `sight_rear`, `sight_front`, `magazine_floor`. `grip_axis` points up the grip. Aim by putting the eye on the line through `sight_rear` and `sight_front`, 0.35 to 0.6 m behind.
+
+`case` is a fired case of its own. `holster` is the duty holster with a paddle; the gun sits at its node `gun`, `hood` turns away in front. In a pocket use the pistol at level 2.
+
+## Film can, `can`
+
+96 mm across, 24 mm high. `lid` turns about its axis and lifts 30 mm with `slide('lid', 1)`. `film` lifts out by 50 mm with `slide('film', 1)`; it is a spool with a wound 16 mm roll. The label is on the lid, the point `label` is its middle. The lines run along +X when the lid is at 0.
+
+## The runner's radio, `radio`
+
+The front looks along −Z. `key` sinks 2 mm with `slide('key', 1)`, on the left flank under the right thumb of somebody who holds it with the left hand, or the reverse. Lamp `light`. `knob_volume`, `knob_channel` turn. `cord` is the wrist cord. Points `key`, `palm`, `lamp`, `speaker`, `aerial_tip`.
+
+## Directorate
+
+| Object | Nodes and lamps | Notes |
+|---|---|---|
+| `kestrel` | `rotor_*`, `prop_*`, `gimbal_yaw`, `gimbal_pitch`, `drum`, `hook`. Lamps `nose_*`, `tail_*`, `laser` | Use the class `Kestrel` in `src/props/kestrel.ts`: `update(snapshot, dt)` does propellers, camera, lamps, cable and hook |
+| `foam` | `soft`, `chunk_0..14`, `crumb_0..3` | Class `Foam` in `src/props/foam.ts`: `update(snapshot)`. Unit radius, scaled by `radius` |
+| `rifle` | `bolt` (turn, then slide), `trigger`, `magazine`, `stock` folds, `bipod_r`, `bipod_l` fold forward, `sling`. Lamp `laser` | Points `muzzle`, `scope_eye`, `scope_front` (place of the glint), `laser` (start of the beam), `palm`, `support`, `butt`, `foot_*` |
+| `launcher` | `barrel` tips open, `latch`, `round_0`, `round_1` | Points `muzzle`, `palm`, `support`, `butt` |
+| `canister` | one body | 60 mm, tip along −Z |
+| `baton` | `tube_2`, `tube_3`: `slide` 1 is closed | |
+| `cuffs` | `bow_r`, `bow_l` | |
+| `bodyradio` | `key`, `lead`. Lamp `light` | camera eye on top |
+| `van` | `door_side` (slide and out), `door_rear_r`, `door_rear_l`. Lamps `blue_l`, `blue_r`, `head_*`, `tail_*` | benches inside |
+
+## Story
+
+| Object | Nodes and lamps | Notes |
+|---|---|---|
+| `coach` | `door_front`, `door_middle` (slide, and out by `out`), `steering`. Lamps `cabin`, `head_*`, `tail_*`, `brake_*`, `sign` | 12 m, 49 seats, complete inside. Doors on the right side. Points `driver_eye`, `driver_seat`, `wheel_left`, `wheel_right` |
+| `coach_far` | none | closed body, one mesh, no panes, doors open. Make a `THREE.InstancedMesh` of its geometry and material for the queue |
+| `cabinet` | `drawer`: `slide` 0..1 is 560 mm. Origin at the closed position | rows of cans inside with one gap, point `gap` |
+| `phone` | Lamp `screen` | SEM SERVIÇO, cracked in a corner |
+| `terminal` | Lamps `screen`, `ready` | SEM LIGAÇÃO, paper hanging out |
+| `cafe` | `chair`, `saucer`, `cup`, `spoon` | table 728 mm high, a glass of water, the bill |
+| `orange` | `peel` | half peeled, two segments gone |
+| `column` | none | 5.2 m, four horns, points `horn_0..3` for the voice |
+| `grille` | Lamp `light` | the speaker beside a stair door |
+
 ## Build
 
 ```sh
