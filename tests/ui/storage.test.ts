@@ -31,14 +31,14 @@ describe('settings', () => {
     storage();
     vi.stubGlobal('navigator', { languages: ['ja'] });
     expect(loadSettings()).toEqual({ ...DEFAULTS, lang: 'ja' });
-    const mine = { ...DEFAULTS, lang: 'zh-Hant', fov: 104, headMotion: 'safe', subtitles: false } as const;
+    const mine = { ...DEFAULTS, lang: 'zh-Hant', fov: 97, headMotion: 'safe', subtitles: false } as const;
     expect(saveSettings(mine)).toBe(true);
     expect(loadSettings()).toEqual(mine);
   });
 
   it('keep what is valid and mend the rest', () => {
     const s = readSettings({ version: 1, values: { fov: 400, exposure: 'bright', headMotion: 'wild', marker: 'blue', subtitles: 'yes', music: 15, cameraShake: Number.NaN, extra: 1 } }, 'en');
-    expect(s).toEqual({ ...DEFAULTS, fov: 110, marker: 'blue', music: 15 });
+    expect(s).toEqual({ ...DEFAULTS, fov: 118, marker: 'blue', music: 15 });
   });
 
   it.each([null, 7, 'x', [], { version: 0, values: { fov: 80 } }, { version: 1 }, { version: 1, values: null }])('ignore %j', (stored) => {

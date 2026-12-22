@@ -3,8 +3,8 @@
  *   start=easy|normal|hard   skips the title and the intro and begins a run
  *   seed=N                   seeds every run
  *   bot=novice|average|expert   lets a bot run; without it `__flow.input({...})` holds the controls
- *   runner=ines|noor|tomas|kenji   quality=low|medium|high|ultra   world=/assets/world-stub
- *   cam=chase                looks at the runner from behind
+ *   runner=ines|noor|tomas|kenji   quality=low|medium|high|ultra
+ *   set=fov:104,lang:en,prompts:false   any settings
  */
 import type { App, AppScene, View } from '../core/app';
 import { Rng } from '../core/rng';
@@ -15,24 +15,19 @@ import { RunnerBot, SKILLS } from '../sim/pursuit/bot';
 let game: Game;
 let app: App;
 
-/** The baked city if its light is there, else the same city under an even stand-in light. */
-async function worldFolder(params: URLSearchParams): Promise<string> {
-  const wanted = params.get('world');
-  if (wanted) return wanted;
-  const light = await fetch('/assets/world/light.json', { method: 'HEAD' });
-  return light.ok && light.headers.get('content-type')?.includes('json') ? '/assets/world' : '/assets/world-stub';
-}
-
 const scene: AppScene = {
   async init(a) {
     app = a;
     const { params } = a;
     const automatic = params.get('auto') === '1'; // auto=0 gives tests the automation API and the game a person
     const bot = params.get('bot') as keyof typeof SKILLS | null;
-    const quality = params.get('quality');
-    if (quality) localStorage.setItem('flowpk.settings', JSON.stringify({ version: 1, values: { quality, dynamicResolution: !automatic } }));
+    const set = [...(params.has('quality') ? [`quality:${params.get('quality')}`, `dynamicResolution:${!automatic}`] : []), ...(params.get('set')?.split(',') ?? [])];
+    if (set.length > 0) {
+      const values = set.map((kv) => kv.split(':') as [string, string]).map(([k, v]) => [k, v === 'true' ? true : v === 'false' ? false : v === '' || Number.isNaN(Number(v)) ? v : Number(v)]);
+      localStorage.setItem('flowpk.settings', JSON.stringify({ version: 1, values: Object.fromEntries(values) }));
+    }
     game = new Game(a, {
-      world: await worldFolder(params),
+      world: params.get('world') ?? '/assets/world',
       seed: params.has('seed') ? Number(params.get('seed')) : null,
       automatic,
       pilot: bot ? (run) => new RunnerBot(run.hunt, SKILLS[bot], run.options.seed) : null,

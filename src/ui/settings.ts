@@ -19,7 +19,7 @@ type Choice<K extends keyof typeof CHOICES> = (typeof CHOICES)[K][number];
 
 /** Limits and steps of every number. */
 export const RANGES = {
-  fov: { min: 70, max: 110, step: 1 },
+  fov: { min: 70, max: 118, step: 1 },
   /** Stops added to the camera's own metering. */
   exposure: { min: -1, max: 1, step: 0.1 },
   cameraShake: { min: 0, max: 100, step: 5 },
@@ -76,7 +76,7 @@ export const DEFAULTS: Readonly<Settings> = {
   lang: 'en',
   quality: 'auto',
   dynamicResolution: true,
-  fov: 92,
+  fov: 104,
   exposure: 0,
   headMotion: 'comfortable',
   cameraShake: 50,
