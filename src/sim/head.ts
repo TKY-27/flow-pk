@@ -130,7 +130,8 @@ export class Head {
       position: { ...(this.camera ?? b.eye) },
       yaw: this.yaw * profile.pan + this.held.value,
       pitch: (profile.level ? 0 : -b.spin) + clamp(posture, -0.12, 0.12) + this.pitch * profile.pitch + this.kick * profile.landing,
-      roll: this.roll * profile.roll - b.roll.value * 0.3 * profile.roll,
+      // In a roll the head goes the way of the shoulder, and the horizon with it.
+      roll: this.roll * profile.roll - b.roll.value * 0.3 * profile.roll + (profile.level ? 0 : b.roll.value * 1.2 * Math.sin(b.spin / 2)),
     };
   }
 }
