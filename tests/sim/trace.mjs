@@ -31,6 +31,9 @@ try {
     const verbs = [];
     const notes = [];
     let peak = 0;
+    const arm = {};
+    const palm = {};
+    const feet = [];
     let last = player.snapshot();
     if (every) console.log(`\n${s.name}\n   t     dx     y      dist    vh     vy     force  mode/verb`);
     for (let t = 1; t <= s.seconds * 120; t++) {
@@ -40,6 +43,14 @@ try {
       const allowed = Math.max(Math.hypot(p.velocity.x, p.velocity.y, p.velocity.z), Math.hypot(last.velocity.x, last.velocity.y, last.velocity.z)) / 120 + 0.01;
       if (move > allowed) notes.push(`JUMP ${move.toFixed(3)}>${allowed.toFixed(3)} at ${(t / 120).toFixed(2)}`);
       if (p.mode !== 'down') peak = Math.max(peak, Math.hypot(p.force.x, p.force.y, p.force.z));
+      if (player.armStretch > 0) arm[p.verb] = Math.max(arm[p.verb] ?? 0, player.armStretch);
+      for (const k of ['leftHand', 'rightHand']) if (last.contacts[k].active && (!p.contacts[k].active || p.contacts[k].time < last.contacts[k].time)) (palm[last.verb] ??= []).push(Math.round(last.contacts[k].time * 1000));
+      for (const k of ['leftFoot', 'rightFoot']) {
+        const now = p.contacts[k], was = last.contacts[k];
+        const ahead = (c, q) => (s.spawn.z - c.point.z) - (s.spawn.z - q.com.z);
+        if (now.active && (!was.active || now.time < was.time)) feet.push(`+${ahead(now, p).toFixed(2)}`);
+        else if (!now.active && was.active) feet.push(`${ahead(was, last).toFixed(2)}`);
+      }
       last = p;
       for (const e of player.drain()) {
         if (e.type === 'verb') verbs.push(`${e.verb}@${(t / 120).toFixed(2)}`);
@@ -52,7 +63,7 @@ try {
     }
     let i = 0;
     for (const v of verbs) if (v.split('@')[0] === s.expect[i]) i++;
-    console.log(`${i === s.expect.length ? 'ok  ' : 'MISS'} ${s.name.padEnd(16)} ${verbs.join(' ')}\n       peak ${(peak / 9.81).toFixed(1)} BW  end z ${(s.spawn.z - last.com.z).toFixed(1)} y ${(last.com.y - 0.98).toFixed(2)}  ${notes.slice(0, 9).join(' ')}`);
+    console.log(`${i === s.expect.length ? 'ok  ' : 'MISS'} ${s.name.padEnd(16)} ${verbs.join(' ')}\n       peak ${(peak / 9.81).toFixed(1)} BW  end z ${(s.spawn.z - last.com.z).toFixed(1)} y ${(last.com.y - 0.98).toFixed(2)}  ${notes.slice(0, 9).join(' ')}${Object.keys(arm).length ? `\n       arm ${Object.entries(arm).map(([k, v]) => `${k} ${v.toFixed(2)} m${palm[k] ? ` ${palm[k].slice(0, 4).join('/')} ms` : ''}`).join(', ')}` : ''}${argv.includes('--feet') ? `\n       feet ${feet.join(' ')}` : ''}`);
   }
 } finally {
   await vite.close();

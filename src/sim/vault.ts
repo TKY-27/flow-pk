@@ -25,13 +25,13 @@ interface Style {
 function style(b: Body, o: Obstacle, square: number): Style {
   const v = b.speed;
   if (o.depth > 0.6) {
-    return { verb: 'kong', clear: 0.4, on: -0.55, off: clamp(o.depth * 0.55, 0.5, 1), hands: 'both', pitch: 1.05, roll: 0, keep: 0.95 };
+    return { verb: 'kong', clear: 0.36, on: -0.6, off: clamp(o.depth * 0.5, 0.35, 0.8), hands: 'both', pitch: 1.05, roll: 0, keep: 0.95 };
   }
   if (o.height < 0.72) return { verb: 'step-vault', clear: 0.62, on: -0.12, off: 0.3, hands: 'none', pitch: 0.35, roll: 0, keep: 0.97 };
-  if (square < 0.82) return { verb: 'lazy-vault', clear: 0.38, on: -0.42, off: 0.5, hands: 'near', pitch: 0.1, roll: 0.4, keep: 0.93 };
-  if (v > 6 && o.height > 0.8) return { verb: 'dash-vault', clear: 0.4, on: 0, off: 0.85, hands: 'behind', pitch: -0.45, roll: 0, keep: 0.97 };
-  if (v > 3.4) return { verb: 'speed-vault', clear: 0.4, on: -0.42, off: 0.62, hands: 'near', pitch: 0.5, roll: 0.55, keep: 0.97 };
-  return { verb: 'lazy-vault', clear: 0.38, on: -0.42, off: 0.5, hands: 'near', pitch: 0.15, roll: 0.35, keep: 0.94 };
+  if (square < 0.82) return { verb: 'lazy-vault', clear: 0.28, on: -0.42, off: 0.42, hands: 'near', pitch: -0.12, roll: 0.3, keep: 0.93 };
+  if (v > 6 && o.height > 0.8) return { verb: 'dash-vault', clear: 0.28, on: -0.05, off: 0.62, hands: 'behind', pitch: -0.5, roll: 0, keep: 0.97 };
+  if (v > 3.4) return { verb: 'speed-vault', clear: 0.33, on: -0.6, off: 0.35, hands: 'near', pitch: 0.7, roll: 0.6, keep: 0.97 };
+  return { verb: 'lazy-vault', clear: 0.28, on: -0.42, off: 0.42, hands: 'near', pitch: -0.12, roll: 0.3, keep: 0.94 };
 }
 
 /** Whether a tucked body passes along these segments without touching anything. */
@@ -140,7 +140,7 @@ function solve(b: Body, from: Launch, dir: V3, o: Obstacle, s: Style, ideal: num
       const over = mad(start.p, dir, vx * onHands);
       over.y = start.p.y + start.v.y * onHands - (G / 2) * onHands * onHands + gain;
       const end: State = { p: over, v: { ...start.v, y: start.v.y + (share - 1) * G * onHands } };
-      if (over.y < crossing.y - 0.09) {
+      if (over.y < crossing.y - 0.05) {
         refuse(`${(crossing.y - over.y).toFixed(2)} m too low over the top`);
         continue;
       }
@@ -196,12 +196,14 @@ function assemble(b: Body, from: Launch, dir: V3, o: Obstacle, s: Style, segment
     else contacts.push(left, right);
     if (s.verb === 'lazy-vault') contacts.push({ ...(side > 0 ? left : right), from: lerp(T1, T2, 0.5), weight: 0.5 });
   }
-  const roll = s.roll * -side;
+  // The torso leans over the hand that carries it.
+  const roll = s.roll * side;
   const poses: Path['poses'] = [
     { t: 0, pitch: b.pitch.value, roll: b.roll.value, stature: 0.88 },
-    { t: T0, pitch: 0.2, roll: 0, stature: 1 },
-    { t: lerp(T1, T2, 0.4), pitch: s.pitch, roll, stature: 0.62 },
-    { t: T2, pitch: s.pitch * 0.5, roll: roll * 0.5, stature: 0.66 },
+    { t: T0 * 0.7, pitch: s.pitch * 0.45, roll: roll * 0.4, stature: 0.95 },
+    { t: Math.max(T0, T1 - 0.05), pitch: s.pitch, roll, stature: 0.66 },
+    { t: lerp(T1, T2, 0.7), pitch: s.pitch, roll, stature: 0.62 },
+    { t: T2 + 0.05, pitch: s.pitch * 0.5, roll: roll * 0.5, stature: 0.66 },
   ];
   const end = segEnd(segments[2] as Segment);
   const arc = fly(b.world, end.p, end.v, 2.2);

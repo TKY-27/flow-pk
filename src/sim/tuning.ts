@@ -25,6 +25,8 @@ export const BODY = {
   /** Centre of mass under the hands in a relaxed hang. */
   hang: 1.0,
   shoulder: 0.2,
+  /** Shoulder joint to palm: 0.66 m of arm, the rest from the shoulder blade and a stretched torso. */
+  arm: 0.76,
 } as const;
 
 export const RUN = {

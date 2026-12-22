@@ -333,6 +333,15 @@ export class Body {
     return e;
   }
 
+  /** Shoulder joint for the current posture. */
+  shoulder(side: -1 | 1): V3 {
+    const pitch = this.pitch.value + this.spin;
+    const roll = this.roll.value;
+    const s = mad(mad(this.p, this.facing, 0.45 * Math.sin(pitch)), yawRight(this.yaw), 0.45 * Math.sin(roll) * Math.cos(pitch) + side * BODY.shoulder * Math.cos(roll));
+    s.y += 0.45 * Math.cos(pitch) * Math.cos(roll) - side * BODY.shoulder * Math.sin(roll);
+    return s;
+  }
+
   get healthy(): boolean {
     return finite(this.p) && finite(this.v);
   }

@@ -6,7 +6,7 @@ import { Down } from './down';
 import { Head } from './head';
 import { Stride } from './stride';
 import { BODY, G } from './tuning';
-import { clamp01, lerp, mad, v3, yawRight, type V3 } from './vec';
+import { clamp01, dist, lerp, mad, v3, yawRight, type V3 } from './vec';
 
 export interface PlayerOptions {
   /** Ground position of the feet. */
@@ -53,7 +53,6 @@ export class Player {
   get velocity(): V3 {
     return this.b.v;
   }
-
   get mode(): Mode {
     return this.run.mode;
   }
@@ -109,6 +108,24 @@ export class Player {
     this.b.liftAll();
     this.b.spin = 0;
     this.run = new Down(severity, this.b.p.y - BODY.stand);
+  }
+
+  /** An independent copy in the same world, for trying out inputs. It produces exactly what the original would. */
+  clone(): Player {
+    const seen = new Map<object, object>([[this.b.world, this.b.world]]);
+    const copy = <T>(value: T): T => {
+      if (typeof value !== 'object' || value === null) return value;
+      const known = seen.get(value);
+      if (known) return known as T;
+      const out = (Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value))) as Record<string, unknown>;
+      seen.set(value, out);
+      for (const key of Object.keys(value)) out[key] = copy((value as Record<string, unknown>)[key]);
+      return out as T;
+    };
+    const twin = copy(this) as Player;
+    twin.b.events = [];
+    twin.b.why = null;
+    return twin;
   }
 
   step(input: InputFrame): void {

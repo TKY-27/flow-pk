@@ -466,9 +466,12 @@ export class Stride implements ModeRun {
     const v = b.speed;
     const pace = gait(v);
     const wish = mul(b.wish, Math.min(b.wishSpeed, this.care));
-    const accel = clampLen(mul(sub(wish, v3(b.v.x, 0, b.v.z)), 1 / 0.22), RUN.brake);
+    // Place the foot for the push that will really come: a sprinter at top speed hardly accelerates any more.
+    const change = mul(sub(wish, v3(b.v.x, 0, b.v.z)), 1 / 0.22);
+    const speeding = dot(change, b.heading) > 0;
+    const accel = clampLen(change, speeding ? RUN.accel * Math.max(0.05, 1 - v / (RUN.sprint * 1.08)) : RUN.brake);
     let lead = add(mul(v3(b.v.x, 0, b.v.z), pace.contact / 2), mul(accel, -BODY.stand / G));
-    lead = clampLen(lead, 0.5);
+    lead = clampLen(lead, 0.52);
     const right = yawRight(v > 0.5 ? yawOf(b.heading) : b.yaw);
     const spread = this.beam ? 0.015 : lerp(0.11, 0.035, clamp01(v / 5));
     // Cheap early out: nothing solid anywhere near the soles yet.

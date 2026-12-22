@@ -5,7 +5,7 @@ import { footAt } from './perceive';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { BODY, G } from './tuning';
-import { add, clamp, dot, len, mad, mul, reject, v3, yawOf, yawRight, type V3 } from './vec';
+import { add, clamp, dist, dot, len, mad, mul, reject, v3, yawOf, yawRight, type V3 } from './vec';
 
 const HEIGHT = 0.4;
 /** Below this speed a slide is over. */
@@ -60,7 +60,7 @@ export class Slide implements ModeRun {
     b.apex = Math.max(b.p.y, this.air > 0 ? b.apex : -Infinity);
 
     this.limbs(b, ground !== null && near, right);
-    b.pitch.to(-0.55, 9);
+    b.pitch.to(-0.95, 9);
     b.roll.to(this.foot === 0 ? -0.15 : 0.15);
     b.sideways.to(0);
     b.stature.to(0.42, 12);
@@ -112,12 +112,13 @@ export class Slide implements ModeRun {
     const place = (limb: 'leftFoot' | 'rightFoot' | 'leftHand' | 'rightHand', forward: number, across: number, weight: number): void => {
       const s = mad(mad(b.p, f, forward), right, across);
       const hold = footAt(b.world, s.x, s.z, b.p.y + 0.1, b.p.y - 0.8);
-      if (hold) b.touch(limb, hold.point, hold.normal, hold.surface, weight, true);
+      const arm = limb === 'leftHand' ? dist(hold?.point ?? s, b.shoulder(-1)) : limb === 'rightHand' ? dist(hold?.point ?? s, b.shoulder(1)) : 0;
+      if (hold && arm < BODY.arm) b.touch(limb, hold.point, hold.normal, hold.surface, weight, true);
       else b.lift(limb);
     };
     place(side < 0 ? 'leftFoot' : 'rightFoot', 0.72, side * 0.08, 0.3);
     place(side < 0 ? 'rightFoot' : 'leftFoot', 0.3, -side * 0.16, 0.2);
-    place(side < 0 ? 'rightHand' : 'leftHand', -0.28, -side * 0.34, 0.15);
+    place(side < 0 ? 'rightHand' : 'leftHand', -0.42, -side * 0.3, 0.15);
     b.lift(side < 0 ? 'leftHand' : 'rightHand');
   }
 }

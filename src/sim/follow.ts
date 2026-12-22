@@ -71,7 +71,9 @@ export class Follow implements ModeRun {
 
     for (const c of this.plan.contacts) {
       const live = b.contacts[c.limb];
-      const stretch = dist(c.point, b.p) > (c.limb === 'leftHand' || c.limb === 'rightHand' ? 1.28 : BODY.leg + 0.1);
+      // A palm is down only while an arm of human length reaches it, a sole only while the leg does.
+      const stretch =
+        c.limb === 'leftHand' ? dist(c.point, b.shoulder(-1)) > BODY.arm : c.limb === 'rightHand' ? dist(c.point, b.shoulder(1)) > BODY.arm : dist(c.point, b.p) > BODY.leg + 0.1;
       if (t >= c.from && t < c.to && !stretch) {
         const fresh = !live.active;
         b.touch(c.limb, c.point, c.normal, c.surface, c.weight);
@@ -80,8 +82,8 @@ export class Follow implements ModeRun {
       else if (c.from > t && c.from - t < 0.8) b.plan(c.limb, c.point, c.normal, c.surface, c.from - t);
     }
     const pose = poseAt(this.plan.poses, t);
-    b.pitch.to(pose.pitch, 16);
-    b.roll.to(pose.roll, 16);
+    b.pitch.to(pose.pitch, 26);
+    b.roll.to(pose.roll, 26);
     b.stature.to(pose.stature);
     b.sideways.to(0);
     b.phase = t / this.total;
