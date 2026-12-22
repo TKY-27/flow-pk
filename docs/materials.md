@@ -12,7 +12,7 @@ uv run python -m textures.build precast_white@b    # same surface, another seed
 uv run python -m textures.check --seeds            # contract check, plus two byte-for-byte rebuilds
 ```
 
-The full library is about 135 jobs. It took 5 min 30 s (414 CPU seconds) on the M5 with other agents running, on 2026-12-22. The same code and seed give identical files, whatever the thread count, because the FFT worker count is fixed. The build runs at low priority with at most 3 processes (`--jobs`) of 3 threads. Images are replaced atomically, so readers never see half a file. The first run after an edit also compiles numba kernels.
+The full library is 142 jobs and 0.9 GB. It took 191 s on the M5 on 2026-12-22 (330 s earlier the same day, when the machine was swapping). The same code and seed give identical files, whatever the thread count, because the FFT worker count is fixed. The build runs at low priority with at most 3 processes (`--jobs`) of 3 threads. Images are replaced atomically, so readers never see half a file. The first run after an edit also compiles numba kernels.
 
 ## Output
 
@@ -71,7 +71,7 @@ Sheets land in `build/textures/_sheets/`. `sheet` is the evidence: sun and sky f
 
 ## State, best first
 
-Judged on 2026-12-22 from Cycles sheets, the CPU previewer and shots of the running game (`render-block` scene). "Photographic" means I would defend it beside the photograph at every distance on the sheet.
+Judged on 2026-12-22. The thirteen priority materials (render_white to galvanised plus steel_painted_white) were judged on Cycles sheets, the others on the CPU previewer (`_sheets/preview_rest_1.png`, `preview_rest_2.png`), because the GPU lock was busy. Several were also seen in the running game (`render-block` scene). "Photographic" means I would defend it beside the photograph at every distance on the sheet.
 
 | Verdict | Materials | What still gives them away |
 |---|---|---|
