@@ -58,12 +58,14 @@ class Emitter {
     public at: V3,
     private readonly db: number,
     private readonly reference: number,
+    /** Exponent of the distance law. 1 is free field; aircraft carry further, because their lows bend with the ground and the story needs them. */
+    rolloff = 1,
   ) {
     const { context } = mixer;
     this.tone = new BiquadFilterNode(context, { type: 'lowpass', frequency: 300, Q: 0.4 });
     this.gain = new GainNode(context, { gain: 0 });
     this.panner = new PannerNode(context, {
-      panningModel: mixer.output === 'headphones' ? 'HRTF' : 'equalpower', distanceModel: 'inverse', refDistance: reference, maxDistance: 10000,
+      panningModel: mixer.output === 'headphones' ? 'HRTF' : 'equalpower', distanceModel: 'exponential', refDistance: reference, rolloffFactor: rolloff, maxDistance: 10000,
       positionX: at.x, positionY: at.y, positionZ: at.z,
     });
     this.wet = new GainNode(context, { gain: 0 });
@@ -170,7 +172,7 @@ export class City {
   /** A helicopter or drone. Keep the handle, write `at`, `spin` and `load` every frame, call `remove()` when it is gone. */
   addAircraft(kind: 'helicopter' | 'drone', at: V3): Aircraft {
     const heli = kind === 'helicopter';
-    const emitter = new Emitter(this.mixer, this.kernel('flow-rotor', { kind, seed: this.seeds++ }), at, heli ? -5 : -10, heli ? 11 : 1.6);
+    const emitter = new Emitter(this.mixer, this.kernel('flow-rotor', { kind, seed: this.seeds++ }), at, heli ? -2 : -4, heli ? 16 : 2.5, heli ? 0.68 : 0.85);
     const craft: Aircraft = {
       at,
       spin: 1,

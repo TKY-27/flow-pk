@@ -47,7 +47,7 @@ registerProcessor(
   class extends AudioWorkletProcessor {
     static get parameterDescriptors() {
       return [
-        { name: 'ceiling', defaultValue: 0.86, automationRate: 'k-rate' },
+        { name: 'ceiling', defaultValue: 0.8, automationRate: 'k-rate' },
         { name: 'night', defaultValue: 0, automationRate: 'k-rate' },
         { name: 'small', defaultValue: 0, automationRate: 'k-rate' },
       ];

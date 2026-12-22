@@ -534,7 +534,7 @@ export class Master {
       this.tame[c]!.set(700, 0.7, this.rate);
     }
     const fast = 1 - Math.exp(-1 / (0.03 * this.rate));
-    const slow = 1 - Math.exp(-1 / (0.6 * this.rate));
+    const slow = 1 - Math.exp(-1 / (0.09 * this.rate)); // recovers between two footsteps
     const release = 1 - Math.exp(-1 / (0.12 * this.rate));
     const attack = 1 - Math.exp(-4.6 / this.size);
     for (let i = 0; i < n; i++) {
@@ -560,7 +560,7 @@ export class Master {
         this.energy += (e > this.energy ? fast : slow) * (e - this.energy);
         const level = 10 * Math.log10(this.energy * 0.5 + 1e-7);
         // 3:1 around −30 dB, with at most 14 dB of lift so room tone does not become a hiss.
-        const db = Math.min(14, (-30 - level) * 0.667) * p.night + 3 * p.night;
+        const db = Math.min(14, (-30 - level) * 0.667) * p.night + 5 * p.night;
         this.ride += 0.002 * (Math.pow(10, db / 20) - this.ride);
         l *= this.ride;
         r *= this.ride;

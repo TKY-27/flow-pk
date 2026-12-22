@@ -372,6 +372,7 @@ async function render(take: string, settings: Partial<AudioSettings> = {}, codec
 declare global {
   interface Window {
     __audio?: { takes: string[]; render: typeof render };
+    __audioContext?: BaseAudioContext;
   }
 }
 
@@ -401,6 +402,7 @@ const scene: AppScene = {
         stage = null;
         if (live?.context instanceof AudioContext) await live.context.close();
         live = await AudioEngine.create();
+        window.__audioContext = live.context;
         await live.resume();
         await live.complete;
         stage = new Stage(live, TAKES[name]!);
@@ -418,7 +420,7 @@ const scene: AppScene = {
     if (text) text.textContent = stage ? JSON.stringify({ zone: stage.zone, ...stage.engine.state() }, null, 1) : 'Pick a take.';
   },
   views: () => [{ name: 'roof', pos: [2, 21.6, 0], yaw: -Math.PI / 2, pitch: 0 }],
-  state: () => (live ? live.state() : { takes: Object.keys(TAKES) }),
+  state: () => (live && stage ? live.state() : { takes: Object.keys(TAKES) }),
 };
 
 export default scene;

@@ -40,7 +40,7 @@ audio.update({ dt, player: snapshot, timeScale });   // every displayed frame, d
 
 **Body** (`runner.ts`). Footfalls, toe-offs, hands, landings and drags follow simulation contacts. Struck metal is probed with rays and rings by its size. Breath follows `exertion`, waits for the stride, stops in flight and on beams, and the heart is heard when effort meets stillness or height. A step also sends a pulse that only the runner hears, for weight.
 
-**Mix** (`mixer.ts`). Buses for body, world, bed, music, voice and interface. States: `silent`, `menu`, `play`, `exposed`, `combat`, `down`, `cinematic`, `paused`. Slow motion lowers pitch by the square root of the time scale and closes the top. Target: -20 LUFS integrated in play, ceiling -1.3 dBFS.
+**Mix** (`mixer.ts`). Buses for body, world, bed, music, voice and interface. States: `silent`, `menu`, `play`, `exposed`, `combat`, `down`, `cinematic`, `paused`. Slow motion lowers pitch by the square root of the time scale and closes the top. Target: -20 LUFS integrated in play, ceiling -1.9 dBFS so that peaks between samples stay under -1 dBTP.
 
 ## Score
 
