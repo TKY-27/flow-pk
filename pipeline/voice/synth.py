@@ -33,7 +33,7 @@ def say(engine: str, text: str, instruct: str | None = None, ref: tuple[str, str
     elif engine == "qwen-clone":
         out = model.generate(text=text, ref_audio=ref[0], ref_text=ref[1], lang_code="english", **opt)
     elif engine == "voxcpm":
-        opt = {"inference_timesteps": 16, "warmup_patches": 1} | opt
+        opt = {"inference_timesteps": 12} | opt  # warm-up patches would cut the first word
         if ref:
             opt["ref_audio"] = ref[0]
         out = model.generate(text=text, instruct=instruct, **opt)

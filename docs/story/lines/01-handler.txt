@@ -358,10 +358,10 @@ tw 兩分鐘
 # story_window speaker=handler prio=90 once=1 act=1
 @ Quiet beat: no pursuer aware, player walking or still, 20 s since the last line. Story beats play in file order, one per quiet beat.
 - a  Why she trusts a stranger. She is not sentimental about it.
-en Thirty years I queued at your window. | You stamped things the same day.
-ja 30年 お前の窓口に並んだ | 判はいつも その日のうちだった
-cn 我在你窗口排了三十年队 | 你总是当天就盖章
-tw 我在你的窗口排了三十年隊 | 你總是當天就蓋章
+en Eleven years I queued at your window. | You stamped things the same day.
+ja 11年 お前の窓口に並んだ | 判はいつも その日のうちだった
+cn 我在你窗口排了十一年队 | 你总是当天就盖章
+tw 我在你的窗口排了十一年隊 | 你總是當天就蓋章
 
 # story_coat speaker=handler prio=90 once=1 act=1,2
 @ Quiet beat, after story_window.
