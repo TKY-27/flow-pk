@@ -24,8 +24,6 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 | AU-2 | S2 | audio | Nobody has listened on headphones. Every judgement so far is measurement. | play `?scene=audio`, take `run` | producer | open |
 | AU-3 | S3 | audio | Cloth, drone and tram bell measure further from recordings than recordings do from each other. | `cd pipeline && uv run python -m audio.check_world cloth drone tram` | audio | open |
 | AU-4 | S3 | audio | No recordings were fetched for setfoam, flags or the score's instruments, so those rest on the physical models alone. | docs/audio.md, Evidence | audio | open |
-| MV-4 | S3 | movement | A tap two steps before the edge (0.5 s at a sprint) takes off from the step before when that clears the gap, up to 3.4 m early. | `node tests/sim/measure.mjs`, takeOffs, 500 ms | movement | open |
-| MV-5 | S3 | movement | Palms stay down only 90 ms after a deep drop at a run; footage shows 130 to 200 ms. | docs/movement.md, Measured envelope | movement | open |
 | P-1 | S2 | pursuit | Hands on the runner hardly ever end a run (1 of 90). Being caught is a threat without teeth. | `node tests/pursuit/matrix.mjs --seeds 10` | pursuit | open |
 | P-2 | S2 | pursuit | Wardens in the street run back and forth below a runner on the roofs. | `node tests/pursuit/replay.mjs --seed 2 --skill expert`, blue lines | pursuit | open |
 | P-3 | S3 | pursuit | A runner held or tethered at a roof edge can be dragged over it. | `node tests/pursuit/replay.mjs --seed 5 --difficulty hard --skill average` | pursuit | open |
@@ -35,8 +33,6 @@ Severity: S1 breaks play or illusion, S2 noticeable, S3 polish. Close a row by m
 | CN-4 | S2 | city, for cinema | Largo da Cisterna: a cafe front with tables, and a window or roof edge 8 to 12 m above that sees them. | same, shot 2 | city | open |
 | CN-5 | S2 | city, for cinema | Avenida do Hospital seen north from the metro deck: a clear kerb lane of 350 m for the coaches. | same, shot 4 | city | open |
 | AN-1 | S2 | animation | Cloth follows the bones only: sleeves and trousers do not swing or fold. | any first-person view with an arm at rest | animation, characters | open |
-| AN-2 | S2 | movement | Holds on ladders, pipes, ledges and in slides appear without notice, so the hand arrives 0.06 to 0.26 s late. In a mantle the later contact overwrites the earlier one in `Body.plan`. | `node tests/anim/measure.mjs ladder,mantle,cat-leap`; docs/animation.md, Requests | movement | open |
-| AN-3 | S2 | animation | After a hard landing no palms are seen at a normal gaze: the simulation puts them beside the body. | `node tests/anim/review.mjs hard-landing` | animation, movement | open |
 | AN-4 | S2 | characters | Coarser meshes of `warden` and `kenji` had torn trouser legs on 2026-12-22, 19:20. Check again after the rebuild. | `?scene=anim-people&show=walk&lod=1` | characters | open |
 | G1-1 | S1 | city | The sea shows through the ground: two slits along Travessa do Tanoeiro, one along Beco da Roupa, and the floorless workshop behind its half-open shutter (Q14.4). Collision is closed. | `node tools/shot.mjs --scene city --cam 470.5,7.6,-214,0,-0.4`; `node tools/shot.mjs --scene city --cam 425.7,8.8,-290,3.1,0`; `docs/evidence/critique/g1-1-holes.jpg` | city | open |
 | G1-2 | S1 | city, props | Cars and scooters are placeholders: car glass uses `solar_glass`, the rear is open, lamps are body-coloured blocks, scooters are boxes on wheels. | `node tools/shot.mjs --scene city --cam 381.9,7.2,-206.2,0.1,-0.2,60`; `node tools/shot.mjs --scene city --cam 453.76,9.05,-328.2,-1.509,-0.18`; `docs/evidence/critique/g1-1-props.jpg` | city, props | open |
@@ -81,6 +77,11 @@ the southern flats. Pictures: `docs/evidence/game/`. "Bots" is `node tools/play/
 About P-4: not reproduced on this course. On Hard the director's stress is above 0.9 for 14 to 17 % of a run, nobody knows of the
 runner for 27 to 48 % of it, and the longest stretch without a pursuer who sees the runner has a median of 11 s for novices and
 38 s for average bots. Runs of 100 s cannot settle it; the same table will, on the full course.
+| AN-5 | S2 | animation | Knees and shoes are missing from the picture in precision landings, drops and most vaults; footage shows them. | `node tests/anim/compare.mjs precision,far-gap-drop,speed-vault` | movement and animation | open |
+| AN-6 | S2 | animation | On rough ground the first steps after a landing come late: a foot is more than 5 cm off its place in 28 % of the time on the ground, and hips turn faster than a person's in 4 % of frames. | `node tests/anim/measure.mjs --bots 4 --from 300` | movement and animation | open |
+| AN-7 | S3 | animation | No hands press at the lower corners at the end of a climb-up. Hands and arms leave the picture in hangs and swings. | `node tests/anim/compare.mjs climb-up,bar-swing` | movement and animation | open |
+| AN-8 | S3 | animation | Looking back in a hang, or held by somebody in a narrow place, a sleeve fills up to a third of the picture. | `?scene=game`, lower into a hang and look away from the wall | movement and animation | open |
+| R-6 | S2 | render | The runner's own shadow shows a pattern like a net on sunlit ground. | `docs/evidence/animation/play-vault-lane-roll.jpg`, frames 9 to 11 | render | open |
 
 ## Closed
 
@@ -95,3 +96,7 @@ runner for 27 to 48 % of it, and the longest stretch without a pursuer who sees 
 | CN-1 | city | 4a33d75 | walk from the drawer to the roof in `city.routes`: 34.44 of 34.44 m, head room 2.10 m; `city.clay --inside --only q01_1,q01_1_in,q01_3`. In the source, not yet in `public/assets/world` |
 | CN-6 | city | 4a33d75 | `places`, `doors` and `layout` in world.json, `Builder.fact`. In the source, not yet in `public/assets/world` |
 | CI-1 | city | this commit | 3.03 m clear under the first deck along the whole lane; 16 of 16 moves. In the source, not yet in `public/assets/world` |
+| MV-4 | movement | 959bbeb | tap 0.5 s before the edge: worst take-off 0.50 m from it, was 3.48; `node tests/sim/measure.mjs`, takeOffs |
+| MV-5 | movement | 825beed | palms down 167 ms after the feet for 165 to 200 ms; `details.test.ts` |
+| AN-2 | movement | 825beed, fbdc759 | 8 of 84 holds in the lanes come without notice, were 66 of 95; hands 95 % within 0.9 cm |
+| AN-3 | animation | 80138cf, 1b494cf | palms in the picture for half of a hard landing, 0 before; `docs/evidence/animation/verbs-before-after.jpg` |

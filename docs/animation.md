@@ -1,6 +1,6 @@
 # Animation
 
-Owner: animation lead. Code: `src/character/` except `assets/`, `src/scenes/anim.ts`, `src/scenes/anim-people.ts`, `tests/anim/`.
+Owner: the same as movement (`docs/movement.md`) since 2026-12-22, evening. Code: `src/character/` except `assets/`, `src/scenes/anim.ts`, `src/scenes/anim-people.ts`, `tests/anim/`.
 
 Every motion is computed. There are no clips and no motion capture. The simulation says where hands and feet are; this code decides how a body gets there.
 
@@ -37,8 +37,8 @@ warden.unit(unitBefore, unitAfter, alpha, dt, app.camera.position);
 
 1. **Two targets per limb.** The *free* target (`poses.ts`) moves with the trunk: gait curves, or the shape a body takes in the air or over a wall. The *bound* target is fixed to the world where the simulation touches or will touch. Time to contact blends them. When a hold ends or appears without notice, the difference is carried over together with its speed, so nothing jumps and a hand trails off a wall.
 2. **The trunk hangs from the eyes.** Camera, chest, legs and shadow therefore belong to one body. Reaching for something slightly too far turns the chest.
-3. **Feet.** The next foothold is predicted with the simulation's own rule. The foot stays where it visibly came down, even if the simulation chose a spot beside it, provided there is real ground. A leg that has run out of length pushes off early instead of dragging.
-4. **Hands** (`hand.ts`). A `Grip` reads the geometry: press, hook over an edge, or wrap a rod. Each finger joint closes until it touches the collision mesh. The elbow turns to where the wrist has the least to bend and twist.
+3. **Feet.** The simulation announces the next foothold while the other leg still carries. The curve of the swing leads the foot there; when a step comes sooner than a swing takes, the announced time does. The foot stays where it visibly came down, even if the simulation chose a spot beside it in the last moment, provided there is real ground. A leg that has run out of length pushes off early instead of dragging.
+4. **Hands** (`hand.ts`). A `Grip` reads the geometry: press, hook over an edge, or wrap a rod. Each finger joint closes until it touches the collision mesh. The elbow turns to where the wrist has the least to bend and twist. From one hold to the next a hand goes straight, not through its free pose. A hand that pressed on an edge turns into a hook when the body goes below it.
 5. **Acting** (`acting.ts`) lays aim, reload, radio, blows, wounds and holds over the movement. **Limp** (`limp.ts`) fits the skeleton to the ragdoll and leads back through a crouch with hands on the ground. **Face** (`face.ts`) blinks, looks, breathes and speaks.
 
 | File | Holds |
@@ -59,39 +59,77 @@ warden.unit(unitBefore, unitAfter, alpha, dt, app.camera.position);
 | `node tests/anim/review.mjs kong,slide [--port N]` | one sheet per situation: from the side, and through the eyes |
 | `node tests/anim/measure.mjs all` | foot slide, hand error, jerks, joint speeds, visibility, cost |
 | `node tests/anim/measure.mjs --bots 4 --from 300 --seconds 30` | the same in random yards; look at the worst entries |
+| `node tests/anim/view.mjs all [--gaze -10]` | how often hands and shoes are in the picture per verb, through the lens of the game. `kong --line` prints it moment by moment. Milliseconds, no browser |
+| `node tests/anim/compare.mjs kong,mantle --port N` | real footage above the game at the same phase, into `build/one/compare/`. Never commit those: the footage is not ours |
 | `node_modules/.bin/vitest run tests/anim` | regression test, 3 s |
 | `tools/shot.mjs --scene anim --param place=slice --param bot=1` | the city under the real renderer |
 | `tools/shot.mjs --scene anim-people --param show=gestures\|walk\|fall\|talk\|crowd` | people from outside |
 
 A long-running dev server needs `FLOW_HARNESS_CACHE` set, or edits by other agents reload the page during a capture. Then restart it after your own edits.
 
-## Measured, 2026-12-22
+## Measured, 2026-12-22, night
 
-60 frames a second, `noor`. "Yards" are eight random gyms of 30 s driven by the bot, seeds 300 to 303 and 400 to 403.
+60 frames a second, `noor`. "Yards" are eight random gyms of 30 s driven by the bot, seeds 300 to 303 and 400 to 403. "Before" is commit ae92164 put through the same instruments.
 
-| Quantity | Gym lanes | Yards | Gate |
-|----------|-----------|-------|------|
-| Foot slide while planted, median / 95 % / worst | 0.6 / 1.4 / 17 cm | 0.5 / 1.4 / 11 cm | 2 cm |
-| Hand off its hold while the arm can reach it, 95 % | 2.9 cm (announced), 0.5 cm (sudden) | 0.5 cm | 2 cm |
-| Time a simulated hold lies beyond a human arm | 20 % | 20 to 61 % | none |
-| Foot in the picture late or gone while the simulation has it down | 22 % | about 34 % | none |
-| Visible foot beside the simulated contact, median / 95 % | 7 / 24 cm | 12 to 14 / 47 cm | none |
-| Cost per body in Node, median / 95 % | 0.013 / 0.05 ms | 0.013 / 0.07 ms | 2 ms for all |
+| Quantity | Lanes before | Lanes now | Yards before | Yards now | Gate |
+|----------|------|------|------|------|------|
+| Foot slide while planted, 95 % / worst, cm | 1.3 / 5.8 | 1.4 / 5.5 | 1.4 / 15.9 | 1.7 / 9.7 | 2 |
+| Hand off its hold while the arm can reach it, 95 %, cm | 2.9 | 0.9 | 0.5 | 0.7 to 6.3 | 2 |
+| Time a hold lies beyond a human arm | 20 % | 12 % | 45 to 61 % | 26 to 32 % | none |
+| Holds and hops that come without notice | 66 of 95 | 8 of 84 | 67 of 101 | 27 of 92 | none |
+| Foot more than 5 cm off its place, or gone, while the simulation has it down | 18.8 % | 13.8 % | 29 to 32 % | 28 % | none |
+| Joints faster than a trained person's, share of frames: hip, knee, ankle | 1.9, 1.9, 1.4 | 1.5, 2.1, 0.7 | 3.3, 2.0, 2.3 | 4.1, 2.3, 1.2 | none |
+| Fastest single joint, degrees a second | 10,150 | 5,900 | 10,500 | 5,900 | none |
+| Visible foot beside the simulated contact, median / 95 %, cm | 6.5 / 24 | 3.5 / 25 | 10 to 12 / 45 | 3 / 34 | none |
 
-- **Outliers.** Single steps still slide by 5 to 17 cm: shuffling in a deep crouch, and the last push of a roll or a mantle.
-- **Late feet** are the price of not sliding. After an unforeseen foothold the leg takes 0.06 to 0.26 s to get there, and a leg that is out of length leaves early. In a steady run it is 5 % of the time.
-- **Cost** has spikes while fingers close on a new hold. The 99.9 % value ran from 0.2 to 5 ms on a machine shared with other jobs, so it is not a reliable number.
-- **Visibility.** At a sprint a hand is in view in 26 % of frames with the gaze 11 degrees down and 47 % at 20 degrees, never both. The footage has 22 %, looking further down through a wider lens, so the arms are still carried somewhat high. In a steady run at 4.2 m/s it is 6 % and 43 %.
-- **Joint speeds.** In the lanes knees and shoulders stay under 5,700 degrees a second and hips under 6,600. Single ankles reach 10,000 for one frame when a foot lets go in a roll. A human ankle does not.
-- **Not measured:** the cost inside the browser with matrices and skinning, and the share of frames on a real display.
+- **Slide and hands miss the gate in the tail.** One yard set has two holds 6 to 7 cm off. Where a body is let down from an edge the hands turn over for 0.18 s and are up to 18 cm off meanwhile.
+- **Late feet:** 6 % of the time in the lanes the foot is still within 10 cm, mostly in the first 50 ms. The rest are first steps after landings, holds and footholds nobody could foresee.
+- **Hips and knees** are still too fast in 2 to 5 % of frames, mostly when a step on rough ground comes early.
+- **Cost** in Node: median 0.02 ms per body. Not measured in the browser.
+
+Hands in the picture, share of frames at a gaze of 10 degrees down, through the game's lens (104 degrees, barrelled), at least 5 % inside the edge:
+
+| Verb | Before | Now | | Verb | Before | Now |
+|------|------|------|---|------|------|------|
+| run | 1 | 25 | | cat leap | 56 | 45 |
+| sprint | 6 | 28 | | climb-up | 6 | 20 |
+| kong | 11 | 31 | | mantle | 37 | 51 |
+| speed vault | 0 | 24 | | wall climb | 47 | 53 |
+| dash vault | 0 | 23 | | lower | 1 | 35 |
+| lazy vault | 0 | 20 | | corner | 0 | 52 |
+| hard landing | 0 | 51 | | hand over hand | 0 | 30 |
+| landing | 6 | 21 | | balance | 0 | 78 |
+| roll | 3 | 43 | | hang, shimmy, swing, zipline | 0 | 0 |
+| jump | 45 | 37 | | wall kick | 26 | 9 |
+
+The measure counts brief passes: in the running game a sheet of twelve sprint frames often shows a hand in one or two.
+
+## Beside real footage
+
+Judged at the same phase around the first contact. Ranked by how much the difference still betrays the game, worst first. Pictures: `docs/evidence/animation/verbs-before-after.jpg` (red line above the row before today), `docs/evidence/animation/play-vault-lane-roll.jpg` (real city).
+
+| Verb | Against | What still differs |
+|------|------|------|
+| swing, zipline, hang | no footage in first person | The arms leave the picture as soon as the hands hold. Real swings show the legs coming up |
+| climb-up | LUjR 29.1 s | The wall, the edge and the top pass in the right order. Real hands reappear at the lower corners and press; ours stay behind the eyes. Ours takes 1 s, the real one 1.5 to 2 s |
+| speed vault | LUjR 22.3 s, a turn vault | The hand is down in view, then the head has passed it after 40 ms. Real knees and shoes sweep the picture, ours show one shoe |
+| kong | z8Gx 67.9 s | Reach and touch agree within a frame. Real palms stay in view 100 ms and more because the runner is slower; ours 50 ms. The real gaze goes about 10 degrees deeper |
+| deep drop | LUjR 57.8 s | Palms go down at the right moment at the lower edge. The real ones land in the middle of the frame, with shoes seen before |
+| precision | LUjR 73.6 s | Arms agree. Real knees and shoes fill the lower third at the landing, ours are missing |
+| slide | no footage in first person | One hand is held stiffly in front. Shins without shoes |
+| wall climb | LUjR 100 s | Both hands reach together; the real ones go one after the other |
+| running | LUjR 38.6 and 44.3 s | Rhythm and height agree. Real hands come from the sides and show the wrist |
+| lazy vault, dash vault, underbar, ladder, wall run | no footage in first person | Read well, unproven |
+| cat leap, mantle, pipe | LUjR 28.4 and 37.7 s, dtQ5 99 s | Agree within a frame or two |
+| hard landing, roll, balance | LUjR 96.3, 49.7 and 76.6 s | Closest of all. In the roll real knees stay longer in view |
 
 ## What still looks artificial
 
 1. **Cloth does not move.** Sleeves and trousers follow the bones only. Close up this is the strongest tell in a still arm.
-2. **Hard landing.** The hands go down beside the body, so the slap of the palms is out of view at a normal gaze.
-3. **Low running** out of a slide or a deep landing looks squat, because the simulation stays low for several steps.
-4. **Holds on ladders, pipes and ledges switch in one tick.** The hand crosses in 0.06 to 0.26 s after the fact, so it is always slightly late.
-5. **Vault legs** are shaped by hand. They read well from the side, but in first person knees and shoes show less than in the footage.
+2. **Shoes and knees** are missing in precision landings, drops and most vaults.
+3. **The first steps** after a landing on rough ground: feet arrive late, hips turn too fast.
+4. **A shoulder close to the lens:** looking back in a hang, or with somebody holding on, a sleeve fills up to a third of the picture.
+5. **Hands just after a roll** pass very close to the eyes for a few frames.
 6. **Ragdoll** has no twist in the forearms and no hands that brace.
 7. Lips use English spelling, not phonemes. Good enough at two metres, not in a close-up.
 
@@ -103,9 +141,7 @@ Pictures: `docs/evidence/animation/`.
 
 | To | Need | Why |
 |----|------|-----|
-| movement | `Body.plan` should keep the earliest contact of a limb. Now a later one in the same manoeuvre overwrites it: `if (c.active \|\| (c.eta >= 0 && c.eta <= eta)) return;` | in a mantle the hands learn of the first hold 0.17 s too late |
-| movement | `eta` for shimmy, ladder, pipe, cat leap, slide and falls | item 4 above |
-| movement | plan the next foothold of a stride, and repeat free-fall landings every tick instead of every sixth | would make the prediction in `foresee` unnecessary |
-| movement | hands within about 0.62 m of the shoulder joint; `BODY.arm` is 0.76 | the arm of the rig is 0.53 m to the wrist |
-| movement | hands further ahead of the body in a hard landing, under the eyes | item 2 above |
 | characters | check LOD 1 to 3 of `warden` and `kenji`: legs were torn on 2026-12-22, 19:20 | seen in `anim-people` |
+| render | the runner's own shadow shows a pattern like a net on sunlit ground | `docs/evidence/animation/play-vault-lane-roll.jpg`, frames 9 to 11 |
+| pursuit, integration | rebuild `nav.bin` with the present controller | vaults, drops, edges and shimmying changed |
+| anybody with a head camera | first-person takes of slide, underbar, swing, ladder, dash and lazy vault | no footage to judge them by |

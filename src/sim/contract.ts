@@ -140,7 +140,7 @@ export interface PlayerSnapshot {
    * Neutral camera pose: `eye` with bob, nod, sway and landing scaled by the chosen `HeadProfile`.
    * The angles are offsets to add to the view, radians: yaw left, pitch up and roll right are positive. Yaw is large
    * when the body has turned away from the view, as in a hang: a neck only turns so far. Pitch includes the glance at the
-   * next hold, up to 26 degrees, from about 0.4 s before a hand touches until just after it.
+   * next hold, up to 29 degrees in the default profile, from about 0.6 s before a hand touches until just after it.
    */
   head: { position: V3; yaw: number; pitch: number; roll: number };
 
