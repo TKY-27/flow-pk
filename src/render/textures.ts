@@ -36,6 +36,7 @@ export interface MaterialSet {
   decals: [GPUTexture, GPUTexture];
   decalKinds: Record<string, DecalKind>;
   table: GPUBuffer;
+  tints: GPUBuffer;
 }
 
 async function image(url: string): Promise<ImageBitmap> {
@@ -120,12 +121,13 @@ export class TextureLoader {
 
   /** All material sets as two families of arrays (2048 and 1024 texels), plus the parameter table for world.wgsl. */
   async materials(base: string, scale = 1): Promise<MaterialSet> {
-    const index = (await (await fetch(`${base}/materials.json`)).json()) as { materials: MaterialRow[]; details: string[]; decals: Record<string, DecalKind> };
+    const index = (await (await fetch(`${base}/materials.json`)).json()) as { materials: MaterialRow[]; details: string[]; detailTiles: Record<string, number>; tint: Record<string, [number, number, number][]>; decals: Record<string, DecalKind> };
     const { materials, details } = index;
     const relief = materials.filter((m) => m.relief);
     const families = [materials.filter((m) => m.res > 1024), materials.filter((m) => m.res <= 1024)];
     const arrays: GPUTexture[] = [];
     const table = new Float32Array(materials.length * 12);
+    const hues: number[] = [];
     const work: Promise<void>[] = [];
     /** Loads images, compresses them into the given arrays. */
     const add = (urls: [string, 'mipColor' | 'mipSurface'][], size: number, jobs: Parameters<TextureLoader['compress']>[2], layer: number): void => {
@@ -148,8 +150,10 @@ export class TextureLoader {
       const set = trio(String(size), size, rows.length);
       arrays.push(...set);
       rows.forEach((m, layer) => {
+        const tint = (m.tint && index.tint[m.name]) || [];
         const flags = (m.stochastic ? 1 : 0) | (m.metalMask ? 2 : 0) | (m.tint ? 4 : 0);
-        table.set([1 / m.tile, layer, family, flags, m.metal, m.streak, m.detail ? details.indexOf(m.detail) : -1, relief.indexOf(m), m.heightRange], m.id * 12);
+        table.set([1 / m.tile, layer, family, flags, m.metal, m.streak, m.detail ? details.indexOf(m.detail) : -1, relief.indexOf(m), m.heightRange, 1 / (index.detailTiles[m.detail ?? ''] ?? 0.5), hues.length / 4, tint.length], m.id * 12);
+        for (const c of tint) hues.push(...c, 1);
         add([[`${m.name}.color.avif`, 'mipColor'], [`${m.name}.surface.avif`, 'mipSurface']], size, jobs(set), layer);
       });
     });
@@ -164,7 +168,7 @@ export class TextureLoader {
     add([['decals.color.avif', 'mipColor'], ['decals.surface.avif', 'mipSurface']], 4096 * scale, jobs(atlas), 0);
     await Promise.all(work);
     atlas[1].destroy();
-    return { arrays, details: detail, reliefs, decals: [atlas[0], atlas[2]], decalKinds: index.decals, table: this.gpu.upload('materials', table, GPUBufferUsage.STORAGE) };
+    return { arrays, details: detail, reliefs, decals: [atlas[0], atlas[2]], decalKinds: index.decals, table: this.gpu.upload('materials', table, GPUBufferUsage.STORAGE), tints: this.gpu.upload('tints', Float32Array.from(hues.length ? hues : [1, 1, 1, 1]), GPUBufferUsage.STORAGE) };
   }
 
   /** Same-sized images without mips, one per layer. */

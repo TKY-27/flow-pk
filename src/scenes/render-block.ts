@@ -72,9 +72,9 @@ const scene: AppScene = {
     flow.time = clock;
     spinner.rotation.y = clock * 6;
     if (app.params.has('run') && !app.viewOverride) {
-      const a = (clock * 7) / 9; // 9 m radius
+      const a = (clock * 7) / 7.5; // 7.5 m radius
       const step = clock * Math.PI * 2 * 1.45;
-      app.camera.position.set(...at(412.5 + Math.cos(a) * 9, 262.5 + Math.sin(a) * 9, 18 + EYE + 0.045 * Math.sin(step * 2)));
+      app.camera.position.set(...at(409.3 + Math.cos(a) * 7.5, 263 + Math.sin(a) * 7.5, 18 + EYE + 0.045 * Math.sin(step * 2)));
       const glance = 0.9 * Math.sin(clock * 1.9) ** 3;
       app.camera.rotation.set(-0.1 + 0.012 * Math.cos(step * 2), a + glance, 0.012 * Math.sin(step), 'YXZ');
     }

@@ -565,7 +565,7 @@ def build_backdrop():
     r, c = GX.shape
     j, i = np.meshgrid(np.arange(r - 1), np.arange(c - 1), indexing="ij")
     a = (j * c + i).ravel()
-    m.add(p.reshape(-1, 3), n.reshape(-1, 3), p[..., :2].reshape(-1, 2), np.concatenate([np.stack([a, a + 1, a + c + 1], 1), np.stack([a, a + c + 1, a + c], 1)]), SOIL, col=(0, .5, .5, 1))
+    m.add(p.reshape(-1, 3), n.reshape(-1, 3), p[..., :2].reshape(-1, 2), np.concatenate([np.stack([a, a + 1, a + c + 1], 1), np.stack([a, a + c + 1, a + c], 1)]), FOLIAGE, col=(0, .5, .5, 1))
     return coherent(m.finish(2048, pad=1))
 
 

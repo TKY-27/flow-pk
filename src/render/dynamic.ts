@@ -14,10 +14,11 @@ type BackendData = Record<string, unknown>;
 export class DynamicPass {
   readonly shadowMap: GPUTexture;
   private readonly target: THREE.RenderTarget;
-  private readonly shadowTarget: THREE.RenderTarget;
+  /** One target per layer: three.js caches the attachment views of a target, so a target cannot change layers. */
+  private readonly shadowTargets: THREE.RenderTarget[];
   private readonly camera = new THREE.PerspectiveCamera();
   private readonly shadowCameras: THREE.Camera[];
-  private readonly depthOnly = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide });
+  private readonly depthOnly = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide, blending: THREE.NoBlending });
   private readonly steadyProjection = new THREE.Matrix4();
   private readonly outputs;
 
@@ -38,8 +39,12 @@ export class DynamicPass {
     this.target.textures.forEach((t, i) => (t.name = NAMES[i]!));
     this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
     this.shadowMap = gpu.device.createTexture({ label: 'moving shadow', size: [shadowSize, shadowSize, 2], format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-    this.shadowTarget = new THREE.RenderTarget(shadowSize, shadowSize, { depthBuffer: true, format: THREE.RedFormat, generateMipmaps: false });
-    this.shadowTarget.depthTexture = new THREE.DepthTexture(shadowSize, shadowSize, THREE.FloatType);
+    this.shadowTargets = [0, 1].map((layer) => {
+      const t = new THREE.RenderTarget(shadowSize, shadowSize, { depthBuffer: true, format: THREE.RedFormat, generateMipmaps: false });
+      t.depthTexture = new THREE.DepthTexture(shadowSize, shadowSize, THREE.FloatType);
+      this.adoptDepth(t.depthTexture, this.shadowMap, layer);
+      return t;
+    });
     this.shadowCameras = [0, 1].map(() => this.prepare(new THREE.Camera()));
     this.prepare(this.camera);
     scene.background = null;
@@ -90,8 +95,7 @@ export class DynamicPass {
       const c = this.shadowCameras[i]!;
       c.projectionMatrix.copy(m);
       c.projectionMatrixInverse.copy(m).invert();
-      this.adoptDepth(this.shadowTarget.depthTexture!, this.shadowMap, i);
-      renderer.setRenderTarget(this.shadowTarget);
+      renderer.setRenderTarget(this.shadowTargets[i]!);
       renderer.render(scene, c);
     });
     scene.overrideMaterial = null;

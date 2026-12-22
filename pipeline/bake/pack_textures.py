@@ -107,6 +107,12 @@ def pack(row):
                 placeholder=not real, bytes=total)
 
 
+def linear(hue):
+    """sRGB "#rrggbb" or [r, g, b] in 0..1 or 0..255 to linear."""
+    c = np.array([int(hue[i:i + 2], 16) for i in (1, 3, 5)] if isinstance(hue, str) else hue, float)
+    return [round(float(v), 4) for v in srgb_to_linear(c / 255 if c.max() > 1 else c)]
+
+
 def pack_details(names):
     for n in names:
         src, dst = ROOT / f"build/textures/detail/{n}.png", OUT / f"detail.{n}.avif"
@@ -169,6 +175,10 @@ if __name__ == "__main__":
     details = sorted({r["detail"] for r in rows if r.get("detail") and (ROOT / f"build/textures/detail/{r['detail']}.png").exists()})
     pack_details(details)
     decals = pack_decals()
-    tint = tomllib.loads((ROOT / "pipeline/materials.toml").read_text()).get("tint", {})
-    index.write_text(json.dumps(dict(materials=[old[r["name"]] for r in rows], details=details, tint=tint, decals=decals), indent=1))
+    detail_tiles = {n: json.loads((ROOT / f"build/textures/detail/{n}.json").read_text())["tile_m"] for n in details}
+    tint = {k: [linear(c) for c in v] for k, v in tomllib.loads((ROOT / "pipeline/materials.toml").read_text()).get("tint", {}).items()}
+    for r in rows:
+        if r.get("tint") and r["name"] not in tint:
+            print(f"warning: {r['name']} has tint = true but no hues in [tint]; it stays neutral")
+    index.write_text(json.dumps(dict(materials=[old[r["name"]] for r in rows], details=details, detailTiles=detail_tiles, tint=tint, decals=decals), indent=1))
     print(f"{len(rows)} materials, {sum(m['bytes'] for m in old.values()) / 1e6:.1f} MB")

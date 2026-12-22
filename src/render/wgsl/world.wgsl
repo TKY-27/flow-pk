@@ -9,7 +9,9 @@ struct Material {
   detail: f32,     // layer of the close-range array, -1 none
   relief: f32,     // layer of the relief array, -1 none
   depth: f32,      // relief depth in metres
-  pad0: f32, pad1: f32, pad2: f32,
+  detailScale: f32,  // repeats per metre of the close-range layer
+  tintFirst: f32,
+  tintCount: f32,
 }
 
 @group(0) @binding(0) var<uniform> F: Frame;
@@ -34,6 +36,7 @@ struct Material {
 @group(0) @binding(19) var decalColor: texture_2d_array<f32>;
 @group(0) @binding(20) var decalSurface: texture_2d_array<f32>;
 @group(0) @binding(21) var<storage, read> decals: array<Decal>;
+@group(0) @binding(22) var<storage, read> tints: array<vec4f>;
 struct Decal { pos: vec4f, right: vec4f, up: vec4f, rect: vec4f }  // w: width, height, opacity, brightness
 
 struct VIn {
@@ -214,13 +217,15 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
   // Large slow variation breaks up what tiling is left; nothing in a city is one flat colour for ten metres.
   let wide = textureSampleLevel(noise, aniso, v.uv * .021 + v.color.b * 3., 0.).x + textureSampleLevel(noise, aniso, v.uv.yx * .073, 0.).y - 1.;
   var albedo = t.albedo * (1. + .10 * wide);
+  if (m.tintCount > 0.) { albedo *= tints[u32(m.tintFirst + min(floor(v.color.b * m.tintCount), m.tintCount - 1.))].rgb; }
   var rough = t.rough + .05 * wide;
   var nxy = t.normal;
   let close = saturate(2.2 - dist / 1.8);
   if (m.detail >= 0. && close > 0.) {
-    let q = v.uv * 2.;
-    let n2 = textureSampleGrad(details, aniso, q, u32(m.detail), duv1 * 2., duv2 * 2.).xy * 2. - 1.;
-    let tone = textureSampleGrad(detailTones, aniso, q, u32(m.detail), duv1 * 2., duv2 * 2.).xy * 2. - 1.;
+    let k = m.detailScale;
+    let q = v.uv * k;
+    let n2 = textureSampleGrad(details, aniso, q, u32(m.detail), duv1 * k, duv2 * k).xy * 2. - 1.;
+    let tone = textureSampleGrad(detailTones, aniso, q, u32(m.detail), duv1 * k, duv2 * k).xy * 2. - 1.;
     nxy += n2 * close;
     albedo *= 1. + tone.x * close * .8;
     rough += tone.y * close * .5;
