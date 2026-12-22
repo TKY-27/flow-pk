@@ -69,7 +69,7 @@ The export contract runs v along a member. The timber, plywood and brushed-metal
 
 ## Budgets
 
-124 props, 20.2 MB on disk, 1.22 M stored triangles, about 73 MB on the GPU if every level is loaded. Pages and materials 40 to 46 add 2 MB on disk. The slice places about 17,000 cards.
+124 props, 20.2 MB on disk, 1.22 M stored triangles, about 73 MB on the GPU if every level is loaded. Pages, cards and materials 40 to 46 take 2.3 MB on disk. The slice places about 17,000 cards.
 Cards cost 64 bytes each and are never culled one by one: the renderer asks for fewer than 100,000 in the whole district.
 The last level aims at 128 triangles, one cluster; cars at 420.
 
