@@ -59,6 +59,15 @@ export class TextureLoader {
     this.module = gpu.shader('compress', compressCode);
   }
 
+  private readonly later: (() => Promise<void>)[] = [];
+  /** Replaces the first tier, one image at a time so that no frame waits for it. */
+  async finish(): Promise<void> {
+    for (let job = this.later.shift(); job; job = this.later.shift()) {
+      await job();
+      await new Promise((r) => setTimeout(r, 30));
+    }
+  }
+
   private uploadBitmap(bitmap: ImageBitmap, mips: number): GPUTexture {
     const t = this.gpu.device.createTexture({
       size: [bitmap.width, bitmap.height],
@@ -126,7 +135,8 @@ export class TextureLoader {
   }
 
   /** All material sets as two families of arrays (2048 and 1024 texels), plus the parameter table for world.wgsl. */
-  async materials(base: string, scale = 1): Promise<MaterialSet> {
+  /** With `quick`, everything starts from a small first tier; `finish` brings the full images afterwards. */
+  async materials(base: string, scale = 1, quick = false): Promise<MaterialSet> {
     const index = (await (await fetch(`${base}/materials.json`)).json()) as { materials: MaterialRow[]; details: string[]; detailTiles: Record<string, number>; tint: Record<string, [number, number, number][]>; decals: Record<string, DecalKind>; leaves: Record<string, DecalKind> };
     const { materials, details } = index;
     const relief = materials.filter((m) => m.relief);
@@ -137,13 +147,15 @@ export class TextureLoader {
     const work: Promise<void>[] = [];
     /** Loads images, compresses them into the given arrays. */
     const add = (urls: [string, 'mipColor' | 'mipSurface'][], size: number, jobs: Parameters<TextureLoader['compress']>[2], layer: number): void => {
-      work.push((async () => {
+      const put = async (folder: string): Promise<void> => {
         const mips = jobs[0]!.array.mipLevelCount;
-        const bitmaps = await Promise.all(urls.map(async ([u]) => this.sized(await image(`${base}/${u}`), size)));
+        const bitmaps = await Promise.all(urls.map(async ([u]) => this.sized(await image(`${folder}/${u}`), size)));
         const sources = bitmaps.map((b, i) => ({ texture: this.uploadBitmap(b, mips), mip: urls[i]![1] }));
         for (const b of bitmaps) b.close();
         this.compress(sources, size, jobs, layer);
-      })());
+      };
+      work.push(put(quick ? `${base}/low` : base));
+      if (quick) this.later.push(() => put(base));
     };
     const trio = (label: string, size: number, layers: number): [GPUTexture, GPUTexture, GPUTexture] => {
       const mips = Math.log2(size) + 1;
@@ -175,7 +187,8 @@ export class TextureLoader {
     const leaves = trio('leaves', 2048 * scale, 1);
     add([['leafcards.color.avif', 'mipColor'], ['leafcards.surface.avif', 'mipSurface']], 2048 * scale, jobs(leaves), 0);
     await Promise.all(work);
-    atlas[1].destroy();
+    if (quick) this.later.push(async () => atlas[1].destroy());
+    else atlas[1].destroy();
     return { arrays, details: detail, reliefs, decals: [atlas[0], atlas[2]], decalKinds: index.decals, leaves, leafKinds: index.leaves, table: this.gpu.upload('materials', table, GPUBufferUsage.STORAGE), tints: this.gpu.upload('tints', Float32Array.from(hues.length ? hues : [1, 1, 1, 1]), GPUBufferUsage.STORAGE) };
   }
 

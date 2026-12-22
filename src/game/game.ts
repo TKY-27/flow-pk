@@ -153,7 +153,7 @@ export class Game implements UiHost {
       return null;
     });
 
-    this.flow = await FlowRenderer.create(app, qualityOf(ui.settings, this.auto));
+    this.flow = await FlowRenderer.create(app, qualityOf(ui.settings, this.auto), true);
     mark('renderer');
     const course = await json<Course>('course.json');
     this.streamer = new Streamer((message) => console.warn(message));
@@ -187,6 +187,7 @@ export class Game implements UiHost {
     mark('sound');
     this.toTitle();
     ui.event({ type: 'ready' });
+    void this.flow.textures.finish().then(() => mark('textures'), (error: unknown) => console.warn('The small textures stay.', error));
   }
 
   private memoryRunner(): string {

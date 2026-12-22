@@ -192,13 +192,14 @@ export class FlowRenderer {
     context.configure({ device: backend.device, format: this.canvasFormat, alphaMode: 'opaque' });
   }
 
-  static async create(app: App, quality: Quality = QUALITY.high): Promise<FlowRenderer> {
+  /** `quick` starts with small textures; call `textures.finish()` when there is time. */
+  static async create(app: App, quality: Quality = QUALITY.high, quick = false): Promise<FlowRenderer> {
     const r = new FlowRenderer(app, quality);
-    await r.init();
+    await r.init(quick);
     return r;
   }
 
-  private async init(): Promise<void> {
+  private async init(quick: boolean): Promise<void> {
     const { gpu } = this;
     const { device } = gpu;
     const get = async (path: string): Promise<Response> => {
@@ -210,7 +211,7 @@ export class FlowRenderer {
     const [skyData, airData, materials] = await Promise.all([
       get('/assets/sky/sky.bin').then((r) => r.arrayBuffer()),
       get('/assets/sky/aerial.bin').then((r) => r.arrayBuffer()),
-      this.textures.materials('/assets/textures', this.quality.textureScale),
+      this.textures.materials('/assets/textures', this.quality.textureScale, quick),
     ]);
     const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
     const [sw, sh] = this.sky.sky;
