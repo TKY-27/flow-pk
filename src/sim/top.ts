@@ -105,9 +105,13 @@ export function spring(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nu
   const square = -dot(o.out, dir);
   if (square < 0.6) return null;
   const strideLength = b.speed * (from.contactTime + 0.13);
-  // Far enough away to rise to it: the higher, the further.
-  const ideal = clamp(0.35 + b.speed * (0.06 + 0.13 * o.height), 0.6, 1.9);
-  const wait = from.nextGround && o.dist - strideLength > ideal * 0.65;
+  // Far enough away to rise to it: the hips have to get to 0.58 m over the top before the foot does.
+  const up = JUMP.standing * 0.97 * b.can.power;
+  const lift = clamp(o.height + 0.58 - 1.05, 0, (up * up) / (2 * G) - 0.02);
+  const least = 0.3 + b.speed * (0.09 + (0.85 * (up - Math.sqrt(up * up - 2 * G * lift))) / G);
+  const ideal = clamp(least + 0.2, 0.6, 3);
+  // The next foot is only worth waiting for while it still lands far enough away.
+  const wait = from.nextGround && o.dist - strideLength > least;
   if (o.dist > 0.9 + b.speed * 0.42 && !wait) return null;
   const refuse = (reason: string): void => b.why?.(`spring: ${reason}`);
   const inset = clamp(o.depth - 0.1, 0.02, 0.45);
@@ -115,7 +119,7 @@ export function spring(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nu
   const foot = footAt(b.world, spot.x, spot.z, l.point.y + 0.2, l.point.y - 0.12) ?? footAt(b.world, l.point.x + dir.x * 0.03, l.point.z + dir.z * 0.03, l.point.y + 0.2, l.point.y - 0.12);
   if (!foot) return null;
   const reach = dot(sub(foot.point, b.p), dir);
-  const cap = JUMP.running * b.can.power;
+  const cap = JUMP.standing * b.can.power;
   // Up to knee height the foot only taps the top. Something waist high is stepped on deep and slower, and pushed off for longer.
   const deep = clamp01((o.height - 0.6) / 0.4);
   const behind = lerp(0.36, 0.52, deep);
@@ -152,7 +156,7 @@ export function spring(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nu
       refuse('too close');
       continue;
     }
-    for (const over of [0.78, 0.66, 0.59]) {
+    for (const over of [0.78, 0.66, 0.59, 0.55]) {
       const toe = pushOff(b, from, mul(dir, v), riseSpeed(foot.point.y + over - probe.state.p.y, time));
       if (!toe || toe.state.v.y > cap || toe.state.v.y < 0.2) continue;
       const rising = ballistic(toe.state, time);
