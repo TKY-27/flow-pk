@@ -247,7 +247,8 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32) -> Baked {
 
   let nz = sqrt(saturate(1. - dot(nxy, nxy)));
   let n = normalize(T * nxy.x + B * nxy.y + N * nz);
-  rough = filterRoughness(clamp(rough, .04, 1.), n, dpdx(N), dpdy(N));
+  // The mapped normal, not the geometric one: spangle and grain that change within a pixel must widen the highlight.
+  rough = filterRoughness(clamp(rough, .04, 1.), n, dpdx(n), dpdy(n));
 
   let metal = select(m.metal, m.metal * t.mask, (flags & 2u) != 0u);
   let micro = select(t.mask, 1., (flags & 2u) != 0u) * mix(1., v.color.a, .6);
