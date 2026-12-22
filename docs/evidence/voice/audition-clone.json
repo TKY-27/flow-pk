@@ -1,0 +1,1764 @@
+{
+ "chatterbox.controller.0.21": {
+  "dur": 11.76,
+  "lead": 0.02,
+  "tail": 0.48,
+  "speech": 7.16,
+  "pauses": [
+   [
+    1.11,
+    1.45
+   ],
+   [
+    4.28,
+    0.73
+   ],
+   [
+    7.03,
+    0.98
+   ],
+   [
+    9.01,
+    0.94
+   ]
+  ],
+  "sps": 5.45,
+  "clip": 0.0,
+  "f0_med": 98.9,
+  "f0_range": 9.0,
+  "f0_move": 32.3,
+  "f0_final": -2.8,
+  "hnr": 9.4,
+  "en_range": 22.2,
+  "clicks": 3,
+  "hf": -23.4,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0,
+  "mos": 4.44,
+  "sim": 0.832
+ },
+ "chatterbox.controller.0.22": {
+  "dur": 12.8,
+  "lead": 0.13,
+  "tail": 0.45,
+  "speech": 7.15,
+  "pauses": [
+   [
+    0.79,
+    1.19
+   ],
+   [
+    3.86,
+    0.66
+   ],
+   [
+    6.71,
+    2.22
+   ],
+   [
+    10.03,
+    1.0
+   ]
+  ],
+  "sps": 5.45,
+  "clip": 0.0,
+  "f0_med": 99.8,
+  "f0_range": 8.1,
+  "f0_move": 32.8,
+  "f0_final": -3.5,
+  "hnr": 10.3,
+  "en_range": 22.8,
+  "clicks": 12,
+  "hf": -19.0,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0,
+  "mos": 4.43,
+  "sim": 0.831
+ },
+ "chatterbox.handler.0.21": {
+  "dur": 2.68,
+  "lead": 0.03,
+  "tail": -0.01,
+  "speech": 1.52,
+  "pauses": [
+   [
+    0.4,
+    0.66
+   ],
+   [
+    2.18,
+    0.48
+   ]
+  ],
+  "sps": 5.26,
+  "clip": 0.0,
+  "f0_med": 138.8,
+  "f0_range": 8.2,
+  "f0_move": 38.4,
+  "f0_final": -0.8,
+  "hnr": 13.6,
+  "en_range": 23.5,
+  "clicks": 0,
+  "hf": -26.6,
+  "asr": "Third, you never could read a plan.",
+  "wer": 0.143,
+  "mos": 3.29,
+  "sim": 0.709
+ },
+ "chatterbox.handler.0.22": {
+  "dur": 3.16,
+  "lead": 0.14,
+  "tail": -0.01,
+  "speech": 1.84,
+  "pauses": [
+   [
+    0.66,
+    0.71
+   ],
+   [
+    2.65,
+    0.48
+   ]
+  ],
+  "sps": 4.35,
+  "clip": 0.0,
+  "f0_med": 130.6,
+  "f0_range": 7.7,
+  "f0_move": 35.9,
+  "f0_final": -0.5,
+  "hnr": 13.9,
+  "en_range": 27.3,
+  "clicks": 0,
+  "hf": -26.6,
+  "asr": "Third, he never could read a plan.",
+  "wer": 0.0,
+  "mos": 3.46,
+  "sim": 0.727
+ },
+ "chatterbox.handler.1.21": {
+  "dur": 4.96,
+  "lead": 0.16,
+  "tail": -0.01,
+  "speech": 3.18,
+  "pauses": [
+   [
+    0.91,
+    0.75
+   ],
+   [
+    3.36,
+    0.32
+   ],
+   [
+    4.37,
+    0.56
+   ]
+  ],
+  "sps": 4.09,
+  "clip": 0.0,
+  "f0_med": 141.7,
+  "f0_range": 9.0,
+  "f0_move": 37.8,
+  "f0_final": -2.8,
+  "hnr": 13.0,
+  "en_range": 24.8,
+  "clicks": 6,
+  "hf": -18.3,
+  "asr": "4,000. 112 names. Keep it dry.",
+  "wer": 0.6,
+  "mos": 4.56,
+  "sim": 0.835
+ },
+ "chatterbox.handler.1.22": {
+  "dur": 4.32,
+  "lead": 0.22,
+  "tail": 0.5,
+  "speech": 2.6,
+  "pauses": [
+   [
+    0.89,
+    0.62
+   ],
+   [
+    2.73,
+    0.38
+   ]
+  ],
+  "sps": 5.0,
+  "clip": 0.0,
+  "f0_med": 144.9,
+  "f0_range": 7.6,
+  "f0_move": 37.6,
+  "f0_final": -0.8,
+  "hnr": 13.6,
+  "en_range": 21.9,
+  "clicks": 4,
+  "hf": -17.7,
+  "asr": "4,000. 112 names. Keep it dry.",
+  "wer": 0.6,
+  "mos": 4.5,
+  "sim": 0.802
+ },
+ "chatterbox.pilot.0.21": {
+  "dur": 5.52,
+  "lead": 0.02,
+  "tail": 0.51,
+  "speech": 4.99,
+  "pauses": [],
+  "sps": 4.61,
+  "clip": 0.0,
+  "f0_med": 107.5,
+  "f0_range": 13.9,
+  "f0_move": 50.3,
+  "f0_final": -11.6,
+  "hnr": 9.1,
+  "en_range": 26.4,
+  "clicks": 1,
+  "hf": -21.4,
+  "asr": "Yvota, lifting now. Hospital roof, east side of town. I can sit there 90 seconds.",
+  "wer": 0.067,
+  "mos": 4.04,
+  "sim": 0.733
+ },
+ "chatterbox.pilot.0.22": {
+  "dur": 5.56,
+  "lead": 0.11,
+  "tail": 0.4,
+  "speech": 4.44,
+  "pauses": [
+   [
+    0.63,
+    0.21
+   ],
+   [
+    1.45,
+    0.21
+   ],
+   [
+    3.51,
+    0.19
+   ]
+  ],
+  "sps": 5.18,
+  "clip": 0.0,
+  "f0_med": 111.8,
+  "f0_range": 15.2,
+  "f0_move": 42.8,
+  "f0_final": -6.4,
+  "hnr": 9.2,
+  "en_range": 25.8,
+  "clicks": 2,
+  "hf": -21.8,
+  "asr": "Gay voter, lifting now, hospital roof, east side of town. I can sit there 90 seconds.",
+  "wer": 0.133,
+  "mos": 4.12,
+  "sim": 0.761
+ },
+ "chatterbox.warden.0.21": {
+  "dur": 2.4,
+  "lead": 0.12,
+  "tail": 0.39,
+  "speech": 1.89,
+  "pauses": [],
+  "sps": 3.17,
+  "clip": 0.0,
+  "f0_med": 359.6,
+  "f0_range": 12.2,
+  "f0_move": 30.8,
+  "f0_final": -3.6,
+  "hnr": 11.4,
+  "en_range": 30.3,
+  "clicks": 0,
+  "hf": -36.3,
+  "asr": "Stairs! Go around by the stairs!",
+  "wer": 0.167,
+  "mos": 4.1,
+  "sim": 0.598
+ },
+ "chatterbox.warden.0.22": {
+  "dur": 2.44,
+  "lead": 0.02,
+  "tail": 0.45,
+  "speech": 1.7,
+  "pauses": [
+   [
+    0.56,
+    0.27
+   ]
+  ],
+  "sps": 3.53,
+  "clip": 0.0,
+  "f0_med": 349.4,
+  "f0_range": 11.4,
+  "f0_move": 35.6,
+  "f0_final": -7.4,
+  "hnr": 13.4,
+  "en_range": 24.1,
+  "clicks": 1,
+  "hf": -33.1,
+  "asr": "Stairs! Go around by the stairs!",
+  "wer": 0.167,
+  "mos": 3.51,
+  "sim": 0.62
+ },
+ "ming.controller.0.21": {
+  "dur": 9.3,
+  "lead": 0.29,
+  "tail": 0.3,
+  "speech": 7.44,
+  "pauses": [
+   [
+    1.11,
+    0.28
+   ],
+   [
+    3.35,
+    0.35
+   ],
+   [
+    5.86,
+    0.29
+   ],
+   [
+    7.28,
+    0.35
+   ]
+  ],
+  "sps": 5.24,
+  "clip": 0.0,
+  "f0_med": 95.0,
+  "f0_range": 21.9,
+  "f0_move": 32.5,
+  "f0_final": -3.1,
+  "hnr": 9.2,
+  "en_range": 17.5,
+  "clicks": 1,
+  "hf": -22.8,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0,
+  "mos": 3.89,
+  "sim": 0.846
+ },
+ "ming.controller.0.22": {
+  "dur": 8.8,
+  "lead": 0.25,
+  "tail": 0.32,
+  "speech": 7.07,
+  "pauses": [
+   [
+    1.08,
+    0.26
+   ],
+   [
+    3.28,
+    0.34
+   ],
+   [
+    5.64,
+    0.34
+   ],
+   [
+    7.0,
+    0.22
+   ]
+  ],
+  "sps": 5.52,
+  "clip": 0.0,
+  "f0_med": 91.2,
+  "f0_range": 11.2,
+  "f0_move": 34.3,
+  "f0_final": -3.8,
+  "hnr": 8.5,
+  "en_range": 17.7,
+  "clicks": 0,
+  "hf": -22.1,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0,
+  "mos": 4.13,
+  "sim": 0.792
+ },
+ "ming.handler.0.21": {
+  "dur": 2.8,
+  "lead": 0.25,
+  "tail": 0.34,
+  "speech": 1.84,
+  "pauses": [
+   [
+    0.74,
+    0.37
+   ]
+  ],
+  "sps": 4.35,
+  "clip": 0.0,
+  "f0_med": 134.7,
+  "f0_range": 11.5,
+  "f0_move": 41.7,
+  "f0_final": -1.6,
+  "hnr": 11.1,
+  "en_range": 23.2,
+  "clicks": 0,
+  "hf": -22.6,
+  "asr": "Third, he never could read a plan.",
+  "wer": 0.0,
+  "mos": 4.06,
+  "sim": 0.671
+ },
+ "ming.handler.0.22": {
+  "dur": 2.8,
+  "lead": 0.23,
+  "tail": 0.35,
+  "speech": 1.84,
+  "pauses": [
+   [
+    0.74,
+    0.38
+   ]
+  ],
+  "sps": 4.35,
+  "clip": 0.0,
+  "f0_med": 141.1,
+  "f0_range": 14.6,
+  "f0_move": 34.1,
+  "f0_final": -0.8,
+  "hnr": 11.4,
+  "en_range": 23.2,
+  "clicks": 0,
+  "hf": -22.4,
+  "asr": "Third, he never could read a plan.",
+  "wer": 0.0,
+  "mos": 4.07,
+  "sim": 0.622
+ },
+ "ming.handler.1.21": {
+  "dur": 3.8,
+  "lead": 0.24,
+  "tail": 0.11,
+  "speech": 2.88,
+  "pauses": [
+   [
+    1.11,
+    0.2
+   ],
+   [
+    2.78,
+    0.37
+   ]
+  ],
+  "sps": 4.51,
+  "clip": 0.0,
+  "f0_med": 135.1,
+  "f0_range": 12.3,
+  "f0_move": 34.1,
+  "f0_final": 0.1,
+  "hnr": 12.1,
+  "en_range": 18.3,
+  "clicks": 0,
+  "hf": -20.3,
+  "asr": "4,112 names. Keep it dry.",
+  "wer": 0.0,
+  "mos": 3.94,
+  "sim": 0.685
+ },
+ "ming.handler.1.22": {
+  "dur": 4.1,
+  "lead": 0.24,
+  "tail": 0.28,
+  "speech": 2.98,
+  "pauses": [
+   [
+    1.07,
+    0.25
+   ],
+   [
+    2.78,
+    0.35
+   ]
+  ],
+  "sps": 4.36,
+  "clip": 0.0,
+  "f0_med": 128.3,
+  "f0_range": 12.7,
+  "f0_move": 33.8,
+  "f0_final": -1.1,
+  "hnr": 10.8,
+  "en_range": 18.8,
+  "clicks": 0,
+  "hf": -20.2,
+  "asr": "4,112 names. Keep it dry.",
+  "wer": 0.0,
+  "mos": 4.48,
+  "sim": 0.742
+ },
+ "ming.pilot.0.21": {
+  "dur": 4.8,
+  "lead": 0.1,
+  "tail": 0.12,
+  "speech": 3.96,
+  "pauses": [
+   [
+    1.16,
+    0.34
+   ],
+   [
+    2.92,
+    0.28
+   ]
+  ],
+  "sps": 5.81,
+  "clip": 0.0,
+  "f0_med": 121.7,
+  "f0_range": 10.0,
+  "f0_move": 49.0,
+  "f0_final": -1.9,
+  "hnr": 7.5,
+  "en_range": 23.2,
+  "clicks": 0,
+  "hf": -18.9,
+  "asr": "Gavoda lifting now. Hospital roof east side of town. I can sit there 90 seconds.",
+  "wer": 0.067,
+  "mos": 4.24,
+  "sim": 0.792
+ },
+ "ming.pilot.0.22": {
+  "dur": 4.8,
+  "lead": 0.17,
+  "tail": 0.19,
+  "speech": 4.21,
+  "pauses": [
+   [
+    1.33,
+    0.23
+   ]
+  ],
+  "sps": 5.46,
+  "clip": 0.0,
+  "f0_med": 120.0,
+  "f0_range": 11.9,
+  "f0_move": 46.7,
+  "f0_final": -6.9,
+  "hnr": 7.4,
+  "en_range": 21.5,
+  "clicks": 0,
+  "hf": -19.0,
+  "asr": "Guy Vota lifting now, hospital roof east side of town, I can sit there 90 seconds.",
+  "wer": 0.133,
+  "mos": 4.27,
+  "sim": 0.812
+ },
+ "ming.warden.0.21": {
+  "dur": 2.7,
+  "lead": 0.07,
+  "tail": 0.2,
+  "speech": 2.18,
+  "pauses": [
+   [
+    0.83,
+    0.25
+   ]
+  ],
+  "sps": 2.75,
+  "clip": 0.0,
+  "f0_med": 362.7,
+  "f0_range": 31.2,
+  "f0_move": 31.4,
+  "f0_final": -27.5,
+  "hnr": 9.0,
+  "en_range": 19.6,
+  "clicks": 0,
+  "hf": -22.8,
+  "asr": "Stairs! Go round by the stairs!",
+  "wer": 0.0,
+  "mos": 3.42,
+  "sim": 0.65
+ },
+ "ming.warden.0.22": {
+  "dur": 2.6,
+  "lead": 0.15,
+  "tail": 0.21,
+  "speech": 2.02,
+  "pauses": [
+   [
+    0.86,
+    0.22
+   ]
+  ],
+  "sps": 2.97,
+  "clip": 0.0,
+  "f0_med": 346.8,
+  "f0_range": 27.6,
+  "f0_move": 25.3,
+  "f0_final": -22.3,
+  "hnr": 11.3,
+  "en_range": 23.3,
+  "clicks": 0,
+  "hf": -24.4,
+  "asr": "Stairs! Go round by the stairs!",
+  "wer": 0.0,
+  "mos": 3.53,
+  "sim": 0.665
+ },
+ "qwen-clone.controller.0.21": {
+  "dur": 10.56,
+  "lead": 0.62,
+  "tail": 0.05,
+  "speech": 7.91,
+  "pauses": [
+   [
+    1.61,
+    0.37
+   ],
+   [
+    3.75,
+    0.56
+   ],
+   [
+    6.51,
+    0.45
+   ],
+   [
+    8.26,
+    0.6
+   ]
+  ],
+  "sps": 4.93,
+  "clip": 0.0,
+  "f0_med": 100.9,
+  "f0_range": 11.7,
+  "f0_move": 33.5,
+  "f0_final": -5.2,
+  "hnr": 11.8,
+  "en_range": 21.1,
+  "clicks": 0,
+  "hf": -25.3,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0,
+  "mos": 4.61,
+  "sim": 0.825
+ },
+ "qwen-clone.controller.0.22": {
+  "dur": 8.88,
+  "lead": 0.3,
+  "tail": 0.09,
+  "speech": 7.3,
+  "pauses": [
+   [
+    1.08,
+    0.35
+   ],
+   [
+    3.26,
+    0.33
+   ],
+   [
+    5.61,
+    0.3
+   ],
+   [
+    7.13,
+    0.21
+   ]
+  ],
+  "sps": 5.34,
+  "clip": 0.0,
+  "f0_med": 96.0,
+  "f0_range": 10.0,
+  "f0_move": 34.2,
+  "f0_final": -0.5,
+  "hnr": 11.5,
+  "en_range": 20.6,
+  "clicks": 0,
+  "hf": -24.7,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0,
+  "mos": 4.33,
+  "sim": 0.829
+ },
+ "qwen-clone.handler.0.21": {
+  "dur": 3.36,
+  "lead": 0.37,
+  "tail": 0.34,
+  "speech": 2.07,
+  "pauses": [
+   [
+    1.06,
+    0.58
+   ]
+  ],
+  "sps": 3.86,
+  "clip": 0.0,
+  "f0_med": 186.9,
+  "f0_range": 15.1,
+  "f0_move": 39.8,
+  "f0_final": -0.7,
+  "hnr": 15.9,
+  "en_range": 32.0,
+  "clicks": 0,
+  "hf": -31.8,
+  "asr": "Third, he never could read a plan.",
+  "wer": 0.0,
+  "mos": 3.72,
+  "sim": 0.711
+ },
+ "qwen-clone.handler.0.22": {
+  "dur": 2.8,
+  "lead": 0.25,
+  "tail": 0.06,
+  "speech": 1.9,
+  "pauses": [
+   [
+    0.69,
+    0.59
+   ]
+  ],
+  "sps": 4.21,
+  "clip": 0.0,
+  "f0_med": 142.9,
+  "f0_range": 14.1,
+  "f0_move": 39.4,
+  "f0_final": -1.9,
+  "hnr": 12.6,
+  "en_range": 21.6,
+  "clicks": 0,
+  "hf": -29.7,
+  "asr": "Third, he never could read a plan.",
+  "wer": 0.0,
+  "mos": 3.85,
+  "sim": 0.637
+ },
+ "qwen-clone.handler.1.21": {
+  "dur": 3.92,
+  "lead": 0.02,
+  "tail": 0.37,
+  "speech": 3.2,
+  "pauses": [
+   [
+    2.3,
+    0.33
+   ]
+  ],
+  "sps": 4.06,
+  "clip": 0.0,
+  "f0_med": 140.1,
+  "f0_range": 9.9,
+  "f0_move": 28.5,
+  "f0_final": -0.9,
+  "hnr": 14.0,
+  "en_range": 19.4,
+  "clicks": 1,
+  "hf": -23.7,
+  "asr": "4,112 names keep it dry.",
+  "wer": 0.0,
+  "mos": 4.35,
+  "sim": 0.738
+ },
+ "qwen-clone.handler.1.22": {
+  "dur": 4.08,
+  "lead": 0.16,
+  "tail": 0.38,
+  "speech": 3.07,
+  "pauses": [
+   [
+    2.44,
+    0.47
+   ]
+  ],
+  "sps": 4.23,
+  "clip": 0.0,
+  "f0_med": 143.4,
+  "f0_range": 12.5,
+  "f0_move": 30.9,
+  "f0_final": -0.3,
+  "hnr": 15.2,
+  "en_range": 20.7,
+  "clicks": 1,
+  "hf": -24.8,
+  "asr": "4,112 names. Keep it dry.",
+  "wer": 0.0,
+  "mos": 4.47,
+  "sim": 0.715
+ },
+ "qwen-clone.pilot.0.21": {
+  "dur": 5.44,
+  "lead": 0.01,
+  "tail": 0.01,
+  "speech": 4.6,
+  "pauses": [
+   [
+    1.3,
+    0.49
+   ],
+   [
+    3.62,
+    0.33
+   ]
+  ],
+  "sps": 5.0,
+  "clip": 0.0,
+  "f0_med": 107.1,
+  "f0_range": 14.4,
+  "f0_move": 48.7,
+  "f0_final": -6.9,
+  "hnr": 8.8,
+  "en_range": 20.5,
+  "clicks": 0,
+  "hf": -24.5,
+  "asr": "Gaivota, lifting now. Hospital roof, east side of town. I can sit there 90 seconds.",
+  "wer": 0.0,
+  "mos": 4.61,
+  "sim": 0.788
+ },
+ "qwen-clone.pilot.0.22": {
+  "dur": 5.76,
+  "lead": 0.13,
+  "tail": 0.0,
+  "speech": 5.09,
+  "pauses": [
+   [
+    2.57,
+    0.19
+   ],
+   [
+    3.86,
+    0.35
+   ]
+  ],
+  "sps": 4.52,
+  "clip": 0.0,
+  "f0_med": 126.8,
+  "f0_range": 16.6,
+  "f0_move": 51.7,
+  "f0_final": -5.7,
+  "hnr": 9.6,
+  "en_range": 22.9,
+  "clicks": 0,
+  "hf": -23.1,
+  "asr": "Gaivota, lifting now, hospital roof, east side of town. I can sit there 90 seconds.",
+  "wer": 0.0,
+  "mos": 4.63,
+  "sim": 0.818
+ },
+ "qwen-clone.warden.0.21": {
+  "dur": 2.24,
+  "lead": 0.02,
+  "tail": 0.09,
+  "speech": 1.9,
+  "pauses": [
+   [
+    0.61,
+    0.23
+   ]
+  ],
+  "sps": 3.16,
+  "clip": 0.0,
+  "f0_med": 361.5,
+  "f0_range": 22.5,
+  "f0_move": 23.9,
+  "f0_final": -15.6,
+  "hnr": 16.2,
+  "en_range": 26.4,
+  "clicks": 0,
+  "hf": -32.4,
+  "asr": "Stairs! Go around by the stairs!",
+  "wer": 0.167,
+  "mos": 3.82,
+  "sim": 0.487
+ },
+ "qwen-clone.warden.0.22": {
+  "dur": 1.92,
+  "lead": 0.04,
+  "tail": 0.01,
+  "speech": 1.87,
+  "pauses": [],
+  "sps": 3.21,
+  "clip": 0.0,
+  "f0_med": 366.9,
+  "f0_range": 12.9,
+  "f0_move": 27.6,
+  "f0_final": -3.9,
+  "hnr": 18.0,
+  "en_range": 28.0,
+  "clicks": 0,
+  "hf": -32.4,
+  "asr": "Stairs! Go around by the stairs!",
+  "wer": 0.167,
+  "mos": 3.59,
+  "sim": 0.687
+ },
+ "voxcpm+.controller.0.21": {
+  "dur": 10.08,
+  "lead": 0.61,
+  "tail": 0.25,
+  "speech": 8.07,
+  "pauses": [
+   [
+    1.62,
+    0.34
+   ],
+   [
+    3.93,
+    0.39
+   ],
+   [
+    7.8,
+    0.42
+   ]
+  ],
+  "sps": 4.83,
+  "clip": 0.0,
+  "f0_med": 132.5,
+  "f0_range": 20.4,
+  "f0_move": 40.4,
+  "f0_final": 9.5,
+  "hnr": 6.2,
+  "en_range": 26.4,
+  "clicks": 0,
+  "hf": -22.7,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0,
+  "mos": 3.84,
+  "sim": 0.786
+ },
+ "voxcpm+.controller.0.22": {
+  "dur": 9.76,
+  "lead": 0.22,
+  "tail": 0.19,
+  "speech": 8.64,
+  "pauses": [
+   [
+    6.06,
+    0.24
+   ],
+   [
+    7.55,
+    0.47
+   ]
+  ],
+  "sps": 4.51,
+  "clip": 0.0,
+  "f0_med": 134.9,
+  "f0_range": 17.3,
+  "f0_move": 40.9,
+  "f0_final": 11.1,
+  "hnr": 9.3,
+  "en_range": 26.1,
+  "clicks": 0,
+  "hf": -26.2,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0,
+  "mos": 3.75,
+  "sim": 0.781
+ },
+ "voxcpm+.handler.0.21": {
+  "dur": 4.64,
+  "lead": 1.02,
+  "tail": 0.3,
+  "speech": 2.35,
+  "pauses": [
+   [
+    1.68,
+    0.97
+   ]
+  ],
+  "sps": 3.4,
+  "clip": 0.0,
+  "f0_med": 141.0,
+  "f0_range": 10.5,
+  "f0_move": 26.9,
+  "f0_final": -0.3,
+  "hnr": 16.5,
+  "en_range": 20.2,
+  "clicks": 0,
+  "hf": -20.8,
+  "asr": "Third, he never could read a plan.",
+  "wer": 0.0,
+  "mos": 4.38,
+  "sim": 0.642
+ },
+ "voxcpm+.handler.0.22": {
+  "dur": 4.16,
+  "lead": 0.16,
+  "tail": 0.14,
+  "speech": 2.99,
+  "pauses": [
+   [
+    0.95,
+    0.87
+   ]
+  ],
+  "sps": 2.68,
+  "clip": 0.0,
+  "f0_med": 126.3,
+  "f0_range": 10.1,
+  "f0_move": 30.3,
+  "f0_final": 8.4,
+  "hnr": 12.3,
+  "en_range": 23.0,
+  "clicks": 0,
+  "hf": -20.7,
+  "asr": "Third, he never could read a plan.",
+  "wer": 0.0,
+  "mos": 4.41,
+  "sim": 0.566
+ },
+ "voxcpm+.handler.1.21": {
+  "dur": 5.6,
+  "lead": 0.25,
+  "tail": 0.11,
+  "speech": 3.91,
+  "pauses": [
+   [
+    1.4,
+    0.53
+   ],
+   [
+    3.75,
+    0.8
+   ]
+  ],
+  "sps": 3.32,
+  "clip": 0.0,
+  "f0_med": 136.7,
+  "f0_range": 12.1,
+  "f0_move": 31.8,
+  "f0_final": -1.4,
+  "hnr": 12.4,
+  "en_range": 21.4,
+  "clicks": 0,
+  "hf": -19.9,
+  "asr": "4,112 names. Keep it dry.",
+  "wer": 0.0,
+  "mos": 4.44,
+  "sim": 0.634
+ },
+ "voxcpm+.handler.1.22": {
+  "dur": 4.48,
+  "lead": 0.18,
+  "tail": 0.16,
+  "speech": 3.47,
+  "pauses": [
+   [
+    2.82,
+    0.67
+   ]
+  ],
+  "sps": 3.75,
+  "clip": 0.0,
+  "f0_med": 133.0,
+  "f0_range": 9.6,
+  "f0_move": 31.4,
+  "f0_final": -2.1,
+  "hnr": 12.5,
+  "en_range": 21.3,
+  "clicks": 0,
+  "hf": -19.1,
+  "asr": "4,112 names. Keep it dry.",
+  "wer": 0.0,
+  "mos": 4.43,
+  "sim": 0.631
+ },
+ "voxcpm+.pilot.0.21": {
+  "dur": 6.72,
+  "lead": 0.01,
+  "tail": 0.09,
+  "speech": 5.05,
+  "pauses": [
+   [
+    0.73,
+    0.46
+   ],
+   [
+    2.0,
+    0.58
+   ],
+   [
+    4.51,
+    0.53
+   ]
+  ],
+  "sps": 4.55,
+  "clip": 0.0,
+  "f0_med": 112.3,
+  "f0_range": 13.9,
+  "f0_move": 57.7,
+  "f0_final": -1.5,
+  "hnr": 8.5,
+  "en_range": 24.2,
+  "clicks": 0,
+  "hf": -20.5,
+  "asr": "Kvota, lifting now. Hospital roof east side of town. I can sit there 90 seconds.",
+  "wer": 0.067,
+  "mos": 4.28,
+  "sim": 0.781
+ },
+ "voxcpm+.pilot.0.22": {
+  "dur": 6.56,
+  "lead": 0.0,
+  "tail": 0.13,
+  "speech": 6.05,
+  "pauses": [
+   [
+    1.9,
+    0.38
+   ]
+  ],
+  "sps": 3.8,
+  "clip": 0.0,
+  "f0_med": 121.5,
+  "f0_range": 13.8,
+  "f0_move": 48.2,
+  "f0_final": -8.7,
+  "hnr": 7.2,
+  "en_range": 25.2,
+  "clicks": 0,
+  "hf": -21.4,
+  "asr": "Gay voter, lifting now. Hospital roof, east side of town. I can sit there 90 seconds.",
+  "wer": 0.133,
+  "mos": 4.36,
+  "sim": 0.77
+ },
+ "voxcpm+.warden.0.21": {
+  "dur": 2.08,
+  "lead": 0.01,
+  "tail": 0.17,
+  "speech": 1.9,
+  "pauses": [],
+  "sps": 3.16,
+  "clip": 0.0,
+  "f0_med": 441.7,
+  "f0_range": 5.3,
+  "f0_move": 25.8,
+  "f0_final": -1.6,
+  "hnr": 10.8,
+  "en_range": 24.5,
+  "clicks": 0,
+  "hf": -25.9,
+  "asr": "Stairs! Go around by the stairs!",
+  "wer": 0.167,
+  "mos": 4.12,
+  "sim": 0.578
+ },
+ "voxcpm+.warden.0.22": {
+  "dur": 2.08,
+  "lead": 0.01,
+  "tail": 0.18,
+  "speech": 1.89,
+  "pauses": [],
+  "sps": 3.17,
+  "clip": 0.0,
+  "f0_med": 388.8,
+  "f0_range": 7.6,
+  "f0_move": 23.8,
+  "f0_final": 0.4,
+  "hnr": 10.4,
+  "en_range": 22.7,
+  "clicks": 0,
+  "hf": -24.0,
+  "asr": "Stairs! Go round by the stairs!",
+  "wer": 0.0,
+  "mos": 4.19,
+  "sim": 0.689
+ },
+ "voxcpm.controller.0.21": {
+  "dur": 10.4,
+  "lead": 0.61,
+  "tail": 0.28,
+  "speech": 6.97,
+  "pauses": [
+   [
+    1.46,
+    0.5
+   ],
+   [
+    3.74,
+    0.63
+   ],
+   [
+    6.47,
+    0.66
+   ],
+   [
+    8.12,
+    0.75
+   ]
+  ],
+  "sps": 5.6,
+  "clip": 0.0,
+  "f0_med": 102.2,
+  "f0_range": 18.5,
+  "f0_move": 45.0,
+  "f0_final": -4.6,
+  "hnr": 7.0,
+  "en_range": 22.4,
+  "clicks": 0,
+  "hf": -21.7,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0,
+  "mos": 3.92,
+  "sim": 0.838
+ },
+ "voxcpm.controller.0.22": {
+  "dur": 11.68,
+  "lead": 0.48,
+  "tail": 0.28,
+  "speech": 7.78,
+  "pauses": [
+   [
+    1.5,
+    0.88
+   ],
+   [
+    4.3,
+    0.79
+   ],
+   [
+    7.34,
+    0.73
+   ],
+   [
+    9.27,
+    0.74
+   ]
+  ],
+  "sps": 5.01,
+  "clip": 0.0,
+  "f0_med": 91.4,
+  "f0_range": 12.4,
+  "f0_move": 42.0,
+  "f0_final": -0.7,
+  "hnr": 8.8,
+  "en_range": 19.4,
+  "clicks": 0,
+  "hf": -22.5,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0,
+  "mos": 3.93,
+  "sim": 0.852
+ },
+ "voxcpm.handler.0.21": {
+  "dur": 4.0,
+  "lead": 1.02,
+  "tail": 0.06,
+  "speech": 2.1,
+  "pauses": [
+   [
+    1.64,
+    0.82
+   ]
+  ],
+  "sps": 3.81,
+  "clip": 0.0,
+  "f0_med": 124.0,
+  "f0_range": 25.8,
+  "f0_move": 25.1,
+  "f0_final": 0.7,
+  "hnr": 12.5,
+  "en_range": 19.2,
+  "clicks": 0,
+  "hf": -19.1,
+  "asr": "Third, he never could read a plan.",
+  "wer": 0.0,
+  "mos": 4.39,
+  "sim": 0.688
+ },
+ "voxcpm.handler.0.22": {
+  "dur": 2.88,
+  "lead": 0.16,
+  "tail": 0.04,
+  "speech": 2.01,
+  "pauses": [
+   [
+    0.71,
+    0.67
+   ]
+  ],
+  "sps": 3.98,
+  "clip": 0.0,
+  "f0_med": 129.3,
+  "f0_range": 7.4,
+  "f0_move": 33.1,
+  "f0_final": -0.1,
+  "hnr": 15.5,
+  "en_range": 23.3,
+  "clicks": 0,
+  "hf": -23.0,
+  "asr": "Third, he never could read a plan.",
+  "wer": 0.0,
+  "mos": 4.22,
+  "sim": 0.657
+ },
+ "voxcpm.handler.1.21": {
+  "dur": 5.28,
+  "lead": 0.22,
+  "tail": 0.08,
+  "speech": 4.38,
+  "pauses": [
+   [
+    3.57,
+    0.6
+   ]
+  ],
+  "sps": 2.97,
+  "clip": 0.0,
+  "f0_med": 139.7,
+  "f0_range": 7.7,
+  "f0_move": 28.0,
+  "f0_final": -0.9,
+  "hnr": 13.3,
+  "en_range": 22.8,
+  "clicks": 0,
+  "hf": -20.3,
+  "asr": "4,112 names. Keep it dry.",
+  "wer": 0.0,
+  "mos": 4.52,
+  "sim": 0.717
+ },
+ "voxcpm.handler.1.22": {
+  "dur": 4.16,
+  "lead": 0.16,
+  "tail": 0.09,
+  "speech": 3.27,
+  "pauses": [
+   [
+    1.13,
+    0.2
+   ],
+   [
+    2.81,
+    0.44
+   ]
+  ],
+  "sps": 3.98,
+  "clip": 0.0,
+  "f0_med": 133.2,
+  "f0_range": 9.6,
+  "f0_move": 37.2,
+  "f0_final": -1.2,
+  "hnr": 12.4,
+  "en_range": 20.0,
+  "clicks": 0,
+  "hf": -20.8,
+  "asr": "4,112 names. Keep it dry.",
+  "wer": 0.0,
+  "mos": 4.45,
+  "sim": 0.688
+ },
+ "voxcpm.pilot.0.21": {
+  "dur": 7.84,
+  "lead": 0.1,
+  "tail": 0.31,
+  "speech": 6.98,
+  "pauses": [
+   [
+    1.33,
+    0.2
+   ],
+   [
+    2.4,
+    0.25
+   ]
+  ],
+  "sps": 3.3,
+  "clip": 0.0,
+  "f0_med": 89.9,
+  "f0_range": 11.9,
+  "f0_move": 44.5,
+  "f0_final": -3.7,
+  "hnr": 6.9,
+  "en_range": 33.9,
+  "clicks": 0,
+  "hf": -20.8,
+  "asr": "Guy Voter, lifting now. Hospital roof, east side of town. I can sit there 90 seconds.",
+  "wer": 0.133,
+  "mos": 4.13,
+  "sim": 0.748
+ },
+ "voxcpm.pilot.0.22": {
+  "dur": 6.08,
+  "lead": 0.0,
+  "tail": 0.12,
+  "speech": 5.31,
+  "pauses": [
+   [
+    0.61,
+    0.21
+   ],
+   [
+    1.53,
+    0.44
+   ]
+  ],
+  "sps": 4.33,
+  "clip": 0.0,
+  "f0_med": 113.7,
+  "f0_range": 12.6,
+  "f0_move": 52.0,
+  "f0_final": 0.2,
+  "hnr": 7.8,
+  "en_range": 23.4,
+  "clicks": 0,
+  "hf": -21.0,
+  "asr": "Gevuta, lifting now. Hospital roof, east side of town. I can sit there 90 seconds.",
+  "wer": 0.067,
+  "mos": 4.38,
+  "sim": 0.815
+ },
+ "voxcpm.warden.0.21": {
+  "dur": 2.08,
+  "lead": 0.01,
+  "tail": 0.2,
+  "speech": 1.87,
+  "pauses": [],
+  "sps": 3.21,
+  "clip": 0.0,
+  "f0_med": 428.3,
+  "f0_range": 6.2,
+  "f0_move": 28.2,
+  "f0_final": 0.6,
+  "hnr": 9.2,
+  "en_range": 24.1,
+  "clicks": 0,
+  "hf": -26.2,
+  "asr": "Stairs! Go around by the stairs!",
+  "wer": 0.167,
+  "mos": 4.18,
+  "sim": 0.633
+ },
+ "voxcpm.warden.0.22": {
+  "dur": 2.56,
+  "lead": 0.0,
+  "tail": 0.07,
+  "speech": 2.15,
+  "pauses": [
+   [
+    0.7,
+    0.34
+   ]
+  ],
+  "sps": 2.79,
+  "clip": 0.0,
+  "f0_med": 377.6,
+  "f0_range": 10.7,
+  "f0_move": 28.1,
+  "f0_final": -0.0,
+  "hnr": 10.4,
+  "en_range": 26.2,
+  "clicks": 0,
+  "hf": -23.6,
+  "asr": "Stairs! Go round by the stairs!",
+  "wer": 0.0,
+  "mos": 4.22,
+  "sim": 0.719
+ },
+ "zonos.controller.0.21": {
+  "dur": 11.13,
+  "lead": 0.45,
+  "tail": -0.01,
+  "speech": 7.46,
+  "pauses": [
+   [
+    1.22,
+    0.62
+   ],
+   [
+    3.65,
+    0.74
+   ],
+   [
+    6.68,
+    0.78
+   ],
+   [
+    8.57,
+    1.09
+   ]
+  ],
+  "sps": 5.23,
+  "clip": 0.0,
+  "f0_med": 85.0,
+  "f0_range": 8.2,
+  "f0_move": 33.9,
+  "f0_final": -1.8,
+  "hnr": 12.1,
+  "en_range": 21.2,
+  "clicks": 0,
+  "hf": -23.1,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0,
+  "mos": 4.61,
+  "sim": 0.73
+ },
+ "zonos.controller.0.22": {
+  "dur": 11.87,
+  "lead": 0.46,
+  "tail": 0.01,
+  "speech": 7.4,
+  "pauses": [
+   [
+    1.24,
+    1.35
+   ],
+   [
+    4.4,
+    0.71
+   ],
+   [
+    7.38,
+    0.83
+   ],
+   [
+    9.34,
+    1.11
+   ]
+  ],
+  "sps": 5.27,
+  "clip": 0.0,
+  "f0_med": 96.2,
+  "f0_range": 8.0,
+  "f0_move": 30.1,
+  "f0_final": -3.1,
+  "hnr": 10.9,
+  "en_range": 20.2,
+  "clicks": 0,
+  "hf": -19.6,
+  "asr": "Good afternoon. The scheduled maintenance has begun. Telephones will return at 1800. Please remain at home. There is nothing you need to do.",
+  "wer": 0.0,
+  "mos": 4.69,
+  "sim": 0.737
+ },
+ "zonos.handler.0.21": {
+  "dur": 3.2,
+  "lead": 0.34,
+  "tail": 0.05,
+  "speech": 2.22,
+  "pauses": [
+   [
+    0.83,
+    0.59
+   ]
+  ],
+  "sps": 3.6,
+  "clip": 0.0,
+  "f0_med": 137.6,
+  "f0_range": 12.6,
+  "f0_move": 36.9,
+  "f0_final": -2.0,
+  "hnr": 15.9,
+  "en_range": 22.0,
+  "clicks": 0,
+  "hf": -21.0,
+  "asr": "Third, he never could read a plan.",
+  "wer": 0.0,
+  "mos": 4.15,
+  "sim": 0.691
+ },
+ "zonos.handler.0.22": {
+  "dur": 2.93,
+  "lead": 0.32,
+  "tail": 0.01,
+  "speech": 2.09,
+  "pauses": [
+   [
+    0.82,
+    0.51
+   ]
+  ],
+  "sps": 3.83,
+  "clip": 0.0,
+  "f0_med": 160.2,
+  "f0_range": 11.5,
+  "f0_move": 34.9,
+  "f0_final": -1.5,
+  "hnr": 15.9,
+  "en_range": 23.8,
+  "clicks": 0,
+  "hf": -25.3,
+  "asr": "Third, he never could read a plan.",
+  "wer": 0.0,
+  "mos": 3.97,
+  "sim": 0.677
+ },
+ "zonos.handler.1.21": {
+  "dur": 4.53,
+  "lead": 0.34,
+  "tail": 0.09,
+  "speech": 3.37,
+  "pauses": [
+   [
+    1.17,
+    0.37
+   ],
+   [
+    3.22,
+    0.36
+   ]
+  ],
+  "sps": 3.86,
+  "clip": 0.0,
+  "f0_med": 156.7,
+  "f0_range": 11.6,
+  "f0_move": 27.9,
+  "f0_final": -1.7,
+  "hnr": 19.5,
+  "en_range": 21.5,
+  "clicks": 0,
+  "hf": -16.2,
+  "asr": "4,112 names. Keep it dry.",
+  "wer": 0.0,
+  "mos": 4.58,
+  "sim": 0.62
+ },
+ "zonos.handler.1.22": {
+  "dur": 4.33,
+  "lead": 0.32,
+  "tail": 0.0,
+  "speech": 3.3,
+  "pauses": [
+   [
+    1.27,
+    0.36
+   ],
+   [
+    3.18,
+    0.35
+   ]
+  ],
+  "sps": 3.94,
+  "clip": 0.0,
+  "f0_med": 178.5,
+  "f0_range": 12.2,
+  "f0_move": 27.8,
+  "f0_final": -1.1,
+  "hnr": 17.4,
+  "en_range": 23.1,
+  "clicks": 0,
+  "hf": -21.0,
+  "asr": "4,000. 112 names. Keep it dry.",
+  "wer": 0.6,
+  "mos": 4.43,
+  "sim": 0.574
+ },
+ "zonos.pilot.0.21": {
+  "dur": 6.47,
+  "lead": 0.34,
+  "tail": 0.03,
+  "speech": 4.85,
+  "pauses": [
+   [
+    0.95,
+    0.39
+   ],
+   [
+    2.07,
+    0.35
+   ],
+   [
+    4.44,
+    0.51
+   ]
+  ],
+  "sps": 4.74,
+  "clip": 0.0,
+  "f0_med": 120.7,
+  "f0_range": 13.0,
+  "f0_move": 40.6,
+  "f0_final": -7.2,
+  "hnr": 9.1,
+  "en_range": 26.2,
+  "clicks": 0,
+  "hf": -23.8,
+  "asr": "Guy Voda, lifting now. Hospital roof, east side of town. I can sit there 90 seconds.",
+  "wer": 0.133,
+  "mos": 4.41,
+  "sim": 0.776
+ },
+ "zonos.pilot.0.22": {
+  "dur": 6.53,
+  "lead": 0.44,
+  "tail": -0.01,
+  "speech": 4.95,
+  "pauses": [
+   [
+    1.16,
+    0.31
+   ],
+   [
+    2.26,
+    0.29
+   ],
+   [
+    3.48,
+    0.2
+   ],
+   [
+    4.67,
+    0.35
+   ]
+  ],
+  "sps": 4.65,
+  "clip": 0.0,
+  "f0_med": 107.5,
+  "f0_range": 13.3,
+  "f0_move": 43.3,
+  "f0_final": -5.3,
+  "hnr": 8.3,
+  "en_range": 22.3,
+  "clicks": 0,
+  "hf": -23.1,
+  "asr": "Guy Vota. Lifting now. Hospital roof, east side of town. I can sit there 90 seconds.",
+  "wer": 0.133,
+  "mos": 4.58,
+  "sim": 0.821
+ },
+ "zonos.warden.0.21": {
+  "dur": 3.4,
+  "lead": 0.33,
+  "tail": 0.1,
+  "speech": 2.62,
+  "pauses": [
+   [
+    1.12,
+    0.35
+   ]
+  ],
+  "sps": 2.29,
+  "clip": 0.0,
+  "f0_med": 243.6,
+  "f0_range": 10.2,
+  "f0_move": 30.2,
+  "f0_final": 11.6,
+  "hnr": 13.1,
+  "en_range": 24.7,
+  "clicks": 0,
+  "hf": -20.7,
+  "asr": "stairs go round by the stairs",
+  "wer": 0.0,
+  "mos": 4.36,
+  "sim": 0.563
+ },
+ "zonos.warden.0.22": {
+  "dur": 3.33,
+  "lead": 0.34,
+  "tail": 0.1,
+  "speech": 2.63,
+  "pauses": [
+   [
+    1.26,
+    0.26
+   ]
+  ],
+  "sps": 2.28,
+  "clip": 0.0,
+  "f0_med": 309.1,
+  "f0_range": 7.4,
+  "f0_move": 25.3,
+  "f0_final": -14.1,
+  "hnr": 13.7,
+  "en_range": 25.1,
+  "clicks": 0,
+  "hf": -16.7,
+  "asr": "stairs go round by the stairs",
+  "wer": 0.0,
+  "mos": 3.7,
+  "sim": 0.587
+ }
+}

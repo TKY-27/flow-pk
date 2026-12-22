@@ -1,0 +1,1574 @@
+{
+ "ming.controller.0.11": {
+  "dur": 3.5,
+  "lead": 0.0,
+  "tail": 0.34,
+  "speech": 2.94,
+  "pauses": [
+   [
+    1.88,
+    0.22
+   ]
+  ],
+  "sps": 6.46,
+  "clip": 0.0,
+  "f0_med": 117.5,
+  "f0_range": 12.7,
+  "f0_move": 38.7,
+  "f0_final": 8.1,
+  "hnr": 7.6,
+  "en_range": 16.3,
+  "clicks": 0,
+  "hf": -16.6,
+  "asr": "If a member of your household is called for, please do not hold dinner.",
+  "wer": 0.0,
+  "mos": 4.6
+ },
+ "ming.controller.0.12": {
+  "dur": 3.4,
+  "lead": 0.0,
+  "tail": 0.31,
+  "speech": 3.09,
+  "pauses": [],
+  "sps": 6.15,
+  "clip": 0.0,
+  "f0_med": 227.6,
+  "f0_range": 13.5,
+  "f0_move": 34.5,
+  "f0_final": -2.9,
+  "hnr": 12.8,
+  "en_range": 18.1,
+  "clicks": 0,
+  "hf": -17.6,
+  "asr": "If a member of your household is called for, please do not hold dinner.",
+  "wer": 0.0,
+  "mos": 4.29
+ },
+ "ming.controller.1.11": {
+  "dur": 4.0,
+  "lead": 0.0,
+  "tail": 0.3,
+  "speech": 3.33,
+  "pauses": [
+   [
+    2.09,
+    0.37
+   ]
+  ],
+  "sps": 5.41,
+  "clip": 0.0,
+  "f0_med": 115.6,
+  "f0_range": 16.5,
+  "f0_move": 44.2,
+  "f0_final": 9.2,
+  "hnr": 10.6,
+  "en_range": 14.1,
+  "clicks": 0,
+  "hf": -10.1,
+  "asr": "Would the colleague in records please come down? You have left a drawer open.",
+  "wer": 0.0,
+  "mos": 4.33
+ },
+ "ming.controller.1.12": {
+  "dur": 3.9,
+  "lead": 0.0,
+  "tail": 0.28,
+  "speech": 3.28,
+  "pauses": [
+   [
+    2.02,
+    0.34
+   ]
+  ],
+  "sps": 5.49,
+  "clip": 0.0,
+  "f0_med": 143.1,
+  "f0_range": 18.0,
+  "f0_move": 46.7,
+  "f0_final": -3.1,
+  "hnr": 11.2,
+  "en_range": 15.8,
+  "clicks": 0,
+  "hf": -12.4,
+  "asr": "Would the colleague in records please come down? You have left a drawer open.",
+  "wer": 0.0,
+  "mos": 4.6
+ },
+ "ming.handler.0.11": {
+  "dur": 24.3,
+  "lead": 0.0,
+  "tail": 0.61,
+  "speech": 7.58,
+  "pauses": [
+   [
+    2.23,
+    0.34
+   ],
+   [
+    3.53,
+    15.4
+   ],
+   [
+    18.95,
+    0.37
+   ]
+  ],
+  "sps": 2.24,
+  "clip": 0.0,
+  "f0_med": 184.1,
+  "f0_range": 23.1,
+  "f0_move": 19.3,
+  "f0_final": -1.2,
+  "hnr": 15.8,
+  "en_range": 33.4,
+  "clicks": 0,
+  "hf": -12.5,
+  "asr": "Every stare in this city goes to the roof. I made sure of it.",
+  "wer": 0.071,
+  "mos": 2.2
+ },
+ "ming.handler.0.12": {
+  "dur": 3.8,
+  "lead": 0.0,
+  "tail": 0.34,
+  "speech": 3.1,
+  "pauses": [
+   [
+    2.16,
+    0.36
+   ]
+  ],
+  "sps": 5.48,
+  "clip": 0.0,
+  "f0_med": 174.9,
+  "f0_range": 8.6,
+  "f0_move": 30.1,
+  "f0_final": -1.1,
+  "hnr": 15.0,
+  "en_range": 17.8,
+  "clicks": 0,
+  "hf": -14.2,
+  "asr": "Every stare in this city goes to the roof. I made sure of it.",
+  "wer": 0.071,
+  "mos": 4.44
+ },
+ "ming.handler.1.11": {
+  "dur": 3.8,
+  "lead": 0.0,
+  "tail": 0.29,
+  "speech": 3.13,
+  "pauses": [
+   [
+    2.34,
+    0.38
+   ]
+  ],
+  "sps": 4.79,
+  "clip": 0.0,
+  "f0_med": 161.1,
+  "f0_range": 9.8,
+  "f0_move": 36.1,
+  "f0_final": -3.2,
+  "hnr": 14.9,
+  "en_range": 15.0,
+  "clicks": 0,
+  "hf": -12.5,
+  "asr": "The man downstairs asked if he needed a coat. They said yes.",
+  "wer": 0.0,
+  "mos": 4.3
+ },
+ "ming.handler.1.12": {
+  "dur": 3.8,
+  "lead": 0.01,
+  "tail": 0.16,
+  "speech": 3.22,
+  "pauses": [
+   [
+    2.45,
+    0.41
+   ]
+  ],
+  "sps": 4.66,
+  "clip": 0.0,
+  "f0_med": 160.6,
+  "f0_range": 21.2,
+  "f0_move": 29.0,
+  "f0_final": -1.2,
+  "hnr": 14.8,
+  "en_range": 15.4,
+  "clicks": 0,
+  "hf": -14.2,
+  "asr": "The man downstairs asked if he needed a coat. They said yes.",
+  "wer": 0.0,
+  "mos": 4.58
+ },
+ "ming.pilot.0.11": {
+  "dur": 5.1,
+  "lead": 0.0,
+  "tail": 0.3,
+  "speech": 4.13,
+  "pauses": [
+   [
+    2.15,
+    0.36
+   ],
+   [
+    3.32,
+    0.31
+   ]
+  ],
+  "sps": 4.6,
+  "clip": 0.0,
+  "f0_med": 96.7,
+  "f0_range": 8.9,
+  "f0_move": 31.5,
+  "f0_final": -1.6,
+  "hnr": 6.9,
+  "en_range": 13.6,
+  "clicks": 0,
+  "hf": -23.6,
+  "asr": "She shut my hanger once, your inspector. I swore at her. Roof came down in March.",
+  "wer": 0.062,
+  "mos": 4.44
+ },
+ "ming.pilot.0.12": {
+  "dur": 4.4,
+  "lead": 0.0,
+  "tail": 0.16,
+  "speech": 3.56,
+  "pauses": [
+   [
+    1.77,
+    0.35
+   ],
+   [
+    2.82,
+    0.33
+   ]
+  ],
+  "sps": 5.34,
+  "clip": 0.0,
+  "f0_med": 78.5,
+  "f0_range": 31.6,
+  "f0_move": 32.0,
+  "f0_final": 19.1,
+  "hnr": 3.7,
+  "en_range": 14.5,
+  "clicks": 0,
+  "hf": -20.7,
+  "asr": "She shut my hanger once, your inspector. I swore at her. Roof came down in March.",
+  "wer": 0.062,
+  "mos": 4.58
+ },
+ "ming.pilot.1.11": {
+  "dur": 2.6,
+  "lead": 0.0,
+  "tail": 0.27,
+  "speech": 2.09,
+  "pauses": [
+   [
+    0.78,
+    0.24
+   ]
+  ],
+  "sps": 4.31,
+  "clip": 0.0,
+  "f0_med": 88.0,
+  "f0_range": 15.1,
+  "f0_move": 47.6,
+  "f0_final": 4.8,
+  "hnr": 6.6,
+  "en_range": 21.8,
+  "clicks": 0,
+  "hf": -21.3,
+  "asr": "4,114.",
+  "wer": 0.0,
+  "mos": 4.45
+ },
+ "ming.pilot.1.12": {
+  "dur": 2.1,
+  "lead": 0.01,
+  "tail": 0.32,
+  "speech": 1.77,
+  "pauses": [],
+  "sps": 5.08,
+  "clip": 0.0,
+  "f0_med": 100.8,
+  "f0_range": 14.1,
+  "f0_move": 41.3,
+  "f0_final": -2.4,
+  "hnr": 10.5,
+  "en_range": 16.7,
+  "clicks": 0,
+  "hf": -25.6,
+  "asr": "4114",
+  "wer": 0.0,
+  "mos": 4.2
+ },
+ "ming.warden.0.11": {
+  "dur": 2.1,
+  "lead": 0.0,
+  "tail": 0.22,
+  "speech": 1.68,
+  "pauses": [
+   [
+    0.83,
+    0.2
+   ]
+  ],
+  "sps": 4.76,
+  "clip": 0.0,
+  "f0_med": 483.3,
+  "f0_range": 4.1,
+  "f0_move": 22.3,
+  "f0_final": -1.7,
+  "hnr": 10.2,
+  "en_range": 28.2,
+  "clicks": 0,
+  "hf": -26.3,
+  "asr": "I CAN'T MAKE THAT! TAKING THE STAIRS!",
+  "wer": 0.0,
+  "mos": 2.55
+ },
+ "ming.warden.0.12": {
+  "dur": 3.1,
+  "lead": 0.0,
+  "tail": 0.31,
+  "speech": 2.42,
+  "pauses": [
+   [
+    1.28,
+    0.37
+   ]
+  ],
+  "sps": 3.31,
+  "clip": 0.0,
+  "f0_med": 469.3,
+  "f0_range": 2.7,
+  "f0_move": 21.6,
+  "f0_final": -1.5,
+  "hnr": 12.2,
+  "en_range": 30.4,
+  "clicks": 0,
+  "hf": -29.4,
+  "asr": "I CAN'T MAKE THAT! TAKING THE STAIRS!",
+  "wer": 0.0,
+  "mos": 3.53
+ },
+ "ming.warden.1.11": {
+  "dur": 2.4,
+  "lead": 0.0,
+  "tail": 0.16,
+  "speech": 2.24,
+  "pauses": [],
+  "sps": 3.57,
+  "clip": 0.0,
+  "f0_med": 390.8,
+  "f0_range": 8.4,
+  "f0_move": 33.7,
+  "f0_final": -7.6,
+  "hnr": 12.3,
+  "en_range": 22.7,
+  "clicks": 0,
+  "hf": -21.2,
+  "asr": "Don't shoot! There are people in there!",
+  "wer": 0.0,
+  "mos": 3.97
+ },
+ "ming.warden.1.12": {
+  "dur": 2.4,
+  "lead": 0.0,
+  "tail": 0.36,
+  "speech": 2.04,
+  "pauses": [],
+  "sps": 3.92,
+  "clip": 0.0,
+  "f0_med": 441.3,
+  "f0_range": 3.8,
+  "f0_move": 22.3,
+  "f0_final": 0.1,
+  "hnr": 15.4,
+  "en_range": 20.7,
+  "clicks": 0,
+  "hf": -27.6,
+  "asr": "Don't shoot! There are people in there!",
+  "wer": 0.0,
+  "mos": 4.08
+ },
+ "qwen-design.controller.0.11": {
+  "dur": 4.4,
+  "lead": 0.03,
+  "tail": 0.12,
+  "speech": 4.25,
+  "pauses": [],
+  "sps": 4.47,
+  "clip": 0.0,
+  "f0_med": 186.5,
+  "f0_range": 18.9,
+  "f0_move": 33.6,
+  "f0_final": -8.0,
+  "hnr": 17.1,
+  "en_range": 23.8,
+  "clicks": 0,
+  "hf": -27.2,
+  "asr": "If a member of your household is called for, please do not hold dinner.",
+  "wer": 0.0,
+  "mos": 4.41
+ },
+ "qwen-design.controller.0.12": {
+  "dur": 4.4,
+  "lead": 0.02,
+  "tail": 0.14,
+  "speech": 4.24,
+  "pauses": [],
+  "sps": 4.48,
+  "clip": 0.0,
+  "f0_med": 85.5,
+  "f0_range": 5.8,
+  "f0_move": 24.7,
+  "f0_final": -2.5,
+  "hnr": 13.6,
+  "en_range": 19.0,
+  "clicks": 0,
+  "hf": -24.0,
+  "asr": "If a member of your household is called for, please do not hold dinner.",
+  "wer": 0.0,
+  "mos": 4.42
+ },
+ "qwen-design.controller.1.11": {
+  "dur": 4.32,
+  "lead": 0.02,
+  "tail": 0.17,
+  "speech": 3.61,
+  "pauses": [
+   [
+    2.3,
+    0.52
+   ]
+  ],
+  "sps": 4.99,
+  "clip": 0.0,
+  "f0_med": 121.6,
+  "f0_range": 18.8,
+  "f0_move": 42.1,
+  "f0_final": -0.9,
+  "hnr": 14.9,
+  "en_range": 21.7,
+  "clicks": 0,
+  "hf": -23.0,
+  "asr": "Would the colleague in records please come down? You have left a drawer open.",
+  "wer": 0.0,
+  "mos": 4.58
+ },
+ "qwen-design.controller.1.12": {
+  "dur": 4.48,
+  "lead": 0.04,
+  "tail": 0.16,
+  "speech": 3.97,
+  "pauses": [
+   [
+    2.71,
+    0.31
+   ]
+  ],
+  "sps": 4.53,
+  "clip": 0.0,
+  "f0_med": 112.3,
+  "f0_range": 17.3,
+  "f0_move": 36.8,
+  "f0_final": -1.8,
+  "hnr": 11.9,
+  "en_range": 21.6,
+  "clicks": 1,
+  "hf": -19.7,
+  "asr": "Would the colleague in records please come down? You have left a drawer open.",
+  "wer": 0.0,
+  "mos": 4.57
+ },
+ "qwen-design.handler.0.11": {
+  "dur": 4.16,
+  "lead": 0.03,
+  "tail": 0.23,
+  "speech": 3.4,
+  "pauses": [
+   [
+    2.49,
+    0.5
+   ]
+  ],
+  "sps": 5.0,
+  "clip": 0.0,
+  "f0_med": 146.5,
+  "f0_range": 9.0,
+  "f0_move": 29.7,
+  "f0_final": -1.0,
+  "hnr": 18.8,
+  "en_range": 24.5,
+  "clicks": 0,
+  "hf": -21.1,
+  "asr": "Every stare in this city goes to the roof. I made sure of it.",
+  "wer": 0.071,
+  "mos": 4.47
+ },
+ "qwen-design.handler.0.12": {
+  "dur": 4.96,
+  "lead": 0.05,
+  "tail": 0.13,
+  "speech": 4.07,
+  "pauses": [
+   [
+    2.81,
+    0.71
+   ]
+  ],
+  "sps": 4.18,
+  "clip": 0.0,
+  "f0_med": 158.2,
+  "f0_range": 5.3,
+  "f0_move": 22.0,
+  "f0_final": -0.5,
+  "hnr": 18.3,
+  "en_range": 19.5,
+  "clicks": 6,
+  "hf": -15.9,
+  "asr": "Every stair in this city goes to the roof. I made sure of it.",
+  "wer": 0.0,
+  "mos": 4.25
+ },
+ "qwen-design.handler.1.11": {
+  "dur": 3.44,
+  "lead": 0.02,
+  "tail": 0.11,
+  "speech": 2.91,
+  "pauses": [
+   [
+    2.16,
+    0.4
+   ]
+  ],
+  "sps": 5.15,
+  "clip": 0.0,
+  "f0_med": 193.9,
+  "f0_range": 5.8,
+  "f0_move": 30.1,
+  "f0_final": -2.3,
+  "hnr": 17.4,
+  "en_range": 22.5,
+  "clicks": 9,
+  "hf": -19.9,
+  "asr": "The man downstairs asked if he needed a coat. They said yes.",
+  "wer": 0.0,
+  "mos": 4.42
+ },
+ "qwen-design.handler.1.12": {
+  "dur": 6.08,
+  "lead": 0.05,
+  "tail": 0.18,
+  "speech": 3.97,
+  "pauses": [
+   [
+    2.82,
+    1.88
+   ]
+  ],
+  "sps": 3.78,
+  "clip": 0.0,
+  "f0_med": 173.6,
+  "f0_range": 5.9,
+  "f0_move": 24.5,
+  "f0_final": -1.4,
+  "hnr": 20.0,
+  "en_range": 23.9,
+  "clicks": 2,
+  "hf": -19.2,
+  "asr": "The man downstairs asked if he needed a coat. They said yes.",
+  "wer": 0.0,
+  "mos": 4.53
+ },
+ "qwen-design.pilot.0.11": {
+  "dur": 5.68,
+  "lead": 0.02,
+  "tail": 0.1,
+  "speech": 4.35,
+  "pauses": [
+   [
+    2.24,
+    0.51
+   ],
+   [
+    3.66,
+    0.7
+   ]
+  ],
+  "sps": 4.37,
+  "clip": 0.0,
+  "f0_med": 104.4,
+  "f0_range": 10.7,
+  "f0_move": 23.7,
+  "f0_final": -3.8,
+  "hnr": 9.3,
+  "en_range": 20.4,
+  "clicks": 1,
+  "hf": -23.6,
+  "asr": "She shut my hanger once, your inspector. I swore at her. Roof came down in March.",
+  "wer": 0.062,
+  "mos": 4.43
+ },
+ "qwen-design.pilot.0.12": {
+  "dur": 5.76,
+  "lead": 0.06,
+  "tail": 0.11,
+  "speech": 4.81,
+  "pauses": [
+   [
+    2.37,
+    0.3
+   ],
+   [
+    3.67,
+    0.48
+   ]
+  ],
+  "sps": 3.95,
+  "clip": 0.0,
+  "f0_med": 126.3,
+  "f0_range": 12.5,
+  "f0_move": 29.4,
+  "f0_final": -0.1,
+  "hnr": 10.2,
+  "en_range": 19.7,
+  "clicks": 0,
+  "hf": -24.1,
+  "asr": "She shut my hangar once, your inspector. I swore at her. Roof came down in March.",
+  "wer": 0.0,
+  "mos": 4.51
+ },
+ "qwen-design.pilot.1.11": {
+  "dur": 3.52,
+  "lead": 0.08,
+  "tail": 0.11,
+  "speech": 2.7,
+  "pauses": [
+   [
+    1.2,
+    0.63
+   ]
+  ],
+  "sps": 3.33,
+  "clip": 0.0,
+  "f0_med": 108.1,
+  "f0_range": 7.1,
+  "f0_move": 28.6,
+  "f0_final": -3.8,
+  "hnr": 15.4,
+  "en_range": 29.3,
+  "clicks": 0,
+  "hf": -25.1,
+  "asr": "4,114",
+  "wer": 0.0,
+  "mos": 4.28
+ },
+ "qwen-design.pilot.1.12": {
+  "dur": 2.96,
+  "lead": 0.13,
+  "tail": 0.27,
+  "speech": 2.56,
+  "pauses": [],
+  "sps": 3.52,
+  "clip": 0.0,
+  "f0_med": 113.4,
+  "f0_range": 7.5,
+  "f0_move": 32.4,
+  "f0_final": -2.9,
+  "hnr": 15.9,
+  "en_range": 25.1,
+  "clicks": 0,
+  "hf": -27.0,
+  "asr": "4,114",
+  "wer": 0.0,
+  "mos": 4.06
+ },
+ "qwen-design.warden.0.11": {
+  "dur": 2.56,
+  "lead": 0.03,
+  "tail": 0.07,
+  "speech": 2.03,
+  "pauses": [
+   [
+    1.05,
+    0.43
+   ]
+  ],
+  "sps": 3.94,
+  "clip": 0.0,
+  "f0_med": 234.3,
+  "f0_range": 9.7,
+  "f0_move": 36.2,
+  "f0_final": -4.9,
+  "hnr": 8.9,
+  "en_range": 25.1,
+  "clicks": 0,
+  "hf": -22.2,
+  "asr": "I can't make that! Taking the stairs!",
+  "wer": 0.0,
+  "mos": 3.06
+ },
+ "qwen-design.warden.0.12": {
+  "dur": 3.2,
+  "lead": 0.01,
+  "tail": 0.16,
+  "speech": 3.03,
+  "pauses": [],
+  "sps": 2.64,
+  "clip": 0.0,
+  "f0_med": 257.6,
+  "f0_range": 11.2,
+  "f0_move": 39.2,
+  "f0_final": 1.6,
+  "hnr": 7.7,
+  "en_range": 27.3,
+  "clicks": 0,
+  "hf": -19.9,
+  "asr": "I can't make that! Taking the stairs!",
+  "wer": 0.0,
+  "mos": 2.7
+ },
+ "qwen-design.warden.1.11": {
+  "dur": 2.48,
+  "lead": 0.02,
+  "tail": 0.21,
+  "speech": 2.25,
+  "pauses": [],
+  "sps": 3.56,
+  "clip": 0.0,
+  "f0_med": 363.7,
+  "f0_range": 7.6,
+  "f0_move": 37.4,
+  "f0_final": -2.0,
+  "hnr": 13.3,
+  "en_range": 31.3,
+  "clicks": 0,
+  "hf": -22.8,
+  "asr": "Don't shoot! There are people in there!",
+  "wer": 0.0,
+  "mos": 4.2
+ },
+ "qwen-design.warden.1.12": {
+  "dur": 2.32,
+  "lead": 0.01,
+  "tail": 0.16,
+  "speech": 2.15,
+  "pauses": [],
+  "sps": 3.72,
+  "clip": 0.0,
+  "f0_med": 313.3,
+  "f0_range": 9.7,
+  "f0_move": 34.5,
+  "f0_final": -2.7,
+  "hnr": 14.4,
+  "en_range": 22.1,
+  "clicks": 0,
+  "hf": -29.3,
+  "asr": "Don't shoot! There are people in there!",
+  "wer": 0.0,
+  "mos": 4.16
+ },
+ "voxcpm.controller.0.11": {
+  "dur": 6.08,
+  "lead": 0.0,
+  "tail": 0.25,
+  "speech": 5.22,
+  "pauses": [
+   [
+    3.35,
+    0.61
+   ]
+  ],
+  "sps": 3.64,
+  "clip": 0.0,
+  "f0_med": 87.0,
+  "f0_range": 31.3,
+  "f0_move": 28.0,
+  "f0_final": -2.3,
+  "hnr": 10.7,
+  "en_range": 24.6,
+  "clicks": 0,
+  "hf": -16.8,
+  "asr": "If a member of your household is called for, please do not hold dinner.",
+  "wer": 0.0,
+  "mos": 4.59
+ },
+ "voxcpm.controller.0.12": {
+  "dur": 6.08,
+  "lead": 0.0,
+  "tail": 0.07,
+  "speech": 5.8,
+  "pauses": [
+   [
+    5.51,
+    0.21
+   ]
+  ],
+  "sps": 3.28,
+  "clip": 0.0,
+  "f0_med": 178.9,
+  "f0_range": 14.1,
+  "f0_move": 31.1,
+  "f0_final": -4.2,
+  "hnr": 13.8,
+  "en_range": 33.9,
+  "clicks": 0,
+  "hf": -34.5,
+  "asr": "If a member of your household is called for, please do not hold dinner.",
+  "wer": 0.0,
+  "mos": 4.59
+ },
+ "voxcpm.controller.1.11": {
+  "dur": 3.84,
+  "lead": 0.0,
+  "tail": 0.14,
+  "speech": 3.27,
+  "pauses": [
+   [
+    2.05,
+    0.43
+   ]
+  ],
+  "sps": 5.5,
+  "clip": 0.0,
+  "f0_med": 125.7,
+  "f0_range": 14.7,
+  "f0_move": 34.4,
+  "f0_final": -2.7,
+  "hnr": 11.2,
+  "en_range": 19.9,
+  "clicks": 0,
+  "hf": -20.6,
+  "asr": "the colleague in records please come down, you have left a drawer open.",
+  "wer": 0.071,
+  "mos": 4.13
+ },
+ "voxcpm.controller.1.12": {
+  "dur": 4.48,
+  "lead": 0.0,
+  "tail": 0.19,
+  "speech": 3.57,
+  "pauses": [
+   [
+    2.31,
+    0.72
+   ]
+  ],
+  "sps": 5.04,
+  "clip": 0.0,
+  "f0_med": 125.0,
+  "f0_range": 16.3,
+  "f0_move": 35.7,
+  "f0_final": 2.1,
+  "hnr": 11.2,
+  "en_range": 19.1,
+  "clicks": 0,
+  "hf": -25.0,
+  "asr": "Would the colleague in records please come down? You have left a drawer open?",
+  "wer": 0.0,
+  "mos": 4.32
+ },
+ "voxcpm.handler.0.11": {
+  "dur": 6.08,
+  "lead": 0.75,
+  "tail": 0.08,
+  "speech": 4.26,
+  "pauses": [
+   [
+    3.72,
+    0.99
+   ]
+  ],
+  "sps": 3.99,
+  "clip": 0.0,
+  "f0_med": 146.3,
+  "f0_range": 5.4,
+  "f0_move": 25.8,
+  "f0_final": 0.0,
+  "hnr": 14.2,
+  "en_range": 22.1,
+  "clicks": 0,
+  "hf": -16.6,
+  "asr": "Every stair in this city goes to the roof. I made sure of it.",
+  "wer": 0.0,
+  "mos": 4.46
+ },
+ "voxcpm.handler.0.12": {
+  "dur": 5.44,
+  "lead": 0.0,
+  "tail": 0.17,
+  "speech": 4.48,
+  "pauses": [
+   [
+    3.19,
+    0.79
+   ]
+  ],
+  "sps": 3.79,
+  "clip": 0.0,
+  "f0_med": 158.7,
+  "f0_range": 5.0,
+  "f0_move": 28.2,
+  "f0_final": 0.4,
+  "hnr": 12.5,
+  "en_range": 24.2,
+  "clicks": 0,
+  "hf": -10.6,
+  "asr": "Every stare in this city goes to the roof. I made sure of it.",
+  "wer": 0.071,
+  "mos": 4.34
+ },
+ "voxcpm.handler.1.11": {
+  "dur": 5.6,
+  "lead": 0.54,
+  "tail": 0.09,
+  "speech": 4.02,
+  "pauses": [
+   [
+    3.62,
+    0.95
+   ]
+  ],
+  "sps": 3.73,
+  "clip": 0.0,
+  "f0_med": 136.1,
+  "f0_range": 5.0,
+  "f0_move": 26.5,
+  "f0_final": 4.6,
+  "hnr": 10.7,
+  "en_range": 18.4,
+  "clicks": 0,
+  "hf": -17.0,
+  "asr": "The man downstairs asked if he needed a coat. They said yes.",
+  "wer": 0.0,
+  "mos": 4.32
+ },
+ "voxcpm.handler.1.12": {
+  "dur": 5.44,
+  "lead": 0.01,
+  "tail": 0.06,
+  "speech": 5.37,
+  "pauses": [],
+  "sps": 2.79,
+  "clip": 0.0,
+  "f0_med": 182.6,
+  "f0_range": 15.0,
+  "f0_move": 27.3,
+  "f0_final": 16.7,
+  "hnr": 12.9,
+  "en_range": 27.6,
+  "clicks": 0,
+  "hf": -27.7,
+  "asr": "The man downstairs asked if he needed a coat. They said yes.",
+  "wer": 0.0,
+  "mos": 4.51
+ },
+ "voxcpm.pilot.0.11": {
+  "dur": 5.28,
+  "lead": 0.0,
+  "tail": 0.15,
+  "speech": 5.13,
+  "pauses": [],
+  "sps": 3.7,
+  "clip": 0.0,
+  "f0_med": 111.3,
+  "f0_range": 17.6,
+  "f0_move": 47.1,
+  "f0_final": 2.6,
+  "hnr": 5.4,
+  "en_range": 19.0,
+  "clicks": 0,
+  "hf": -17.1,
+  "asr": "She shut my hanger once, your inspector. I swore at her. Roof came down in March.",
+  "wer": 0.062,
+  "mos": 4.19
+ },
+ "voxcpm.pilot.0.12": {
+  "dur": 5.76,
+  "lead": 0.0,
+  "tail": 0.07,
+  "speech": 4.74,
+  "pauses": [
+   [
+    2.01,
+    0.55
+   ],
+   [
+    3.82,
+    0.4
+   ]
+  ],
+  "sps": 4.01,
+  "clip": 0.0,
+  "f0_med": 117.7,
+  "f0_range": 29.1,
+  "f0_move": 38.0,
+  "f0_final": -2.5,
+  "hnr": 3.3,
+  "en_range": 22.8,
+  "clicks": 0,
+  "hf": -20.5,
+  "asr": "She shut my hanger once, your inspector. I swore at her. Roof came down in March.",
+  "wer": 0.062,
+  "mos": 2.72
+ },
+ "voxcpm.pilot.1.11": {
+  "dur": 3.52,
+  "lead": 0.0,
+  "tail": 0.06,
+  "speech": 3.46,
+  "pauses": [],
+  "sps": 2.6,
+  "clip": 0.0,
+  "f0_med": 258.9,
+  "f0_range": 24.8,
+  "f0_move": 35.8,
+  "f0_final": -1.8,
+  "hnr": 6.7,
+  "en_range": 28.2,
+  "clicks": 0,
+  "hf": -24.3,
+  "asr": "4,114!",
+  "wer": 0.0,
+  "mos": 3.32
+ },
+ "voxcpm.pilot.1.12": {
+  "dur": 3.04,
+  "lead": 0.0,
+  "tail": 0.12,
+  "speech": 2.71,
+  "pauses": [
+   [
+    0.92,
+    0.21
+   ]
+  ],
+  "sps": 3.32,
+  "clip": 0.0,
+  "f0_med": 232.7,
+  "f0_range": 24.2,
+  "f0_move": 50.8,
+  "f0_final": 1.2,
+  "hnr": 6.0,
+  "en_range": 25.7,
+  "clicks": 0,
+  "hf": -26.1,
+  "asr": "A thousand, one hundred, and fourteen!",
+  "wer": 0.167,
+  "mos": 2.42
+ },
+ "voxcpm.warden.0.11": {
+  "dur": 2.24,
+  "lead": 0.06,
+  "tail": 0.32,
+  "speech": 1.65,
+  "pauses": [
+   [
+    0.78,
+    0.21
+   ]
+  ],
+  "sps": 4.85,
+  "clip": 0.0,
+  "f0_med": 344.0,
+  "f0_range": 4.5,
+  "f0_move": 35.9,
+  "f0_final": -1.5,
+  "hnr": 7.9,
+  "en_range": 28.5,
+  "clicks": 0,
+  "hf": -22.1,
+  "asr": "He can't make that! Taking the stairs!",
+  "wer": 0.143,
+  "mos": 2.5
+ },
+ "voxcpm.warden.0.12": {
+  "dur": 2.24,
+  "lead": 0.0,
+  "tail": 0.22,
+  "speech": 1.62,
+  "pauses": [
+   [
+    0.77,
+    0.4
+   ]
+  ],
+  "sps": 4.94,
+  "clip": 0.0,
+  "f0_med": 356.8,
+  "f0_range": 5.2,
+  "f0_move": 46.6,
+  "f0_final": -1.7,
+  "hnr": 6.6,
+  "en_range": 30.5,
+  "clicks": 0,
+  "hf": -24.5,
+  "asr": "I can't make that! Taking the stairs!",
+  "wer": 0.0,
+  "mos": 3.25
+ },
+ "voxcpm.warden.1.11": {
+  "dur": 2.24,
+  "lead": 0.0,
+  "tail": 0.11,
+  "speech": 1.62,
+  "pauses": [
+   [
+    0.63,
+    0.51
+   ]
+  ],
+  "sps": 4.94,
+  "clip": 0.0,
+  "f0_med": 247.5,
+  "f0_range": 8.2,
+  "f0_move": 49.3,
+  "f0_final": -3.2,
+  "hnr": 7.2,
+  "en_range": 27.7,
+  "clicks": 0,
+  "hf": -19.7,
+  "asr": "shoot! There are people in there!",
+  "wer": 0.143,
+  "mos": 4.38
+ },
+ "voxcpm.warden.1.12": {
+  "dur": 2.56,
+  "lead": 0.0,
+  "tail": 0.15,
+  "speech": 1.73,
+  "pauses": [
+   [
+    0.5,
+    0.68
+   ]
+  ],
+  "sps": 4.62,
+  "clip": 0.0,
+  "f0_med": 264.9,
+  "f0_range": 11.5,
+  "f0_move": 34.9,
+  "f0_final": -5.4,
+  "hnr": 10.5,
+  "en_range": 27.9,
+  "clicks": 0,
+  "hf": -31.2,
+  "asr": "Don't shoot! There are people in there.",
+  "wer": 0.0,
+  "mos": 3.39
+ },
+ "zonos.controller.0.11": {
+  "dur": 5.13,
+  "lead": 0.76,
+  "tail": 0.15,
+  "speech": 4.22,
+  "pauses": [],
+  "sps": 4.5,
+  "clip": 0.0,
+  "f0_med": 206.8,
+  "f0_range": 21.5,
+  "f0_move": 38.7,
+  "f0_final": -8.5,
+  "hnr": 11.2,
+  "en_range": 23.2,
+  "clicks": 0,
+  "hf": -23.6,
+  "asr": "If a member of your household is called for, please do not hold dinner.",
+  "wer": 0.0,
+  "mos": 4.57
+ },
+ "zonos.controller.0.12": {
+  "dur": 4.93,
+  "lead": 0.53,
+  "tail": 0.36,
+  "speech": 3.68,
+  "pauses": [
+   [
+    2.84,
+    0.36
+   ]
+  ],
+  "sps": 5.16,
+  "clip": 0.0,
+  "f0_med": 192.4,
+  "f0_range": 19.8,
+  "f0_move": 39.0,
+  "f0_final": -6.1,
+  "hnr": 12.4,
+  "en_range": 21.9,
+  "clicks": 0,
+  "hf": -21.7,
+  "asr": "If a member of your household is called for, please do not hold dinner.",
+  "wer": 0.0,
+  "mos": 4.57
+ },
+ "zonos.controller.1.11": {
+  "dur": 5.67,
+  "lead": 0.4,
+  "tail": 0.08,
+  "speech": 4.91,
+  "pauses": [
+   [
+    3.33,
+    0.28
+   ]
+  ],
+  "sps": 3.67,
+  "clip": 0.0,
+  "f0_med": 200.7,
+  "f0_range": 20.6,
+  "f0_move": 47.5,
+  "f0_final": -7.8,
+  "hnr": 12.4,
+  "en_range": 19.2,
+  "clicks": 0,
+  "hf": -23.3,
+  "asr": "Would the colleague in records please come down? You have left a drawer open.",
+  "wer": 0.0,
+  "mos": 4.34
+ },
+ "zonos.controller.1.12": {
+  "dur": 4.87,
+  "lead": 0.42,
+  "tail": 0.1,
+  "speech": 3.74,
+  "pauses": [
+   [
+    1.82,
+    0.27
+   ],
+   [
+    2.98,
+    0.34
+   ]
+  ],
+  "sps": 4.81,
+  "clip": 0.0,
+  "f0_med": 222.7,
+  "f0_range": 16.5,
+  "f0_move": 43.1,
+  "f0_final": -2.9,
+  "hnr": 13.2,
+  "en_range": 20.3,
+  "clicks": 0,
+  "hf": -23.9,
+  "asr": "Would the colleague in records please come down? You have left a drawer open.",
+  "wer": 0.0,
+  "mos": 4.3
+ },
+ "zonos.handler.0.11": {
+  "dur": 3.87,
+  "lead": 0.56,
+  "tail": 0.03,
+  "speech": 2.94,
+  "pauses": [
+   [
+    2.59,
+    0.34
+   ]
+  ],
+  "sps": 5.78,
+  "clip": 0.0,
+  "f0_med": 202.0,
+  "f0_range": 9.7,
+  "f0_move": 22.1,
+  "f0_final": -1.4,
+  "hnr": 18.7,
+  "en_range": 19.3,
+  "clicks": 0,
+  "hf": -15.5,
+  "asr": "Every stair in the city goes to the roof. I made sure of it.",
+  "wer": 0.071,
+  "mos": 4.31
+ },
+ "zonos.handler.0.12": {
+  "dur": 4.27,
+  "lead": 0.56,
+  "tail": 0.07,
+  "speech": 3.38,
+  "pauses": [
+   [
+    3.02,
+    0.26
+   ]
+  ],
+  "sps": 5.03,
+  "clip": 0.0,
+  "f0_med": 205.4,
+  "f0_range": 13.7,
+  "f0_move": 24.5,
+  "f0_final": -4.4,
+  "hnr": 16.3,
+  "en_range": 21.9,
+  "clicks": 0,
+  "hf": -16.8,
+  "asr": "Every stare in the city goes to the roof. I made sure of it.",
+  "wer": 0.143,
+  "mos": 4.57
+ },
+ "zonos.handler.1.11": {
+  "dur": 4.2,
+  "lead": 0.81,
+  "tail": 0.06,
+  "speech": 3.05,
+  "pauses": [
+   [
+    3.04,
+    0.28
+   ]
+  ],
+  "sps": 4.92,
+  "clip": 0.0,
+  "f0_med": 219.8,
+  "f0_range": 7.4,
+  "f0_move": 26.7,
+  "f0_final": -5.5,
+  "hnr": 13.5,
+  "en_range": 21.3,
+  "clicks": 0,
+  "hf": -19.0,
+  "asr": "The man downstairs asked if he needed a coat. They said yes.",
+  "wer": 0.0,
+  "mos": 4.58
+ },
+ "zonos.handler.1.12": {
+  "dur": 4.27,
+  "lead": 0.56,
+  "tail": 0.02,
+  "speech": 3.18,
+  "pauses": [
+   [
+    2.91,
+    0.51
+   ]
+  ],
+  "sps": 4.72,
+  "clip": 0.0,
+  "f0_med": 193.1,
+  "f0_range": 10.3,
+  "f0_move": 28.4,
+  "f0_final": -0.6,
+  "hnr": 13.8,
+  "en_range": 25.1,
+  "clicks": 0,
+  "hf": -20.8,
+  "asr": "The man downstairs asked if he needed a coat. They said yes.",
+  "wer": 0.0,
+  "mos": 4.18
+ },
+ "zonos.pilot.0.11": {
+  "dur": 5.87,
+  "lead": 0.33,
+  "tail": 0.07,
+  "speech": 4.92,
+  "pauses": [
+   [
+    2.85,
+    0.28
+   ],
+   [
+    4.02,
+    0.27
+   ]
+  ],
+  "sps": 3.86,
+  "clip": 0.0,
+  "f0_med": 176.4,
+  "f0_range": 18.1,
+  "f0_move": 41.5,
+  "f0_final": 0.1,
+  "hnr": 10.1,
+  "en_range": 19.6,
+  "clicks": 0,
+  "hf": -18.4,
+  "asr": "She shut my hanger once, your inspector. I swore at her. Roof came down in March.",
+  "wer": 0.062,
+  "mos": 4.14
+ },
+ "zonos.pilot.0.12": {
+  "dur": 5.8,
+  "lead": 0.35,
+  "tail": 0.06,
+  "speech": 5.11,
+  "pauses": [
+   [
+    3.95,
+    0.28
+   ]
+  ],
+  "sps": 3.72,
+  "clip": 0.0,
+  "f0_med": 194.3,
+  "f0_range": 17.0,
+  "f0_move": 37.6,
+  "f0_final": -5.2,
+  "hnr": 10.6,
+  "en_range": 18.6,
+  "clicks": 0,
+  "hf": -18.9,
+  "asr": "She shut my hangar once, your inspector. I swore at her. Roof came down in March.",
+  "wer": 0.0,
+  "mos": 4.12
+ },
+ "zonos.pilot.1.11": {
+  "dur": 7.93,
+  "lead": 0.4,
+  "tail": 0.09,
+  "speech": 6.47,
+  "pauses": [
+   [
+    1.17,
+    0.25
+   ],
+   [
+    2.82,
+    0.44
+   ],
+   [
+    4.51,
+    0.28
+   ]
+  ],
+  "sps": 1.39,
+  "clip": 0.0,
+  "f0_med": 214.0,
+  "f0_range": 14.8,
+  "f0_move": 44.1,
+  "f0_final": -6.4,
+  "hnr": 11.5,
+  "en_range": 26.7,
+  "clicks": 0,
+  "hf": -17.8,
+  "asr": "4,114. People lead to curse 4,114.",
+  "wer": 1.667,
+  "mos": 4.43
+ },
+ "zonos.pilot.1.12": {
+  "dur": 5.67,
+  "lead": 0.97,
+  "tail": -0.0,
+  "speech": 4.07,
+  "pauses": [
+   [
+    3.65,
+    0.38
+   ],
+   [
+    4.57,
+    0.25
+   ]
+  ],
+  "sps": 2.21,
+  "clip": 0.0,
+  "f0_med": 213.3,
+  "f0_range": 18.5,
+  "f0_move": 46.6,
+  "f0_final": -5.7,
+  "hnr": 11.6,
+  "en_range": 27.5,
+  "clicks": 0,
+  "hf": -20.5,
+  "asr": "4,114. Breaking 14.",
+  "wer": 0.333,
+  "mos": 4.38
+ },
+ "zonos.warden.0.11": {
+  "dur": 3.27,
+  "lead": 0.57,
+  "tail": 0.15,
+  "speech": 2.19,
+  "pauses": [
+   [
+    1.64,
+    0.36
+   ]
+  ],
+  "sps": 3.65,
+  "clip": 0.0,
+  "f0_med": 225.2,
+  "f0_range": 14.6,
+  "f0_move": 40.2,
+  "f0_final": -5.8,
+  "hnr": 8.1,
+  "en_range": 23.0,
+  "clicks": 0,
+  "hf": -16.0,
+  "asr": "I can't make that. Taking the stairs.",
+  "wer": 0.0,
+  "mos": 4.21
+ },
+ "zonos.warden.0.12": {
+  "dur": 3.73,
+  "lead": 0.9,
+  "tail": 0.11,
+  "speech": 2.72,
+  "pauses": [],
+  "sps": 2.94,
+  "clip": 0.0,
+  "f0_med": 243.0,
+  "f0_range": 16.6,
+  "f0_move": 44.0,
+  "f0_final": -9.6,
+  "hnr": 6.6,
+  "en_range": 25.6,
+  "clicks": 0,
+  "hf": -17.8,
+  "asr": "I can't make that. Taking the stairs.",
+  "wer": 0.0,
+  "mos": 4.14
+ },
+ "zonos.warden.1.11": {
+  "dur": 2.8,
+  "lead": 0.88,
+  "tail": 0.05,
+  "speech": 1.87,
+  "pauses": [],
+  "sps": 4.28,
+  "clip": 0.0,
+  "f0_med": 310.0,
+  "f0_range": 18.1,
+  "f0_move": 43.0,
+  "f0_final": -6.9,
+  "hnr": 12.1,
+  "en_range": 20.0,
+  "clicks": 0,
+  "hf": -24.0,
+  "asr": "Don't shoot! There are people in there!",
+  "wer": 0.0,
+  "mos": 4.38
+ },
+ "zonos.warden.1.12": {
+  "dur": 3.8,
+  "lead": 0.82,
+  "tail": 0.03,
+  "speech": 2.45,
+  "pauses": [
+   [
+    1.53,
+    0.21
+   ],
+   [
+    2.78,
+    0.29
+   ]
+  ],
+  "sps": 3.27,
+  "clip": 0.0,
+  "f0_med": 260.5,
+  "f0_range": 18.5,
+  "f0_move": 39.4,
+  "f0_final": -3.5,
+  "hnr": 12.3,
+  "en_range": 19.3,
+  "clicks": 0,
+  "hf": -18.9,
+  "asr": "Don't shoot! There are people in there! I'm then!",
+  "wer": 0.286,
+  "mos": 4.15
+ }
+}

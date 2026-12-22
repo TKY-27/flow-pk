@@ -41,7 +41,13 @@ def style(line: dict) -> dict:
             | ctx.get(line["id"].split(".")[0], {}) | STYLES["lines"].get(line["id"], {}))
 
 
-def record(lines: list[dict], takes: int | None) -> None:
+def spoken(line: dict, engine: str, st: dict) -> str:
+    """Qwen3-TTS reads the Portuguese names from their spelling; VoxCPM2 needs the respelling."""
+    return st.get("say") or (" ".join(line["text"]["en"]).replace("\n", " ") if engine.startswith("qwen") else plain(line))
+
+
+def record(lines: list[dict], takes: int | None, minutes: float) -> bool:
+    """Returns False if it stopped at the time limit, so that the GPU lock is never held for long."""
     from synth import say
 
     cast = json.loads((CAST / "cast.json").read_text())
@@ -64,12 +70,16 @@ def record(lines: list[dict], takes: int | None) -> None:
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
         ref = None if engine == "qwen-design" else (str(CAST / f"{ref_name}.flac"), cast[ref_name]["text"])
-        audio, sr = say(engine, st.get("say") or plain(line), how, ref, 1000 + seed, **cfg.get("opt", {}))
+        if time.time() - t0 > minutes * 60:
+            print(f"pausing after {made} takes", flush=True)
+            return False
+        audio, sr = say(engine, spoken(line, engine, st), how, ref, 1000 + seed, **cfg.get("opt", {}))
         sf.write(path, np.clip(audio, -1, 1), sr)
         made += 1
         if made % 20 == 0:
             print(f"{made} takes, {time.time() - t0:.0f}s, now {line['id']} {tag}", flush=True)
     print(f"done: {made} new takes in {time.time() - t0:.0f}s", flush=True)
+    return True
 
 
 def badness(m: dict, st: dict, home: np.ndarray, line: dict) -> tuple[float, dict]:
@@ -97,7 +107,9 @@ def badness(m: dict, st: dict, home: np.ndarray, line: dict) -> tuple[float, dic
 
 
 def judge(lines: list[dict]) -> None:
-    from measure import cached
+    import jiwer
+
+    from measure import cached, normalise
 
     cast = json.loads((CAST / "cast.json").read_text())
     home = {n: cached(CAST / f"{n}.flac", c["text"])["emb"] for n, c in cast.items()}
@@ -107,6 +119,9 @@ def judge(lines: list[dict]) -> None:
         st, rows = style(line), []
         for f in sorted((TAKES / line["id"]).glob("*.flac")):
             m = cached(f, plain(line))
+            if "asr" in m:  # accept either spelling of a respelled name
+                refs = {normalise(plain(line)), normalise(" ".join(line["text"]["en"]))}
+                m["wer"] = round(min(jiwer.wer(r, normalise(m["asr"]) or "<empty>") for r in refs), 3)
             total, why = badness(m, st, home[st.get("ref", mood(line))], line)
             rows.append((total, f, m, why))
         if not rows:
@@ -142,11 +157,15 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["record", "judge", "report"])
     ap.add_argument("--ids", help="comma-separated ids, contexts or speakers")
-    ap.add_argument("--takes", type=int)
+    ap.add_argument("--takes", type=int, help="takes per engine setup, instead of the number in styles.json")
+    ap.add_argument("--minutes", type=float, default=14, help="stop recording after this long; exit code 3 means there is more")
     a = ap.parse_args()
     if a.cmd == "report":
         sys.exit(report())
     want = set(a.ids.split(",")) if a.ids else None
     lines = [x for x in all_lines()
              if not want or {x["id"], x["id"].split(".")[0], x["attrs"]["speaker"]} & want]
-    record(lines, a.takes) if a.cmd == "record" else judge(lines)
+    if a.cmd == "judge":
+        judge(lines)
+    elif not record(lines, a.takes, a.minutes):
+        sys.exit(3)
