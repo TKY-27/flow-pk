@@ -35,6 +35,8 @@ class Face:
         self.floors: list[float] = []
         #: What the weathering pass needs to know. A house sets the first three for its own walls.
         self.street, self.base, self.top = False, z0, z1
+        #: Where a bridge meets the wall, (s0, s1, z0, z1): no balcony there.
+        self.taken: list[tuple] = []
         self.weeps: list[tuple[float, float]] = []
 
     def room(self, z):
@@ -71,6 +73,8 @@ class Face:
 
     def opening(self, s, z, w, h, kind="casement", depth=0.16, blind=None, sill=True, frame=WHITE, surround=0.0, col=GLASS):
         """Opening centred on s with its sill at z. blind: None for no roller shutter, else how far it is down, 0-1."""
+        if self.b.units:
+            w, h, depth = round(w * 20) / 20, round(h * 20) / 20, round(depth, 2)
         s0, s1 = s - w / 2, s + w / 2
         if s0 < 0.12 or s1 > self.len - 0.12 or z < self.z0 or z + h > self.z1 - 0.05:
             return False
@@ -84,11 +88,38 @@ class Face:
     def close(self, base=None, arris=0.012):
         b = self.b
         with b.element(self.el):
-            g.wall(b, self.p, self.q, self.z0, self.z1, self.mat, self.holes, arris=arris, pane=GLASS)
+            g.wall(b, self.p, self.q, self.z0, self.z1, self.mat, self.holes, arris=0 if b.units else arris, pane=GLASS, streaks=not b.units, step=1e3 if b.units else 6.0, flush=self.top - 7.5 if b.units else None)
         b.walls.append(self)
-        F = self.fill
-        if not F:
-            return self
+        if self.fill and b.units:
+            self.units()
+        elif self.fill:
+            self.fittings(self.fill)
+        return self
+
+    def units(self):
+        """Everything in the openings as shared props. The wall keeps the glass, which knows its room, and what can be touched."""
+        b = self.b
+        glazed = [f for f in self.fill if f["kind"] not in ("void", "door", "garage", "louvre")]
+        for gm in {f["col"] for f in glazed}:
+            s0, s1, z0, z1, dep = np.array([[f[k] for k in ("s0", "s1", "z0", "z1", "depth")] for f in glazed if f["col"] == gm], float).T
+            high = z1 > self.top - 7.5  # lower ones are painted on the wall at the coarse level, see `wall`
+            for some, lods in ((high, (0, 1)), (~high, (0,))):
+                g.panes(b, self.pt(s0 + 0.03, z0 + 0.03, 0.03 - dep)[some], self.d, (s1 - s0 - 0.06)[some], (z1 - z0 - 0.06)[some], gm, lods=lods, floor=self.room(z0)[0][some], storey=self.room(z0)[1][some])
+        for f in self.fill:
+            w, h = f["s1"] - f["s0"], f["z1"] - f["z0"]
+            if f["kind"] == "void":
+                continue
+            if f["kind"] == "door":
+                self.door(f["s0"], f["s1"], f["z0"], f["z1"])
+            if f["kind"] in ("door", "garage", "louvre"):
+                b.hit([self.pt(f["s0"], f["z0"], -f["depth"]), self.pt(f["s1"], f["z0"], -f["depth"]), self.pt(f["s1"], f["z1"], -f["depth"]), self.pt(f["s0"], f["z1"], -f["depth"])], [(0, 1, 2), (0, 2, 3)], f["frame"])
+            sill = 0 if not f["sill"] else STONE if self.mat != RENDER else PRECAST
+            blind = "x" if f["blind"] is None else round(f["blind"] * 4)
+            self.prop("-".join(map(str, ("unit", f["kind"], *(round(v * 100) for v in (w, h, f["depth"], f["surround"])), f["frame"], sill, blind))), f["s0"], f["z0"])
+
+    def fittings(self, F, glass=True):
+        """Frames, sashes, panes, sills, surrounds, shutters and leaves of the openings F."""
+        b = self.b
         col = lambda k, fs: np.array([f[k] for f in fs], float)
         for frame in {f["frame"] for f in F}:
             fs = [f for f in F if f["frame"] == frame and f["kind"] not in ("void", "door", "garage", "louvre")]
@@ -99,7 +130,9 @@ class Face:
             if not fs:
                 continue
             s0, s1, z0, z1, dep = (col(k, fs) for k in ("s0", "s1", "z0", "z1", "depth"))
-            g.ring_frame(b, self.pt(s0, z0, 0.07 - dep), self.d, s1 - s0, z1 - z0, [(0, 0), (0.05, 0), (0.05, -0.03)], frame)
+            g.ring_frame(b, self.pt(s0, z0, 0.07 - dep), self.d, s1 - s0, z1 - z0, [(0, 0), (0.05, 0), (0.05, -0.03)], frame, lods=(0, 1) if glass else (0,))
+            if not glass:
+                g.ring_frame(b, self.pt(s0, z0, 0.06 - dep), self.d, s1 - s0, z1 - z0, [(0, 0), (0.09, 0)], frame, lods=(1,))
             leaves = []  # each sash: s0, z0, w, h, plane
             bars = []
             for f in fs:
@@ -128,7 +161,7 @@ class Face:
             L = np.array([l[:5] for l in leaves])
             rail = 0.035 if fs[0]["kind"] in ("fix", "shop") else 0.05
             g.ring_frame(b, self.pt(L[:, 0], L[:, 1], L[:, 4]), self.d, L[:, 2], L[:, 3], [(0, 0), (rail, 0), (rail, -0.022)], frame, lods=(0,))
-            for gm in sorted({l[5]["col"] for l in leaves}):
+            for gm in sorted({l[5]["col"] for l in leaves}) if glass else ():
                 m = np.array([l[5]["col"] == gm for l in leaves])
                 g.panes(b, self.pt(L[m, 0] + 0.03, L[m, 1] + 0.03, L[m, 4] - 0.018), self.d, L[m, 2] - 0.06, L[m, 3] - 0.06, gm, back=gm == CLEAR, col=gm != CLEAR, floor=self.room(L[m, 1])[0], storey=self.room(L[m, 1])[1])
                 if gm == CLEAR:  # a body can go through these, so the game keeps them, not the static collision
@@ -140,7 +173,7 @@ class Face:
         sills = [f for f in F if f["sill"]]
         if sills:
             s0, s1, z0, dep = (col(k, sills) for k in ("s0", "s1", "z0", "depth"))
-            self.blocks(s0 - 0.04, s1 + 0.04, z0 - 0.045, z0 + 0.012, -dep + 0.05, 0.05, STONE if self.mat != RENDER else PRECAST, 0.006, "k", lods=(0, 1))
+            self.blocks(s0 - 0.04, s1 + 0.04, z0 - 0.045, z0 + 0.012, -dep + 0.05, 0.05, STONE if self.mat != RENDER else PRECAST, 0.006 if glass else 0, "k", lods=(0, 1))
         sur = [f for f in F if f["surround"] > 0 and not b.far]
         if sur:
             s0, s1, z0, z1, w = (col(k, sur) for k in ("s0", "s1", "z0", "z1", "surround"))
@@ -188,8 +221,7 @@ class Face:
 
     def leaf(self, s0, s1, z0, z1, plane, mat, panels=2, handle=True):
         """Door leaf in a frame, with a kick plate, lever and hinges."""
-        low = z0 < self.base + 0.6
-        self.b.fact("doors", "street" if self.street and low else "roof", pos=self.pt((s0 + s1) / 2, z0, 0.35), toward=self.n, width=round(float(s1 - s0), 3), height=round(float(z1 - z0), 3))
+        self.door(s0, s1, z0, z1)
         self.blocks([s0, s1 - 0.06, s0 + 0.06], [s0 + 0.06, s1, s1 - 0.06], [z0, z0, z1 - 0.06], [z1, z1, z1], plane - 0.02, plane + 0.07, mat, 0.005, "k", lods=(0, 1))
         self.block(s0 + 0.064, s1 - 0.064, z0 + 0.012, z1 - 0.064, plane - 0.02, plane + 0.03, mat, 0.004, "k")
         if panels:
@@ -199,6 +231,10 @@ class Face:
         if handle:
             self.block(s1 - 0.16, s1 - 0.12, z0 + 0.95, z0 + 1.15, plane + 0.03, plane + 0.036, ALU, 0.002, lods=(0,), chart=False)
             g.tube(self.b, [self.pt(s1 - 0.14, z0 + 1.08, plane + 0.03), self.pt(s1 - 0.14, z0 + 1.08, plane + 0.08), self.pt(s1 - 0.27, z0 + 1.08, plane + 0.08)], 0.009, ALU, bend=0.015, lods=(0,), col=False)
+
+    def door(self, s0, s1, z0, z1):
+        low = z0 < self.base + 0.6
+        self.b.fact("doors", "street" if self.street and low else "roof", pos=self.pt((s0 + s1) / 2, z0, 0.35), toward=self.n, width=round(float(s1 - s0), 3), height=round(float(z1 - z0), 3))
 
     # --- fixed to the wall ---------------------------------------------------------------------------------------------
     def band(self, z, prof, mat, s0=0.0, s1=None, ends=0.0, lods=(0, 1, 2)):
@@ -210,6 +246,10 @@ class Face:
     def balcony(self, s0, s1, z, depth=1.05, rail="balusters", slab=PRECAST, th=0.16, mat=WHITE, h=1.05, dividers=()):
         """Slab with a drip nib, a drain spout and a guard on three sides."""
         b = self.b
+        if any(s0 < q[1] and s1 > q[0] and z - th < q[3] and z + h > q[2] for q in self.taken):
+            return
+        if b.units:
+            s1, depth = s0 + round((s1 - s0) * 10) / 10, round(depth, 1)
         self.weeps += [(s0 + 0.1, z - th), (s1 - 0.1, z - th)]
         with b.element():
             self.block(s0, s1, z - th, z, 0, depth, slab, 0.012, "k")
@@ -228,7 +268,14 @@ class Face:
                     g.tube(b, [self.pt(s, z + hh, depth - i), self.pt(s, z + h, depth - i)], 0.012, mat, caps=False, lods=(0, 1))
         else:
             pts = np.array([self.pt(s0 + i, z, 0.02), self.pt(s0 + i, z, depth - i), self.pt(s1 - i, z, depth - i), self.pt(s1 - i, z, 0.02)])
-            g.railing(b, pts, h, rail, mat, plates=False)
+            if b.units:
+                self.prop("-".join(map(str, ("guard", *(round(v * 100) for v in (s1 - s0, depth, h)), rail, mat))), s0, z)
+                top = np.array([0, 0, h])
+                for a, c in zip(pts[:-1], pts[1:]):
+                    b.rod(a + top, c + top, 0.022, mat)
+                    b.hit([a + top * 0.09, c + top * 0.09, c + top, a + top], [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], mat, infill=True)
+            else:
+                g.railing(b, pts, h, rail, mat, plates=False)
         for s in dividers:
             self.block(s - 0.04, s + 0.04, z, z + 1.9, 0, depth - 0.06, slab, 0.006, "kb")
         g.tube(b, [self.pt(s0 + 0.3, z - 0.03, depth - 0.02), self.pt(s0 + 0.3, z - 0.05, depth + 0.13)], 0.016, GALV, lods=(0,), col=False)
@@ -247,7 +294,7 @@ class Face:
 
     def cable(self, pts, r=0.006, sag=0.02, mat=RUBBER, clips=0.8):
         """Loose cable clipped along the wall through (s, z) points."""
-        out = []
+        out, clips = [], 3 * clips if self.b.units else clips
         for (s0, z0), (s1, z1) in zip(pts[:-1], pts[1:]):
             n = max(2, int(abs(s1 - s0) / clips) + 1)
             for i in range(2 * n):
@@ -297,6 +344,25 @@ class Face:
             g.tube(b, [self.pt(s, z - drop - 0.1, 0.0), self.pt(s, z - drop, out + 0.05)], 0.011, WHITE, lods=(0, 1))
 
 
+def unit(b: Builder, name: str):
+    """Library prop for a name made by `Face.units` or `Face.balcony`: one window, shutter, door or balcony guard, lower left at the origin."""
+    b.units = True
+    kind, *spec = name.split("-")
+    if kind == "guard":
+        w, d, h = (int(v) / 100 for v in spec[:3])
+        g.railing(b, [(0.05, -0.02, 0), (0.05, 0.05 - d, 0), (w - 0.05, 0.05 - d, 0), (w - 0.05, -0.02, 0)], h, spec[3], int(spec[4]), plates=False)
+    else:
+        what, w, h, depth, surround = spec[0], *(int(v) / 100 for v in spec[1:5])
+        frame, sill, blind = int(spec[5]), int(spec[6]), None if spec[7] == "x" else int(spec[7]) / 4
+        f = Face(b, (0, 0), (w, 0), 0, h, RENDER if sill == PRECAST else PRECAST)
+        f.fittings([dict(s0=0.0, z0=0.0, s1=w, z1=h, kind=what, depth=depth, blind=blind, sill=sill > 0, frame=frame, surround=surround, col=GLASS)], glass=False)
+        # The last level is what still counts from across a square: a drawn blind, a gate, a door.
+        shut = 1.0 if what in ("door", "garage", "louvre") else blind or 0.0
+        if shut:
+            g.quad(b, f.pt([0.0, w, w, 0.0], [h * (1 - shut), h * (1 - shut), h, h], 0.06 - depth), frame if what in ("door", "louvre") else GALV if what == "garage" else PLASTIC, (2,), chart=False)
+    b.col.parts, b.col.count, b.rods, b.facts = [], 0, [], []  # the wall keeps what can be touched
+
+
 def ring_faces(b, poly, z0, z1, mat, el=None, inward=False):
     """A Face for every edge of a polygon (outside is right of a counter-clockwise ring)."""
     out = []
@@ -330,6 +396,8 @@ def coping(b: Builder, poly, z, kind="stone", over=0.04, rng=None):
     if kind == "render":
         g.slab(b, poly, z - 0.02, z + 0.02, RENDER, bevel=0.018, cell=0, band=0, bottom=False)
         return
+    if b.units and kind != "render":
+        return town_coping(b, poly, z, kind, over)
     th, mat, length = {"stone": (0.05, STONE, 1.2), "precast": (0.06, PRECAST, 2.4), "metal": (0.028, GALV, 3.0), "alu": (0.03, ENAMEL, 3.0), "tile": (0.03, CLAY, 0.5)}[kind]
     cap = poly.buffer(over, join_style="mitre")
     x0, y0, x1, y1 = cap.bounds
@@ -353,6 +421,32 @@ def coping(b: Builder, poly, z, kind="stone", over=0.04, rng=None):
             for ring in (part.exterior, *part.interiors):
                 c = np.asarray(ring.coords)[:-1]
                 g.sweep(b, [(0.001, 0), (0.001, -0.07), (-0.006, -0.07), (-0.006, 0)][::-1], np.column_stack([c, np.full(len(c), z)]), mat, closed=True, flat=0.004, chart=False, col=False, lods=(0, 1))
+
+
+def town_coping(b: Builder, poly, z, kind, over):
+    """The same cap for the town: joints as dark lines at the finest level, one plain piece at the others."""
+    th, mat, length = {"stone": (0.05, STONE, 1.2), "precast": (0.06, PRECAST, 2.4), "metal": (0.028, GALV, 3.0), "alu": (0.03, ENAMEL, 3.0), "tile": (0.03, CLAY, 0.5)}[kind]
+    cap = shapely.simplify(poly.buffer(over, join_style="mitre"), 0.02)
+    for part in shapely.get_parts(cap):
+        g.slab(b, part, z - 0.01, z + th, mat, bevel=0.006, cell=0, band=0, bottom=False, lods=(0,))
+        g.floor(b, part, mat, z + th, 0, 0, lods=(1, 2), col=False)
+        for ring in (part.exterior, *part.interiors):
+            c = np.asarray(ring.coords)[:-1]
+            g.sweep(b, [(0, 0), (0, th + 0.01)], np.column_stack([c, np.full(len(c), z - 0.01)]), mat, closed=True, prof_closed=False, lods=(1,), chart=False, col=False)
+            if kind in ("metal", "alu"):
+                continue
+            for a, q in zip(c, np.roll(c, -1, 0)):
+                run = np.linalg.norm(q - a)
+                m = int(run / max(length, 2.4))
+                if m < 2:
+                    continue
+                s = (np.arange(1, m) / m)[:, None]
+                d = (q - a) / run
+                nn = np.array([d[1], -d[0]])
+                if not part.exterior.is_ccw:
+                    nn = -nn
+                mid = a + s * (q - a) + nn * 0.002
+                g.boxes(b, np.column_stack([mid, np.full(m - 1, z + th / 2)]), [(0.004, 0.004, th / 2 + 0.002)], DARK, 0, "tb", lods=(0,), col=False, chart=False)
 
 
 def upstand(b: Builder, poly, z, mat, h=0.2):
@@ -410,9 +504,15 @@ def roof_edge(region, walls, t):
     return para, max(shapely.get_parts(floor), key=lambda p: p.area)
 
 
-def parapet(b: Builder, region, walls, z, h, t, mat, cap="stone", el=None, vents=True):
-    """Inner face and coping of a parapet whose outer face belongs to the facade. Returns the clear roof area."""
+def parapet(b: Builder, region, walls, z, h, t, mat, cap="stone", el=None, vents=True, gaps=None):
+    """Inner face and coping of a parapet whose outer face belongs to the facade. Returns the clear roof area.
+
+    gaps: where a bridge lands, the parapet stands open.
+    """
     para, inside = roof_edge(region, walls, t)
+    if gaps is not None and not gaps.is_empty:
+        para = para.difference(gaps)
+        inside = max(shapely.get_parts(region.difference(para)), key=lambda p: p.area)
     edge = region.boundary.buffer(0.01)
     for f in ring_faces(b, inside, z - 0.02, z + h, mat, el, inward=True):
         mid = f.pt(f.len / 2, 0)[:2]

@@ -42,7 +42,6 @@ B4 | Scenery bridge | Q02.3 > Q03.2 @ 379 436, 4 | roofs | Sets were built in th
 B5 | Conference bridge | * > * @ 383 498, 3 | roofs | Leads from the coach stop by the fire station to the podium.
 B6 | Site loading bridge | 549.4 240 562 242.5 | 23.5 23.5 | Lets Obra 17 unload in Rua do Estaleiro without closing it.
 B7 | Ponte da Luz | Q03.7 > Q04.1 @ 556 430, 4 | roofs | Public bridge of the 2006 museum competition, library to museum.
-B8 | Faculty bridge | Q23.6 > Q24.1 @ 552 498, 3 | roofs | The faculty prints next door.
 B9 | Cold store conveyor | Q43.5 > Q44.2 @ 553 113, 3 | roofs | Boxes from the shipbroker's packing floor.
 B10 | Car park bridge | Q04.5 > Q05.1 @ 751 400, 3 | roofs | Residents of Q04.5 rent the top deck.
 B11 | Hospital visitors' bridge | Q24.4 > Q25.2 @ 751 508, 3 | roofs | Dry way from the tram stop to outpatients.
@@ -66,7 +65,6 @@ B30 | Steam main to the signal works | Q26.2 > Q36.1 @ 962 565, 3 | roofs | Heat
 B31 | Annex conveyor bridge | 60 396 64 399.2 | 18.0 31.0 | Printed files went straight into the stacks.
 B32 | Car park bridge to outpatients | Q05.1 > Q25.2 @ 778 455, 3 | roofs | The car park was built for the hospital's visitors.
 B33 | Heat main to the freight offices | * > * @ 966 450, 3 | roofs | Continues the pipe bridge of the energy centre.
-B34 | Hotel staff bridge | Q44.5 > Q18.3 @ 712 186, 3 | roofs | Staff flats of Q44.5 to the hotel laundry.
 B35 | Naval club brow | 716 54 719 82 | 9.0 17.5 | Members walk from the bar to the club restaurant on the quay.
 B36 | Directorate bridge | Q01.1 > Q21.1 @ 52 456, 4 | roofs | Guards change between barracks and annex without meeting the public.
 B38 | Compressed air bridge | * > * @ 892 163.5, 3 | roofs | Feeds the tyre shop under Q45.3 from the bus workshop.

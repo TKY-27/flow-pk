@@ -109,7 +109,20 @@ class Building:
 
     def regions(self) -> list[tuple[Polygon, float, str]]:
         """Every roof of the building as (outline, level, what it is), main roof first."""
-        return [(self.main, self.top, "main roof")] + [(p.poly, self.level(p.k), p.what) for p in self.parts]
+        return self._regions
+
+    @cached_property
+    def _regions(self):
+        main, low = self.main, [p.poly for p in self.parts]
+        if low and not in_slice(self):  # a strip of the tall part too thin to stand between terrace and street goes to the terrace
+            thick = main.buffer(-0.35, join_style="mitre").buffer(0.36, join_style="mitre")
+            for thin in shapely.get_parts(main.difference(thick)):
+                i = max(range(len(low)), key=lambda k: thin.buffer(0.02).intersection(low[k].boundary).length)
+                if thin.length > 2.4 and thin.area > 0.05 and thin.distance(low[i]) < 0.02:
+                    low[i] = max(shapely.get_parts(unary_union([low[i], thin.buffer(0.011, join_style="mitre").intersection(self.poly)])), key=lambda g: g.area)
+            main = main.difference(unary_union(low)).buffer(-0.02, join_style="mitre", mitre_limit=20).buffer(0.02, join_style="mitre", mitre_limit=20)  # no hairline spikes
+            main = max(shapely.get_parts(main), key=lambda g: g.area)
+        return [(main, self.top, "main roof")] + [(q, self.level(p.k), p.what) for q, p in zip(low, self.parts)]
 
     @property
     def top(self) -> float:

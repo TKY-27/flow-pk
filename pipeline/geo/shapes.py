@@ -114,7 +114,7 @@ def boxes(b: Builder, C, H, mat, bevel=0.008, skip="", R=None, lods=None, col=Tr
     neg = skipped.any(0) if len(skipped) else np.zeros(3, bool)
     pos = np.array([any(_FACES[_SKIP[c]][0] == a and _FACES[_SKIP[c]][1] > 0 for c in skip) for a in range(3)])
     for lod in lods:
-        bev = bevel if lod == 0 else 0.0
+        bev = bevel if lod == 0 and not (b.units and np.median(srt[:, 1]) < 0.4) else 0.0
         corner, fn, fc, wear, tri = _topo(skip, bev > 0)
         k = len(corner)
         P = corner[None] * H[:, None]
@@ -320,7 +320,7 @@ def fillet(path, r, steps=4):
 def tube(b: Builder, path, r, mat, bend=None, caps=True, lods=None, col=True, el=None, steps=4, sides=None):
     """Round member along a path. Straight runs that a hand can close around are also exported as rods."""
     raw = np.asarray(path, float)
-    p = fillet(raw, bend, steps) if bend else raw
+    p = fillet(raw, bend, 2 if b.units else steps) if bend else raw
     d = unit(np.diff(p, axis=0))
     ln = np.linalg.norm(np.diff(p, axis=0), axis=1)
     total = ln.sum()
@@ -332,6 +332,8 @@ def tube(b: Builder, path, r, mat, bend=None, caps=True, lods=None, col=True, el
         x = unit(x - (x @ t) * t)
         fr[i] = x, np.cross(t, x)
     lods = lods_for(total, 2.2 * r) if lods is None else lods
+    if b.units:  # thin members end sooner in the town
+        lods = [k for k in lods if r >= (0.0, 0.018, 0.06)[k]]
     el = b.rng.random() if el is None and b.el is None else (b.el if el is None else el)
     off = b.rng.random() * 3
     s = np.concatenate([[0], np.cumsum(ln)])
@@ -346,7 +348,7 @@ def tube(b: Builder, path, r, mat, bend=None, caps=True, lods=None, col=True, el
         return n, F, a
 
     for lod in lods:
-        n, F, a = ring(sides if sides and lod == 0 else _sides(r, lod))
+        n, F, a = ring(sides if sides and lod == 0 else _sides(r, lod) if not b.units else (3, 4, 6)[(r >= 0.012) + (r >= 0.04)] if lod == 0 else 4 if r >= 0.04 else 3)
         P = p[:, None] + r * n
         T = np.stack(np.broadcast_arrays(a[None] * r, s[:, None]), -1)
         b.put(P, n.reshape(-1, 3), T.reshape(-1, 2) + off, F, mat, (lod,), c, T, 0, el)
@@ -494,11 +496,12 @@ def _lines(lo, hi, cuts, extra):
 
 
 def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, lods=(0, 1, 2), col=True, streaks=True, pane=None, step=6.0,
-         u0=0.0):
+         u0=0.0, flush=None):
     """Vertical wall from p to q with rectangular openings and real reveals. Outside is right of travel.
 
     holes: (s0, z0, s1, z1, depth). Reveals share the wall's lightmap chart by folding into the opening.
     pane: material drawn flush in the openings at LOD2, where frames and reveals are gone.
+    flush: below this height LOD1 draws them so too. From the roofs, low storeys are seen late and at a slant.
     """
     p, q = np.asarray(p, float)[:2], np.asarray(q, float)[:2]
     length = float(np.linalg.norm(q - p))
@@ -514,17 +517,25 @@ def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, 
         s, z = np.asarray(s, float), np.asarray(z, float)
         return o + s[..., None] * d + z[..., None] * UP - np.asarray(depth, float)[..., None] * n
 
+    def paint(some, lod):
+        for s0, h0, s1, h1, _ in some:
+            w = pt(np.array([s0, s1, s1, s0]), np.array([h0, h0, h1, h1]), -0.03)
+            b.put(w, n, np.array([(s0, 0.9), (s1, 0.9), (s1, 0.9 + h1 - h0), (s0, 0.9 + h1 - h0)]), [(0, 1, 2), (0, 2, 3)], pane, (lod,), cuv=np.full((4, 2), 3.4 / 16), wear=3.1 / 8, el=(el * 7 + s0 * 0.37 + h0 * 0.71) % 1)
+
+    every = holes
     for lod in (*lods, "col"):
         if lod == "col" and not col:
             continue
+        holes = every
+        if lod == 1 and flush is not None:
+            holes = [q for q in every if q[3] > flush]
+            paint([q for q in every if q[3] <= flush], 1)
         if lod == 2:
             quad = pt(np.array([0, length, length, 0]), np.array([z0, z0, z1, z1]))
             L = np.array([[0, 0], [length, 0], [length, z1 - z0], [0, z1 - z0]])
             b.put(quad, n, L + (0, z0) + off, [(0, 1, 2), (0, 2, 3)], mat, (2,), c, L, 0, el)
             if pane is not None:
-                for s0, h0, s1, h1, _ in holes:
-                    w = pt(np.array([s0, s1, s1, s0]), np.array([h0, h0, h1, h1]), -0.03)
-                    b.put(w, n, np.array([(s0, 0.9), (s1, 0.9), (s1, 0.9 + h1 - h0), (s0, 0.9 + h1 - h0)]), [(0, 1, 2), (0, 2, 3)], pane, (2,), cuv=np.full((4, 2), 3.4 / 16), wear=3.1 / 8, el=(el * 7 + s0 * 0.37 + h0 * 0.71) % 1)
+                paint(holes, 2)
             continue
         a = arris if lod == 0 else 0.0
         cs, cz, xs, xz = [], [], [], []
@@ -558,6 +569,8 @@ def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, 
             sign = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1)])
             outer = np.clip(inner + sign * a, (0, z0), (length, z1))
             for e in range(4):
+                if e == 2 and h1 >= z1 - 1e-6:  # open to the sky: a gap in a parapet
+                    continue
                 f = (e + 1) % 4
                 rn = [UP, -d, -UP, d][e]
                 ring = [(outer[e], 0.0, n, 1), (outer[f], 0.0, n, 1)] if a else []
@@ -596,6 +609,9 @@ def ring_frame(b: Builder, o, d, w, h, prof, mat, lods=(0, 1), col=False, el=Non
     cnt = len(o)
     if cnt == 0:
         return
+    if b.units and 1 in lods and len(prof) > 2:  # the town's coarse frames are flat
+        ring_frame(b, o, d, w, h, [(min(q[0] for q in prof), max(q[1] for q in prof)), (max(q[0] for q in prof), max(q[1] for q in prof))], mat, (1,), el=el)
+        lods = [k for k in lods if k != 1]
     w, h = (np.broadcast_to(np.asarray(v, float), (cnt,)) for v in (w, h))
     d = np.asarray(d, float)
     n = np.array([d[1], -d[0], 0.0])
@@ -744,11 +760,11 @@ def railing(b: Builder, path, h=1.05, kind="bars", mat=None, post=0.02, rail=0.0
             for f in (0.5,) if kind == "bars" else (0.12,):
                 tube(b, path + up * f, rail * 0.8, mat, lods=(0, 1))
         else:
-            boxes(b, posts + up / 2, (0.02, 0.008, h / 2) if kind == "flat" else (0.012, 0.012, h / 2), mat, 0.002, "tb", lods=(0, 1))
+            boxes(b, posts + up / 2, (0.02, 0.008, h / 2) if kind == "flat" else (0.012, 0.012, h / 2), mat, 0.002, "tb", lods=(0,) if b.units else (0, 1))
             for a, c in zip(path[:-1], path[1:]):
                 beam(b, a + up, c + up, 0.045, 0.014, mat, 0.003, lods=(0, 1, 2))
                 if kind != "glass":
-                    beam(b, a + up * 0.09, c + up * 0.09, 0.03, 0.01, mat, 0.0, lods=(0, 1))
+                    beam(b, a + up * 0.09, c + up * 0.09, 0.03, 0.01, mat, 0.0, lods=(0,) if b.units else (0, 1))
             tops = path + up
             for a, c in zip(tops[:-1], tops[1:]):
                 b.rod(a, c, 0.022, mat)
@@ -756,9 +772,11 @@ def railing(b: Builder, path, h=1.05, kind="bars", mat=None, post=0.02, rail=0.0
             run = np.linalg.norm(c - a)
             d = (c - a) / run
             if kind in ("balusters", "flat"):
-                k = int(run / (0.4 if b.far else 0.115))
-                s = (np.arange(1, k) / k)[:, None]
-                boxes(b, a + s * (c - a) + up * 0.545, (0.006, 0.006, h * 0.455), mat, 0, "tb", lods=(0, 1), col=False, chart=False)
+                # The town's coarse level has a third of the bars, each three times as wide.
+                for gap, half, lods in ((0.115, 0.006, (0,)), (0.46, 0.022, (1,))) if b.units else ((0.4 if b.far else 0.115, 0.006, (0, 1)),):
+                    k = int(run / gap)
+                    s = (np.arange(1, k) / k)[:, None]
+                    boxes(b, a + s * (c - a) + up * 0.545, (half, 0.006, h * 0.455), mat, 0, "tb", lods=lods, col=False, chart=False)
             if kind == "glass":
                 z = np.array([0, 0, 1.0])
                 quad(b, [a + z * 0.08, c + z * 0.08, c + z * (h - 0.03), a + z * (h - 0.03)], MAT["glass_clear"], (0, 1), two_sided=True, chart=False)

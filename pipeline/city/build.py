@@ -20,7 +20,7 @@ from geo import export as ex
 from geo.mesh import NO_CHART, Builder
 from geo.weather import Rays, triangles
 
-from . import backdrop, infra, marks, plan, props, q01, q14, q15, q16, views
+from . import backdrop, infra, marks, plan, props, q01, q14, q15, q16, span, views
 from .mass import massing
 from .streets import build_ground, build_town_ground
 from .viaduct import build_viaduct
@@ -60,6 +60,7 @@ def recipes(everyone):
     out["q01_1_in"] = (q01, lambda: q01.annex_inside(everyone["Q01.1"], everyone))
     out["q16_1_in"] = (q16, lambda: q16.q16_1_inside(everyone["Q16.1"], everyone))
     out["structures_slice"] = (infra, lambda: infra.slice_structures("structures_slice"))
+    out |= {n: (span, lambda n=n: span.town_structures(n, everyone)) for n in span.tiles()}
 
     def streets():
         b = build_ground("ground_slice", GROUND_SLICE, all_)
@@ -78,7 +79,7 @@ def recipes(everyone):
 
 
 # --- caching -----------------------------------------------------------------------------------------------------------------
-_COMMON = ("kit.py", "house.py", "facades.py", "marks.py", "plan.py", "fabric.py", "grow.py", "buildings.tbl", "district.tbl", "parts.tbl")
+_COMMON = ("kit.py", "house.py", "facades.py", "marks.py", "plan.py", "fabric.py", "grow.py", "buildings.tbl", "district.tbl", "parts.tbl", "structures.tbl", "traverse.py")
 
 
 def _digest(*parts) -> str:
@@ -154,8 +155,8 @@ def assemble(names: set[str] | None = None, dev: bool = False) -> tuple[list[Bui
         for old in folder.glob(f"{n}.*.pickle"):
             if old != f:
                 old.unlink()
-    chunks = [pickle.loads(f.read_bytes()) for f in files.values()]
-    return [trim(b) for b in chunks], props.build_props(), {r.chunk: r.soil for r in everyone.values()}, keys
+    chunks = [trim(pickle.loads(f.read_bytes())) for f in files.values()]
+    return chunks, props.build_props({i["prop"] for b in chunks for i in b.instances}), {r.chunk: r.soil for r in everyone.values()}, keys
 
 
 # --- export ------------------------------------------------------------------------------------------------------------------
@@ -192,9 +193,6 @@ def _export_one(job):
 
 
 #: Close detail and collision of the district are shipped this far around the slice. Production widens it.
-RING = 110.0
-
-
 def trim(b: Builder) -> Builder:
     """Leave out what cannot be seen or touched from the playable part."""
     for k, v in vars(Builder(b.name)).items():  # chunks cached before a field existed
@@ -204,18 +202,13 @@ def trim(b: Builder) -> Builder:
         if b.lods[1].parts:  # nobody gets close enough for the finest level
             b.lods[0].parts, b.lods[0].count = [], 0
     elif b.far:
-        P = b.finest().arrays()[1]
-        x0, y0, x1, y1 = plan.SLICE
-        away = np.hypot(max(x0 - P[:, 0].max(), P[:, 0].min() - x1, 0), max(y0 - P[:, 1].max(), P[:, 1].min() - y1, 0))
         b.grid = 256.0
-        if away > RING and b.kind == "building":
-            b.lods[1].parts, b.lods[1].count = [], 0
-            b.decals = []
-            b.col.parts, b.rods, b.instances = [], [], [i for i in b.instances if i["prop"] in TALL]
+        if b.kind == "building":  # off the three lines: whole to walk on, without the small things
+            b.decals, b.instances = [], [i for i in b.instances if i["prop"] in TALL]
     return b
 
 
-#: Props that break a skyline. Others vanish beyond the ring.
+#: Props that break a skyline. Zones off the three lines keep only these.
 TALL = {"yagi", "tank_round", "tank_steel", "solar_heater", "chiller", "ahu", "streetlamp"}
 
 

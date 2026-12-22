@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
 
 from geo.mesh import MAT, Builder
 
@@ -72,6 +73,8 @@ class House:
                     f.region, f.street, f.party, f.top = i, inner is None and party_z is None, party_z, top
                     f.floors = [r.level(k) for k in range(r.floors + 1)]
                     f.base = low if inner is not None else float(ground(0, m.y))
+                    if self.b.units:
+                        f.taken = self.met_by_spans(f)
                     self.faces.append(f)
                     if guard:
                         open_edges.append((tuple(a), tuple(c)))
@@ -93,6 +96,14 @@ class House:
             for f in self.faces:
                 if f.street and f.z0 < self.r.level(1) - 1.5:
                     services(self, f)
+        for f in self.faces:
+            gaps = self.landings(self._edges[f.region][0], f.top)
+            if gaps.is_empty or f.z1 < f.top + 0.05:
+                continue
+            for part in shapely.get_parts(LineString([f.p[:2], f.q[:2]]).intersection(gaps)):
+                if part.length > 0.3:
+                    s = sorted(float(np.dot(np.subtract(c, f.p[:2]), f.d[:2])) for c in (part.coords[0], part.coords[-1]))
+                    f.holes = [q for q in f.holes if q[3] < f.top - 0.05 or q[0] > s[1] or q[2] < s[0]] + [(max(s[0], 0.0), f.top, min(s[1], f.len), f.z1, 0.01)]
         for i, f in enumerate(self.faces):
             if not self.b.far and f.party is not None and f.top - f.z0 > 2.2 and f.len > 3 and not f.holes:
                 party_wall(self, f, i)
@@ -100,9 +111,29 @@ class House:
                 terrace_front(self, f)
             f.close()
         for poly, top, what, edges, h, t, cap in self._edges:
-            clear = kit.parapet(self.b, poly, edges, top, h, t, self.mat, cap, self.tone) if edges and h > 0 else poly
+            clear = kit.parapet(self.b, poly, edges, top, h, t, self.mat, cap, self.tone, gaps=self.landings(poly, top)) if edges and h > 0 else poly
             self.roofs.append(Roof(top, poly, clear, what))
         return self
+
+    def met_by_spans(self, f):
+        """Stretches of a wall that a bridge or an arch runs against, with room to walk and 2.6 m of head."""
+        from .traverse import structures
+
+        wall, out = LineString([f.p[:2], f.q[:2]]), []
+        for n in structures():
+            if n.line and n.poly.distance(wall) < 0.3:
+                s = [float(np.dot(np.subtract(c, f.p[:2]), f.d[:2])) for c in n.poly.exterior.coords if wall.distance(Point(c)) < 0.4]
+                if s:
+                    out.append((min(s) - 0.6, max(s) + 0.6, n.lo - 0.3, n.hi + 2.6))
+        return out
+
+    def landings(self, poly, top):
+        """Strips of the roof edge that bridges and arches of the town run over, or end below at climbing height."""
+        if not self.b.units:
+            return Polygon()
+        from .traverse import structures
+
+        return unary_union([shapely.affinity.scale(n.poly, 1.12, 1.12) for n in structures() if n.id[0] in "AB" and n.lo - 0.3 < top < n.hi + 3.5 and n.poly.distance(poly) < 0.3])
 
     def levels(self, f, first=1):
         """Floor levels whose windows fit on this face."""

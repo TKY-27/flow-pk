@@ -144,6 +144,8 @@ def slice_structures(name: str) -> Builder:
     sign_gantry(b, 400.0, 326.0, 403.0, 356.0, 25.0, 31.0)
     iron_bridge(b, 372.0, 236.0, 386.0, 238.5, 15.6)
     foot_bridge(b, 410.0, 184.0, 413.0, 198.0, 18.98)
+    for k in range(3):  # mounting step: the workshops' roof is a storey higher
+        g.box(b, 410.4, 184.02, 18.98 + k * 0.2, 412.6, 185.4 - k * 0.4, 19.16 + k * 0.2, GALV, 0.004, "b", chart=False)
     scaffold_bridge(b, 496.0, 184.0, 499.0, 194.8, 20.5)
     workshop_stair(b, 404.0, 286.0, 406.0, 290.0, 7.7, 17.8)
     levels = [7.66 + 4.5 + 3.7 * k for k in range(4)]

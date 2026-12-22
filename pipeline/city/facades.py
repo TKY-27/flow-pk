@@ -183,7 +183,7 @@ def loggias(h, f, width=3.1, bay=5.08, depth=1.35, first=1, enclosed=0.3, guard=
             n = 4
             w = width / n
             o = f.pt(s0 + np.arange(n) * w, np.full(n, z + 0.95), np.where(np.arange(n) % 2, -0.06, -0.09))
-            kit.g.ring_frame(b, o, yaw, w, room - 1.25, [(0, -0.03), (0, 0), (0.04, 0), (0.04, -0.02)], ALU)
+            kit.g.ring_frame(b, o, yaw, w, room - 1.25, [(0, 0), (0.05, 0)] if b.units else [(0, -0.03), (0, 0), (0.04, 0), (0.04, -0.02)], ALU)
             kit.g.panes(b, o - f.n * 0.015, yaw, w, room - 1.25, kit.GLASS)
         else:
             breast = 0.55 if guard == "half" else 1.0

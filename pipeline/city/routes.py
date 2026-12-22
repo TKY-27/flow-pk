@@ -29,7 +29,7 @@ MOVES = [
     ("Q14.7 to the point block", (440.0, 267.4, 25), (437.0, 260.4, 25)),
     ("housing roof to the old house", (393.0, 241.0, 20.4), (393.0, 236.8, 19.5)),
     ("cooperative roof to its bridge", (411.5, 199.2, 23.4), (411.5, 196.0, 19.8)),
-    ("cooperative bridge to the workshops", (411.5, 186.0, 19.8), (411.5, 183.2, 22.8)),
+    ("cooperative bridge to the workshops", (411.5, 184.4, 20.0), (411.5, 183.2, 22.8)),
     ("cooperative roof to the housing", (416.5, 236.6, 23.4), (416.5, 241.6, 20.4)),
 ]
 
@@ -80,6 +80,21 @@ def walk(rays: Rays, path, z) -> tuple[float, float, float]:
     return z, worst, head
 
 
+def spans(rays):
+    """Walk every bridge and arch of the town from 2 m inside the lower roof to its far end. Yields (name, height reached, goal, step, head room)."""
+    from . import span
+
+    for n in traverse.structures():
+        if not n.line or n.id in span.SLICE_BUILT:
+            continue
+        p, q = np.array(n.line, float)
+        d = (q - p) / np.linalg.norm(q - p)
+        onto = n.high - n.hi < 0.6  # else the last step is a climb up the wall of the higher house
+        path = [tuple(p - d * 2.2), tuple(p), tuple(q - d * 0.5)] + [tuple(q + d * 2.0)] * onto
+        z, step, head = walk(rays, path, n.lo)
+        yield f"{n.id} {n.name}", z, n.high if onto else n.hi, step, head
+
+
 def stair_lines():
     """Stairs a runner can take from bottom to top: name, start height, goal height, path."""
     from . import plan, q01, q16
@@ -103,7 +118,7 @@ def stair_lines():
 
 
 def main():
-    chunks, *_ = build.assemble(dev=True)
+    chunks, *_ = build.assemble()
     T = []
     for b in chunks:
         if b.col.parts and b.kind != "backdrop":
@@ -124,7 +139,12 @@ def main():
         ok = abs(z - goal) < 0.25 and step < 0.32 and head > 1.95
         bad += not ok
         print(f"{name}: reached {z:.2f} of {goal:.2f} m, largest step {step:.2f}, least head room {head:.2f}{'' if ok else '  FAILS'}")
-    return bad
+    walks = list(spans(rays))
+    lost = [w for w in walks if abs(w[1] - w[2]) > 0.5 or w[3] > 0.75 or w[4] < 1.7]
+    print(f"{len(walks) - len(lost)} of {len(walks)} bridges and arches can be walked from roof to roof")
+    for name, z, goal, step, head in lost:
+        print(f"  {name}: reached {z:.2f} of {goal:.2f} m, step {step:.2f}, head room {head:.2f}  FAILS")
+    return bad + len(lost)
 
 
 if __name__ == "__main__":

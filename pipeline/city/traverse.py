@@ -4,6 +4,7 @@ From pipeline/: uv run python -m city.traverse
 """
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,8 +33,12 @@ class Node:
     lo: float
     hi: float
     why: str
+    #: Spans between two houses: the axis on plan from the lower roof to the higher one, and that roof's level.
+    line: tuple = ()
+    high: float = 0.0
 
 
+@functools.cache
 def structures(path: Path = plan.HERE / "structures.tbl") -> list[Node]:
     """Walkable things that are not buildings. A row gives a rectangle and its levels, or `A > B @ x y, width`: the shortest
     span near a point between two buildings, at a height both roofs can use."""
@@ -52,23 +57,42 @@ def structures(path: Path = plan.HERE / "structures.tbl") -> list[Node]:
         hint = Point(*map(float, spot.split()))
         if ends.strip() == "* > *":  # whichever two houses face each other here
             c = [b for b in town if b.poly.distance(hint) < 18]
-            pairs = [(LineString(nearest_points(p.poly, q.poly)), p, q) for n, p in enumerate(c) for q in c[n + 1:] if 3 < p.poly.distance(q.poly) < 17]
-            if not pairs:
-                raise ValueError(f"structures.tbl {i}: no two houses face each other near {spot.strip()}")
-            _, a, b = min(pairs, key=lambda t: (t[0].distance(hint) + 0.15 * t[0].length, t[1].id, t[2].id))
+            pairs = [(p, q) for n, p in enumerate(c) for q in c[n + 1:] if 3 < p.poly.distance(q.poly) < 17]
         else:
-            a, b = (_house(town, k.strip(), hint) for k in ends.split(">"))
-        p = nearest_points(a.poly, hint)[0]
-        q = nearest_points(b.poly, p)[0]
-        p = nearest_points(a.poly, q)[0]
+            pairs = [tuple(_house(town, k.strip(), hint) for k in ends.split(">"))]
+        found = min((s for a, b in pairs for s in _spans(town, a, b, hint, float(width))), default=None, key=lambda t: t[0])
+        if found is None:
+            raise ValueError(f"structures.tbl {i}: no two houses face each other squarely near {spot.strip()}")
+        _, a, b, p, q = found
         line = LineString([p, q])
         d = np.subtract(q.coords[0], p.coords[0]) / max(line.length, 1e-6)
         span = LineString([np.array(p.coords[0]) - d * 0.05, np.array(q.coords[0]) + d * 0.05]).buffer(float(width) / 2, cap_style="flat")
         za, zb = (_level(k, p if k is a else q) for k in (a, b))
         low, high = min(za, zb), max(za, zb)
         # Level with the lower roof. A taller neighbour is met one climb below its edge, by a ramp if need be.
-        out.append(Node(i, name, span, low, max(low, high - 3.0), why))
+        ends = (p.coords[0], q.coords[0]) if za <= zb else (q.coords[0], p.coords[0])
+        out.append(Node(i, name, span, low, max(low, high - 3.0), why, ends, high))
     return out
+
+
+def _spans(town, a, b, hint, width):
+    """Places near `hint` where a span of this width lands squarely on a roof of each house and touches no other: (cost, a, b, p, q)."""
+    near = [o for o in town if o is not a and o is not b and o.poly.distance(hint) < 45]
+    edge = a.poly.boundary
+    for s in np.arange(0.25, edge.length, 0.5):
+        p = edge.interpolate(s)
+        if p.distance(hint) > 24:
+            continue
+        q = nearest_points(b.poly, p)[0]
+        L = p.distance(q)
+        if not 0.05 < L < 40:
+            continue
+        d = np.subtract(q.coords[0], p.coords[0]) / L
+        strip = lambda lo, hi: LineString([np.array(p.coords[0]) + d * lo, np.array(p.coords[0]) + d * hi]).buffer(width / 2 + 0.3, cap_style="flat")
+        ends = [max((r[0].intersection(e).area for r in o.regions()), default=0) / e.area for o, e in ((a, strip(-2.0, -0.02)), (b, strip(L + 0.02, L + 2.0)))]
+        if min(ends) < 0.97 or any(o.poly.intersects(strip(0.0, L)) for o in near):
+            continue
+        yield p.distance(hint) + 0.15 * L, a, b, p, q
 
 
 def _house(town, key: str, at):
@@ -190,6 +214,25 @@ def route(ns, es, s: str, t: str, avoid: set[str] = frozenset()):
 LEGS = [("Q01.1", "Q25.1", "Annex to the hospital roof"), ("Q25.1", "Q4", "Hospital roof to the mole"), ("Q01.1", "Q4", "Annex straight to the mole")]
 
 
+def lines(ns, es):
+    """Up to three fastest lines of every leg that share no place on the way: (leg name, route, seconds)."""
+    for s, t, name in LEGS:
+        used: set[str] = set()
+        for _ in range(3):
+            r, cost = route(ns, es, s, t, used)
+            if r is None:
+                break
+            yield name, r, cost
+            used |= {n for n, *_ in r[1:-1]}
+
+
+@functools.cache
+def line_houses() -> frozenset[str]:
+    """Ids of the houses that carry one of those lines."""
+    ns = nodes()
+    return frozenset(n.split(":")[0].split("/")[0] for _, r, _ in lines(ns, edges(ns)) for n, *_ in r if n.startswith("Q"))
+
+
 def report() -> str:
     ns = nodes()
     es = edges(ns)
@@ -206,16 +249,12 @@ def report() -> str:
     lost = [a.id for a in roofs if a.id not in seen]
     out = [f"{len(ns)} places, {len(es)} possible moves", f"reached from the start without touching a street: {len(roofs) - len(lost)} of {len(roofs)} roofs. Not reached: {', '.join(lost[:60]) or 'none'}"]
     for s, t, name in LEGS:
-        lines, cut = independent_lines(ns, es, s, t)
+        count, cut = independent_lines(ns, es, s, t)
         dry, _ = independent_lines(ns, es, s, t, {a.id for a in ns if a.id.startswith("V1")})
-        out.append(f"\n{name}: {lines} independent lines, {dry} without the viaduct deck. Limited by {', '.join(cut)}")
-        used: set[str] = set()
-        for _ in range(3):
-            r, cost = route(ns, es, s, t, used)
-            if r is None:
-                break
-            out.append(f"  {cost:4.0f} s  " + " > ".join(f"{n}" if v in ("start", "step") else f"[{v} {g:.1f}/{dz:+.1f}] {n}" for n, v, g, dz in r))
-            used |= {n for n, *_ in r[1:-1]}
+        out.append(f"\n{name}: {count} independent lines, {dry} without the viaduct deck. Limited by {', '.join(cut)}")
+        for leg, r, cost in lines(ns, es):
+            if leg == name:
+                out.append(f"  {cost:4.0f} s  " + " > ".join(f"{n}" if v in ("start", "step") else f"[{v} {g:.1f}/{dz:+.1f}] {n}" for n, v, g, dz in r))
     return "\n".join(out)
 
 

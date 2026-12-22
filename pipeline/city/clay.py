@@ -168,7 +168,7 @@ def main():
     ap.add_argument("--spp", type=int, default=2)
     ap.add_argument("--out", default=str(preview.ROOT / "build/clay"))
     a = ap.parse_args()
-    chunks, lib, *_ = build.assemble(set(a.only.split(",")) if a.only else None, dev=True)
+    chunks, lib, *_ = build.assemble(set(a.only.split(",")) if a.only else None, dev=not a.only)
     if a.near and not a.only:  # keep what stands within sight of the slice
         x0, y0, x1, y1 = plan.SLICE
         c = [b.finest().parts[0][1] for b in chunks]

@@ -1,12 +1,14 @@
 """Library props, each modelled once at the origin and placed as instances. Base at z = 0; wall props face -Y with their back at y = 0."""
 from __future__ import annotations
 
+import functools
+
 import numpy as np
 
 from geo import shapes as g
 from geo.mesh import MAT, Builder
 
-from .kit import ALU, BARK, BRICK, CLAY, CLEAR, COLOUR, DARK, DECK, ENAMEL, FABRIC, GALV, GLASS, LEAF, OAK, PLASTIC, PRECAST, RAW, RUBBER, RUST, SOIL, WHITE
+from .kit import ALU, BARK, BRICK, CLAY, CLEAR, COLOUR, DARK, DECK, ENAMEL, FABRIC, GALV, GLASS, LEAF, OAK, PLASTIC, PRECAST, RAW, RUBBER, RUST, SOIL, WHITE, unit
 
 LIB: dict = {}
 SOLAR = MAT["solar_glass"]
@@ -17,9 +19,11 @@ def prop(f):
     return f
 
 
-def build_props() -> dict[str, Builder]:
+def build_props(used=()) -> dict[str, Builder]:
+    """The library, and every joinery unit among the names in `used`."""
     out = {}
-    for name, f in LIB.items():
+    units = {n: functools.partial(unit, name=n) for n in sorted(used) if n.startswith(("unit-", "guard-"))}
+    for name, f in (LIB | units).items():
         b = Builder(name, kind="prop")
         b.density = 0
         f(b)

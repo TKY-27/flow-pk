@@ -77,6 +77,8 @@ class Builder:
         self.surfaces: list[tuple] = []
         #: Far chunks are never seen from nearby and carry no LOD0. `small_props` off drops people's clutter.
         self.far, self.small_props = False, True
+        #: Joinery as shared props named by their size, see `city.kit.unit`. For the town, where windows repeat by the thousand.
+        self.units = False
         #: Position and texture steps per metre in the exported file. Distant chunks do not need half-millimetres.
         self.grid = 2048.0
         self.R, self.t = np.eye(3), np.zeros(3)
@@ -161,7 +163,7 @@ class Builder:
 
     def prop(self, name: str, x=0.0, y=0.0, z=0.0, yaw=0.0, scale=1.0, tilt=(0.0, 0.0)):
         """Place an instance of a library prop. Yaw, then pitch and roll in degrees for things that lean."""
-        if not self.small_props:
+        if not self.small_props and not name.startswith(("unit-", "guard-")):
             return
         p = self.R @ np.array([x, y, z], float) + self.t
         base = np.degrees(np.arctan2(self.R[1, 0], self.R[0, 0]))
