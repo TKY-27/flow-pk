@@ -403,4 +403,35 @@ describe('never stuck, never left lying', () => {
       }
     }
   });
+
+  it('goes from sill to sill down a closed front: crouch in the hang lets go and catches the next edge, if there is one in reach', () => {
+    const down = (deep: number, every: number): { caught: number; fatal: boolean; feet: number } => {
+      const w = env.worldOf((g) => {
+        g.block(-4, 4, -20, 0, 6, 0, MAT.concrete);
+        if (deep > 0) for (let y = -every; y > -17; y -= every) g.block(-1.5, 1.5, y - 0.08, y, 0, -deep, MAT.concrete);
+        g.block(-30, 30, -21, -20, 9, -30, MAT.asphalt);
+      });
+      const player = new Player(w, { at: { x: 0, y: 0, z: 0.8 } });
+      let hung = 0, caught = 0, fatal = false;
+      for (let i = 0; i < 1800; i++) {
+        const t = i / 120;
+        hung = player.mode === 'hang' ? hung + 1 : 0;
+        player.step({ ...NO_INPUT, moveY: t < 1.5 ? 0.5 : 0, crouch: (t > 0.6 && t < 1.2) || (hung > 60 && hung < 75) });
+        for (const e of player.drain()) {
+          if (e.type === 'verb' && e.verb === 'catch') caught++;
+          if (e.type === 'landing' && e.result === 'fatal') fatal = true;
+        }
+      }
+      return { caught, fatal, feet: player.position.y - 0.98 };
+    };
+    for (const [deep, every] of [[0.05, 2.5], [0.05, 3.1], [0.3, 3]] as const) {
+      const r = down(deep, every);
+      expect(r, `sills of ${deep} m every ${every} m`).toMatchObject({ fatal: false });
+      expect(r.caught, `sills of ${deep} m every ${every} m`).toBeGreaterThanOrEqual(5);
+      expect(r.feet).toBeCloseTo(-20, 0);
+    }
+    // Nothing to hold, or too far down: letting go is letting go.
+    expect(down(0, 3)).toMatchObject({ caught: 0, fatal: true });
+    expect(down(0.05, 3.6)).toMatchObject({ caught: 0, fatal: true });
+  });
 });

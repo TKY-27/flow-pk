@@ -5,7 +5,7 @@ import { DT, type Mode } from './contract';
 import { Follow } from './follow';
 import { type PathContact, push } from './path';
 import { edgeAt, footAt, type Ledge, ledges } from './perceive';
-import { change, climbDown, leadsOn, reachOn, swingIn } from './onto';
+import { change, climbDown, leadsOn, reachOn, fallTo, swingIn } from './onto';
 import { Regrip } from './regrip';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
@@ -89,7 +89,7 @@ export class Hang implements ModeRun {
     if ((b.crouchPressed && this.t > 0.1) || down) {
       b.takeCrouch();
       const ground = down || b.world.raycast(b.p, v3(0, -1, 0), BODY.stand + b.safeFall) !== null;
-      return (ground ? null : swingIn(b, l)) ?? this.letGo(b);
+      return (ground ? null : swingIn(b, l) ?? fallTo(b, l)) ?? this.letGo(b);
     }
     // Hands give out only when badly hurt or on something nobody can hold.
     if (b.can.grip * surfaceProps(l.surface).grip < 0.3 && this.t > 1.2) return this.letGo(b);

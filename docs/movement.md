@@ -87,7 +87,7 @@ Rule 1 of `docs/FUN.md`. The clean manoeuvres give up where a body could not do 
 ### Landings and walls
 
 - **One curve from a hop to a four-metre drop.** Legs alone up to about 2 m, legs and both palms up to 4.3 m (`FALL.knock`), and the run goes on. What it costs rises evenly: 8 % of the speed from 1.5 m, 27 % from 2.2 m, 32 % from 2.4 m, 53 % from 3.9 m. The palms lie still for 167 ms while the body passes over them, and the head is half way up again 0.6 s after touching down. From 2.4 m it still counts as `hard` and hurts. Only above 4.3 m does the runner lie down, for 1.2 to 1.3 s.
-- **Down a facade.** Crouch and forward at a guard up to waist height with a deep fall behind it goes over it into a hang (`farSide` in `climb.ts`). Crouch in a hang over a deep fall first looks for the opening below and swings in feet first (`swingIn` in `onto.ts`); only without one it lets go. Lane `balcony`.
+- **Down a facade.** Crouch and forward at a guard up to waist height with a deep fall behind it goes over it into a hang (`farSide` in `climb.ts`). Crouch in a hang over a deep fall first looks for the opening below and swings in feet first (`swingIn` in `onto.ts`); without one it lets go and catches the next edge up to 3.2 m further down, cat to cat (`fallTo`); only without that it falls. Lane `balcony`.
 - **The far wall.** Feet that would strike below a top over a deep fall: hands on it and over (`ontoTop` in `actions.ts`). A kick off a wall that the runner faces needs ground to land on.
 - **Walls** (`brace.ts`): hands up about 0.2 s before the chest, 3 g instead of 57, chest folds 21 degrees, 15 cm back. Not while a jump is wanted, and over as soon as the wall is no longer in front: round its end the run goes on.
 

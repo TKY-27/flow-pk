@@ -1,5 +1,5 @@
 import type { Body, ModeRun } from './body';
-import { catchSegment, hands, hangPoint, holdOn, overLedge, roomOn, wallFoot } from './climb';
+import { catchSegment, feetOnWall, hands, hangPoint, holdOn, overLedge, roomOn, wallFoot } from './climb';
 import type { Verb } from './contract';
 import { Follow, type Plan } from './follow';
 import { Hang } from './hang';
@@ -196,6 +196,40 @@ export function swingIn(b: Body, l: Ledge): ModeRun | null {
         body.liftAll();
         body.noGrab = 45;
         return new Stride('flight', { launched: true });
+      },
+    });
+  }
+  return null;
+}
+
+/** The arms give this much between the catch and the hang, metres. */
+const GIVE = 0.75;
+/** Most the arms and legs take in that, m/s². It hurts nobody, but it is felt. */
+const JOLT = 75;
+
+/** Lets go and catches an edge further down on the same wall: hands on it at the height of the shoulders, feet against the wall. */
+export function fallTo(b: Body, l: Ledge): ModeRun | null {
+  for (const next of others(b, l, -3.2, -1, [])) {
+    const goal: State = { p: hangPoint(next), v: v3() };
+    const drop = b.p.y - goal.p.y - GIVE;
+    if (drop < 0.2) continue;
+    const fall = Math.sqrt((2 * drop) / G);
+    const from: State = { p: b.p, v: mul(sub({ ...goal.p, y: 0 }, { ...b.p, y: 0 }), 0.8 / fall) };
+    const down = ballistic(from, fall);
+    const caught = segEnd(down);
+    const time = (1.7 * GIVE) / -caught.v.y;
+    const segments = [down, push('brace', caught, goal, time, v3(), v3())];
+    const grip = hands(b, next, fall, 9);
+    if (!grip || peakForce(segments[1]!) > JOLT * b.can.grip || !b.fits(goal.p, false, 0.95) || !passable(b, segments, 0.13, 0.025)) {
+      b.why?.(`fall to the edge ${(l.point.y - next.point.y).toFixed(1)} m below: ${!grip ? 'no hold' : peakForce(segments[1]!) > JOLT * b.can.grip ? `${peakForce(segments[1]!).toFixed(0)} m/s² are too much` : 'something in the way'}`);
+      continue;
+    }
+    return new Follow(b, {
+      verb: 'catch', segments, contacts: [...grip, ...feetOnWall(b, next, fall, 9)], exit: 'hang', quality: 1, error: 0, yaw: yawOf(mul(next.out, -1)),
+      poses: [{ t: 0, pitch: 0.05, roll: 0, stature: 0.95 }, { t: fall, pitch: 0.12, roll: 0, stature: 0.86 }, { t: fall + time * 0.6, pitch: -0.12, roll: 0, stature: 0.92 }, { t: fall + time, pitch: 0.05, roll: 0, stature: 0.95 }],
+      then: (body) => {
+        body.shaken = 0.35;
+        return new Hang(body, next);
       },
     });
   }

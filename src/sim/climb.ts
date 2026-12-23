@@ -1,4 +1,5 @@
 import { type Body, footLimb, type ModeRun } from './body';
+import type { CollisionWorld } from './collision';
 import type { Verb } from './contract';
 import { Follow, type Plan } from './follow';
 import { Hang } from './hang';
@@ -316,11 +317,11 @@ export function catchNow(b: Body, l: Ledge, verb: Verb = 'catch'): ModeRun | nul
 }
 
 /** The far edge of a railing or a breast wall in front of the feet, up to waist height and thin enough to be climbed over in one. */
-function farSide(b: Body, floor: number, dir: V3): Ledge | null {
-  const near = ledgeInFront(b.world, b.p, dir, 0.85, floor + 0.4, floor + 1.35);
+export function farSide(world: CollisionWorld, p: V3, floor: number, dir: V3): Ledge | null {
+  const near = ledgeInFront(world, p, dir, 0.85, floor + 0.4, floor + 1.35);
   if (!near || dot(near.out, dir) > -0.7) return null;
   const inward = mul(near.out, -1);
-  const top = topOf(b.world, near.point, inward);
+  const top = topOf(world, near.point, inward);
   return top.depth < 0.4 && top.fall > 2.1 ? { ...near, point: mad(near.point, inward, top.depth), out: inward } : null;
 }
 
@@ -338,7 +339,7 @@ export function lower(b: Body, from: Launch): ModeRun | null {
   const ways = b.wishSpeed > 0 ? [b.wish] : [b.look, mul(b.look, -1)];
   // The edge of the floor, or where a railing stands in front of that, the railing.
   for (const [dir, guarded] of ways.flatMap((way): [V3, boolean][] => [[way, false], [way, true]])) {
-    const rail = guarded ? farSide(b, foot.point.y, dir) : null;
+    const rail = guarded ? farSide(b.world, b.p, foot.point.y, dir) : null;
     const far = guarded ? null : edgeAhead(b.world, b.p, foot.point.y, dir, b.wishSpeed > 0 ? 0.8 : 0.6);
     const l = far === null ? rail : edgeAt(b.world, { ...mad(b.p, dir, far - 0.03), y: foot.point.y }, mul(dir, -1), foot.surface);
     if (!l || dot(l.out, dir) < 0.5) {
@@ -397,7 +398,7 @@ export function lower(b: Body, from: Launch): ModeRun | null {
   return null;
 }
 
-const feetOnWall = (b: Body, l: Ledge, from: number, to: number): PathContact[] => {
+export const feetOnWall = (b: Body, l: Ledge, from: number, to: number): PathContact[] => {
   const out: PathContact[] = [];
   for (const side of [-1, 1]) {
     const w = wallFoot(b, hangPoint(l), l.out, side, 0.52 + side * 0.06);
