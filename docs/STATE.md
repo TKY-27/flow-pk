@@ -40,7 +40,8 @@ Direction changed by the user: fewer agents, brisk work without cut corners, rea
 1. Movement is final (1d09062) and closed. Light of the whole city is in (95eaa64).
 2. **The finished city is live** (a45dcb5, 010891d, c8a9b2f): 0 holes, course planned with two ways per leg, light and final map. Previous map and course in `build/live-backup`.
 3. Whole runs with all films work on the finished city: 4 of 5 bots extracted in 604-627 s (`docs/evidence/game/whole-run.jpg`, `whole-run-films.jpg`). Ready to play after 8.9 s and 61 MB at 100 Mbit/s. GPU p95 6.9-12.6 ms, CPU p95 up to 7.1 at 1080p High. Release builds and plays under `wrangler dev` (from ad1dba7), 282 MB.
-   Left: body engineer (wall kick away from a reachable roof, bots that stay on their feet), hunt engineer (closing balance on that commit), then one last release build and the hand-over. Then delete `build/world-next` and `build/live-backup`.
+   Final map live (8d22122): course planned, two ways per leg, 0 holes; roof bots without a hunt 18-19 of 24. New ways down a facade (crouch over a railing, swing in below, catch the next edge); 9 of 932 closed floors left (CV-20, S3).
+   Left: hunt engineer (closing balance on 8d22122, two rounds at most), then the last release build and the hand-over. `build/world-next` and `build/live-backup` are deleted.
 4. The usage limit resets every five hours; loose work must be committed often.
 
 ## Status
