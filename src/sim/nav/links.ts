@@ -29,7 +29,7 @@ export interface Link {
   run: number;
   /** Seconds from the start of the run-up, per mover. Infinity when nobody of that kind ever made it. */
   time: [number, number, number];
-  /** Share of trials that failed, per mover. */
+  /** Share of trials that failed, per mover. For the runner only what ends in a fall counts (`danger` in verify.ts). */
   risk: [number, number, number];
 }
 
@@ -172,6 +172,14 @@ function width(world: CollisionWorld, a: V3, b: V3): number {
   return Math.max(0, last - first + 1) * 0.1 * (last > 0 ? 1 : 0);
 }
 
+/** Whether a fall from the height `from` somewhere on the way down to `b` gets there: a floor under a roof is not below its edge. */
+export function shaft(world: CollisionWorld, a: V3, b: V3, from: number): boolean {
+  return [0.4, 0.6, 0.8, 1].some((k) => {
+    const hit = world.raycast({ x: a.x + (b.x - a.x) * k, y: from, z: a.z + (b.z - a.z) * k }, { x: 0, y: -1, z: 0 }, 9);
+    return !hit || hit.point.y < b.y + 0.3;
+  });
+}
+
 /** Whether there is ground all the way between two places, whatever stands on it: no hole deeper than `floor`. */
 function whole(world: CollisionWorld, a: V3, b: V3, floor: number): boolean {
   const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.12);
@@ -225,6 +233,7 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
       if (top - a.y > 0.42 && top - b.y > 2.3 && hole - 0.4 > leapReach(b.y - top) && runOut(g, best, d) < 8) continue;
     }
     if (hole > leapReach(rise) && Math.sqrt(2 * 4.6 * (run + 0.4)) < 0.85 * neededSpeed(hole, rise)) continue;
+    if (rise < -1.2 && gap < 2 && !shaft(world, a, b, Math.max(over, peak + 0.3))) continue;
     // Walking gets there as well: not a link.
     if (Math.abs(rise) < STEP_UP && g.straight(c, best)) return;
     const knee = Math.max(a.y, b.y) + 0.4;

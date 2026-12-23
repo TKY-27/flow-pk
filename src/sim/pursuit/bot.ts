@@ -1,7 +1,7 @@
 import * as M from '../../core/exact';
 import { Rng } from '../../core/rng';
 import { ASSIST, NO_INPUT, type InputFrame } from '../contract';
-import { Driver, NO_SLIP } from '../nav/driver';
+import { Driver, NO_SLIP, neededSpeed } from '../nav/driver';
 import { RUNNER } from '../nav/links';
 import { type ActionFrame, NO_ACTION } from './contract';
 import { grasped } from './grasp';
@@ -66,19 +66,26 @@ export class RunnerBot {
     return this.h.units.filter((u) => u.present && !u.out && (dist(u.com, eye) < 14 || (dist(u.com, eye) < 70 && this.h.world.clear(eye, u.com))));
   }
 
-  /** On a ledge that no map knows: up or down to the nearest place that it does. */
+  /** On a ledge that no map knows, or on a balcony without a way out: by turns up to the nearest place above, and over the edge down to the next floor. */
   private stranded(): InputFrame | null {
     const { h, driver } = this;
     const p = h.player;
+    if (driver.state !== 'going' && p.mode === 'ladder') return { ...NO_INPUT, yaw: p.yaw, moveY: -1 };
     if (this.fails < 3 || driver.state === 'going' || p.mode === 'path' || p.mode === 'air') return null;
     const feet = { ...p.position, y: p.position.y - 0.98 };
-    const c = h.map.grid.near(feet, 4, 4, 6);
-    if (c < 0) return null;
-    const to = h.map.grid.at(c);
-    // A press now and then: up a wall it takes one, over its edge another.
-    const press = h.tick % 96 < 18;
     if (h.tick - this.planned > 60 && p.mode === 'ground') this.plan();
-    return { ...NO_INPUT, yaw: yawOf(sub(to, p.position)), moveY: 1, jump: to.y > feet.y + 0.4 && press, crouch: p.mode === 'hang' && to.y < feet.y && press };
+    p.assist = CAREFUL;
+    // A press now and then: up a wall it takes one, over its edge another. Down it is the same with crouch.
+    const press = h.tick % 96 < 18;
+    const c = h.tick % 1200 < 600 ? h.map.grid.near({ ...feet, y: feet.y + 2.2 }, 3, 1.8, 1.8) : -1;
+    if (c >= 0) return { ...NO_INPUT, yaw: yawOf(sub(h.map.grid.at(c), p.position)), moveY: 1, jump: press };
+    if (p.mode === 'hang') return { ...NO_INPUT, yaw: p.yaw, crouch: press };
+    const chest = { ...feet, y: feet.y + 1.1 };
+    const open = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => p.yaw + (k * Math.PI) / 4).find((yaw) => {
+      const out = mad(chest, yawDir(yaw), 1.4);
+      return h.world.clear(chest, out) && !h.world.raycast(out, { x: 0, y: -1, z: 0 }, 3);
+    });
+    return open === undefined ? null : { ...NO_INPUT, yaw: open, moveY: 0.5, crouch: press };
   }
 
   /** Factor on the time through a place. The street belongs to people with vans. */
@@ -116,7 +123,10 @@ export class RunnerBot {
     const { grid, links } = h.map;
     const way = h.map.way(from, to, RUNNER, (i) => {
       const at = grid.at(links[i]!.from);
-      let cost = (this.avoid.get(i) ?? 0) + Math.max(0, links[i]!.gap - 3) * (1 - this.skill.pace) * 6;
+      const l = links[i]!;
+      let cost = (this.avoid.get(i) ?? 0) + Math.max(0, l.gap - 3) * (1 - this.skill.pace) * 6;
+      // People know what they cannot reach at their pace.
+      if (l.gap > 1.2 && neededSpeed(l.gap, l.rise) > 6.6 * this.skill.pace) cost += 300;
       for (const p of people) {
         const d = dist(p, at);
         if (d < 14) cost += this.skill.wary * (1 - d / 14);
@@ -165,7 +175,7 @@ export class RunnerBot {
     const every = (d.state === 'going' ? 2.2 : 0.3) * 120;
     if (!d.crossing && (d.state !== 'going' || h.tick - this.planned > every)) {
       const s = d.way[d.index];
-      if (d.state === 'lost' && s?.cross) this.avoid.set(s.cross.index, (this.avoid.get(s.cross.index) ?? 0) + 25);
+      if (d.state === 'lost' && s?.cross) this.avoid.set(s.cross.index, (this.avoid.get(s.cross.index) ?? 0) * 3 + 25);
       if (h.tick - this.planned > 30 && p.mode === 'ground' && !d.caught) this.plan();
     }
     // Steps round people are taken with an eye on the rim.

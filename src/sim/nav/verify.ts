@@ -30,7 +30,7 @@ export interface Trial {
 }
 
 /** One person tries the crossing in the real world with the real controller. */
-export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Mover, seed: number): Trial {
+export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Mover, seed: number, skill: { pace: number; late: number } | null = null): Trial {
   const off = g.at(c.from);
   const at = g.at(c.to);
   const dir = heading(c.dir);
@@ -62,13 +62,13 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
   const player = new Player(world, { at: from, yaw, seed });
   player.condition = FITNESS[m].condition;
   const driver = new Driver();
-  driver.slip = { late: 0, aim: -side * 0.1 };
+  driver.slip = { late: skill?.late ?? 0, aim: -side * 0.1 };
   driver.face(yaw + side * 1.2);
   driver.follow(stages, from);
   let t = 0;
   let hurt = false;
   while (driver.state === 'going' && t < 14) {
-    player.step(driver.frame(player, FITNESS[m].pace * (PACES[seed % PACES.length] as number)));
+    player.step(driver.frame(player, FITNESS[m].pace * (skill?.pace ?? (PACES[seed % PACES.length] as number))));
     for (const e of player.drain()) if (e.type === 'landing' && (e.result === 'hard' || e.result === 'fatal')) hurt = true;
     t += DT;
   }
@@ -87,6 +87,27 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
     : player.mode !== 'ground' || Math.abs(player.velocity.y) >= 1 ? 'does not come to rest'
     : !same || distH(p, at) >= 10 ? 'ends somewhere else' : '';
   return { ok: why === '', time: t, end: { ...p }, why };
+}
+
+/** Share of runners who fall, among slow, late and early ones, over a gap that leads into the depth. A hard landing counts a tenth. */
+export function danger(world: CollisionWorld, g: NavGrid, c: Candidate, trials = 12): number {
+  let falls = 0;
+  for (let i = 0; i < trials; i++) {
+    const r = attempt(world, g, c, RUNNER, i + 1, { pace: [0.68, 0.76, 0.86, 1][i % 4]!, late: [0, 0.2, -0.2, 0.35, -0.35][i % 5]! * (1 - (i % 4) * 0.25) });
+    if (r.ok) continue;
+    falls += r.end.y - BODY.stand < Math.min(g.y[c.from]!, g.y[c.to]!) - 1.5 ? 1 : r.why === 'hurt' ? 0.1 : 0.02;
+  }
+  return falls / trials;
+}
+
+/** More than this under a gap, metres, and a slip is the end of the run. */
+const DEEP = 4;
+export function deadly(world: CollisionWorld, g: NavGrid, c: Candidate): boolean {
+  if (c.kind !== 'jump' && c.kind !== 'drop') return false;
+  const a = g.at(c.from);
+  const b = g.at(c.to);
+  const low = Math.min(a.y, b.y);
+  return [0.3, 0.5, 0.7].some((k) => !world.raycast({ x: a.x + (b.x - a.x) * k, y: low + 0.5, z: a.z + (b.z - a.z) * k }, { x: 0, y: -1, z: 0 }, DEEP + 0.5));
 }
 
 /** Lets each kind of person try, and keeps the crossing if anyone can do it. */
@@ -113,7 +134,7 @@ export function verify(world: CollisionWorld, g: NavGrid, c: Candidate, trials =
     if (made < (perch ? trials : 2)) continue;
     any = true;
     time[m] = sum / made;
-    risk[m] = 1 - made / done;
+    risk[m] = m === RUNNER && deadly(world, g, c) ? danger(world, g, c) : m === RUNNER ? 0.02 * (1 - made / done) : 1 - made / done;
   }
   return any ? { kind: c.kind, from: c.from, to: c.to, gap: c.gap, rise: c.rise, run: c.run, time, risk } : null;
 }
