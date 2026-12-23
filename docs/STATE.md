@@ -38,9 +38,8 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 Direction changed by the user: fewer agents, brisk work without cut corners, realistic and fun, no review loops (`CLAUDE.md`, `docs/FUN.md`, `docs/QUALITY.md`).
 
 1. Movement is final (1d09062) and closed. Light of the whole city is in (95eaa64).
-2. City in `build/world-next`: geometry final (d7b7dcd), `holes.mjs` 0 places. Producer looked at 12 random places over the whole district: complete, plainer off the lines (`docs/evidence/city/district-random-seed20261223.jpg`). Light runs now. Body engineer fixes MV-7 (ray along a box side misses a wall) and rebuilds the map. The user approved copying it over `public/assets/world` (2026-12-23), once the map is in and `holes.mjs` finds 0 with it. Old map and course are kept in `build/live-backup`.
-3. First bots on the real course: Easy 8 of 9, Normal 6 of 9, Hard 1 of 7 finish, about 8 min. Street and railway deck are quicker than roofs, which is wrong for this game: the pursuit engineer makes them costly through the hunt (round-up day), lengthens the time after the turn and tunes the mole. Body engineer: full map with the final controller (8bb3511).
-   Then: swap after approval, frame times with the full city, load (about 10 MB to win back), production build.
+2. **The finished city is live** (a45dcb5, 010891d, c8a9b2f): 0 holes, course planned with two ways per leg, light and final map. Previous map and course in `build/live-backup`.
+3. Running: hunt engineer (closing balance on the final map), integration engineer (whole runs with the films, frame times, load, release build), body engineer (last bots, then closed). Then delete `build/world-next` and `build/live-backup`, and hand over to the user.
 4. The usage limit resets every five hours; loose work must be committed often.
 
 ## Status
