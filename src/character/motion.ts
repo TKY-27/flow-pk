@@ -477,9 +477,15 @@ export class Motion {
     }
     const low = 1 - clamp01((s.stature - 0.4) / 0.6);
     switch (s.mode === 'air' && HOLDS.has(s.verb) ? 'jump' : s.verb) {
-      case 'hang': case 'shimmy': case 'corner': case 'lower':
+      case 'hang': case 'shimmy': case 'corner':
         legPose(out, 16 + sign * 5, 38 + sign * 8, 5, -12);
         return 'hang';
+      case 'lower': {
+        // Folded under the hips while they cross the edge or the railing on it, then down along the wall.
+        const fold = ramp(done(s), 0.2, 0.36) * (1 - ramp(done(s), 0.66, 0.86));
+        legPose(out, mix(16 + sign * 5, 88 + sign * 6, fold), mix(38 + sign * 8, 132, fold), mix(5, 9, fold), mix(-12, -26, fold));
+        return 'hang';
+      }
       case 'cat-leap': case 'catch':
         legPose(out, 62 + sign * 6, 70, 7, 8);
         return 'cat';

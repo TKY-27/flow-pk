@@ -13,6 +13,8 @@ const NECK = 4.2;
 const JERK = 260;
 /** Neck, back and eyes together turn this far from the chest. Beyond it the view would look through the runner's own body. */
 const TURN = 2;
+/** Looking over the shoulder in a hang, the head leans back out from between the raised arms by this much, metres. */
+const LEAN = 0.3;
 
 /** Pitch after a landing in degrees at full size, over milliseconds. Kick first, then the dip of a deep one. */
 const KICK = [[0, 0], [70, 4], [130, 6], [230, 0], [10000, 0]] as const;
@@ -68,6 +70,7 @@ export class Head {
   private apart = 0;
   private readonly held = new Spring(0, 16);
   private readonly glance = new Spring(0, 14);
+  private readonly lean = new Spring(0, 7);
 
   constructor(
     public profile: HeadProfile,
@@ -181,6 +184,9 @@ export class Head {
     // The camera has its own share of the bob and sway.
     const own = mul(yawRight(b.yaw), -b.sideways.value * (1 - Math.max(profile.height, 0)));
     own.y += this.lift;
+    const back = this.lean.to(mode === 'hang' ? LEAN * clamp01((Math.abs(this.apart) - 0.7) / 0.6) : 0);
+    own.x -= b.facing.x * back;
+    own.z -= b.facing.z * back;
     const aim = sub(this.clear(b, add(want, own)), b.p);
     this.follow(aim);
     const at = add(b.p, this.place as V3);
