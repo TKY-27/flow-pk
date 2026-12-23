@@ -190,7 +190,7 @@ loose by hand, `handgun-by-hand.jpg` raise, miss, duck, hit, empty, throw away.
 
 ## Waiting for the full city
 
-- Nav for the whole city: 20 MB raw. It has to be shipped compressed (one file may not exceed 25 MiB). A whole build takes 45 minutes on an idle machine with 6 jobs, 110 on a busy one; `--since` 4 to 12.
+- Nav for the whole city: 20 MB raw. It has to be shipped compressed (one file may not exceed 25 MiB). A whole build takes about an hour on an idle machine with 6 jobs, two on a busy one; `--since` 4 to 12.
 - Door positions. Stair cores come from the plan tables; the exporter should list roof doors and street doors in `world.json`, so that people come out of real ones.
 - After every bake `course.mjs` too: with a stale pair bots stand on the first roof, or jump at links that are not there any more.
 - `layout` (laundry lines and breakable panes) from `world.json`. Panes must then be left out of the static collision.
