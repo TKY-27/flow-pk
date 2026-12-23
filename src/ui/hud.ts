@@ -43,7 +43,7 @@ export class Hud {
   private size = { w: 1, h: 1, u: 1, dpr: 1, inset: 0 };
   private side: -1 | 1 = 1;
   /** What is on screen now, so that only changes touch the page. Starts as nothing, never as a real value. */
-  private shown = { distance: NaN, rounds: NaN, condition: NaN, sideways: NaN };
+  private shown = { distance: NaN, up: 0, rounds: NaN, condition: NaN, sideways: NaN };
   private line: { text: Record<Lang, string>; speaker: Speaker; channel: Channel; left: number } | null = null;
   private current: PromptId | null = null;
   private last: { yaw: number; pos: V3 } = { yaw: 0, pos: { x: 0, y: 0, z: 0 } };
@@ -73,7 +73,7 @@ export class Hud {
     this.canvas.style.width = this.canvas.style.height = `${css}px`;
     this.hatch = this.makeHatch();
     this.el.style.setProperty('--marker', MARKER[settings.marker]);
-    this.shown = { distance: NaN, rounds: NaN, condition: NaN, sideways: NaN };
+    this.shown = { distance: NaN, up: 0, rounds: NaN, condition: NaN, sideways: NaN };
     this.drawSubtitle();
     if (this.current) this.showPrompt(this.current);
     this.prompt.lang = this.subtitle.lang = lang;
@@ -142,10 +142,13 @@ export class Hud {
     }
     const p = f.player.pos;
     const metres = Math.round(Math.hypot(o.pos.x - p.x, o.pos.y - p.y, o.pos.z - p.z));
-    if (metres !== this.shown.distance) {
+    // Under or over the place, how far up or down it lies says more than a mark in a wall.
+    const up = Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < 40 && Math.abs(o.pos.y - p.y) > 3.5 ? Math.round(o.pos.y - p.y) : 0;
+    if (metres !== this.shown.distance || up !== this.shown.up) {
       this.shown.distance = metres;
+      this.shown.up = up;
       const { lang } = this.get();
-      this.distance.textContent = text(lang, 'common.metres', { n: number(lang, metres) });
+      this.distance.textContent = text(lang, 'common.metres', { n: number(lang, metres) }) + (up ? ` ${up > 0 ? '+' : '−'}${number(lang, Math.abs(up))}` : '');
     }
   }
 

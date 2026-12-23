@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A bot plays one run as a person gets it: intro, turn at the hospital, landing on the tower, extraction, score, and the start of the next run. Pictures of all of it.
 //   node tools/play/story.mjs --port 5188 [--seed 2] [--difficulty normal] [--skill expert] [--runner ines] [--out build/play/story]
-//                             [--fps 15] [--every 20] [--limit SECONDS] [--lang en] [--url http://127.0.0.1:5189]  (a served release)
+//                             [--fps 15] [--every 20] [--limit SECONDS] [--lang en]  (the port of `wrangler dev` plays a release)
 // Films and the turn are photographed every 2 s, the run between them every --every seconds. File names: what, seconds of the run.
 import { mkdir } from 'node:fs/promises';
 import { openGame, parseArgs } from '../browser.mjs';
@@ -11,7 +11,7 @@ const out = args.out ?? 'build/play/story';
 const fps = Number(args.fps ?? 15);
 await mkdir(out, { recursive: true });
 const game = await openGame({
-  port: args.port && Number(args.port), url: args.url, scene: args.url ? undefined : 'game', width: 1280, height: 720, timeout: 180000,
+  port: args.port && Number(args.port), scene: 'game', width: 1280, height: 720, timeout: 180000,
   params: { auto: '0', start: args.difficulty ?? 'normal', bot: args.skill ?? 'expert', runner: args.runner ?? 'ines', seed: String(args.seed ?? 2), quality: args.quality ?? 'high', set: `lang:${args.lang ?? 'en'}` },
 });
 const { page, errors } = game;
