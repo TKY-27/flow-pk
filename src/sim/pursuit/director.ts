@@ -84,7 +84,12 @@ export class Director {
     if (h.tick >= this.nextAt) this.call();
     if (h.tick >= this.closeAt && !h.outcome) {
       this.closeAt = h.tick + secs(h.rules.director.cadence[0] * h.rng.range(0.3, 0.6));
-      if (h.ground === 'mole' || (this.open && h.ground === 'street')) this.closeIn(h.ground === 'mole');
+      if (h.ground === 'mole') this.closeIn(true);
+      else if (this.open && h.ground === 'street') {
+        this.closeIn(false);
+        // One person in the way is stepped round. Two are a line.
+        if (h.exposed > 15) this.closeIn(false);
+      }
       else if (this.open && h.exposed > 6 && this.count('kestrel') === 0 && h.tick >= h.kestrelReady && h.rules.kestrels[2] > 0) this.order('kestrel', 0);
     }
     if (h.tick % 120 === 65) this.overlook();
@@ -668,15 +673,17 @@ export class Director {
     }
   }
 
-  /** Marksmen who have had the railway in view since the morning, placed before the runner gets to where they can see. */
+  /** Marksmen who have had the railway in view since the morning, placed before the runner gets to where they can see. The avenue gets one when it has been used for too long. */
   private overlook(): void {
     const { h } = this;
     const { map } = h;
     if (h.outcome || h.rules.deck === 0) return;
     const p = h.player.position;
     const v = h.player.velocity;
-    const on = h.ground === 'deck' && lenH(v) > 1 ? [35, 60, 90].map((d) => mad(p, norm(v3(v.x, 0, v.z)), d)) : this.way().filter((x) => x.t > 6 && x.t < 26).map((x) => map.centre[x.k]!).filter((c) => h.groundAt(c) === 'deck');
-    const track = on.filter((c) => h.groundAt(c) === 'deck').map((c) => ({ ...c, y: c.y + 1 }));
+    const street = h.overlooked && h.ground === 'street';
+    const watched = (c: V3): boolean => (street ? h.low(c) : h.groundAt(c) === 'deck');
+    const on = h.overlooked && lenH(v) > 1 ? [35, 60, 90].map((d) => mad(p, norm(v3(v.x, 0, v.z)), d)) : this.way().filter((x) => x.t > 6 && x.t < 26).map((x) => map.centre[x.k]!);
+    const track = on.filter(watched).map((c) => ({ ...c, y: c.y + 1 }));
     const mid = track[track.length >> 1];
     if (!mid) return;
     const good: { k: number; v: number }[] = [];

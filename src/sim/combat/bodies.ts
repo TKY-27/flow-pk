@@ -44,6 +44,8 @@ function meet(h: Hunt, u: Unit, strike: boolean): void {
   const soles = p.y - BODY.stand;
   const level = Math.abs(q.y - p.y) < 1.1;
   const pressed = h.tick - h.strikeAt < 40;
+  // One body can be run over. Another one right after takes all the way that is left.
+  const again = h.tick - h.bumpedAt < 8 * 120;
 
   if (u.diving > 0) {
     if (d < 0.95 && level) tackled(h, u, dir);
@@ -57,7 +59,8 @@ function meet(h: Hunt, u: Unit, strike: boolean): void {
   // The body that is lower has the legs of the other.
   if (r.mode === 'slide' && d < 1.05 && into > 2.2 && soles > q.y - BODY.stand - 0.9 && p.y < q.y + 0.2) {
     hit(h, u, 'slide', mad(mul(dir, 72 * into * 0.62), v3(0, 1, 0), 40), 'leftLeg', 2.6);
-    r.push(mul(v, -0.16));
+    r.push(mul(v, again ? -0.6 : -0.16));
+    h.bumpedAt = h.tick;
     return;
   }
   if (r.mode === 'air' && v.y < -2.2 && d < 0.55 && soles > q.y + 0.1 && soles < q.y + 0.95) {
@@ -86,7 +89,7 @@ function meet(h: Hunt, u: Unit, strike: boolean): void {
   h.bumpedAt = h.tick;
   const impulse = 72 * into * 0.42;
   hit(h, u, 'shoulder', mul(dir, impulse), 'chest', 1.8);
-  r.push(mul(dir, -into * 0.42));
+  r.push(mul(dir, -into * (again ? 0.85 : 0.42)));
 }
 
 /** Two bodies do not share one place, on stairs neither: nobody comes closer than `room`, whoever moves. */

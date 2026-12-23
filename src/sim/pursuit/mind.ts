@@ -113,9 +113,13 @@ function chase(h: Hunt, u: Unit, t: Track): void {
   const to = lead(u, t);
   if (d < 11 && level && !u.driver.crossing) {
     const a = h.map.locate(p);
-    const b = h.map.locate(to);
-    if (a >= 0 && b >= 0 && h.map.grid.straight(a, b)) {
-      u.goStraight(to);
+    // Through a runner who runs away, not up to them: whoever brakes for the end of the way stays four metres behind for ever.
+    const away = lenH(t.velocity) > 3 && dot(sub(t.at, p), t.velocity) > 0;
+    const on = away ? mad(to, norm(v3(to.x - p.x, 0, to.z - p.z)), 4.5) : to;
+    for (const goal of [on, to]) {
+      const b = h.map.locate(goal);
+      if (a < 0 || b < 0 || !h.map.grid.straight(a, b)) continue;
+      u.goStraight(goal);
       return;
     }
   }
@@ -665,5 +669,5 @@ function scope(h: Hunt, u: Unit): void {
   u.aimT = 0;
   u.fireAt = h.tick;
   // Over the railway he has the range to a metre. Elsewhere he has to find it again.
-  u.readyAt = h.tick + secs(h.rules.bolt * (h.ground === 'deck' ? 1 : 2) * u.rng.range(0.8, 1.2));
+  u.readyAt = h.tick + secs(h.rules.bolt * (h.overlooked ? 1 : 2) * u.rng.range(0.8, 1.2));
 }

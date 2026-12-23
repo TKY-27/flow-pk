@@ -286,6 +286,11 @@ export class Hunt {
     return this.low(p) ? 'street' : 'roof';
   }
 
+  /** Where marksmen have the runner: on the railway at once, on an open street after half a minute of it. */
+  get overlooked(): boolean {
+    return this.ground === 'deck' || (this.ground === 'street' && this.exposed >= 25);
+  }
+
   private survey(): void {
     const p = this.player.position;
     let ground = this.groundAt({ ...p, y: p.y - BODY.stand });
