@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A bot plays one run as a person gets it: intro, turn at the hospital, landing on the tower, extraction, score. Pictures of all of it.
+// A bot plays one run as a person gets it: intro, turn at the hospital, landing on the tower, extraction, score, and the start of the next run. Pictures of all of it.
 //   node tools/play/story.mjs --port 5188 [--seed 2] [--difficulty normal] [--skill expert] [--runner ines] [--out build/play/story]
 //                             [--fps 15] [--every 20] [--limit SECONDS] [--lang en] [--url http://127.0.0.1:5189]  (a served release)
 // Films and the turn are photographed every 2 s, the run between them every --every seconds. File names: what, seconds of the run.
@@ -49,6 +49,9 @@ try {
     if (overAt > 0 && !s.film && clock - overAt > 4) {
       await page.waitForTimeout(1500);
       await shot(s.screen ?? 'dead', s.seconds);
+      // And once more, as `R` or "Run again" does it.
+      await page.evaluate(async () => { const old = window.__game.run; window.__game.ui.start({ type: 'restart' }); window.__flow.play(); while (window.__game.run === old || !(window.__game.run?.hunt.tick > 0)) await new Promise((r) => setTimeout(r, 20)); await window.__flow.advance(0.5, 20); });
+      await shot('again', 0);
       break;
     }
   }

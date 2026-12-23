@@ -158,10 +158,9 @@ export class Game implements UiHost {
     const get = async (path: string): Promise<ArrayBuffer> => (await fetchAsset(`${DATA}/${path}`)).arrayBuffer();
     const json = async <T>(path: string): Promise<T> => JSON.parse(new TextDecoder().decode(await get(path))) as T;
     const scripts = import.meta.glob<{ default: Script }>(['./story/lines.json', './lines-draft.json']);
-    let shown = (): void => {};
     let playable = (): void => {};
     const later = new Promise<void>((r) => (playable = r));
-    const sound = AudioEngine.create({ after: new Promise<void>((r) => (shown = r)), last: later }).catch((error: unknown) => {
+    const sound = AudioEngine.create({ after: later }).catch((error: unknown) => {
       console.warn('No sound', error);
       return null;
     });
@@ -169,6 +168,9 @@ export class Game implements UiHost {
     this.flow = await FlowRenderer.create(app, qualityOf(ui.settings, this.auto), true);
     mark('renderer');
     this.course = await json<Course>('course.json');
+    // Four megabytes and seconds of work for other threads, while this one waits for the picture.
+    const ground = loadCollision(DATA);
+    ground.catch(() => {}); // told below, where it is waited for
     this.streamer = new Streamer((message) => console.warn(message));
     const { spawn } = this.course;
     // Light further off than 250 m, or behind the first view, arrives when the run can begin.
@@ -185,7 +187,6 @@ export class Game implements UiHost {
     mark('title');
     this.toTitle();
     ui.event({ type: 'ready' });
-    shown();
 
     const failed = (error: unknown): void => {
       console.error(error);
@@ -196,7 +197,7 @@ export class Game implements UiHost {
       this.cast = new CastLoader(app.renderer);
       // The runner's files come while the ground is built; `wear` finds them in the cache of the browser.
       this.cast.load(this.memoryRunner()).catch(() => {});
-      const [loaded, nav, script] = await Promise.all([loadCollision(DATA), get('nav.bin'), (scripts['./story/lines.json'] ?? scripts['./lines-draft.json'])!()]);
+      const [loaded, nav, script] = await Promise.all([ground, get('nav.bin'), (scripts['./story/lines.json'] ?? scripts['./lines-draft.json'])!()]);
       this.world = loaded.world;
       this.index = loaded.index;
       this.map = loadNav(nav).map;
@@ -217,6 +218,7 @@ export class Game implements UiHost {
       this.props = new Props();
       await this.streamer.coarse;
       playable();
+      this.streamer.go();
       // Pursuers need a while to arrive on foot; a person at the keys does not wait for their files.
       const others = this.people.load().then(() => mark('people'));
       const things = this.props.load(this.flow).then(() => mark('props'));

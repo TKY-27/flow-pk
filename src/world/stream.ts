@@ -95,6 +95,11 @@ export class Streamer {
   private settled = 0;
   private eye: V3 = { x: 0, y: 0, z: 0 };
   private lens = 1;
+  /** Metres ahead of need. Nobody runs before the run can begin, so until `go` the line belongs to what the start waits for. */
+  private ahead = 5;
+  go(): void {
+    this.ahead = AHEAD;
+  }
 
   constructor(private readonly onError: (message: string) => void) {}
 
@@ -122,10 +127,10 @@ export class Streamer {
       const seen = near < 3 || stack.boxes.some((b) => inView(b, view));
       stack.levels.forEach((_, i) => {
         const until = stack.levels[i + 1]?.distance;
-        if (until === undefined ? stack.prop && near > SMALL : due > until * 1.1 + 5) return;
+        if (until === undefined ? stack.prop && near > SMALL : due > until * 1.07 + 3) return;
         const must = seen || (until === undefined && near < SHADOW);
         // What stands behind the first view may be one level too coarse for the second it takes to turn round.
-        if (!must && (until === undefined ? near > BACKDROP : due > until * 0.6)) return;
+        if (!must && (until === undefined ? near > BACKDROP : due > until * 0.45)) return;
         if (must) now.push(this.ask(stack, i).then(() => onProgress?.(++done, now.length)));
         else behind.push({ stack, level: i, near });
       });
@@ -200,7 +205,7 @@ export class Streamer {
         stack.levels.forEach((_, i) => {
           const until = stack.levels[i + 1]?.distance ?? Infinity;
           if (!stack.asked[i]) {
-            if (d < until + AHEAD) list.push({ stack, level: i, urgency: until === Infinity ? 400 + d : d - until });
+            if (d < until + this.ahead) list.push({ stack, level: i, urgency: until === Infinity ? 400 + d : d - until });
           } else if (held[i] && !stack.prop && d > until + AHEAD + BEHIND) {
             this.world.drop(stack.model, i);
             stack.asked[i] = false;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Frame times, frame drops and memory at chosen moments of runs, in one page, after background loading has ended.
 //   GPU_PRIORITY=3 tools/gpu-lock.sh node tools/play/moments.mjs [--port 5187] [--at hard,novice,3,58;...] [--seconds 6] [--quality high]
-//                                                               [--size 1920x1080] [--out FILE.json]
+//                                                               [--size 1920x1080] [--out FILE.json] [--passes]
 import { writeFile } from 'node:fs/promises';
 import { openGame, parseArgs } from '../browser.mjs';
 
@@ -36,6 +36,7 @@ try {
     const heap = (await cdp.send('Runtime.getHeapUsage')).usedSize / 1048576;
     const r = (x) => Math.round(x * 10) / 10;
     rows.push({ moment: `${difficulty} ${bot} #${seed} ${skip}s`, verb: s.verb, near: e.units?.filter((u) => u.distance < 40).length, 'gpu p50': r(f.gpu.p50), 'gpu p95': r(f.gpu.p95), 'gpu worst': r(f.gpu.worst), 'cpu p50': r(f.cpu.p50), 'cpu p95': r(f.cpu.p95), 'cpu worst': r(f.cpu.worst), 'interval p95': r(f.interval.p95), frames: f.frames, 'heap MB': Math.round(heap), 'gpu MB': e.stream.gpuMB, late: e.stream.late, ended: e.outcome ?? '' });
+    if (args.passes) console.log(rows.at(-1).moment, Object.entries(f.passes).sort((a, b) => b[1].p50 - a[1].p50).slice(0, 9).map(([k, v]) => `${k} ${v.p50.toFixed(1)}`).join(', '), `${(f.triangles / 1e6).toFixed(2)} M triangles`, JSON.stringify(e.units?.filter((u) => u.distance < 60).map((u) => u.distance)));
     if (args.out) await writeFile(args.out, JSON.stringify(rows, null, 1));
   }
   console.table(rows);

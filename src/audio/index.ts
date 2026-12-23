@@ -27,8 +27,6 @@ export interface AudioOptions {
   settings?: Partial<AudioSettings>;
   /** Files that only play needs are fetched after this, so that they do not hold up a first picture. */
   after?: Promise<unknown>;
-  /** The same for the score, the city and the weapons. */
-  last?: Promise<unknown>;
 }
 
 /** Everything audio needs once per displayed frame. */
@@ -107,7 +105,7 @@ export class AudioEngine {
     engine.body = Promise.resolve(options.after).then(() => bank.load('foley'));
     await Promise.all([bank.load('ir'), options.after ? null : engine.body]);
     engine.mixer.addSpaces(bank);
-    engine.complete = Promise.all([engine.body, options.last]).then(() => Promise.all([bank.load('world'), bank.load('beds'), bank.load('score').then(() => engine.score.load(base))])).then(() => undefined);
+    engine.complete = engine.body.then(() => Promise.all([bank.load('world'), bank.load('beds'), bank.load('score').then(() => engine.score.load(base))])).then(() => undefined);
     return engine;
   }
 
