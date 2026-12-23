@@ -258,6 +258,15 @@ export function buildGym(): Gym & { situations: Situation[] } {
     g.block(c - 2, c + 2, 0, 5.2, 1.5, -1, MAT.concrete);
     return { y: 5.2, cues: [{ input: { moveY: 0.45, sprint: true } }, { at: 1.3, input: { moveY: 0, sprint: false } }] };
   });
+  lane('balcony', ['lower', 'hang', 'drop', 'land'], 7, (c) => {
+    // Two balconies one above the other, a railing on each.
+    for (const y of [6.4, 3.4]) {
+      g.block(c - 2, c + 2, y - 0.22, y, 1.8, 0, MAT.concrete);
+      for (const h of [0.52, 1.05]) g.pipe(v3(c - 2, y + h, 0.05), v3(c + 2, y + h, 0.05), 0.02);
+    }
+    g.block(c - 2, c + 2, 0, 9.2, 4, 1.8, MAT.render);
+    return { y: 6.4, z: 1, cues: [{ input: { moveY: 0.5 } }, { t: 0.5, input: { crouch: true } }, { t: 0.7, input: { crouch: false, moveY: 0 } }, { t: 3.6, input: { crouch: true } }, { t: 3.75, input: { crouch: false } }] };
+  });
   return { ...g.build(), situations };
 }
 
