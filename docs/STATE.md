@@ -33,16 +33,17 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | narrative and voice | 5186 |
 | critics | 5180-5185 |
 
-## Now (2026-12-23)
+## Now (2026-12-23, 16:40): finished, not published
 
-Direction changed by the user: fewer agents, brisk work without cut corners, realistic and fun, no review loops (`CLAUDE.md`, `docs/FUN.md`, `docs/QUALITY.md`).
+The game is complete from title to score on the finished city. No severity 1 defect is open. 318 tests pass, `pnpm release` passes its 34 checks (282 MB, 61 MB and 8.9 s before play), and a bot played one whole run inside the release (`docs/evidence/game/release-run.jpg`).
 
-1. Movement is final (1d09062) and closed. Light of the whole city is in (95eaa64).
-2. **The finished city is live** (a45dcb5, 010891d, c8a9b2f): 0 holes, course planned with two ways per leg, light and final map. Previous map and course in `build/live-backup`.
-3. Whole runs with all films work on the finished city: 4 of 5 bots extracted in 604-627 s (`docs/evidence/game/whole-run.jpg`, `whole-run-films.jpg`). Ready to play after 8.9 s and 61 MB at 100 Mbit/s. GPU p95 6.9-12.6 ms, CPU p95 up to 7.1 at 1080p High. Release builds and plays under `wrangler dev` (from ad1dba7), 282 MB.
-   Final map live (8d22122): course planned, two ways per leg, 0 holes; roof bots without a hunt 18-19 of 24. New ways down a facade (crouch over a railing, swing in below, catch the next edge); 9 of 932 closed floors left (CV-20, S3).
-   Left: hunt engineer (closing balance on 8d22122, two rounds at most), then the last release build and the hand-over. `build/world-next` and `build/live-backup` are deleted.
-4. The usage limit resets every five hours; loose work must be committed often.
+What nobody has done yet: a person has not played it or heard it; Safari itself, Edge, a real gamepad and other graphics cards are untried; no native speaker has read the Japanese and Chinese or heard the Portuguese names.
+
+To publish (the user's decision and accounts): address in `release.json`, `wrangler login`, `pnpm deploy:cloudflare`. The GitHub repository `flow-pk` is public and unrelated: never push there.
+
+If work goes on, in this order: what the first real players say; MV-8 and G-6 (parapets); the sound of whole runs (AU-5); AN-5 (knees and shoes in view); HP-1 (rotor shadow).
+
+Not in the folder any more, rebuilt when needed: `public/assets/block`, the test world of the scenes hero, ui and anim (`pipeline/bake/run.sh`). `build/` keeps only what makes rebuilding quick; it can be deleted.
 
 ## Status
 
