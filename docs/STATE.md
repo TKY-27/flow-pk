@@ -39,7 +39,8 @@ Direction changed by the user: fewer agents, brisk work without cut corners, rea
 
 1. Movement is final (1d09062) and closed. Light of the whole city is in (95eaa64).
 2. **The finished city is live** (a45dcb5, 010891d, c8a9b2f): 0 holes, course planned with two ways per leg, light and final map. Previous map and course in `build/live-backup`.
-3. Running: hunt engineer (closing balance on the final map), integration engineer (whole runs with the films, frame times, load, release build), body engineer (last bots, then closed). Then delete `build/world-next` and `build/live-backup`, and hand over to the user.
+3. Whole runs with all films work on the finished city: 4 of 5 bots extracted in 604-627 s (`docs/evidence/game/whole-run.jpg`, `whole-run-films.jpg`). Ready to play after 8.9 s and 61 MB at 100 Mbit/s. GPU p95 6.9-12.6 ms, CPU p95 up to 7.1 at 1080p High. Release builds and plays under `wrangler dev` (from ad1dba7), 282 MB.
+   Left: body engineer (wall kick away from a reachable roof, bots that stay on their feet), hunt engineer (closing balance on that commit), then one last release build and the hand-over. Then delete `build/world-next` and `build/live-backup`.
 4. The usage limit resets every five hours; loose work must be committed often.
 
 ## Status
@@ -59,7 +60,7 @@ Direction changed by the user: fewer agents, brisk work without cut corners, rea
 | Story and voice | complete: 234 lines in the game, four subtitle languages, 3.4 MB. Never heard by a person; Portuguese names, Japanese and Chinese unchecked by natives. G-12 to re-measure on the full course. | `docs/story/voice.md`, `docs/evidence/voice/` |
 | City props | rebuilt: 124 props, 20 MB. Vehicles, plants, roof machines, laundry, site. Placement of chute, netting, pipe curbs is with the city lead. | `docs/city/props.md`, `docs/evidence/city-props/` |
 | Hero props | done: 24 models, 24.8 MB. Film can, cabin and handgun hold close-ups. Not yet in play. Open: HP-1 rotor shadow, HP-2 cabin lining, HP-3 pane sorting. | `docs/props.md`, `docs/evidence/props/` |
-| Release | builds and runs under `wrangler dev`; 271 MB in total, title after 7.6 s, ready after 12.8 s at 100 Mbit/s. Chrome and WebKit play. Not deployed. Needs from the user: production address, Cloudflare login. | `docs/release.md` |
+| Release | builds and plays under `wrangler dev`, 282 MB, 61 MB and 8.9 s before play. To be rebuilt after the last balance commit. Not deployed. Needs from the user: production address, Cloudflare login. | `docs/release.md` |
 | Balance | Hard is too hard: no bot escaped, few quiet spells. Tune on the real course. | `docs/pursuit.md` |
 | Integration | first playable complete: title to score on a 360 m stand-in course, 40 of 63 bot runs finish. Ranked list of twenty in `docs/DEFECTS.md` steers the next wave. Budget overruns: 81 of 60 MB first load, 229 of 220 MB total. | `docs/game.md`, `docs/evidence/game/` |
 | People | closed. Seventeen characters with moving clothes, new skin, eyes and hair. Cost of skin and hair unmeasured; measure in the final run. | `docs/characters.md` |

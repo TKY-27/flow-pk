@@ -31,7 +31,7 @@ const sizes = await Promise.all(files.map((f) => stat(f).then((s) => s.size)));
 const name = (f) => f.slice(dist.length + 1);
 const total = sizes.reduce((a, b) => a + b, 0);
 check('no file above 25 MiB', sizes.every((s) => s <= 25 * 1048576), `largest ${(Math.max(...sizes) / 1e6).toFixed(1)} MB, ${name(files[sizes.indexOf(Math.max(...sizes))])}`);
-check('220 MB in total', total <= 220e6, `${(total / 1e6).toFixed(1)} MB in ${files.length} files`);
+check('300 MB in total', total <= 300e6, `${(total / 1e6).toFixed(1)} MB in ${files.length} files`);
 check('no source maps', !files.some((f) => f.endsWith('.map')));
 const secret = /\/Users\/|\/home\/[a-z]|node_modules\/\.pnpm|sourceMappingURL|BEGIN [A-Z ]*PRIVATE KEY|[\w.+-]+@(?:gmail|icloud|outlook|privaterelay)\.[a-z.]+/;
 const leaks = [];

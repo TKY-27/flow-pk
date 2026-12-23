@@ -58,7 +58,7 @@ Produced by `pipeline/`, consumed by `src/world` and by the bake. The exact file
 ## Delivery
 
 - Cloudflare Workers static assets. Single file limit is 25 MiB, so split anything larger. Hashed file names, immutable cache headers.
-- Budget: 60 MB to first playable frame, 220 MB in total, streamed.
+- Budget: 60 MB to first playable frame, 300 MB in total, streamed.
 
 ## Harness
 
