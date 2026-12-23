@@ -93,12 +93,8 @@ export class RunnerBot {
 
   /** For somebody who has understood that the open street and the railway are watched: only where there is no other way, and then quickly. */
   keepToRoofs(): this {
-    this.shun = (c) => {
-      const ground = c.y < this.h.streetY(c) + 4 ? 'street' : this.h.groundAt(c);
-      if (ground !== 'street' && ground !== 'deck') return 1;
-      // Turning back halfway across is worse than either side.
-      return ground === 'deck' && this.h.ground === 'deck' ? 6 : 12;
-    };
+    // Six: a crossing rather than a detour of minutes, and no turning back halfway across.
+    this.shun = (c) => (c.y < this.h.streetY(c) + 4 || this.h.groundAt(c) === 'deck' ? 6 : 1);
     return this;
   }
 

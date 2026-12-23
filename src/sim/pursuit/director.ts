@@ -297,7 +297,7 @@ export class Director {
    */
   private garrison(): void {
     const { h } = this;
-    if (h.outcome || h.units.length + this.arrivals.length >= 16) return;
+    if (h.outcome || this.full()) return;
     const p = h.player.position;
     const act = (h.act - 1) as 0 | 1 | 2;
     const way = this.way();
@@ -393,8 +393,7 @@ export class Director {
     // Nobody sends help to a place where nothing has happened.
     if (h.net.heardAt < 0 && h.seconds < 75) return;
     const total = h.units.filter((u) => this.counts(u)).length + this.arrivals.length;
-    // Bodies cost time and memory wherever they stand.
-    if (h.units.length + this.arrivals.length >= 17 || this.arrivals.length >= 3) return;
+    if (this.full() || this.arrivals.length >= 3) return;
     const missing = Math.min(rules.strength[act], rules.roof) - total;
     const equipment = (this.count('kestrel') > 0 ? 1 : 0) + (this.count('marksman') > 0 ? 1 : 0);
     const room = rules.director.combine || equipment === 0;
@@ -618,12 +617,18 @@ export class Director {
     }
   }
 
+  private full(): boolean {
+    const { h, arrivals } = this;
+    // Bodies cost time and memory wherever they stand. And the menu says how many are after the runner at most.
+    return h.units.length + arrivals.length >= 17 || h.units.filter((u) => !u.out).length + arrivals.length >= h.rules.strength[2];
+  }
+
   /** Whether there is a body left for one more of this kind. Otherwise somebody whom nobody misses goes home. */
   private spare(kind: HumanKind): boolean {
     const { h } = this;
     const p = h.player.position;
     const all = h.units.filter((u) => u.kind === kind);
-    if (all.length < CROWD[kind] && h.units.length < 17) return true;
+    if (all.length < CROWD[kind] && !this.full()) return true;
     const idle = (all.length < CROWD[kind] ? h.units : all).filter((u) => distH(u.com, p) > 45 && !u.sees && !h.shown(mad(u.com, v3(0, 1, 0), -0.98))).sort((a, b) => distH(b.com, p) - distH(a.com, p) || a.id - b.id)[0];
     if (!idle) return false;
     h.dismiss(idle);

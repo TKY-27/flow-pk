@@ -74,7 +74,7 @@ if (flag('jobs', 1) > 1) {
       let ticks = 0;
       let stop = seed % Math.max(1, stops.length);
       let started = false;
-      const r = playRun({ world, map, index, course }, real, seed, difficulty, skill, laps || 1200, (game, events) => {
+      const r = playRun({ world, map, index, course }, real, seed, difficulty, skill, laps || 1500, (game, events) => {
         const h = game.hunt;
         if (laps && !started) h.director.story = () => {
           // From roof to roof, through the three acts by the clock.
