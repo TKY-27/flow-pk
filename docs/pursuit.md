@@ -58,6 +58,30 @@ The hunt owns `player.condition`. Nothing else may set it. `player.drain()` is c
 | watch | whoever cannot follow | takes a place ahead with a view of the way, points, reports |
 | hide | everybody but one, in a rest | goes out of the runner's sight, ahead if possible |
 
+### Where one runs
+
+It is round-up day and everybody has been told to stay at home. Nothing is closed, but the ground decides what the hunt may do.
+`Hunt.ground` says what the runner is on, `Hunt.exposed` for how many seconds they have been in the open, `rules.ts` the numbers.
+
+| Ground | What it is | What happens there |
+|--------|------------|--------------------|
+| roof | everything with a roof line of its own | waves with real rests. `roof` people near the runner at most. Shaken off for five seconds ends a wave |
+| lane | street level, narrower than 9 m or without 45 m of view, yards, arcades, inside | the same. The clock of the street runs back |
+| street | open street | after `callout` seconds somebody at a window calls the runner in, every three seconds again. No rest. Up to `street` people come round the corners, from the side where nobody is yet, half of them interceptors, wardens a quarter quicker than on roofs, foam ahead; after 15 s two at a time, because one is stepped round. After 25 s a marksman, as on the railway. Nobody runs alongside. Officers hold fire in front of windows |
+| deck | the railway | a marksman who has had it in view all day, a second one after 12 s. Warning round, then one every `bolt` seconds plus the laser. A drone after 6 s |
+| mole | the last 180 m | nobody ahead, no guns, no cable. Two behind, a tenth slower than on roofs: a race that a runner wins |
+
+- **Speed is armour for those who vary their line.** After a second on one line at one pace it wears off, in two and a half it is
+  almost gone (`Track.steady`): a marksman can lead that, and a waiting arm can time it. A turn, a vault or a drop brings it back.
+- **Nobody heals in full view**, on the street or the deck.
+- **A narrow way** (most of the next ten seconds on tiles under 45 cells): nobody waits at its end, one follows.
+- **Chasers run through a runner who runs away**, not up to them. The driver brakes for the end of its way, and with the end of the
+  way just ahead of the runner everybody used to settle four metres behind for ever.
+- **Ramming works once.** Somebody run over costs 42 % of the closing speed, a slide 16 % of the pace. Again within eight seconds it is 85 and 60 %.
+- **A struggle that is won** counts against everybody who holds on. On Easy and Normal the loser goes down.
+- Nobody dives towards a rim.
+- After the turn the pilot waits `fuel` seconds: 900, 780, 690.
+
 ### Being hunted, as a sequence
 
 1. **Lookout.** From the first tick one warden stands 24 to 70 m ahead with sky behind head and chest (`Director.lookout`).
@@ -90,7 +114,7 @@ The hunt owns `player.condition`. Nothing else may set it. `player.drain()` is c
 
 ### Difficulty
 
-Differences in kind, see `rules.ts`. **Easy**: they chase what they see, do not predict, call out, one gun at a time, no foam. **Normal**: they forecast, one unit cuts off, one goes in while others hold the exits, foam. **Hard**: silent until they have you, three cut off, two marksmen, fresh people while you are hurt, long patience.
+Differences in kind, see `rules.ts`. **Easy**: they chase what they see, do not predict, call out, one gun at a time, no foam. **Normal**: they forecast, one unit cuts off, one goes in while others hold the exits, foam. **Hard**: silent until they have you, two cut off, two marksmen, fresh people while you are hurt, long patience. The page in the menu prints `strength`, `laser`, `round` and `fuel` from the rules (`facts` in `game.ts`); `Director.full` keeps the promise of the first.
 
 ## Commands
 
@@ -107,6 +131,7 @@ node tests/pursuit/replay.mjs --seed 3              # one hunt from above as SVG
 node tests/pursuit/cross.mjs --from x,y,z --to x,y,z --kind jump   # one crossing, step by step
 npx vitest run tests/pursuit
 node tests/pursuit/presence.mjs --seeds 4 --jobs 3   # what a runner sees of the hunt, over whole runs in the city
+node tests/pursuit/presence.mjs --roofs               # bots that keep off the street and the railway; without --roofs the shortest way
 node tests/pursuit/presence.mjs --laps 300 --each    # five minutes from roof to roof, for the rhythm
 node tests/pursuit/trace.mjs --task hard,expert,2    # second by second: who does what near the runner, and why
 node tests/pursuit/film.mjs --task hard,expert,2 --from 20 --to 60 --step 1.5 --cols 6   # the same run through the runner's eyes
@@ -139,34 +164,36 @@ Node and Chrome agree until the first rounding difference in `Math.exp` or `sin`
 
 ## Measured
 
-`presence.mjs --seeds 6`, 2026-12-23, 18 bot runs per setting and version (six seeds, three skills). Same base for both: the
-stand-in world of `HEAD`, the controller of 4a7828b, navigation and course made for exactly these two. "Before" is the hunt of
-05ff9eb. The targets were written down before the tuning; a star marks a miss.
+`presence.mjs --seeds 6 [--roofs]`, 2026-12-23, the finished city and its final map, whole runs, six seeds per skill and cell. "Roofs" is a
+bot that crosses the street and the railway only instead of long detours, "short" one that takes the quickest way. Good bots are average
+and expert together, 12 runs per cell: a cell is good to about 25 points. Without a hunt 7 of 8 good bots arrive by either way.
 
-| | Target | Easy | Normal | Hard |
+| | Target | Easy, roofs / short | Normal | Hard |
 |---|---|---|---|---|
-| Somebody readable in the picture (nearer than 35 m, 37 of 1080 lines tall) | 15-25, 25-35, 30-45 % | 1 -> 19 % | 4 -> 37 % * | 4 -> 41 % |
-| In the picture within 15 m | 4-8, 10-18, 15-25 % | 0 -> 9 % * | 0 -> 18 % | 0 -> 18 % |
-| Near catches per minute (3 m or a hand, and away again) | 0.7-1.5, 1.5-3, 2-4 | 0 -> 2.0 * | 0.04 -> 2.5 | 0 -> 2.4 |
-| Hands closed per minute | | 0 -> 0.6 | 0.08 -> 1.2 | 0 -> 1.6 |
-| Quiet spells of 8 s or more per minute | 0.5, 0.35, 0.25 | 0.57 -> 0.75 | 0.50 -> 0.52 | 0.41 -> 0.19 * |
-| Length of a quiet spell, mean | | 24 s | 15 s | 12 s |
-| Dangers seen or heard 0.8 s before | 90 % | 98 % | 98 % | 91 % |
-| Ended by hands, by rounds | | 0, 0 | 11, 0 % | 44, 6 % |
-| Ended by a fall | | 17 -> 11 % | 17 -> 22 % | 39 -> 6 % |
-| Reached the helicopter | | 78 -> 89 % | 72 -> 67 % | 44 -> 44 % |
+| Good bots that finish | nearly all, 2 of 3, 1 of 3 | 83 / 92 % | 58 / 67 % | 42 / 50 % * |
+| ended by hands or rounds | | 0 / 8 % | 17 / 0 % | 50 / 33 % |
+| ended by a fall, or by the clock | | 8, 8 / 0, 0 % | 17, 8 / 25, 8 % | 8, 0 / 17, 0 % |
+| Novice, average, expert that finish, roofs | better play, more often | 50, 100, 67 % | 0, 33, 83 % | 0, 17, 67 % |
+| the same, short | | 67, 100, 83 % | 0, 67, 67 % | 0, 50, 50 % |
+| Time of good bots on roofs / in the open street | 60 % or more on Normal | 75 / 4 % | 81 / 4 % | 84 / 5 % |
+| Quiet spells of 8 s or more per run, good bots, mean and fewest | 2 | 12, 7 | 8, 4 | 7, 2 |
+| Length of a run that is won | 10 to 15 min | 12 min | 11 min | 12 min |
 
-- On Hard hands or rounds end 4 of 6 novice runs, 3 of 6 average and 2 of 6 expert ones. On Normal it is 0, 1 and
-  1 of 6: too few to say that skill pays there.
-- Nobody came into being in the runner's sight: 0 of 124 arrivals in 12 runs, nearest 18 m. Closest two standing bodies: 0.68 m.
-- Nobody fell within 1.5 s of being held, in the same 12 runs.
-- Wardens on the street of the test quarter turn back 0.9 times per minute, before 2.3, and spend 3.2 instead of 5.7 minutes there.
-- Cost: mean 0.25 ms per tick, p99.9 3.8, from one run on Hard with little else running. Measure again under the lock.
+- **Misses.** Hard lets good bots through more often than one time in three. On Normal the roofs win one run less in twelve than the short
+  way, which is on roofs for 80 % of its time itself. Two of the six novices on Normal have only one quiet spell, one is caught after 28 s.
+- **No bottleneck.** 39 of the 108 runs were ended by the hunt, at most three of them (8 %) within 30 m of each other.
+- **The open street**, bots that insist on it, 3791f70, before the last map. Normal: the three that run into the avenue end after 48 to 77 s in the open, four of eight that
+  start in it within 70 s. Easy: both that run into it are still running after 110 s.
+- **The deck**, one bot that insists on it, Normal, before the last map: a voice after 14 s, the laser after 29 s, the first hit after 32 s.
+- **After the runner at once**: at most 7, 10 and 12 in whole runs, 12 in the avenue on Normal. The menu says up to 8, 12 and 14.
+- Nobody came into being in the runner's sight: 0 of 124 arrivals in 12 runs on the test quarter. Closest two standing bodies: 0.68 m.
+- Cost: mean 0.25 ms per tick, p99.9 3.8, from one run on Hard on the test quarter. Not measured again in the city.
 - "Quiet" is what a runner can tell: nobody readable in the picture, no running steps within 18 m, no round, no laser, no drone.
 - What the numbers hide: the meter once said 20 % when the sheet showed nobody. Watch `film.mjs` before you believe `presence.mjs`.
 
-Pictures: `docs/evidence/pursuit/people/`. `run-*.jpg` are six whole runs through the runner's eyes, `hold-by-hand.jpg` a hold torn
-loose by hand, `handgun-by-hand.jpg` raise, miss, duck, hit, empty, throw away.
+Pictures: `docs/evidence/pursuit/people/`. `city-easy.jpg`, `city-normal.jpg` and `city-hard.jpg` are whole runs through the runner's eyes,
+`avenue.jpg` and `deck.jpg` what happens to those who stay in the open, `hold-by-hand.jpg` a hold torn loose by hand,
+`handgun-by-hand.jpg` raise, miss, duck, hit, empty, throw away.
 
 ## What a runner feels
 
@@ -180,11 +207,12 @@ loose by hand, `handgun-by-hand.jpg` raise, miss, duck, hit, empty, throw away.
 
 1. **Nobody has played it.** About a minute of play by hand from pictures, the rest is bots. Mouse, stick, sound, fear and fun are unjudged.
    How it feels when the view is pulled round needs a person with a mouse first of all.
-2. **Hard hardly ever lets go**: a quiet spell in 3 of 18 runs. On open roofs there is nowhere to hide, so the rest is a stand-off.
-3. **Running alongside is rare**, 1 to 4 % of a run. The stand-in has few parallel roofs. `Net.beside` finds them where they exist.
-4. **Length.** Waves of about 75 s have been seen once or twice per run. Judge them on 10 to 15 minutes.
-5. Doors do not open: people walk in from a door that is out of sight. With leaves as props (CN-2) they could come out in view.
-6. The open stair shaft of Obra 17 has no rail, and most of the falls that are left on Normal happen there (DEFECTS, G-21).
+2. **Beginners do not finish Normal or Hard.** The novice bot, which answers a hand after 0.7 s, taps slowly and runs at two thirds of the pace, is caught after three to five
+   minutes, once after 28 s. Real beginners get prompts and slowed time that the bot does not have.
+3. **Hard is at its target on the roofs and too easy by the shortest way** for good bots, and a dozen runs per cell leave 25 points of doubt.
+4. **The deck and the avenue are balanced on bots that were made to stay there.** Those that choose their way leave early.
+5. **Running alongside is rare**, 1 to 2 % of a run. `Net.beside` finds parallel roofs where they exist.
+6. Doors do not open: people walk in from a door that is out of sight. With leaves as props (CN-2) they could come out in view.
 7. Interceptors know no hang drop and no bar. A lookout on a stair house cannot come down.
 8. A route search takes about a millisecond and lands in one tick.
 
