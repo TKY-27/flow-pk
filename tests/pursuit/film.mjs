@@ -20,7 +20,7 @@ const [w, h] = (args.size ?? '960x540').split('x').map(Number);
 const crop = args.crop ? `crop=${args.crop},` : '';
 const back = args.back ? args.back.split(',').map(Number) : null;
 const dir = await mkdtemp(join(tmpdir(), 'film-'));
-const game = await openGame({ port: args.port ? Number(args.port) : 5187, scene: 'game', width: w, height: h, params: { start: difficulty, bot, seed, set: 'lang:en', ...(from > 0 && { skip: String(from) }), ...args.params } });
+const game = await openGame({ port: args.port ? Number(args.port) : 5187, scene: 'game', width: w, height: h, params: { start: difficulty, bot, seed, set: 'lang:en', ...args.params } });
 try {
   const { page, errors } = game;
   await page.evaluate(() => {
@@ -29,6 +29,11 @@ try {
     label.style.cssText = 'position:fixed;left:8px;top:6px;z-index:9999;font:600 26px monospace;color:#fff;background:#000a;padding:2px 8px';
     document.body.append(label);
   });
+  // In pieces, because a page that is busy for a minute counts as dead.
+  for (let t = 0; t < from; t += 20) await page.evaluate((k) => {
+    const g = window.__game;
+    for (let i = 0; i < k * 120 && !g.run?.outcome; i++) g.fixed();
+  }, Math.min(20, from - t));
   let n = 0;
   let last;
   for (let t = from; t <= to; t += step) {
