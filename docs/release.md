@@ -62,7 +62,7 @@ are the city (houses 100), 46 people, 42 textures, 19 hero props, 16 sound and v
 
 Frames at 1920x1080, High, under the GPU lock, six seconds each at six places of real runs (roofs with people, hospital, mole, tower):
 GPU p95 6.9 to 12.6 ms, worst 15.8; CPU p95 4.6 to 7.1 ms, worst 16.7. An earlier pass with the machine busier: seven of eight places p95
-12 to 14.4 ms, the hospital 16.7. `node tools/play/moments.mjs`, `docs/evidence/game/frame-times-2026-12-23.json`.
+12 to 14.4 ms, the hospital 16.7. `node tools/play/moments.mjs`; `docs/evidence/game/frame-times-2026-12-23.json` holds the earlier pass.
 
 Whole runs with all films: five, by bots, on Easy, Normal and Hard, one of them in the release under `wrangler dev`. Four got out after 604
 to 627 s, one was caught; no console errors (`node tools/play/story.mjs`).
