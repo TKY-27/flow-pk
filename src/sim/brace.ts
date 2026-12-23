@@ -37,8 +37,9 @@ export class Brace {
     const { out, point } = this.wall;
     const into = -dot(b.v, out);
     const gap = dot(sub(b.p, point), out) - BODY.radius - OFF;
-    // Somebody about to climb it wants the speed, and whoever turned away has no wall in front.
-    if (gap > 1.7 || into < -0.8 || (b.jumpWanted && gap > 0.3) || this.rest > 0.28) {
+    // Somebody about to climb it wants the speed, and whoever turned away or got past a post has no wall in front.
+    const passed = b.tick % 3 === 0 && !FEELERS.some((up) => b.world.raycast({ ...b.p, y: b.p.y + up }, mul(out, -1), 1.9));
+    if (gap > 1.7 || into < -0.8 || (b.jumpWanted && gap > 0.3) || this.rest > 0.28 || passed) {
       this.release(b);
       return v3();
     }

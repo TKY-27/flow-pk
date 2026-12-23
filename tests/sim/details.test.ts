@@ -316,4 +316,18 @@ describe('never stuck, never left lying', () => {
       }
     }
   });
+
+  it('runs on round the end of a wall it was heading for, instead of bracing against it for ever', () => {
+    const w = env.worldOf((g) => {
+      g.block(-9, 9, -1, 0, 9, -40, MAT.asphalt);
+      g.block(-1.2, 0.02, 0, 3, -0.05, 0.05, MAT.concrete);
+    });
+    for (const x of [-0.4, -0.2]) {
+      for (const swerve of [1.5, 1.2, 0.9, 0.6]) {
+        const player = new Player(w, { at: { x, y: 0, z: 5 } });
+        for (let i = 0; i < 720; i++) player.step({ ...NO_INPUT, yaw: player.position.z < swerve && player.position.z > -0.1 ? -0.7 : 0, moveY: 1 });
+        expect(player.position.z, `from x ${x}, swerve ${swerve} m before it`).toBeLessThan(-12);
+      }
+    }
+  });
 });
