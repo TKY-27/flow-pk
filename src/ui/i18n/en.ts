@@ -218,6 +218,8 @@ export const en = {
   'prompt.drop': '{@down} Let go',
   'prompt.swing': '{@up} Let go as you swing up',
   'prompt.balance': 'Ease off {@sprint} and look ahead',
+  'prompt.overRail': '{@down} Over the railing',
+  'prompt.swingIn': '{@down} Swing in below',
   'prompt.strike': '{@strike} Strike',
   'prompt.disarm': '{@strike} Take the gun',
   'prompt.fire': '{@fire} Fire',

@@ -216,6 +216,8 @@ export const ja: Table = {
   'prompt.drop': '{@down} 手を離す',
   'prompt.swing': '{@up} 前に振れたら手を離す',
   'prompt.balance': '{@sprint} を離して前を見る',
+  'prompt.overRail': '{@down} 手すりを越える',
+  'prompt.swingIn': '{@down} 反動で下の階に入る',
   'prompt.strike': '{@strike} 殴る',
   'prompt.disarm': '{@strike} 銃を奪う',
   'prompt.fire': '{@fire} 撃つ',

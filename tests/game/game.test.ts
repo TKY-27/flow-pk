@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { Dialogue, type Spoken } from '../../src/game/dialogue';
 import type { Run } from '../../src/game/run';
 import { Tutorial } from '../../src/game/tutorial';
+import type { CollisionWorld } from '../../src/sim/collision';
 import { DT, type InputFrame, NO_INPUT } from '../../src/sim/contract';
+import { MAT } from '../../src/sim/gym';
+import { Player } from '../../src/sim/player';
 import { type ActionFrame, NO_ACTION, type GameEvent } from '../../src/sim/pursuit/contract';
 import { RunnerBot, SKILLS } from '../../src/sim/pursuit/bot';
 import { dist, v3 } from '../../src/sim/vec';
+import { worldOf } from '../sim/envelope';
 import { course, freshWorld, newRun, script } from './quarter';
 
 const LIMIT = 240;
@@ -226,6 +230,39 @@ describe('tutorial', () => {
     offered(1, 0, known);
     for (let i = 0; i < 9 * 120; i++) offered(0.55, 0, known, 31 + i / 120);
     expect(known.known.has('vault')).toBe(true);
+  });
+  it('tells whoever stands on a closed balcony about the way over the railing and in below, once, and nobody on a roof', () => {
+    const balconies = worldOf((g) => {
+      for (let k = 0; k <= 4; k++) {
+        g.block(-3, 3, -3 * k - 0.25, -3 * k, 1.6, 0, MAT.concrete);
+        g.block(-3, 3, -3 * k, -3 * k + 0.8, 0.18, 0, MAT.concrete);
+      }
+      g.block(-9, 9, -20, 2.8, 9, 1.6, MAT.concrete);
+      g.block(-30, 30, -21, -20, 9, -30, MAT.asphalt);
+    });
+    const roof = worldOf((g) => {
+      g.block(-15, 15, -20, 0, 30, 0, MAT.concrete);
+      g.block(-15, 15, 0, 0.8, 0.18, 0, MAT.concrete);
+    });
+    const taught = (): Tutorial => new Tutorial(new Set(['move', 'look', 'sprint', 'vault', 'climb', 'jump'] as const));
+    /** Stands about, then over the guard, hangs for a while and swings in. */
+    const visit = (world: CollisionWorld, t: Tutorial): string[] => {
+      const player = new Player(world, { at: { x: 0, y: 0, z: 0.6 }, yaw: 0, seed: 1 });
+      const said: string[] = [];
+      for (let i = 0; i < 1200; i++) {
+        const at = i / 120;
+        const input = { ...NO_INPUT, moveY: at > 4 && at < 4.8 ? 0.5 : 0, crouch: (at > 4.2 && at < 4.8) || (at > 8.5 && at < 8.6) };
+        player.step(input);
+        const s = player.snapshot();
+        const fake = { outcome: null, after: { player: s }, hunt: { seconds: 60 + at, units: [], holds: [], gun: { held: false }, player: { position: s.com, velocity: s.velocity }, world } } as unknown as Run;
+        for (const p of t.step(fake, input, player.drain())) said.push(p.type === 'prompt' ? p.id : `${p.id} ${p.success ? 'done' : 'missed'}`);
+      }
+      return said;
+    };
+    expect(visit(roof, taught())).toEqual([]);
+    const t = taught();
+    expect(visit(balconies, t)).toEqual(['overRail', 'overRail done', 'swingIn', 'swingIn done']);
+    expect(visit(balconies, t)).toEqual([]);
   });
   it('says nothing when it is switched off', () => {
     const run = newRun(freshWorld());

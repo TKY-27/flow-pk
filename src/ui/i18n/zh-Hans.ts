@@ -216,6 +216,8 @@ export const zhHans: Table = {
   'prompt.drop': '{@down} 松手',
   'prompt.swing': '{@up} 往前荡起时松手',
   'prompt.balance': '松开 {@sprint}，看向前方',
+  'prompt.overRail': '{@down} 翻过栏杆',
+  'prompt.swingIn': '{@down} 荡进下一层',
   'prompt.strike': '{@strike} 击打',
   'prompt.disarm': '{@strike} 夺枪',
   'prompt.fire': '{@fire} 开枪',

@@ -1,7 +1,8 @@
 import * as M from '../core/exact';
+import { farSide } from '../sim/climb';
 import { DT, type InputFrame, type Verb } from '../sim/contract';
 import type { GameEvent } from '../sim/pursuit/contract';
-import { dist, lenH } from '../sim/vec';
+import { dist, lenH, mad, type V3, yawDir } from '../sim/vec';
 import type { PromptId } from '../ui/contract';
 import type { Run } from './run';
 
@@ -16,16 +17,21 @@ const SHOWN_WHILE_OFFERED: ReadonlySet<PromptId> = new Set(['vault', 'climb', 'j
 /** Verbs that show that a player has understood a prompt. */
 const DONE: Partial<Record<PromptId, readonly Verb[]>> = {
   vault: ['step-vault', 'speed-vault', 'kong', 'dash-vault', 'lazy-vault'], climb: ['mount', 'mantle', 'wall-climb', 'climb-up', 'cat-leap'], jump: ['jump', 'precision', 'stride', 'cat-leap', 'standing-jump'],
-  wallRun: ['wall-run'], slide: ['slide'], roll: ['roll'], drop: ['drop', 'fall', 'lower'], swing: ['jump', 'precision', 'fall'],
+  wallRun: ['wall-run'], slide: ['slide'], roll: ['roll'], drop: ['drop', 'fall', 'lower'], swing: ['jump', 'precision', 'fall'], overRail: ['lower'],
 };
 /** How often a prompt is shown at most, over all runs, and the seconds before the same words may come again. After that the player has read it. */
 const TIMES = 3;
+const ONCE: ReadonlySet<PromptId> = new Set(['overRail', 'swingIn']);
 const AGAIN = 45;
 /** Seconds of peace after a prompt that was not followed. */
 const PEACE = 6;
 /** Metres above the feet from which going over something is a vault. A rim is a step, and nobody needs a word for it. */
 const RIM = 0.7;
 const STAND = 0.98;
+/** Seconds somebody stands about on a floor with no way off it before they hear of the one over the railing, and how far its ends may be, metres. */
+const LOST = 2.5;
+const SMALL = 8;
+const AROUND = Array.from({ length: 8 }, (_, i) => yawDir((i * Math.PI) / 4));
 /** Seconds a prompt stays before the moment has passed. */
 const PATIENCE = 6;
 /** The first time a move is possible the clock runs at this rate for this many real seconds. */
@@ -69,6 +75,7 @@ export class Tutorial {
 
     for (const e of events) {
       if (e.type === 'verb') for (const [id, verbs] of Object.entries(DONE) as [PromptId, readonly Verb[]][]) if (verbs.includes(e.verb) && !(id === 'drop' && !['hang', 'shimmy'].includes(e.from)) && !(id === 'swing' && e.from !== 'swing')) this.learn(id, out);
+      if (e.type === 'verb' && e.verb === 'drop' && e.from === 'hang' && s.mode === 'path') this.learn('swingIn', out);
       if (e.type === 'strike' && e.by === 'runner') this.learn(e.kind === 'disarm' ? 'disarm' : 'strike', out);
       if (e.type === 'shot' && e.by === 'runner') this.learn('fire', out);
     }
@@ -79,6 +86,7 @@ export class Tutorial {
 
     // A narrow place is one with a drop beside it, and lasts longer than a step on a stair.
     this.narrow = s.mode === 'ground' && s.supportWidth < 0.22 && this.above(run) ? this.narrow + DT : 0;
+    this.stood = s.mode === 'ground' && lenH(s.velocity) < 0.8 ? this.stood + DT : 0;
     const offered = s.offer ? OFFER[s.offer.verb] : undefined;
     const c = this.current;
     if (c) {
@@ -88,7 +96,7 @@ export class Tutorial {
       this.gone = about ? 0 : this.gone + DT;
       if (c.time > PATIENCE || this.gone > 1.2 || run.outcome) {
         out.push({ type: 'prompt-done', id: c.id, success: false });
-        if ((this.seen[c.id] ?? 0) >= TIMES) this.known.add(c.id);
+        if ((this.seen[c.id] ?? 0) >= (ONCE.has(c.id) ? 1 : TIMES)) this.known.add(c.id);
         this.current = null;
         this.rest = PEACE;
       }
@@ -137,6 +145,12 @@ export class Tutorial {
     if (hunt.gun.held && hunt.gun.rounds > 0 && fresh('fire') && hunt.units.some((u) => u.able && u.sees && u.intent !== 'post' && dist(u.com, p) < 8)) return 'fire';
     if (s.mode === 'air' && s.velocity.y < -6 && s.altitude > 1.5 && s.altitude < 6 && fresh('roll')) return 'roll';
     if (s.mode === 'hang' && s.verbTime > 1.5 && fresh('drop') && s.altitude < 3.2) return 'drop';
+    if (s.mode === 'hang' && s.verbTime > 0.8 && s.altitude > 3.2 && fresh('swingIn') && this.opening(run)) return 'swingIn';
+    if (this.stood > LOST && fresh('overRail')) {
+      // Looked at now and then: the answer costs forty rays.
+      this.stood = LOST - 0.5;
+      if (this.balcony(run)) return 'overRail';
+    }
     if (s.mode === 'swing' && s.verbTime > 0.8 && fresh('swing')) return 'swing';
     if (this.narrow > 0.6 && speed > 4 && fresh('balance')) return 'balance';
     const offer = s.offer ? OFFER[s.offer.verb] : undefined;
@@ -169,7 +183,26 @@ export class Tutorial {
   }
 
   private narrow = 0;
+  private stood = 0;
   private gone = 0;
+  /** A floor that ends at a wall or a fall on every side, with a railing in reach that a body gets over into a hang. */
+  private balcony(run: Run): boolean {
+    const { world } = run.hunt;
+    const p = run.after.player.com;
+    const feet = p.y - STAND;
+    const ends = (dir: V3): boolean => !world.clear(p, mad(p, dir, SMALL)) || [1, 2, 4, SMALL].some((d) => world.clear(mad(p, dir, d), { ...mad(p, dir, d), y: feet - 2 }));
+    return AROUND.some((dir) => farSide(world, p, feet, dir) !== null) && AROUND.every(ends);
+  }
+
+  /** From a hang: a floor inside, behind an opening below the edge. */
+  private opening(run: Run): boolean {
+    const { world } = run.hunt;
+    const { com, yaw } = run.after.player;
+    const from = { ...com, y: com.y - 1.15 };
+    const inside = mad(from, yawDir(yaw), 1);
+    return world.clear(com, from) && world.clear(from, inside) && world.raycast(inside, { x: 0, y: -1, z: 0 }, 2) !== null;
+  }
+
   /** Nothing to stand on for 3 m below, on both sides of the feet: a beam or the top of a wall, not a bridge or a kerb. */
   private above(run: Run): boolean {
     const p = run.hunt.player.position;
