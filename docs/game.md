@@ -137,8 +137,7 @@ says anything about a run of 10 to 15 minutes.
 
 - The planned course needs collision, the mole and a new `nav.bin`. After an export: nav bake, `course.mjs`, `headless.mjs`. The
   city lead announces it.
-- `nav.bin` and `course.json` fit neither the controller of 23:03 nor the export of 23:58, 2026-12-22: bake, then `course.mjs`. Bot runs in
-  this checkout mean nothing until then. It is not in git (11 MB): bake it on a fresh checkout.
+- `nav.bin` is not in git (20 MB): bake it on a fresh checkout, then `course.mjs`. Both belong to one export and one controller.
 - Voices: the game takes `src/game/story/lines.json` as soon as it exists; `lines-draft.json` stands in. Loudspeaker lines are
   played with the plain `world` treatment; the slap-back of `treatments` in lines.json is not wired.
 - Interface sounds are a radio click. The city draws its own washing; `layoutOf` only tells the hunt where it hangs.

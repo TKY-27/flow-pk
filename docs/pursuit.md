@@ -126,6 +126,12 @@ Rebuild the nav files whenever collision or the movement controller changes: lin
 | gap without one | stands on the rim and leaps with both feet |
 | parapet on which the body stops | leaps from there with a fresh press |
 | after any landing | lets go of the stick for one tick: that ends the body's heeding of the rim |
+| parapet from which no leap reaches | gives up at once ("up on the parapet") and takes another run-up |
+| stair | corners in the middle of the flight, down at 1.9 m/s: whoever runs flies over the landing |
+| a rail the hands have caught in passing | crouch: lets go |
+
+A tile of the map is 8 m wide and at most 1.7 m above or below its first cell, so that a stair is many tiles and costs what it takes (steep tiles count at a quarter of the pace).
+Planned against real, three seeds each: pilot station up 23 s and 27 s, hospital stair F6 up 42 s and 44 to 60 s, F5 down 28 s and 54 s.
 
 `driver.why` holds the reason when a way is given up.
 
@@ -184,7 +190,7 @@ loose by hand, `handgun-by-hand.jpg` raise, miss, duck, hit, empty, throw away.
 
 ## Waiting for the full city
 
-- Nav for the whole district: run `bake.mjs --city`. Extrapolated from the slice it is about 33 MB raw and 3 MB with Brotli, so it must be shipped compressed (one file may not exceed 25 MiB) and unpacked in `loadNav`'s caller.
+- Nav for the whole city: 20 MB raw. It has to be shipped compressed (one file may not exceed 25 MiB). A whole build takes 45 minutes on an idle machine with 6 jobs, 110 on a busy one; `--since` 4 to 12.
 - Door positions. Stair cores come from the plan tables; the exporter should list roof doors and street doors in `world.json`, so that people come out of real ones.
 - After every bake `course.mjs` too: with a stale pair bots stand on the first roof, or jump at links that are not there any more.
 - `layout` (laundry lines and breakable panes) from `world.json`. Panes must then be left out of the static collision.

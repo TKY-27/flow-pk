@@ -96,6 +96,8 @@ export class NavMap {
   readonly out: number[][] = [];
   readonly into: number[][] = [];
 
+  /** 1 for ways that end on a wall top or less than two steps before the next rim, like a leap or a climb from flight to flight of a stair. Nobody takes them to save three seconds. */
+  private readonly careful: Uint8Array;
   private readonly heap = new Heap();
   private readonly cost: Float32Array;
   private readonly prev: Int32Array;
@@ -149,6 +151,11 @@ export class NavMap {
       this.out.push([]);
       this.into.push([]);
     }
+    this.careful = Uint8Array.from(links, (l) => {
+      if (grid.narrow(l.to)) return 1;
+      const over = distH(grid.at(l.from), grid.at(l.to)) > 1.3 || (l.kind === 'climb' && l.rise > 1.2);
+      return over && runOut(grid, l.to, Math.max(0, towards(grid, l.from, l.to))) < 1.5 ? 1 : 0;
+    });
     links.forEach((l, i) => {
       this.out[of[l.from]!]!.push(i);
       this.into[of[l.to]!]!.push(i);
@@ -176,7 +183,7 @@ export class NavMap {
     const t = l.time[mover];
     if (t === Infinity || this.grid.shut[l.from]! > 0 || this.grid.shut[l.to]! > 0) return Infinity;
     const pace = FITNESS[mover].pace * 0.8;
-    const care = this.grid.narrow(l.to) ? 7 : 0;
+    const care = this.careful[i]! * 7;
     return distH(this.centre[a]!, this.grid.at(l.from)) / pace + t + care + l.risk[mover] * (l.gap > 1.2 ? RISK_OVER : RISK_COST) + dread(i) + distH(this.grid.at(l.to), this.centre[b]!) / pace;
   }
 

@@ -159,6 +159,16 @@ export class RunnerBot {
     return this.healing > 0;
   }
 
+  /** Floor for the next few steps that way, and not along a rim. */
+  private floor(yaw: number): boolean {
+    const { grid } = this.h.map;
+    return [1.2, 2.4, 3.6].every((d) => {
+      const q = mad(this.h.player.position, yawDir(yaw), d);
+      const c = grid.near({ ...q, y: q.y - 0.98 }, 0.5);
+      return c >= 0 && grid.room[c]! > 0;
+    });
+  }
+
   private laser = 0;
   private juke = 0;
   private jukeYaw = 0;
@@ -176,12 +186,7 @@ export class RunnerBot {
     this.laser = 0;
     const yaw = lenH(p.velocity) > 1 ? yawOf(p.velocity) : p.yaw;
     for (const turn of [1.2, -1.2, 2.4, -2.4]) {
-      const ok = [1.2, 2.4, 3.6].every((d) => {
-        const q = mad(p.position, yawDir(yaw + turn), d);
-        const c = h.map.grid.near({ ...q, y: q.y - 0.98 }, 0.5);
-        return c >= 0 && h.map.grid.room[c]! > 0;
-      });
-      if (!ok) continue;
+      if (!this.floor(yaw + turn)) continue;
       this.juke = 0.55;
       this.jukeYaw = yaw + turn;
       this.planned = -1e9;
@@ -223,7 +228,7 @@ export class RunnerBot {
     // The dice are thrown once per meeting, not once per tick.
     const brave = ((u.id * 7919 + Math.floor(h.tick / 240)) % 97) / 97 < skill.fight;
     if (ahead > 0.75 && brave) {
-      if (speed > 4.6 && d < 3.4 && d > 1.7 && p.mode === 'ground') {
+      if (speed > 4.6 && d < 3.4 && d > 1.7 && p.mode === 'ground' && this.floor(yawOf(dir))) {
         this.duck = 0.5;
         return { ...NO_INPUT, yaw: yawOf(dir), moveY: 1, sprint: true, crouch: true };
       }
@@ -256,13 +261,8 @@ export class RunnerBot {
     const away = holder ? norm(v3(p.position.x - holder.x, 0, p.position.z - holder.z), yawDir(p.yaw)) : yawDir(p.yaw);
     const swing = M.sin(h.tick * 0.05 * this.skill.fury * 0.5) * 0.8;
     // Not over the edge.
-    let yaw = yawOf(away) + swing;
-    for (const turn of [0, 0.8, -0.8, 1.6, -1.6]) {
-      const to = mad(p.position, yawDir(yaw + turn), 1.6);
-      if (h.map.grid.near({ ...to, y: to.y - 0.98 }, 0.5) < 0) continue;
-      yaw += turn;
-      break;
-    }
-    return { ...NO_INPUT, yaw, moveY: 1, sprint: true, jump: this.skill.fury > 2.5 && this.tap < 3 };
+    const pull = yawOf(away) + swing;
+    const turn = [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI].find((x) => this.floor(pull + x));
+    return { ...NO_INPUT, yaw: pull + (turn ?? 0), moveY: turn === undefined ? 0 : 1, sprint: true, jump: this.skill.fury > 2.5 && this.tap < 3 };
   }
 }

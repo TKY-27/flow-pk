@@ -33,7 +33,7 @@ Keep the last two snapshots and call `interpolate(a, b, alpha)` for display. Sca
 
 ## How it works
 
-1. **Feet, not velocity.** `stride.ts` plants a foot on a real foothold and pushes. Horizontal force is a share of the vertical load, limited by friction, leg angle and strength. Between stances the body is ballistic. A landing is the same step with more to absorb.
+1. **Feet, not velocity.** `stride.ts` plants a foot on a real foothold and pushes. Horizontal force is a share of the vertical load, limited by friction, leg angle and strength. Between stances the body is ballistic. A landing is the same step with more to absorb. A bar thinner than a sole along the way is no foothold for somebody who runs past: railings of landings are not steps (`isRail`).
 2. **Solve first, then move.** `actions.ts` reads the way ahead (`perceive.ts`), builds every manoeuvre the geometry allows, scores them against intent and runs the best. Each manoeuvre (`vault.ts`, `climb.ts`, `wall.ts`, `launch.ts`) is a chain of segments (`path.ts`): ballistic without contact, minimum-jerk with it, each checked against a force limit. No solution means no manoeuvre. Nothing is ever pulled into place.
 3. **The last strides fit the take-off.** When a later step would be better, the option says where that foot should land, and `Stride.prepare` stretches or chops the steps. Chopping is free; stretching is limited by `assist.stride`.
 4. **Contacts are honest.** A palm counts as down only while a 0.76 m arm reaches it (`BODY.arm`), a sole only while the leg does.

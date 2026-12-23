@@ -292,6 +292,8 @@ export class Driver {
     player.assist = SAFE;
     // The hands have taken hold of a rail in passing, and this way needs none: let go.
     if (player.mode === 'swing' || player.mode === 'cable') return { ...NO_INPUT, yaw: this.yaw, crouch: this.tap() };
+    // The same for an edge, unless the way goes on above it. If that takes too long, something up there is in the way.
+    if (player.mode === 'hang') return stage.at.y > p.y - 0.5 && this.astray < 1.5 ? { ...NO_INPUT, yaw: this.yaw, moveY: 1, jump: this.tap() } : { ...NO_INPUT, yaw: this.yaw, crouch: this.tap() };
     // Held up at a rim that the way only runs along: let go of the stick, which says that it has been seen, then on with small steps.
     if (this.fresh && player.mode === 'ground') {
       this.fresh = false;
