@@ -37,6 +37,8 @@ const NONE = 0xffff;
 /** Metres over which a zone or a reflection fades outside its box; as in the shaders. */
 const FADE = 0.8;
 const AT_ONCE = 8;
+/** Electric light in the zones of rooms and stairs, irradiance / pi. `baked` in world.wgsl adds the same to their walls. */
+const LAMPS: Triple = [0.0125, 0.0115, 0.0098];
 
 interface Item {
   box: Box;
@@ -148,9 +150,11 @@ export class CityLight {
     const layers = Math.max(1, ...slots.map((s) => Math.floor(s[2] / ZONE_DEPTH) + 1));
     this.probes = device.createTexture({ label: 'probes', size: zones.length ? [ZONE_WIDTH, ZONE_HEIGHT, ZONE_DEPTH * layers] : [1, 1, 6], dimension: '3d', format: 'rgba16float', usage });
     const table = new Float32Array(12 + MAX_ZONES * 16);
-    zones.forEach(([, z], i) => table.set([...z.min, 0, ...z.max, 0, ...z.dims, 0, ...slots[i]!, 0], 12 + i * 16));
+    // The grid over the city is called z…; every other zone is a room.
+    const room = (id: string): boolean => !/^z-?\d/.test(id);
+    zones.forEach(([id, z], i) => table.set([...z.min, 0, ...z.max, 0, ...z.dims, 0, ...slots[i]!, Number(room(id))], 12 + i * 16));
     this.zoneBoxes = zones.map(() => null);
-    zones.forEach(([id, z], i) => this.queue.push({ box: z, near: 0, load: () => this.loadZone(`${base}/light/${id}.zone.bin`, i, z, slots[i]!) }));
+    zones.forEach(([id, z], i) => this.queue.push({ box: z, near: 0, load: () => this.loadZone(`${base}/light/${id}.zone.bin`, i, z, slots[i]!, room(id) ? LAMPS : [0, 0, 0]) }));
 
     const reflections = Object.entries(light?.reflections ?? {}).sort((a, b) => volume(a[1]) - volume(b[1]));
     if (reflections.length > MAX_REFLECTIONS) throw new Error(`More than ${MAX_REFLECTIONS} reflection probes`);
@@ -277,7 +281,7 @@ export class CityLight {
     if (entry.copies > 0) this.world.cubes(chunk.id, new Uint32Array(blob('cubes').slice().buffer));
   }
 
-  private async loadZone(url: string, i: number, z: Box & { dims: Triple }, slot: Triple): Promise<void> {
+  private async loadZone(url: string, i: number, z: Box & { dims: Triple }, slot: Triple, lamps: Triple): Promise<void> {
     const mine = this.opened;
     const { blob } = await this.read<'light' | 'sun'>(url);
     if (mine !== this.opened) return;
@@ -287,9 +291,9 @@ export class CityLight {
     for (let n = 0; n < light.length; n++) {
       const w = light[n]!;
       const s = 2 ** ((w >>> 27) - 24);
-      out[n * 4] = half((w & 511) * s);
-      out[n * 4 + 1] = half(((w >>> 9) & 511) * s);
-      out[n * 4 + 2] = half(((w >>> 18) & 511) * s);
+      out[n * 4] = half((w & 511) * s + lamps[0]);
+      out[n * 4 + 1] = half(((w >>> 9) & 511) * s + lamps[1]);
+      out[n * 4 + 2] = half(((w >>> 18) & 511) * s + lamps[2]);
       out[n * 4 + 3] = half(sun[n % sun.length]! / 255);
     }
     const [x, y, d] = z.dims;

@@ -124,7 +124,7 @@ const LOD_BAND = .07;  // levels dissolve over this share of their switch distan
 
 // Probe zones share one texture. Each holds six slabs along z: irradiance / pi arriving along +X -X +Y -Y +Z -Z; alpha is sun
 // visibility. The cell table names up to four zones per cell of space, smallest first; 65535 ends the list. Written by light.ts.
-struct ProbeZone { lo: vec4f, hi: vec4f, dims: vec4f, slot: vec4f }  // slot: first texel in the shared texture
+struct ProbeZone { lo: vec4f, hi: vec4f, dims: vec4f, slot: vec4f }  // slot: first texel in the shared texture, w: 1 for a room or a stair
 struct ProbeZones { origin: vec4f, cells: vec4f, size: vec4f, list: array<ProbeZone, 1000> }  // origin and side of a cell, cells per axis, size of the texture
 struct ProbeLight { light: vec3f, sun: f32, inside: f32 }
 

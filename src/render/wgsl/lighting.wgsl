@@ -191,7 +191,9 @@ fn background(d: vec3f) -> vec3f {
 
   let brdf = envBrdf(rough, nv);
   let specVisible = saturate(pow(nv + visible, exp2(-16. * rough - 1.)) - 1. + visible);
-  let specular = textureLoad(reflection, px, 0).rgb * (f0 * brdf.x + brdf.y) * specVisible;
+  // Most places have no reflection probe of their own and mirror the open roofs. Where little light arrives, little can be mirrored.
+  let open = select(saturate(luma(irradiance) / luma(ambient[1].rgb) * 2.5), 1., class_ == 1u);
+  let specular = textureLoad(reflection, px, 0).rgb * (f0 * brdf.x + brdf.y) * specVisible * open;
 
   var c = direct + ambientDiffuse + specular + emission;
   // Raw skylight on white is far bluer than any finished photograph shows. Shaded surfaces lose part of that cast here,

@@ -181,6 +181,20 @@ fn encode(albedo: vec3f, metal: f32, n: vec3f, rough: f32, class_: f32, light: v
 
 fn rgb9e5(w: u32) -> vec3f { return vec3f(f32(w & 511u), f32((w >> 9u) & 511u), f32((w >> 18u) & 511u)) * exp2(f32(w >> 27u) - 24.); }
 
+// Whether a point lies in a room or a stair, by the probe zones. Their boxes end at the probes, some way before the walls.
+fn indoors(p: vec3f) -> f32 {
+  let cell = vec3i(floor((p - zones.origin.xyz) / zones.origin.w));
+  if (any(cell < vec3i(0)) || any(cell >= vec3i(zones.cells.xyz))) { return 0.; }
+  let ids = textureLoad(zoneCells, cell, 0);
+  var w = 0.;
+  for (var i = 0; i < 4 && ids[i] != 0xffffu; i++) {
+    let zone = &zones.list[ids[i]];
+    let d = min(p - (*zone).lo.xyz, (*zone).hi.xyz - p);
+    w = max(w, (*zone).slot.w * saturate(min(d.x, min(d.y, d.z)) * 4. + 3.));
+  }
+  return w;
+}
+
 struct Baked { e: vec3f, dir: vec2f, sun: f32 }
 fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32, instance: u32) -> Baked {
   if (uv1.x + uv1.y <= 0.) {
@@ -200,7 +214,9 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32, instance: u32) -> Baked {
   // The scale belongs to this tile alone: keep between the centres of its outer cells, as finish.py does.
   let t = gInstances[instance].cube[7];
   let q = clamp(uv1 * 128., vec2f(f32(t & 255u), f32((t >> 8u) & 255u)) + .5, vec2f(f32((t >> 16u) & 255u), f32(t >> 24u)) - .5) / 128.;
-  return Baked(l * l * textureSampleLevel(lightPeak, smooth_, q, layer, 0.).x, (d.xy - .5) * 3., d.z);
+  // Lamps are on indoors at two in the afternoon. The bake knows only the sun and the sky; see LAMPS in light.ts.
+  let lamps = vec3f(.0125, .0115, .0098) * max(indoors(p + n * .25), select(0., 1., (gInstances[instance].flags & 4u) != 0u));
+  return Baked(l * l * textureSampleLevel(lightPeak, smooth_, q, layer, 0.).x + lamps, (d.xy - .5) * 3., d.z);
 }
 
 @fragment fn fs(v: VOut) -> GBuffer { return surface(v); }
