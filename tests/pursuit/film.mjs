@@ -2,7 +2,8 @@
 // A piece of a bot's run through the runner's eyes, as one sheet of frames with the time on each.
 //   node tests/pursuit/film.mjs --task normal,average,2 [--from 0] [--to 60] [--step 2] [--fps 24] [--cols 5] [--width 384] [--port 5187]
 //                               [--back 40,42] [--size 1920x1080 --crop w:h:x:y] [--out build/hunt/film.jpg]
-// --back a,b looks over the shoulder between these seconds. Runs are the same as in Node, so `trace.mjs` tells what is in the picture.
+// --back a,b looks over the shoulder between these seconds. Runs are the same as in Node, so `trace.mjs` tells what is in the picture,
+// unless course.json has a `restart`: the game starts there and Node does not. Map, course and collision always come from public/assets/world.
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
