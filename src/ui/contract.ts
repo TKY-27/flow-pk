@@ -152,9 +152,9 @@ export interface DifficultyFacts {
   pursuers: number;
   /** Seconds in a marksman's sight before a shot. */
   sight: number;
-  /** Hits a rested runner survives. */
+  /** Pistol rounds in the body that a rested runner survives. */
   hits: number;
-  /** Seconds the helicopter holds on the roof. */
+  /** Seconds the helicopter holds out over the water, from the turn on. */
   hold: number;
 }
 

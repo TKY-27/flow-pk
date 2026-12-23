@@ -51,7 +51,7 @@ const RUNNERS: readonly RunnerInfo[] = [
 /** Read from the rules, so the screen cannot promise something else. */
 const facts = (d: Difficulty): DifficultyFacts => {
   const r = RULES[d];
-  return { pursuers: r.strength[2], sight: r.laser, hits: Math.ceil(1 / r.round), hold: 90 };
+  return { pursuers: r.strength[2], sight: r.laser, hits: Math.ceil(1 / r.round) - 1, hold: r.fuel };
 };
 /** Seconds for which a pursuer stays on the map after the runner last saw or heard them. */
 const REMEMBERED = 4;

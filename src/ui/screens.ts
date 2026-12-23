@@ -95,7 +95,7 @@ function difficulty(s: Shell): Screen {
       ['difficulty.pursuers', s.t('difficulty.pursuers.value', { n: f.pursuers })],
       ['difficulty.sight', s.t('common.seconds', { n: number(s.lang, f.sight, 1) })],
       ['difficulty.hits', number(s.lang, f.hits)],
-      ['difficulty.hold', s.t('common.seconds', { n: f.hold })],
+      ['difficulty.hold', clock(f.hold).slice(0, -2)], // whole seconds
     ];
     facts.replaceChildren(...lines.map(([k, v]) => h('div', null, h('dt', null, s.t(k)), h('dd', null, v))));
   };

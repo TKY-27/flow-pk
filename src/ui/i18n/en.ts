@@ -28,7 +28,7 @@ export const en = {
   'difficulty.pursuers': 'After you at once',
   'difficulty.pursuers.value': 'up to {n}',
   'difficulty.sight': 'A marksman fires after',
-  'difficulty.hits': 'Shots you survive',
+  'difficulty.hits': 'Pistol shots you survive',
   'difficulty.hold': 'The helicopter waits',
   'difficulty.same': 'The city, the routes and your body are the same at every setting.',
 

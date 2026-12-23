@@ -26,7 +26,7 @@ export const ja: Table = {
   'difficulty.pursuers': '同時に迫る追手',
   'difficulty.pursuers.value': '最大{n}人',
   'difficulty.sight': '狙撃手が撃つまで',
-  'difficulty.hits': '耐えられる被弾',
+  'difficulty.hits': '耐えられる拳銃弾',
   'difficulty.hold': 'ヘリが待つ時間',
   'difficulty.same': '街も、道筋も、身体能力も、どの難易度でも変わりません。',
 

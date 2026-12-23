@@ -26,7 +26,7 @@ export const zhHans: Table = {
   'difficulty.pursuers': '同时追你的人',
   'difficulty.pursuers.value': '最多 {n} 个',
   'difficulty.sight': '狙击手瞄准到开枪',
-  'difficulty.hits': '能挨几枪',
+  'difficulty.hits': '能挨几发手枪弹',
   'difficulty.hold': '直升机等候',
   'difficulty.same': '城市、路线和身手，在任何难度下都一样。',
 
