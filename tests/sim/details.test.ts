@@ -1,16 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ControlState } from '../../src/core/input';
 import { NO_INPUT, type PlayerSnapshot } from '../../src/sim/contract';
+import type { Body } from '../../src/sim/body';
 import { CollisionWorld } from '../../src/sim/collision';
 import { buildGym, MAT } from '../../src/sim/gym';
 import { Player } from '../../src/sim/player';
 import { CuePlayer } from '../../src/sim/replay';
+import { WallRun } from '../../src/sim/wall';
 import * as env from './envelope';
 
 vi.setConfig({ testTimeout: 60000 });
 const pace = (s: PlayerSnapshot): number => Math.hypot(s.velocity.x, s.velocity.z);
 
 describe('details a viewer would miss', () => {
+  it('a wall run that finds no wall leaves the view and the ears intact', () => {
+    const player = new Player(env.worldOf((g) => g.block(-9, 9, -1, 0, 9, -30, MAT.asphalt)), { at: { x: 0, y: 6, z: 0 }, yaw: 0 });
+    const inside = player as unknown as { b: Body; run: unknown };
+    inside.b.v = { x: 0, y: 1, z: -5 };
+    inside.run = new WallRun(inside.b, { x: 1, y: 0, z: 0 }, 0, 0.5);
+    for (let i = 0; i < 240; i++) {
+      player.step({ ...NO_INPUT, moveY: 1 });
+      const { yaw, pitch, roll } = player.snapshot().head;
+      expect([yaw, pitch, roll].every(Number.isFinite), `tick ${i}`).toBe(true);
+    }
+  });
+
   it('a hand or foot is announced for the hold it takes next, not for a later one', () => {
     const gym = buildGym();
     const w = new CollisionWorld();

@@ -21,6 +21,9 @@ const NEAR = 0.36;
  * Running along a wall. The speed into the wall is all there is to press with: the wall pushes back over the
  * whole run, and friction turns that push into lift. A steeper approach carries higher, a flatter one further.
  */
+/** Seconds from one foot on the wall to the next. */
+const CYCLE = 0.25;
+
 export class WallRun implements ModeRun {
   readonly mode: Mode = 'wall';
   private t = 0;
@@ -43,7 +46,7 @@ export class WallRun implements ModeRun {
     this.entry = b.speed;
     const into = Math.max(0.3, -dot(b.v, out));
     this.press = clamp((into * into) / (2 * Math.max(0.12, distance - NEAR)), 2, 16);
-    this.stepT = Infinity;
+    this.stepT = CYCLE; // the first step is due at once
   }
 
   tick(b: Body): ModeRun | null {
@@ -97,8 +100,7 @@ export class WallRun implements ModeRun {
     b.apex = Math.max(b.apex, b.p.y);
 
     // Alternate planted feet, a little longer on the wall than on flat ground.
-    const cycle = 0.25;
-    const left = Math.max(0, cycle - this.stepT);
+    const left = Math.max(0, CYCLE - this.stepT);
     if (left > 0.05 ? b.tick % 3 === 0 : !this.next) {
       const o = mad(mad(b.p, travel, clamp(speed * 0.06, 0.1, 0.45)), b.v, left);
       o.y -= 0.62;
@@ -118,14 +120,14 @@ export class WallRun implements ModeRun {
     }
     for (const f of [0, 1] as const) {
       const c = b.contacts[footLimb(f)];
-      if (c.active && (c.time > cycle * 0.68 || len(sub(c.point, b.p)) > BODY.leg + 0.15)) b.lift(footLimb(f));
+      if (c.active && (c.time > CYCLE * 0.68 || len(sub(c.point, b.p)) > BODY.leg + 0.15)) b.lift(footLimb(f));
     }
     const lean = dot(this.out, cross(b.facing, UP));
     b.roll.to(-lean * -0.32);
     b.pitch.to(0.12);
     b.sideways.to(0);
     b.stature.to(0.92);
-    b.phase = ((this.stepT / cycle) * 0.5 + (this.foot === 1 ? 0.5 : 0)) % 1;
+    b.phase = ((this.stepT / CYCLE) * 0.5 + (this.foot === 1 ? 0.5 : 0)) % 1;
     b.face(yawOf(add(mul(travel, 0.7), mul(b.look, 0.3))));
     return null;
   }
