@@ -245,7 +245,6 @@ export class Dialogue {
       // These lines name the time, so they are only said while it is true.
       case 'time<240': return hunt.act === 3 && t.remaining < 240 && t.remaining > 200;
       case 'time<120': return hunt.act === 3 && t.remaining < 120 && t.remaining > 90;
-      case 'time_known': return hunt.act < 3;
       case 'visible': return hunt.world.clear(run.helicopter.position, p);
       case 'dist<6': return speaker !== undefined && dist(speaker.com, p) < 6;
       case 'fall>6': return this.fallen > 6;

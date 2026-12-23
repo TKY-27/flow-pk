@@ -46,7 +46,7 @@ Voices: the handler (dry, tired, precise), the pilot (warm, terse), the Director
 - Parkour is the game. Combat is a consequence of having been caught being slow. The gun is a small loud problem-solver with few rounds.
 - No stamina, no checkpoints, no mandatory route, no invisible walls. The edge of the map is geography: canal west, escarpment north, motorway cutting and rail yard east, sea south.
 - Any geometry that would hold a real traceur holds the player. Nothing is a "parkour object".
-- A successful first run takes 10-15 minutes. The first landing site is roughly 750 m from the start, the second roughly 650 m from the first.
+- A successful first run takes 10-15 minutes. The first landing site is roughly 750 m from the start, the second roughly 780 m from the first.
 - Falling is real. Rolls, ledge catches and stumbles save you. Magnetism does not. Assistance is a setting and is honest about what it does.
 
 ## Pursuit

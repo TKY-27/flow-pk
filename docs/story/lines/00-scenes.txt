@@ -131,10 +131,10 @@ cn 那就行
 tw 那就行
 ~ 0.6
 - 08 handler  To the runner.
-en South, down to the harbour. / Then along the mole. | Six hundred and fifty metres.
-ja 南だ 港まで下りて / 防波堤を行け | 650メートル
-cn 往南 下到港口 / 再沿防波堤走 | 六百五十米
-tw 往南，下到港口 / 再沿防波堤走 | 六百五十公尺
+en South, down to the harbour. / Then along the mole. | Eight hundred metres.
+ja 南だ 港まで下りて / 防波堤を行け | 800メートル
+cn 往南 下到港口 / 再沿防波堤走 | 八百米
+tw 往南，下到港口 / 再沿防波堤走 | 八百公尺
 ~ 1.6
 - 09 controller treat=intrude  On the runner's channel. Sincere regret about a matter of form.
 en I do apologise about the helicopter. | One cannot have that sort of thing / at a hospital.

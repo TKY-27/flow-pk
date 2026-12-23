@@ -48,12 +48,12 @@ runs every voice and two rounds of retakes. `--ids` takes ids, contexts or speak
 - `treatments{}`: runtime parameters for the four dry treatments.
 
 `needs` values: `fall>6`, `residential`, `net_lag>40m` (their last known position is that far from the truth), `unseen`,
-`near_glass`, `north_of_viaduct`, `halfway_east`, `time<240`, `time_known`, `under_fire`, `visible`, `act>1`, `on_channel` (the
+`near_glass`, `north_of_viaduct`, `halfway_east`, `time<240`, `under_fire`, `visible`, `act>1`, `on_channel` (the
 controller has joined the channel), `handler_on`, `handler_off`, `dist<6`, `district:x`, `heading:x`, `state:x`, `spawn:x`,
 `escalate:x`, `mk:x`, `kp:x`. All must hold. They are statements about the simulation: if one cannot be evaluated, treat it as false.
 
 Two lines state numbers the simulation must honour: the marksman needs about **2 s** of sight (`marksman.c`, and he fires 2 s after
-"Settling"), and he is silent for **30 s** after "Moving". Setfoam crumbles after about **a minute**. If tuning changes these,
+"Settling"), and he is silent for **30 s** after "Moving". Setfoam crumbles after about **half a minute** (`foam.a`). If tuning changes these,
 re-record the line; do not let it lie.
 
 ## Treatments
@@ -180,4 +180,5 @@ Takes to distrust, all in `takes.json`:
   strong upper harmonics), but whether they sound desperate or merely loud is not known.
 - **Portuguese names** in the dispatcher's lines are plausible, not checked by a speaker.
 - **Subtext.** Nothing here measures whether "They said yes" chills. One listener with good ears and an hour should go through
-  `perform.py report` and pin better takes with `"take"` in `styles.json`; most lines have 4 to 26 to choose from in `build/voice/takes`.
+  `perform.py report` and pin better takes with `"take"` in `styles.json`. Unchosen takes are not kept; `session.sh` records new ones and
+  downloads the models again.

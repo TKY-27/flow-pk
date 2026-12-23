@@ -13,11 +13,11 @@ en Over the railway now. | Wind's westerly, fifteen. No trouble.
 ja 今 線路の上だ | 西風15ノット どうってことない
 cn 现在过铁路 | 西风十五节 没事
 tw 現在過鐵路 | 西風十五節，沒事
-- c needs=time_known  A time, given kindly.
-en Six minutes to your roof. | I'll be there if you will.
-ja 屋上まで６分 | お互い遅れずに行こう
-cn 六分钟到你的楼顶 | 你到 我就到
-tw 六分鐘到你的頂樓 | 你到，我就到
+- c  How this works, given kindly.
+en I'll reach your roof when you do. | Any sooner and they'd see me.
+ja 屋上には そっちに合わせて着く | 早すぎると見つかるからな
+cn 你到楼顶 我也刚好到 | 先到会被他们看见
+tw 你到頂樓，我也剛好到 | 先到會被他們看到
 
 # story_favour speaker=pilot prio=70 once=1 act=2
 @ Quiet beat in Act 2 with no pursuer aware. The only explanation of why he came.

@@ -273,10 +273,10 @@ tw 從玻璃帷幕旁邊過 / 它認不出玻璃
 # foam speaker=handler prio=65 cd=60
 @ Setfoam closes an opening within 15 m of the player.
 - a  A material she disapproves of.
-en Setfoam. Give it a minute, / it goes to crumbs.
-ja 硬化フォームだ / １分待てば崩れる
-cn 速凝泡沫 / 等一分钟就碎了
-tw 速凝泡沫 / 等一分鐘就碎了
+en Setfoam. Give it half a minute, / it goes to crumbs.
+ja 硬化フォームだ / 30秒待てば崩れる
+cn 速凝泡沫 / 等半分钟就碎了
+tw 速凝泡沫 / 等半分鐘就碎了
 - b  Useful.
 en They've done the door. / They never do the windows.
 ja 扉は塞がれた / 窓は いつも手つかずだ
