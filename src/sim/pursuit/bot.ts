@@ -69,7 +69,7 @@ export class RunnerBot {
   private plan(): void {
     const { h } = this;
     this.planned = h.tick;
-    const from = h.map.locate(h.player.position);
+    const from = h.map.locate(h.player.position, this.driver.crossed);
     const to = h.map.grid.near(h.goal.position, 3, 2, 2);
     const people = this.known().map((u) => mad(u.com, u.velocity, 0.8));
     const { grid, links } = h.map;
@@ -85,7 +85,7 @@ export class RunnerBot {
     }, (tile) => {
       // The street belongs to people with vans.
       const c = h.map.centre[tile]!;
-      return c.y < h.streetY(c) + 2.5 ? 3.5 : 1;
+      return c.y < h.streetY(c) + 4 ? 3.5 : 1;
     });
     this.judged = -1;
     if (!way || way.stages.length === 0) {
@@ -242,10 +242,12 @@ export class RunnerBot {
       const s = driver.stage;
       const goal = s ? sub(s.at, p.position) : yawDir(p.yaw);
       const side = Math.sign(wrapAngle(yawOf(goal) - yawOf(dir))) || 1;
-      this.wiggle = side;
-      const yaw = yawOf(dir) + side * clamp(1.3 - d * 0.15, 0.6, 1.2);
-      const ahead2 = mad(p.position, yawDir(yaw), 2);
-      if (h.map.grid.near({ ...ahead2, y: ahead2.y - 0.98 }, 0.6) >= 0) return { ...NO_INPUT, yaw, moveY: 1, sprint: skill.pace > 0.8 };
+      for (const s of [side, -side]) {
+        const yaw = yawOf(dir) + s * clamp(1.3 - d * 0.15, 0.6, 1.2);
+        if (!this.floor(yaw)) continue;
+        this.wiggle = s;
+        return { ...NO_INPUT, yaw, moveY: 1, sprint: skill.pace > 0.8 };
+      }
     }
     return null;
   }

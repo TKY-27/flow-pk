@@ -215,7 +215,7 @@ export class Unit {
   plan(tick: number, foamed: (link: Link) => boolean): boolean {
     this.wantsWay = false;
     this.plannedAt = tick;
-    const from = this.map.locate(this.player.position);
+    const from = this.map.locate(this.player.position, this.driver.crossed);
     const { links } = this.map;
     const way = this.map.way(from, this.goal, this.mover, (i) => this.dread(i) + (foamed(links[i]!) ? 60 : 0));
     this.judged = -1;

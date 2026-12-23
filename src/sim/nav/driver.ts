@@ -152,6 +152,11 @@ export class Driver {
   get stage(): Stage | null {
     return this.state === 'going' ? (this.stages[this.index] ?? null) : null;
   }
+  /** The far side of the crossing just made. */
+  get crossed(): V3 | null {
+    const last = this.stages[this.index - 1];
+    return last?.cross ? last.at : null;
+  }
   get next(): Stage | null {
     return this.state === 'going' ? (this.stages[this.index + 1] ?? null) : null;
   }

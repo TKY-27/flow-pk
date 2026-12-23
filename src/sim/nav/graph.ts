@@ -162,9 +162,13 @@ export class NavMap {
     });
   }
 
-  /** Where a body is standing or about to land. −1 when it is nowhere near a place to stand. */
-  locate(p: V3): number {
+  /**
+   * Where a body is standing or about to land. −1 when it is nowhere near a place to stand. `crossed` is the far side of the way
+   * it has just come over: until it is clear of it the near side may be the closer one, and the whole crossing would begin again.
+   */
+  locate(p: V3, crossed: V3 | null = null): number {
     const feet = { x: p.x, y: p.y - 0.98, z: p.z };
+    if (crossed && distH(feet, crossed) < 1.2 && Math.abs(feet.y - crossed.y) < 0.8) return this.grid.near(crossed, 0.5);
     const near = this.grid.near(feet, 1, 0.8, 1.2);
     return near >= 0 ? near : this.grid.near(feet, 2.5, 1.5, 6);
   }
