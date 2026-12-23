@@ -543,7 +543,10 @@ export class Hunt {
       if (end === 'break') {
         drop('break');
         this.score.escaped();
-        u.shake(mad(mul(away, -1.9), v3(0, 1, 0), 0.3), 1.1, null, this.tick, this.events);
+        // On the ground, unless there is no ground there. The hard ones keep their feet.
+        const back = mul(away, -1);
+        if (this.rules.director.merciless || this.rim(u.com, back, 1.2) || this.rim(u.com, back, 2.4)) u.shake(mad(mul(away, -1.9), v3(0, 1, 0), 0.3), 1.1, null, this.tick, this.events);
+        else u.fall(mad(mul(back, 130), v3(0, 1, 0), 30), null, 1.5, false, this.tick, this.events);
         u.busy = 1.6;
         // A struggle that is won counts against everybody who holds on, and they go into whoever stands behind them.
         for (const o of this.holds) if (o.kind === 'grab') {

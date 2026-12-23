@@ -370,3 +370,33 @@ describe('the hunt', () => {
     expect(trace(9)).not.toBe(trace(10));
   });
 });
+
+describe('round-up day', () => {
+  const stay = (at: V3, seconds: number): Hunt => {
+    const h = smallHunt(at, EAST, 3);
+    h.runnerHealth.hurt(0.4);
+    run(h, seconds);
+    return h;
+  };
+
+  it('has eyes in the open street and none on a roof', () => {
+    const street = stay(v3(20, 0, 23), 12);
+    const roof = stay(v3(12, 9, 5), 12);
+    // Nobody of the hunt is there: it can only have been somebody at a window.
+    expect(street.units).toHaveLength(0);
+    expect([street.ground, street.net.alarm !== 'quiet', street.net.track !== null]).toEqual(['street', true, true]);
+    expect([roof.ground, roof.net.alarm, roof.net.track]).toEqual(['roof', 'quiet', null]);
+  });
+
+  it('heals behind something, not in full view', () => {
+    expect(stay(v3(20, 0, 23), 14).runnerHealth.value).toBeCloseTo(0.6, 1);
+    expect(stay(v3(12, 9, 5), 14).runnerHealth.value).toBeGreaterThan(0.9);
+  });
+
+  it('keeps guns silent along the mole', () => {
+    const h = smallHunt(v3(12, 9, 5), EAST, 3);
+    expect(h.director.allows('gun')).toBe(true);
+    h.ground = 'mole';
+    expect(h.director.allows('gun')).toBe(false);
+  });
+});

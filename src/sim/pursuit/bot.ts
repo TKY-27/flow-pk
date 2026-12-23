@@ -80,6 +80,18 @@ export class RunnerBot {
     return this;
   }
 
+  /** The place within six metres that is furthest from any rim. */
+  private middle(p: V3): V3 {
+    const { grid } = this.h.map;
+    let best = p;
+    let most = -1;
+    for (let i = 0; i < 8; i++) for (let far = 0; far <= 6; far += 0.5) {
+      const c = grid.near(mad(p, yawDir((i * Math.PI) / 4), far), 0.4, 0.5, 0.5);
+      if (c >= 0 && grid.room[c]! - far * 0.05 > most) [most, best] = [grid.room[c]! - far * 0.05, grid.at(c)];
+    }
+    return best;
+  }
+
   private plan(): void {
     const { h } = this;
     this.planned = h.tick;
@@ -103,6 +115,8 @@ export class RunnerBot {
       this.avoid.clear();
       return;
     }
+    // The mole is a road ten metres wide. The shortest way runs along its kerb, where nobody would sprint.
+    for (const s of way.stages) if (!s.cross && h.groundAt(s.at) === 'mole') Object.assign(s, { at: this.middle(s.at), tight: false, rim: false });
     this.driver.follow(way.stages, h.player.position);
   }
 
