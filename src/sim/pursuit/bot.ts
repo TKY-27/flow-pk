@@ -75,7 +75,7 @@ export class RunnerBot {
       const ground = c.y < this.h.streetY(c) + 4 ? 'street' : this.h.groundAt(c);
       if (ground !== 'street' && ground !== 'deck') return 1;
       // Turning back halfway across is worse than either side.
-      return ground === this.h.ground ? 6 : 12;
+      return ground === 'deck' && this.h.ground === 'deck' ? 6 : 12;
     };
     return this;
   }

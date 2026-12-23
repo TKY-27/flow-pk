@@ -657,7 +657,8 @@ export class Director {
       const at = map.grid.at(map.rep[k]!);
       if (h.shown(at) || map.eta(map.rep[k]!, here, kind === 'warden' ? WARDEN : INTERCEPTOR) > 14) continue;
       if (!this.spare(kind)) return;
-      const u = h.join(kind, map.rep[k]!, 'van', 0);
+      // "Close the doors ahead of them, please. The foam will do."
+      const u = h.join(kind, map.rep[k]!, 'van', kind === 'warden' && side(at) === 2 && h.rules.foam[(h.act - 1) as 0 | 1 | 2] ? 1 : 0);
       u.order = { kind: 'press', cell: here, until: h.tick + secs(8), since: h.tick };
       this.note(kind, 'van', at);
       if (!behind) h.speech.say(h.tick, 'net_state', 'net', ['vans'], () => h.ground === 'street');

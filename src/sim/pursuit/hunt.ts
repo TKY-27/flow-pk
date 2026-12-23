@@ -497,7 +497,9 @@ export class Hunt {
     const rel = len(sub(p.velocity, u.velocity));
     const slippery = p.mode === 'slide' || p.verb === 'roll' ? 0.85 : p.mode === 'air' || p.mode === 'path' ? 0.5 : 0;
     // Nobody misses somebody who stands there. Speed is what saves a runner.
-    const chance = clamp(1.25 - rel * 0.155 - slippery, 0.04, 1) * (rel < 1.6 ? 1 : 0.7 + 0.3 * u.breath);
+    // But an arm that waits for somebody on rails can time them. A step to the side is enough to spoil it.
+    const timed = clamp01(((this.subject.steady ?? 0) - 1) / 1.5);
+    const chance = clamp(1.25 - rel * 0.155 * (1 - 0.5 * timed) - slippery, 0.04, 1) * (rel < 1.6 ? 1 : 0.7 + 0.3 * u.breath);
     if (u.rng.next() > chance) return false;
     const at = mad(p.position, v3(0, 1, 0), 0.3);
     this.holds.push(new Hold(u.id, 'grab', at, (u.kind === 'interceptor' ? 1 : 0.8) * (0.6 + 0.4 * u.breath), this.view.yaw));

@@ -664,5 +664,6 @@ function scope(h: Hunt, u: Unit): void {
   u.laser = null;
   u.aimT = 0;
   u.fireAt = h.tick;
-  u.readyAt = h.tick + secs(h.rules.bolt * u.rng.range(0.8, 1.2));
+  // Over the railway he has the range to a metre. Elsewhere he has to find it again.
+  u.readyAt = h.tick + secs(h.rules.bolt * (h.ground === 'deck' ? 1 : 2) * u.rng.range(0.8, 1.2));
 }
