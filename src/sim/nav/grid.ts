@@ -77,13 +77,25 @@ export class NavGrid {
     g.start[g.nx * g.nz] = ys.length;
     g.adopt(ys, cols, surfaces, sky);
     g.connect(world);
-    g.prune();
+    g.prune(world);
     g.measureRoom();
     return g;
   }
 
+  /** Whether a step off the rim of a roofed place leads out under the sky, as it does from a balcony or a parking deck. */
+  private leadsOut(world: CollisionWorld, c: number): boolean {
+    const p = this.at(c);
+    const from = { x: p.x, y: p.y + 1.1, z: p.z };
+    return [0, 2, 4, 6].some((d) => {
+      if (this.walk[c]! & (1 << d)) return false;
+      const [dx, dz] = DIRS[d] as readonly [number, number];
+      const out = { x: p.x + dx * 1.3, y: p.y + 1.1, z: p.z + dz * 1.3 };
+      return world.clear(from, out) && !world.raycast(out, v3(0, 1, 0), 120);
+    });
+  }
+
   /** Forgets what no body can get into: hollow walls, sealed volumes, tops smaller than `least` cells. */
-  private prune(least = 10): void {
+  private prune(world: CollisionWorld, least = 10): void {
     const keep = new Uint8Array(this.count);
     const seen = new Uint8Array(this.count);
     for (let s = 0; s < this.count; s++) {
@@ -101,7 +113,7 @@ export class NavGrid {
           part.push(n);
         }
       }
-      if (open && part.length >= least) for (const c of part) keep[c] = 1;
+      if (part.length >= least && (open || part.some((c) => this.leadsOut(world, c)))) for (const c of part) keep[c] = 1;
     }
     const old = { y: this.y, column: this.column, surface: this.surface, sky: this.sky, walk: this.walk };
     const left = Array.from({ length: this.count }, (_, c) => c).filter((c) => keep[c]);

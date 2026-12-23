@@ -66,6 +66,21 @@ export class RunnerBot {
     return this.h.units.filter((u) => u.present && !u.out && (dist(u.com, eye) < 14 || (dist(u.com, eye) < 70 && this.h.world.clear(eye, u.com))));
   }
 
+  /** On a ledge that no map knows: up or down to the nearest place that it does. */
+  private stranded(): InputFrame | null {
+    const { h, driver } = this;
+    const p = h.player;
+    if (this.fails < 3 || driver.state === 'going' || p.mode === 'path' || p.mode === 'air') return null;
+    const feet = { ...p.position, y: p.position.y - 0.98 };
+    const c = h.map.grid.near(feet, 4, 4, 6);
+    if (c < 0) return null;
+    const to = h.map.grid.at(c);
+    // A press now and then: up a wall it takes one, over its edge another.
+    const press = h.tick % 96 < 18;
+    if (h.tick - this.planned > 60 && p.mode === 'ground') this.plan();
+    return { ...NO_INPUT, yaw: yawOf(sub(to, p.position)), moveY: 1, jump: to.y > feet.y + 0.4 && press, crouch: p.mode === 'hang' && to.y < feet.y && press };
+  }
+
   /** Factor on the time through a place. The street belongs to people with vans. */
   shun = (c: V3): number => (c.y < this.h.streetY(c) + 4 ? 3.5 : 1);
 
@@ -116,7 +131,16 @@ export class RunnerBot {
       return;
     }
     // The mole is a road ten metres wide. The shortest way runs along its kerb, where nobody would sprint.
-    for (const s of way.stages) if (!s.cross && h.groundAt(s.at) === 'mole') Object.assign(s, { at: this.middle(s.at), tight: false, rim: false });
+    let last = from;
+    way.stages.forEach((s, i) => {
+      const next = way.stages[i + 1];
+      const on = next ? grid.near(next.at) : -1;
+      const at = !s.cross && h.groundAt(s.at) === 'mole' ? grid.near(this.middle(s.at)) : -1;
+      // Not where that would cut a corner: the way bends round what stands on the road.
+      if (at >= 0 && last >= 0 && grid.straight(last, at) && (on < 0 || grid.straight(at, on))) Object.assign(s, { at: grid.at(at), tight: false, rim: false });
+      last = grid.near(s.at);
+    });
+    this.fails = 0;
     this.driver.follow(way.stages, h.player.position);
   }
 
@@ -134,6 +158,9 @@ export class RunnerBot {
       const input = this.tear(holds[0]!.by);
       return awake ? { input, action: { ...action, strike: this.tap < 4 } } : { input: { ...input, moveY: 0.3, jump: false }, action };
     }
+
+    const out = this.stranded();
+    if (out) return { input: out, action };
 
     const every = (d.state === 'going' ? 2.2 : 0.3) * 120;
     if (!d.crossing && (d.state !== 'going' || h.tick - this.planned > every)) {

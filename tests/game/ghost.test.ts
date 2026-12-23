@@ -26,7 +26,7 @@ it('a free run meets nobody, visits both roofs and can be raced', async () => {
     expect(dist(ghost.com, body.com)).toBeLessThan(0.02);
     expect(typeof ghost.contacts.leftFoot.active).toBe('boolean');
     // Words belong to the later of the two samples, a twentieth of a second at most.
-    if (body.verbTime > 0.1 && moment(tape, at + 0.1)?.verb === body.verb) expect(ghost.verb).toBe(body.verb);
+    if (body.verbTime > 0.1 && [0, 0.05, 0.1].every((later) => moment(tape, at + later)?.verb === body.verb)) expect(ghost.verb).toBe(body.verb);
   }
   expect(moment(tape, run.seconds + 1)).toBeNull();
   // Where the browser keeps nothing, there is no ghost and no error.

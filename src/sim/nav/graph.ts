@@ -76,9 +76,11 @@ export type Shun = (tile: number) => number;
 /** Tiles walked before the way is looked at again. */
 const LONG_WALK = 9;
 
-/** Seconds of detour that avoiding one certain failure is worth: over a gap, and where a slip only costs time. */
-const RISK_OVER = 60;
+/** Seconds of detour that avoiding one certain failure is worth: over a gap, where it is a fall into the street, and where a slip only costs time. */
+const RISK_OVER = 150;
 const RISK_COST = 9;
+/** Seconds of detour per metre beyond four that a gap is wide. Trials are run at full pace; tired people and beginners fall short. */
+const FAR = 25;
 
 export class NavMap {
   readonly of: Int32Array;
@@ -188,7 +190,7 @@ export class NavMap {
     if (t === Infinity || this.grid.shut[l.from]! > 0 || this.grid.shut[l.to]! > 0) return Infinity;
     const pace = FITNESS[mover].pace * 0.8;
     const care = this.careful[i]! * 7;
-    return distH(this.centre[a]!, this.grid.at(l.from)) / pace + t + care + l.risk[mover] * (l.gap > 1.2 ? RISK_OVER : RISK_COST) + dread(i) + distH(this.grid.at(l.to), this.centre[b]!) / pace;
+    return distH(this.centre[a]!, this.grid.at(l.from)) / pace + t + care + l.risk[mover] * (l.gap > 1.2 ? RISK_OVER : RISK_COST) + Math.max(0, l.gap - 4) * FAR + dread(i) + distH(this.grid.at(l.to), this.centre[b]!) / pace;
   }
 
   /** Coarse route between two cells as tiles and links, or null. */

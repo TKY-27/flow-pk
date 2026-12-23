@@ -64,6 +64,17 @@ async function present(load, commit, bounds) {
   return { map, touched };
 }
 
+/** Ground that the present file did not have counts as touched too, with what lies round it. Returns the test for a cell. */
+function touchNew({ map, touched }, grid) {
+  const reach = Math.round(MARGIN / 2 / grid.size);
+  for (let c = 0; c < grid.count; c++) {
+    if (map.grid.inColumn(grid.column[c], grid.y[c], 0.02) >= 0) continue;
+    const [i, k] = [grid.column[c] % grid.nx, Math.floor(grid.column[c] / grid.nx)];
+    for (let z = Math.max(0, k - reach); z <= Math.min(grid.nz - 1, k + reach); z++) touched.fill(1, z * grid.nx + Math.max(0, i - reach), z * grid.nx + Math.min(grid.nx - 1, i + reach) + 1);
+  }
+  return (c) => touched[grid.column[c]] === 1;
+}
+
 /** The ways of the present file that still stand, on the cells of the new grid. */
 function kept({ map, touched }, grid) {
   const now = (c) => grid.inColumn(map.grid.column[c], map.grid.y[c], 0.02);
@@ -122,7 +133,7 @@ if (isMainThread) {
     const { world, bounds: fresh, cores: known } = await theWorld(load);
     const old = since ? await present(load, since, fresh) : null;
     const bounds = old ? old.map.grid.bounds : fresh;
-    const { grid, found } = build.survey(world, bounds, old ? (g) => (c) => old.touched[g.column[c]] === 1 || old.map.grid.inColumn(g.column[c], g.y[c], 0.02) < 0 : undefined);
+    const { grid, found } = build.survey(world, bounds, old ? (g) => touchNew(old, g) : undefined);
     const still = old ? kept(old, grid) : [];
     if (old) console.log(`${still.length} of ${old.map.links.filter((l) => l.kind !== 'stair').length} ways stand, ${found.length} to try, ${((100 * old.touched.reduce((a, b) => a + b, 0)) / old.touched.length).toFixed(1)} % of the ground touched`);
     const stand = build.squares(grid, still);

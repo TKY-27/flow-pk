@@ -51,4 +51,17 @@ describe('the autopilot knows the controller', () => {
     expect(ways.length).toBeGreaterThan(0);
     expect(ways.flatMap((c) => [1, 2, 3].map((seed) => attempt(world, grid, c, RUNNER, seed).why))).toEqual(ways.flatMap(() => ['', '', '']));
   });
+
+  it('knows a balcony under the eaves, and leaves out a room without a way in', () => {
+    const world = worldOf((g) => {
+      g.block(-10, 10, -12, -11, 10, -10);
+      // A house 6 m deep with the roof reaching out over a balcony, and a closed room inside.
+      g.block(-5, 5, 0, 0.2, 2, -6);
+      for (const [x0, x1, z0, z1] of [[-5, 5, 0.2, 0], [-5, 5, -5.8, -6], [-5, -4.8, 0.2, -6], [4.8, 5, 0.2, -6]] as const) g.block(x0, x1, 0.2, 3, z0, z1);
+      g.block(-5, 5, 3, 3.2, 2.2, -6);
+    });
+    const { grid } = survey(world, { min: { x: -10, y: -13, z: -10 }, max: { x: 10, y: 8, z: 10 } });
+    expect(grid.near({ x: 0, y: 0.2, z: 1 }, 0.5, 0.2, 0.2)).toBeGreaterThanOrEqual(0);
+    expect(grid.near({ x: 0, y: 0.2, z: -3 }, 0.5, 0.2, 0.2)).toBe(-1);
+  });
 });
