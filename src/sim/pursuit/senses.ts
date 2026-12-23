@@ -24,6 +24,8 @@ export interface Subject {
   stature: number;
   /** In direct sun, refreshed a few times per second. */
   lit: boolean;
+  /** Seconds on one line at one pace. */
+  steady?: number;
 }
 
 /** Things that hide without being solid: cloth on a line. */
@@ -38,6 +40,8 @@ export interface Track {
   /** Radius within which the runner was, metres. */
   error: number;
   source: 'sight' | 'sound' | 'sign';
+  /** Seconds for which the runner had kept to one line at one pace: what a marksman needs to lead somebody. */
+  steady?: number;
   /** A shot. Nobody needs to see anything to know what that was. */
   shot?: boolean;
 }
@@ -91,7 +95,7 @@ export function sighting(tick: number, from: V3, s: Subject, wobble: number): Tr
   const d = dist(from, s.com);
   const dir = norm(sub(s.com, from));
   const at = { x: s.com.x + dir.x * wobble * d * 0.015, y: s.com.y, z: s.com.z + dir.z * wobble * d * 0.015 };
-  return { at, velocity: { ...s.velocity }, tick, error: 0.3 + d * 0.015, source: 'sight' };
+  return { at, velocity: { ...s.velocity }, steady: s.steady ?? 0, tick, error: 0.3 + d * 0.015, source: 'sight' };
 }
 
 // Hearing --------------------------------------------------------------------------------------------------------

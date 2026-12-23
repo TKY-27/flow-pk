@@ -69,6 +69,12 @@ export class RunnerBot {
   /** Factor on the time through a place. The street belongs to people with vans. */
   shun = (c: V3): number => (c.y < this.h.streetY(c) + 4 ? 3.5 : 1);
 
+  /** For somebody who has understood that the open street and the railway are watched: only where there is no other way. */
+  keepToRoofs(): this {
+    this.shun = (c) => (c.y < this.h.streetY(c) + 4 || this.h.groundAt(c) === 'deck' ? 30 : 1);
+    return this;
+  }
+
   private plan(): void {
     const { h } = this;
     this.planned = h.tick;
@@ -233,7 +239,7 @@ export class RunnerBot {
       }
       if (d < 1.35) {
         action.strike = this.tap < 4;
-        return { ...NO_INPUT, yaw: yawOf(dir), moveY: 1, sprint: true };
+        return { ...NO_INPUT, yaw: yawOf(dir), moveY: this.floor(yawOf(dir)) ? 1 : 0, sprint: true };
       }
     }
     if (ahead > 0.6 && d < 4 && !brave) {

@@ -43,6 +43,8 @@ export class Net {
   /** People who may press at once, and people who may run alongside. The director turns this down to let the runner breathe. */
   pressers = 2;
   flankers = 1;
+  /** The runner has only one way on, and nowhere to go aside. Nobody waits on it: whoever comes, comes from behind. */
+  behind = false;
   /** Everybody who is not already at arm's length stays back and gets into place. */
   hold = false;
 
@@ -211,6 +213,14 @@ export class Net {
       const warden = u.kind === 'warden';
       // Somebody on the way to a place stays on the way to it while it still makes sense. Half of cutting off is not dithering.
       const o = u.order;
+      if (this.behind) {
+        const after = (u.com.x - now.x) * f.heading.x + (u.com.z - now.z) * f.heading.z < 2;
+        if (after && mine < 25 && press < this.pressers) {
+          this.order(u, 'press', here, tick, 3);
+          press++;
+        } else u.order = null;
+        continue;
+      }
       if (o && (o.kind === 'cut' || o.kind === 'cover') && !u.sees && tick - o.since < 14 * 120) {
         const k = this.map.of[o.cell]!;
         const theirs = f.flood.time[k]! - since;
@@ -256,7 +266,7 @@ export class Net {
         }
       }
       // Somebody on the runner's heels stays there; the next one thinks about getting ahead.
-      if (press < this.pressers && (this.hold ? u.sees && mine < 2.5 : mine < (warden ? 10 : 22))) {
+      if (press < this.pressers && (this.hold ? u.sees && mine < 2.5 : mine < (warden ? (u.afoot ? 18 : 10) : 22))) {
         this.order(u, 'press', here, tick, 3);
         press++;
         continue;

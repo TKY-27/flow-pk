@@ -29,9 +29,11 @@ export class Health {
     this.wait = this.rules.regenDelay;
   }
   /** `calm` 0..1: a body that sprints for its life heals later than one that stands still. */
-  step(player: Player, calm: number): void {
+  step(player: Player, calm: number, open = false): void {
     if (this.dead) return;
-    if (this.wait > 0) this.wait = Math.max(0, this.wait - DT * lerp(0.7, 1.25, calm));
+    // Nobody recovers in full view. That needs a wall.
+    if (open) this.wait = Math.max(this.wait, 0.5);
+    else if (this.wait > 0) this.wait = Math.max(0, this.wait - DT * lerp(0.7, 1.25, calm));
     else this.value = Math.min(1, this.value + this.rules.regenRate * lerp(0.75, 1.2, calm) * DT);
     // The last sliver of health still runs: despair is not a wheelchair.
     const target = clamp01(0.12 + 0.88 * this.value ** 0.8);
@@ -208,7 +210,7 @@ export class Hold {
     this.lastYaw = viewYaw;
     this.lastSpeed = speed;
     const power = rules.struggle * lerp(0.45, 1, player.condition);
-    this.owed += ((Math.max(0, pull) * 0.4 + surge * 5) * DT + twist * 0.045 + jerk * 0.85) * (power / (this.strength * (1 + helpers * 0.8)));
+    this.owed += ((Math.max(0, pull) * 0.4 + surge * 5) * DT + twist * 0.045 + jerk * 0.85) * (power / (this.strength * (1 + helpers * 0.45)));
     const slip = Math.min(this.owed, DT / TEAR);
     this.owed = Math.min(this.owed - slip, 0.35);
     this.grip -= slip;
@@ -216,7 +218,7 @@ export class Hold {
     this.grip = Math.min(1, this.grip + 0.12 * DT);
     if (this.grip <= 0) return 'break';
     const down = player.mode === 'down' ? 1.8 : 1;
-    this.secured += (DT / rules.secure) * (1 + helpers) * down * lerp(0.4, 1, this.grip);
+    this.secured += (DT / rules.secure) * (1 + helpers * 0.6) * down * lerp(0.4, 1, this.grip);
     return this.secured >= 1 ? 'secured' : null;
   }
 

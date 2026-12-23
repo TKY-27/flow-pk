@@ -96,6 +96,8 @@ export class Unit {
   warnedAt = -1e9;
   fireAt = 0;
   duck = 0;
+  /** A warden on the pavement, where they walk every day. */
+  afoot = false;
   /** Seconds left of stepping back from somebody who comes running. */
   recoil = 0;
   /** When running steps close by last made this one jump. */
@@ -314,7 +316,7 @@ export class Unit {
     const calm = this.intent === 'post' || this.intent === 'back';
     if (calm) return 1.4;
     if (this.intent === 'look' || this.intent === 'search') return Math.min(this.pace, 2.6);
-    return this.pace * lerp(0.62, 1, clamp01(this.breath * 2.2));
+    return this.pace * (this.afoot ? 1.25 : 1) * lerp(0.62, 1, clamp01(this.breath * 2.2));
   }
 
   private breathe(tick: number, events: HuntEvent[]): void {

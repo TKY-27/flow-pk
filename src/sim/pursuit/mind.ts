@@ -150,7 +150,9 @@ function hunter(h: Hunt, u: Unit, t: Track): void {
   // A dive covers two and a half metres and costs two seconds on the ground: only when closing in on a straight line.
   const closing = dot(sub(u.velocity, t.velocity), norm(sub(t.at, p)));
   const facing = dot(yawDir(u.player.yaw), norm(v3(t.at.x - p.x, 0, t.at.z - p.z)));
-  if (d > 1.5 && d < 3 && Math.abs(rise) < 0.5 && grounded && facing > 0.92 && lenH(u.velocity) > 4.6 && closing > -0.6 && h.tick >= u.tackleReady && u.busy <= 0 && u.rng.next() < 0.14 + u.nerve * 0.2) {
+  // And never towards a rim: a dive carries two people five metres.
+  const way = norm(v3(t.at.x - p.x, 0, t.at.z - p.z));
+  if (d > 1.5 && d < 3 && [1.2, 2.6, 4, 5.4].every((x) => !h.rim(t.at, way, x)) && Math.abs(rise) < 0.5 && grounded && facing > 0.92 && lenH(u.velocity) > 4.6 && closing > -0.6 && h.tick >= u.tackleReady && u.busy <= 0 && u.rng.next() < 0.14 + u.nerve * 0.2) {
     u.diving = 0.42;
     u.tackleReady = h.tick + secs(5);
     u.act('tackle', 0.6);
@@ -254,7 +256,8 @@ function officer(h: Hunt, u: Unit, t: Track): void {
 
 /** Speed is the runner's armour (docs/FUN.md): from 3.8 to 5 m/s, 0..1. Aim opens by the factor below. */
 const FAST_ERROR = 6;
-const fast = (t: Track): number => clamp01((lenH(t.velocity) - 3.8) / 1.2);
+/** On one line at one pace it wears off after a second: anybody can lead that. A turn, a vault, a drop, and it is back. */
+const fast = (t: Track): number => clamp01((lenH(t.velocity) - 3.8) / 1.2) * (1 - 0.85 * clamp01(((t.steady ?? 0) - 1.2) / 1.5));
 
 function mayShoot(h: Hunt, u: Unit, t: Track, d: number): boolean {
   if (u.weapon !== 'handgun' || u.rounds === 0 || u.share < 0.4 || u.player.mode !== 'ground' || u.duck > 0) return false;
@@ -660,5 +663,5 @@ function scope(h: Hunt, u: Unit): void {
   u.laser = null;
   u.aimT = 0;
   u.fireAt = h.tick;
-  u.readyAt = h.tick + secs(u.rng.range(2, 3));
+  u.readyAt = h.tick + secs(h.rules.bolt * u.rng.range(0.8, 1.2));
 }

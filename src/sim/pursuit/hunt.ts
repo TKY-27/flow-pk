@@ -38,6 +38,8 @@ export interface HuntOptions {
 }
 
 const secs = (s: number): number => Math.round(s * 120);
+/** `street` and `deck` are open: seen from far away. A lane, a yard and everything with a roof line of its own are not. */
+export type Ground = 'roof' | 'lane' | 'street' | 'deck' | 'mole';
 const PART: Readonly<Record<BodyPart, number>> = { head: 1.7, chest: 1, belly: 1, leftArm: 0.6, rightArm: 0.6, leftLeg: 0.75, rightLeg: 0.75 };
 
 /**
@@ -66,6 +68,13 @@ export class Hunt {
   readonly doors: number[] = [];
   private readonly doorPoints: V3[];
   readonly streetY: (p: V3) => number;
+  readonly district: District;
+  /** What the runner is on, and for how many seconds they have been in the open there. */
+  ground: Ground = 'roof';
+  exposed = 0;
+  private calledAt = -1e9;
+  /** Speed of the line that the runner has kept to since `since`. */
+  private readonly line = { v: v3(), y: 0, since: 0 };
 
   act: Act = 1;
   goal: { site: string; position: V3 };
@@ -94,7 +103,8 @@ export class Hunt {
   private readonly reaches: { unit: Unit; due: number }[] = [];
   private nextId = 1;
   private seenBefore = false;
-  private unseenFor = 0;
+  /** Seconds since anybody last saw the runner. */
+  unseenFor = 0;
   private lastShotAt = -1e9;
   private lastHurtAt = -1e9;
   private stillFor = 0;
@@ -122,7 +132,8 @@ export class Hunt {
     this.things = new Things(o.world, o.map, this.rng.fork(), o.layout ?? {});
     const now = (): HuntEvent[] => this.events;
     this.speech = new Speech(now);
-    this.net = new Net(o.map, this.rules, this.speech, now, o.district ?? (() => null), (a, b) => o.world.clear(a, b));
+    this.district = o.district ?? (() => null);
+    this.net = new Net(o.map, this.rules, this.speech, now, this.district, (a, b) => o.world.clear(a, b));
     this.director = new Director(this);
     const lowest = o.map.grid.bounds.min.y;
     this.streetY = o.streetY ?? (() => lowest + 0.5);
@@ -214,8 +225,8 @@ export class Hunt {
     if (speed > 0.05 && this.rim(p.position, mul(v3(v.x, 0, v.z), 1 / speed))) p.push(v3(-v.x, 0, -v.z));
   }
   /** A drop deeper than two metres within a step in this direction. */
-  rim(at: V3, dir: V3): boolean {
-    const step = mad(at, dir, 0.95);
+  rim(at: V3, dir: V3, far = 0.95): boolean {
+    const step = mad(at, dir, far);
     return !this.world.raycast({ ...step, y: at.y - BODY.stand + 0.75 }, v3(0, -1, 0), 2.75);
   }
 
@@ -253,8 +264,43 @@ export class Hunt {
     s.com = { ...p.position };
     s.velocity = { ...p.velocity };
     s.stature = p.mode === 'slide' ? 0.4 : p.stature;
-    if (this.tick % 24 === 1) s.lit = this.world.clear(p.position, mad(p.position, SUN, 60));
+    if (this.tick % 24 === 1) {
+      s.lit = this.world.clear(p.position, mad(p.position, SUN, 60));
+      this.survey();
+    }
+    const { line } = this;
+    if (len(sub(v3(s.velocity.x, 0, s.velocity.z), line.v)) > 1.4 || Math.abs(s.com.y - line.y) > 0.6) Object.assign(line, { v: v3(s.velocity.x, 0, s.velocity.z), y: s.com.y, since: this.tick });
+    s.steady = (this.tick - line.since) * DT;
     if (p.position.y < this.map.grid.bounds.min.y - 20) this.finish('fell');
+  }
+
+  /** Ground at street level. */
+  low(p: V3): boolean {
+    return p.y < this.streetY(p) + 2.5;
+  }
+  /** The kind of ground at a place on it, apart from how open a street is. */
+  groundAt(p: V3): Ground {
+    const name = this.district(p);
+    if (name === 'mole' && p.y < 9) return 'mole';
+    if (name === 'viaduct' && p.y > 14) return 'deck';
+    return this.low(p) ? 'street' : 'roof';
+  }
+
+  private survey(): void {
+    const p = this.player.position;
+    let ground = this.groundAt({ ...p, y: p.y - BODY.stand });
+    if (ground === 'street') {
+      const far = (a: number): number => this.world.raycast({ ...p, y: p.y + 0.4 }, yawDir(a), 60)?.dist ?? 60;
+      const spans = [0, 1, 2, 3].map((i) => far((i * Math.PI) / 4) + far((i * Math.PI) / 4 + Math.PI));
+      if (Math.min(...spans) < 9 || Math.max(...spans) < 45 || !this.world.clear(p, { ...p, y: p.y + 20 })) ground = 'lane';
+    }
+    this.ground = ground;
+    const open = ground === 'street' || ground === 'deck';
+    this.exposed = clamp(this.exposed + (open ? 0.2 : -0.4), 0, 30);
+    // The street has eyes: whoever stands at a window or sits in a coach says who is running there on such a day.
+    if (ground !== 'street' || this.rules.alone || this.outcome || this.exposed < this.rules.callout || this.tick < this.calledAt + secs(3)) return;
+    this.calledAt = this.tick;
+    this.net.report(this.tick, sighting(this.tick, { ...p, y: p.y + 8 }, this.subject, this.rng.range(-1, 1)), null);
   }
 
   // Eyes and ears ----------------------------------------------------------------------------------------------------
@@ -394,7 +440,10 @@ export class Hunt {
     const { tick } = this;
     for (const u of this.units) {
       if (u.inside && tick >= u.inside.until && !this.crowded(this.map.grid.at(u.inside.exit), 0.8)) u.emerge(tick);
-      if ((tick + u.id * 7) % 18 === 0) think(this, u);
+      if ((tick + u.id * 7) % 18 === 0) {
+        u.afoot = u.kind === 'warden' && this.low({ ...u.com, y: u.com.y - BODY.stand });
+        think(this, u);
+      }
       u.step(tick, control(this, u), this.events);
       if (u.refused === tick) this.speech.say(tick, 'gap', u, u.kind === 'interceptor' ? [u.voice === 'i1' ? 'i1a' : 'i2a'] : [], () => u.able);
       if (u.gesture === 'refuse' && u.kind === 'warden' && u.refused === tick) this.speech.say(tick, 'stairs', u, [`${u.voice}a`], () => u.able);
@@ -492,7 +541,11 @@ export class Hunt {
         this.score.escaped();
         u.shake(mad(mul(away, -1.9), v3(0, 1, 0), 0.3), 1.1, null, this.tick, this.events);
         u.busy = 1.6;
-        // They go into whoever stands behind them.
+        // A struggle that is won counts against everybody who holds on, and they go into whoever stands behind them.
+        for (const o of this.holds) if (o.kind === 'grab') {
+          o.secured = 0;
+          o.blow(0.3);
+        }
         for (const o of this.units) {
           if (o === u || !o.able || o.stagger > 0 || this.holderOf(o.id) || dist(o.com, u.com) > 1.9) continue;
           o.shake(mul(norm(v3(o.com.x - p.position.x, 0, o.com.z - p.position.z)), 1.2), 0.7, null, this.tick, this.events);
@@ -975,7 +1028,7 @@ export class Hunt {
     }
     this.suppression = Math.max(0, this.suppression - DT * 0.28);
     const calm = clamp01(1 - v / 6) * (this.holds.length > 0 ? 0 : 1);
-    this.runnerHealth.step(p, calm);
+    this.runnerHealth.step(p, calm, this.exposed > 2 && (this.ground === 'street' || this.ground === 'deck'));
     if (this.outcome) return;
     const seen = this.units.some((u) => u.sees) || this.kestrels.some((k) => k.sees);
     if (tick % 30 === 0) this.score.stats.highestAltitude = Math.max(this.score.stats.highestAltitude, p.position.y - this.streetY(p.position));

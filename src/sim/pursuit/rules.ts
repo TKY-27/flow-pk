@@ -49,6 +49,19 @@ export interface Rules {
   /** Seconds after the last harm before health returns, and health per second. */
   regenDelay: number;
   regenRate: number;
+  /**
+   * Round-up day: everybody has been told to stay at home. Seconds in an open street until somebody at a window or in a
+   * coach has called the runner in, and people who then close in from the corners around.
+   */
+  callout: number;
+  street: number;
+  /** People near the runner at one time up on the roofs. Fewer than below, and the better ones. */
+  roof: number;
+  /** Marksmen who have the railway deck in view, and seconds that one of them needs between two rounds. */
+  deck: number;
+  bolt: number;
+  /** Seconds that the pilot can wait after the turn. */
+  fuel: number;
   /** Seconds two hands need to end the run. */
   secure: number;
   /** Seconds after tearing loose in which nobody reaches again: the head start that a won struggle is worth. */
@@ -98,6 +111,12 @@ const HUNTED: Readonly<Record<Exclude<Difficulty, 'free'>, Rules>> = {
     found: [4, 7],
     regenDelay: 3.5,
     regenRate: 0.16,
+    callout: 8,
+    street: 4,
+    roof: 3,
+    deck: 1,
+    bolt: 7,
+    fuel: 900,
     secure: 3.6,
     grace: 3,
     struggle: 1.5,
@@ -127,6 +146,12 @@ const HUNTED: Readonly<Record<Exclude<Difficulty, 'free'>, Rules>> = {
     found: [2, 5],
     regenDelay: 5,
     regenRate: 0.11,
+    callout: 4.5,
+    street: 6,
+    roof: 4,
+    deck: 2,
+    bolt: 5.5,
+    fuel: 780,
     secure: 1.7,
     grace: 1.6,
     struggle: 1.02,
@@ -156,6 +181,12 @@ const HUNTED: Readonly<Record<Exclude<Difficulty, 'free'>, Rules>> = {
     found: [1, 3],
     regenDelay: 7,
     regenRate: 0.075,
+    callout: 3,
+    street: 8,
+    roof: 5,
+    deck: 2,
+    bolt: 4,
+    fuel: 690,
     secure: 1.6,
     grace: 1.4,
     struggle: 0.95,

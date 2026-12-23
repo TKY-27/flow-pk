@@ -1,11 +1,13 @@
 import * as M from '../../core/exact';
 import { INTERCEPTOR, RUNNER, WARDEN } from '../nav/links';
-import { clamp, clamp01, dist, distH, dot, mad, norm, v3, type V3 } from '../vec';
+import { clamp, clamp01, dist, distH, dot, lenH, mad, norm, sub, v3, wrapAngle, yawOf, type V3 } from '../vec';
 import type { HumanKind, UnitKind } from './contract';
 import type { Hunt } from './hunt';
 import type { Unit } from './unit';
 
 const secs = (s: number): number => Math.round(s * 120);
+/** Bodies that the picture keeps ready, by kind: `POOL` in src/game/view/people.ts. */
+const CROWD: Readonly<Record<HumanKind, number>> = { warden: 9, interceptor: 7, marksman: 2 };
 
 interface Arrival {
   due: number;
@@ -32,6 +34,9 @@ export class Director {
   private restFor = 0;
   private readonly arrivals: Arrival[] = [];
   private nextAt = 0;
+  private closeAt = 0;
+  /** The runner is out in the open and has been seen there. */
+  private open = false;
   private started = false;
   private escalated = new Set<UnitKind | 'foam'>();
   /** For the plausibility report: distance of every arrival, and whether the runner could see it. */
@@ -70,11 +75,19 @@ export class Director {
     const rise = Math.min(3, close) * 0.05 + (aimed ? 0.03 : 0) + (h.holds.length > 0 ? 0.15 : 0) + (h.runnerHealth.value < 0.4 ? 0.03 : 0);
     // Being watched from three roofs away is not pressure. It only keeps the heart from slowing down.
     this.stress = clamp01(this.stress + dt * (rise - (close > 0 ? 0.01 : eyes > 0 ? 0.025 : 0.045)));
+    // Out in the open there is no rest. That is a thing of roofs, lanes and yards.
+    this.open = (h.ground === 'street' && h.exposed > h.rules.callout) || (h.ground === 'deck' && h.exposed > 2);
     this.breathe();
     this.story();
     this.recycle();
     if (h.tick % 240 === 5) this.garrison();
     if (h.tick >= this.nextAt) this.call();
+    if (h.tick >= this.closeAt && !h.outcome) {
+      this.closeAt = h.tick + secs(h.rules.director.cadence[0] * h.rng.range(0.5, 0.9));
+      if (h.ground === 'mole' || (this.open && h.ground === 'street')) this.closeIn(h.ground === 'mole');
+      else if (this.open && h.exposed > 6 && this.count('kestrel') === 0 && h.tick >= h.kestrelReady && h.rules.kestrels[2] > 0) this.order('kestrel', 0);
+    }
+    if (h.tick % 120 === 65) this.overlook();
     this.receive();
   }
 
@@ -98,21 +111,32 @@ export class Director {
       // Half a minute at a sprint is what lungs have. Whoever looks back sees them bent over their knees.
       for (const u of h.units) if (u.able && u.intent !== 'post' && u.intent !== 'grapple' && dist(u.com, h.player.position) < 22) u.breath = Math.min(u.breath, h.rng.range(0, 0.12));
     };
-    if (this.phase === 'rest' && this.phaseT > this.restFor && !weak) turn('build');
+    if (this.open || h.ground === 'mole') {
+      if (this.phase === 'rest') turn('build');
+      else if (this.phase === 'build' && h.exposed > h.rules.callout + 4) turn('peak');
+    } else if (this.phase === 'rest' && this.phaseT > this.restFor && !weak) turn('build');
+    // Shaken off is shaken off: a wave ends when they have lost the runner, not when its time is up.
+    else if (this.phase !== 'rest' && h.unseenFor > 5 && h.net.heardAt >= 0 && this.phaseT > 6 && !h.units.some((u) => u.able && dist(u.com, h.player.position) < 22)) turn('rest');
     else if (this.phase === 'build' && (this.stress > 0.55 || (this.phaseT > 20 * long && h.net.alarm === 'contact'))) turn('peak');
     else if (this.phase === 'build' && this.phaseT > 60) turn('rest');
     else if (this.phase === 'peak' && h.holds.length === 0 && (this.phaseT > d.peak * long || weak || (this.stress < 0.15 && this.phaseT > 12))) turn('rest');
     // First they run along, then they close in, then they let go and get into place for the next time.
     h.net.hold = this.phase === 'rest' && h.net.heardAt >= 0;
-    h.net.pressers = this.phase === 'peak' ? Math.min(2, h.rules.guns) : 1;
+    // A stair, a ladder, a mole: with one way on, people who wait at its end are a wall and not a chase.
+    const ahead = this.way().filter((x) => x.t > 1 && x.t < 11);
+    const tight = ahead.length > 3 && ahead.filter((x) => h.map.size[x.k]! < 45).length > ahead.length * 0.6;
+    h.net.behind = h.ground === 'mole' || tight;
+    h.net.pressers = h.net.behind ? (tight ? 1 : 2) : this.open && h.ground === 'street' ? h.rules.street : this.phase === 'peak' && h.rules.director.merciless ? 2 : 1;
     h.net.flankers = this.phase === 'peak' ? 1 : h.rules.flankers;
   }
 
   /** Whether somebody may use this right now. */
   allows(what: 'gun' | 'foam' | 'tether'): boolean {
-    if (this.phase === 'rest') return false;
+    // Nobody fires along the mole: there is nothing to go behind.
+    if (this.phase === 'rest' || this.h.ground === 'mole') return false;
+    if (what === 'gun' && this.h.ground === 'deck') return this.h.exposed > 3;
     // Hands first. Guns come out when hands have not been enough.
-    if (what === 'gun') return this.phase === 'peak' || this.h.rules.director.merciless;
+    if (what === 'gun') return this.phase === 'peak';
     if (what === 'tether') return this.phase === 'peak' || this.h.rules.director.combine;
     return true;
   }
@@ -143,7 +167,7 @@ export class Director {
     if (heli.state === 'waved-off' && h.tick - this.turnAt > secs(10.3)) {
       heli.state = 'holding';
       heli.site = second.id;
-      heli.remaining = 540;
+      heli.remaining = h.rules.fuel;
       h.goal = { site: second.id, position: { ...second.at } };
       h.act = 3;
       h.legLength = distH(p, second.at);
@@ -256,7 +280,7 @@ export class Director {
       if (Math.abs(c.x - from.x) > far || Math.abs(c.z - from.z) > far || map.size[i]! < 12) continue;
       const d = distH(c, from);
       const rise = c.y - from.y;
-      if (d < near || d > far || rise < -5 || rise > 8 || c.y < h.streetY(c) + 3) continue;
+      if (d < near || d > far || rise < -5 || rise > 8 || (h.low(c) && !h.low(from)) || h.district(c) === 'mole') continue;
       out.push({ k: i, on, from, v: 1 - Math.abs(d - 20) * 0.03 + (rise > -1 ? 0.25 : 0) + 0.3 * this.aheadOf(c) + h.rng.next() * 0.5 });
     }
   }
@@ -275,7 +299,7 @@ export class Director {
     const next = way.filter((x) => x.t > 3 && x.t < 28).map((x) => h.map.centre[x.k]!);
     const ahead = h.units.filter((u) => !u.out && u.kind !== 'marksman' && next.some((c) => distH(c, u.com) < 38));
     const runners = ahead.filter((u) => u.kind === 'interceptor').length;
-    const wanted = Math.round(h.rules.strength[act] * 0.3);
+    const wanted = Math.round(Math.min(h.rules.strength[act], h.rules.roof) * 0.5);
     if (ahead.length >= wanted) return;
     const kind = runners < Math.ceil(h.rules.interceptors[act] * 0.6) ? 'interceptor' : 'warden';
     const { map } = h;
@@ -365,7 +389,7 @@ export class Director {
     const total = h.units.filter((u) => this.counts(u)).length + this.arrivals.length;
     // Bodies cost time and memory wherever they stand.
     if (h.units.length + this.arrivals.length >= 17 || this.arrivals.length >= 3) return;
-    const missing = rules.strength[act] - total;
+    const missing = Math.min(rules.strength[act], rules.roof) - total;
     const equipment = (this.count('kestrel') > 0 ? 1 : 0) + (this.count('marksman') > 0 ? 1 : 0);
     const room = rules.director.combine || equipment === 0;
     if (this.count('kestrel') < rules.kestrels[act] && room && h.tick >= h.kestrelReady && h.rng.next() < 0.5) {
@@ -585,6 +609,90 @@ export class Director {
     }
     for (const k of [...h.kestrels]) {
       if (!k.flying && distH(k.position, p) > 60 && !h.shown(k.position)) h.kestrels.splice(h.kestrels.indexOf(k), 1);
+    }
+  }
+
+  /** Whether there is a body left for one more of this kind. Otherwise somebody whom nobody misses goes home. */
+  private spare(kind: HumanKind): boolean {
+    const { h } = this;
+    const p = h.player.position;
+    const all = h.units.filter((u) => u.kind === kind);
+    if (all.length < CROWD[kind] && h.units.length < 17) return true;
+    const idle = (all.length < CROWD[kind] ? h.units : all).filter((u) => distH(u.com, p) > 45 && !u.sees && !h.shown(mad(u.com, v3(0, 1, 0), -0.98))).sort((a, b) => distH(b.com, p) - distH(a.com, p) || a.id - b.id)[0];
+    if (!idle) return false;
+    h.dismiss(idle);
+    return true;
+  }
+
+  /**
+   * Somebody comes round a corner of the street, from the side on which nobody is yet. There are officers at every
+   * junction today. On the mole they come from behind and run.
+   */
+  private closeIn(behind: boolean): void {
+    const { h } = this;
+    const { map } = h;
+    const p = h.player.position;
+    const here = map.locate(p);
+    const v = h.player.velocity;
+    if (here < 0 || h.seconds < 20) return;
+    const near = h.units.filter((u) => u.able && distH(u.com, p) < 60 && Math.abs(u.com.y - p.y) < 5);
+    if (near.length >= (behind ? 2 : h.rules.street)) return;
+    const runners = near.filter((u) => u.kind === 'interceptor').length;
+    const kind = behind || near.length - runners > 2 * (runners + 1) ? 'interceptor' : 'warden';
+    const heading = yawOf(Math.hypot(v.x, v.z) > 1 ? v : sub(h.goal.position, p));
+    const side = (q: V3): number => Math.floor((wrapAngle(yawOf(sub(q, p)) - heading) + Math.PI * 1.25) / (Math.PI / 2)) % 4;
+    const taken = new Set(near.map((u) => side(u.com)));
+    const good: { k: number; v: number }[] = [];
+    for (let k = 0; k < map.count; k++) {
+      const c = map.centre[k]!;
+      if (Math.abs(c.x - p.x) > 62 || Math.abs(c.z - p.z) > 62 || map.size[k]! < 12 || !(h.low(c) || behind)) continue;
+      const d = distH(c, p);
+      const s = side(c);
+      if (d < 22 || d > 62 || (behind && s !== 0)) continue;
+      good.push({ k, v: (taken.has(s) ? 0 : 1) + (s === 2 ? 0.3 : 0) - Math.abs(d - 32) * 0.012 + h.rng.next() * 0.4 });
+    }
+    good.sort((a, b) => b.v - a.v || a.k - b.k);
+    for (const { k } of good.slice(0, 14)) {
+      const at = map.grid.at(map.rep[k]!);
+      if (h.shown(at) || map.eta(map.rep[k]!, here, kind === 'warden' ? WARDEN : INTERCEPTOR) > 14) continue;
+      if (!this.spare(kind)) return;
+      const u = h.join(kind, map.rep[k]!, 'van', 0);
+      u.order = { kind: 'press', cell: here, until: h.tick + secs(8), since: h.tick };
+      this.note(kind, 'van', at);
+      if (!behind) h.speech.say(h.tick, 'net_state', 'net', ['vans'], () => h.ground === 'street');
+      return;
+    }
+  }
+
+  /** Marksmen who have had the railway in view since the morning, placed before the runner gets to where they can see. */
+  private overlook(): void {
+    const { h } = this;
+    const { map } = h;
+    if (h.outcome || h.rules.deck === 0) return;
+    const p = h.player.position;
+    const v = h.player.velocity;
+    const on = h.ground === 'deck' && lenH(v) > 1 ? [35, 60, 90].map((d) => mad(p, norm(v3(v.x, 0, v.z)), d)) : this.way().filter((x) => x.t > 6 && x.t < 26).map((x) => map.centre[x.k]!).filter((c) => h.groundAt(c) === 'deck');
+    const track = on.filter((c) => h.groundAt(c) === 'deck').map((c) => ({ ...c, y: c.y + 1 }));
+    const mid = track[track.length >> 1];
+    if (!mid) return;
+    const good: { k: number; v: number }[] = [];
+    const sees = (from: V3): number => track.filter((q) => h.world.clear({ ...from, y: from.y + 1.1 }, q)).length / track.length;
+    if (h.units.filter((u) => u.kind === 'marksman' && u.able && distH(u.com, mid) < 150 && sees({ ...u.com, y: u.com.y - 0.98 }) > 0.3).length >= (h.exposed > 15 ? h.rules.deck : 1)) return;
+    for (let k = 0; k < map.count; k++) {
+      const c = map.centre[k]!;
+      const d = distH(c, mid);
+      if (d < 45 || d > 130 || c.y < mid.y || map.size[k]! < 8 || !map.grid.sky[map.rep[k]!] || distH(c, p) < 40) continue;
+      good.push({ k, v: Math.min(1, (c.y - mid.y) * 0.05) - Math.abs(d - 75) * 0.012 + h.rng.next() * 0.5 });
+    }
+    good.sort((a, b) => b.v - a.v || a.k - b.k);
+    for (const { k } of good.slice(0, 40)) {
+      const at = map.grid.at(map.rep[k]!);
+      if (h.shown(at) || sees(at) < 0.5) continue;
+      if (!this.spare('marksman')) return;
+      const u = h.join('marksman', map.rep[k]!, 'post', 0);
+      u.order = { kind: 'perch', cell: map.rep[k]!, until: Infinity, since: h.tick };
+      this.note('marksman', 'post', at);
+      return;
     }
   }
 

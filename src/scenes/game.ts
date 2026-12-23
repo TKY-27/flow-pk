@@ -3,6 +3,7 @@
  *   start=easy|normal|hard   skips the title and the intro and begins a run
  *   seed=N                   seeds every run
  *   bot=novice|average|expert   lets a bot run; without it `__flow.input({...})` holds the controls
+ *   roofs=1                 that bot keeps off the open street and the railway
  *   skip=SECONDS             simulates this long before the first frame
  *   runner=ines|noor|tomas|kenji   quality=low|medium|high|ultra
  *   set=fov:104,lang:en,prompts:false   any settings
@@ -32,7 +33,10 @@ const scene: AppScene = {
       seed: params.has('seed') ? Number(params.get('seed')) : null,
       automatic,
       // tools/play/moments.mjs changes seed and bot between runs of one page
-      pilot: bot ? (run) => new RunnerBot(run.hunt, SKILLS[bot ?? 'average'], run.options.seed) : null,
+      pilot: bot ? (run) => {
+        const pilot = new RunnerBot(run.hunt, SKILLS[bot ?? 'average'], run.options.seed);
+        return params.get('roofs') ? pilot.keepToRoofs() : pilot;
+      } : null,
     });
     Object.assign(window, { __game: game, __bot: (name: keyof typeof SKILLS) => (bot = name) });
     await game.load();
