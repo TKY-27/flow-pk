@@ -183,14 +183,14 @@ const HUNTED: Readonly<Record<Exclude<Difficulty, 'free'>, Rules>> = {
     regenRate: 0.075,
     callout: 3,
     street: 8,
-    roof: 5,
+    roof: 4,
     deck: 2,
     bolt: 4,
     fuel: 690,
-    secure: 1.6,
-    grace: 1.4,
+    secure: 1.75,
+    grace: 1.7,
     struggle: 0.95,
-    director: { rest: [19, 28], peak: 38, cadence: [4, 8], ahead: true, merciless: true, combine: true },
+    director: { rest: [21, 31], peak: 30, cadence: [4, 8], ahead: true, merciless: true, combine: true },
   },
 };
 

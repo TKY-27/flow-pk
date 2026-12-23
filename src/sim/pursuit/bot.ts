@@ -69,9 +69,14 @@ export class RunnerBot {
   /** Factor on the time through a place. The street belongs to people with vans. */
   shun = (c: V3): number => (c.y < this.h.streetY(c) + 4 ? 3.5 : 1);
 
-  /** For somebody who has understood that the open street and the railway are watched: only where there is no other way. */
+  /** For somebody who has understood that the open street and the railway are watched: only where there is no other way, and then quickly. */
   keepToRoofs(): this {
-    this.shun = (c) => (c.y < this.h.streetY(c) + 4 || this.h.groundAt(c) === 'deck' ? 30 : 1);
+    this.shun = (c) => {
+      const ground = c.y < this.h.streetY(c) + 4 ? 'street' : this.h.groundAt(c);
+      if (ground !== 'street' && ground !== 'deck') return 1;
+      // Turning back halfway across is worse than either side.
+      return ground === this.h.ground ? 6 : 12;
+    };
     return this;
   }
 

@@ -290,13 +290,14 @@ export class Hunt {
     const p = this.player.position;
     let ground = this.groundAt({ ...p, y: p.y - BODY.stand });
     if (ground === 'street') {
-      const far = (a: number): number => this.world.raycast({ ...p, y: p.y + 0.4 }, yawDir(a), 60)?.dist ?? 60;
+      // Two metres up: over parked cars, not over vans and trees, so one side may be blocked.
+      const far = (a: number): number => this.world.raycast({ ...p, y: p.y + 1.05 }, yawDir(a), 60)?.dist ?? 60;
       const spans = [0, 1, 2, 3].map((i) => far((i * Math.PI) / 4) + far((i * Math.PI) / 4 + Math.PI));
       if (Math.min(...spans) < 9 || Math.max(...spans) < 45 || !this.world.clear(p, { ...p, y: p.y + 20 })) ground = 'lane';
     }
     this.ground = ground;
     const open = ground === 'street' || ground === 'deck';
-    this.exposed = clamp(this.exposed + (open ? 0.2 : -0.4), 0, 30);
+    this.exposed = clamp(this.exposed + (open ? 0.2 : -0.2), 0, 30);
     // The street has eyes: whoever stands at a window or sits in a coach says who is running there on such a day.
     if (ground !== 'street' || this.rules.alone || this.outcome || this.exposed < this.rules.callout || this.tick < this.calledAt + secs(3)) return;
     this.calledAt = this.tick;
@@ -442,6 +443,7 @@ export class Hunt {
       if (u.inside && tick >= u.inside.until && !this.crowded(this.map.grid.at(u.inside.exit), 0.8)) u.emerge(tick);
       if ((tick + u.id * 7) % 18 === 0) {
         u.afoot = u.kind === 'warden' && this.low({ ...u.com, y: u.com.y - BODY.stand });
+        u.stride = this.ground === 'mole' ? 0.9 : u.afoot ? 1.25 : 1;
         think(this, u);
       }
       u.step(tick, control(this, u), this.events);

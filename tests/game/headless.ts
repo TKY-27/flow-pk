@@ -73,7 +73,7 @@ export function playRun(city: City, script: Script, seed: number, difficulty: Di
   const run = new Run({ world: city.world, map: city.map, course: city.course, seed, difficulty, district: districtOf(city.index), streetY: streetLevel(city.map), layout: layoutOf(city.index) });
   const bot = new RunnerBot(run.hunt, SKILLS[skill], seed);
   const inStreet = (c: V3): boolean => c.y < run.hunt.streetY(c) + 4;
-  if (roofs) bot.shun = (c) => (inStreet(c) || onDeck(c) ? 30 : 1);
+  if (roofs) bot.keepToRoofs();
   const spoken: Spoken[] = [];
   const scenes: string[] = [];
   const prompts: string[] = [];
