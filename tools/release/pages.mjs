@@ -19,7 +19,7 @@ export const PAGES = [
     lead: 'You carry the only copy of a list across the roofs of a white city, at two in the afternoon, and you are good at this.',
     parts: [
       { title: 'The run', text: ['The Interior Directorate has switched off the telephones of Alvar for “maintenance”. In the quiet it means to collect the 4,112 people on a list. You worked in Records, and you have the film. It cannot be sent, so it has to be carried.', 'East of you a rescue helicopter is on its way to a roof. The pilot can wait there for ninety seconds. In your ear, a retired building inspector who knows every stair in the city.'] },
-      { title: 'How it plays', list: ['Run, vault, climb, hang, swing and drop. An edge that would hold a person holds you: ledges, pipes, rails, scaffolding.', 'There is no marked route, no checkpoint and no stamina bar. A fall is a fall.', 'Officers, trained runners, marksmen and drones know only what they have seen and what their radios tell them. Break their line of sight and they search.', 'Easy, Normal and Hard change the hunt. The city and your body stay the same.'] },
+      { title: 'How it plays', list: ['Run, vault, climb, hang, swing and drop. An edge that would hold a person holds you: ledges, pipes, rails, scaffolding.', 'Red arrows show the way; how you take it is up to you. There is no stamina bar. A deadly fall costs a third of your health and puts you back on the roof.', 'Officers, trained runners, marksmen and drones know only what they have seen and what their radios tell them. Break their line of sight and they search.', 'Easy, Normal and Hard change the hunt. The city and your body stay the same.'] },
       { title: 'What you need', list: ['A computer with a current version of Chrome or Edge. The city is drawn with WebGPU.', 'Keyboard and mouse, or a controller. Headphones help.', 'Voices in English. Text and subtitles in English, Japanese, Simplified and Traditional Chinese.'] },
     ],
     start: 'Play FlowPK', languages: 'Languages',
@@ -32,7 +32,7 @@ export const PAGES = [
     lead: '午後2時、白い街の屋上。この世に一つしかない名簿を運ぶ。あなたは、それが得意だ。',
     parts: [
       { title: '走る理由', text: ['内務総局は「保守」の名目でアルヴァルの電話を止めた。その静けさの中で、名簿に載った4,112人を集めるつもりだ。記録課にいたあなたの手には、そのフィルムがある。送ることはできない。だから、運ぶ。', '東の屋上へ、救難ヘリコプターが向かっている。操縦士が待てるのは90秒。耳元の無線には、街の階段をすべて知る元建築検査官の声。'] },
-      { title: '遊び方', list: ['走る、跳び越える、登る、ぶら下がる、振る、降りる。人を支えられる縁なら、あなたも支える。窓台、配管、手すり、足場。', '決められた道も、チェックポイントも、スタミナもない。落ちれば、落ちる。', '巡視官、屋上班、狙撃手、ドローンが知っているのは、自分で見たことと無線で聞いたことだけ。視線を切れば、探し始める。', '難易度はやさしい、ふつう、難しいの3つ。変わるのは追手だけで、街と体は同じ。'] },
+      { title: '遊び方', list: ['走る、跳び越える、登る、ぶら下がる、振る、降りる。人を支えられる縁なら、あなたも支える。窓台、配管、手すり、足場。', '赤い矢印が道を示す。どう進むかは自由で、スタミナの制限もない。命に関わる高さから落ちると、体力を3分の1失って屋上に戻る。', '巡視官、屋上班、狙撃手、ドローンが知っているのは、自分で見たことと無線で聞いたことだけ。視線を切れば、探し始める。', '難易度はやさしい、ふつう、難しいの3つ。変わるのは追手だけで、街と体は同じ。'] },
       { title: '必要なもの', list: ['最新版のChromeかEdgeが動くパソコン。街の描画にWebGPUを使います。', 'キーボードとマウス、またはコントローラー。ヘッドホン推奨。', '音声は英語。画面の文字と字幕は、日本語、英語、中国語の簡体字と繁体字。'] },
     ],
     start: 'FlowPKをプレイ', languages: '言語',
@@ -45,7 +45,7 @@ export const PAGES = [
     lead: '下午两点，白色城市的屋顶上，你带着世上唯一一份名单。这种事，你很拿手。',
     parts: [
       { title: '为什么跑', text: ['内务总局以“维护”为名，关掉了阿尔瓦的电话。它要趁着这片安静，带走名单上的4,112个人。你在档案科工作过，胶片在你手里。它发不出去，只能靠人送。', '一架救援直升机正飞往城东的一处楼顶，飞行员只能停90秒。耳机里是一位退休的建筑检查员，城里的每一道楼梯她都认识。'] },
-      { title: '怎么玩', list: ['奔跑、翻越、攀爬、悬挂、摆荡、下落。撑得住一个人的边缘，就撑得住你：窗台、管道、栏杆、脚手架。', '没有标好的路线，没有检查点，没有体力条。摔下去，就是摔下去。', '巡查员、屋顶小组、狙击手和无人机，只知道自己看见的和电台里听到的。甩开视线，他们就得搜索。', '简单、普通、困难三档只改变追捕，城市和你的身体不变。'] },
+      { title: '怎么玩', list: ['奔跑、翻越、攀爬、悬挂、摆荡、下落。撑得住一个人的边缘，就撑得住你：窗台、管道、栏杆、脚手架。', '红色箭头指明方向，怎么走由你决定。没有体力条。致命的坠落会扣掉三分之一生命值，并让你回到屋顶。', '巡查员、屋顶小组、狙击手和无人机，只知道自己看见的和电台里听到的。甩开视线，他们就得搜索。', '简单、普通、困难三档只改变追捕，城市和你的身体不变。'] },
       { title: '需要什么', list: ['一台装有最新版 Chrome 或 Edge 的电脑。城市画面使用 WebGPU 绘制。', '键盘和鼠标，或手柄。建议戴上耳机。', '英语配音。界面和字幕有简体中文、繁体中文、英语和日语。'] },
     ],
     start: '开始玩 FlowPK', languages: '语言',
@@ -58,7 +58,7 @@ export const PAGES = [
     lead: '下午兩點，白色城市的屋頂上，你帶著世上唯一一份名單。這種事，你很拿手。',
     parts: [
       { title: '為什麼跑', text: ['內務總局以「維護」為名，關掉了阿爾瓦的電話。它要趁著這片安靜，帶走名單上的4,112個人。你在檔案科工作過，膠片在你手裡。它傳不出去，只能靠人送。', '一架救援直升機正飛往城東的一處樓頂，飛行員只能停90秒。耳機裡是一位退休的建築檢查員，城裡的每一道樓梯她都認識。'] },
-      { title: '怎麼玩', list: ['奔跑、翻越、攀爬、懸掛、擺盪、下落。撐得住一個人的邊緣，就撐得住你：窗台、管道、欄杆、鷹架。', '沒有標好的路線，沒有檢查點，沒有體力條。摔下去，就是摔下去。', '巡查員、屋頂小組、狙擊手和無人機，只知道自己看見的和無線電裡聽到的。甩開視線，他們就得搜索。', '簡單、普通、困難三級只改變追捕，城市和你的身體不變。'] },
+      { title: '怎麼玩', list: ['奔跑、翻越、攀爬、懸掛、擺盪、下落。撐得住一個人的邊緣，就撐得住你：窗台、管道、欄杆、鷹架。', '紅色箭頭指明方向，怎麼走由你決定。沒有體力條。致命的墜落會扣掉三分之一生命值，並讓你回到屋頂。', '巡查員、屋頂小組、狙擊手和無人機，只知道自己看見的和無線電裡聽到的。甩開視線，他們就得搜索。', '簡單、普通、困難三級只改變追捕，城市和你的身體不變。'] },
       { title: '需要什麼', list: ['一台裝有最新版 Chrome 或 Edge 的電腦。城市畫面使用 WebGPU 繪製。', '鍵盤和滑鼠，或手把。建議戴上耳機。', '英語配音。介面和字幕有繁體中文、簡體中文、英語和日語。'] },
     ],
     start: '開始玩 FlowPK', languages: '語言',

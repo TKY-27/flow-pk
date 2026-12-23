@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the release and looks at it as Cloudflare would serve it: `wrangler dev` on this machine, nothing is sent anywhere.
+// Builds the release and looks at it as Cloudflare would serve it: `wrangler pages dev` on this machine, nothing is sent anywhere.
 //   node tools/release/check.mjs [--build] [--final] [--port 5189]
 // --final refuses the example address in release.json; `pnpm deploy:cloudflare` uses it.
 import { spawn, spawnSync } from 'node:child_process';
@@ -49,7 +49,7 @@ else if (address.endsWith('.example')) console.log(`note ${address} is an exampl
 // As it is served ------------------------------------------------------------------------------------------------------
 const port = Number(args.port ?? 5189);
 const url = `http://127.0.0.1:${port}`;
-const server = spawn('node_modules/.bin/wrangler', ['dev', '--port', String(port), '--ip', '127.0.0.1', '--log-level', 'warn'], { cwd: root, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+const server = spawn('node_modules/.bin/wrangler', ['pages', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--log-level', 'warn'], { cwd: root, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
 let log = '';
 for (const s of [server.stdout, server.stderr]) s.on('data', (d) => (log += d));
 const stop = () => {
@@ -62,20 +62,20 @@ const stop = () => {
 try {
   for (let i = 0; ; i++) {
     if (await fetch(url).then((r) => r.ok, () => false)) break;
-    if (i > 240 || server.exitCode !== null) throw new Error(`wrangler dev did not start: ${log.slice(-600)}`);
+    if (i > 240 || server.exitCode !== null) throw new Error(`wrangler pages dev did not start: ${log.slice(-600)}`);
     await new Promise((r) => setTimeout(r, 250));
   }
   const get = (path) => fetch(url + path, { redirect: 'manual' });
   const one = (pattern) => name(files.find((f) => pattern.test(f)) ?? '');
   for (const [what, pattern, type] of [
     ['wasm', /\.wasm$/, 'application/wasm'], ['avif', /\.avif$/, 'image/avif'], ['opus', /\.opus$/, 'audio/'], ['glb', /\.glb$/, 'model/gltf-binary'], ['packed', /\.gz$/, 'application/gzip'],
-    ['font', /\.woff2$/, 'font/woff2'], ['script', /\.js$/, 'text/javascript'], ['style', /\.css$/, 'text/css'], ['ktx2', /\.ktx2$/, 'image/ktx2'],
+    ['font', /\.woff2$/, 'font/woff2'], ['script', /\.js$/, /^(text|application)\/javascript/], ['style', /\.css$/, 'text/css'], ['ktx2', /\.ktx2$/, 'image/ktx2'],
   ]) {
     const path = one(pattern);
     const r = await get(`/${path}`);
     await r.body?.cancel();
     const [t, c] = [r.headers.get('content-type') ?? '', r.headers.get('cache-control')];
-    check(`${what} is served as ${type}, for ever`, r.status === 200 && t.startsWith(type) && c === 'public, max-age=31536000, immutable' && (what !== 'packed' || !r.headers.get('content-encoding')), `${t}, ${c}`);
+    check(`${what} is served as ${type}, for ever`, r.status === 200 && (type instanceof RegExp ? type.test(t) : t.startsWith(type)) && c === 'public, max-age=31536000, immutable' && (what !== 'packed' || !r.headers.get('content-encoding')), `${t}, ${c}`);
   }
   for (const p of PAGES) {
     const r = await get(p.path);

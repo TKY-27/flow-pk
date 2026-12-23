@@ -1,7 +1,7 @@
-// Static files only: no Worker code, no bindings, no secrets. `pnpm release` builds and checks dist/, `pnpm deploy:cloudflare` sends it.
+// Cloudflare Pages. Static files only: no functions, no bindings, no secrets. `pnpm release` builds and checks dist/, `pnpm deploy:cloudflare` sends it.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "flowpk",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist", "not_found_handling": "404-page", "html_handling": "auto-trailing-slash" }
+  "pages_build_output_dir": "./dist"
 }

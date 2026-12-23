@@ -6,14 +6,16 @@ Owner: integration. Code: `tools/release/`, `release.json`, `wrangler.jsonc`, th
 pnpm release              # type check, build into dist/, and every check below on this machine. Nothing leaves it
 # With other people's unfinished work in the checkout, build from a commit:
 mkdir build/release && git archive HEAD -- . ':!docs' ':!pipeline' | tar -x -C build/release && ln -s ../../node_modules build/release/node_modules && cd build/release && pnpm release
-pnpm deploy:cloudflare    # the same with the real address, then `wrangler deploy`. Needs `wrangler login` by the owner of the account
+pnpm deploy:cloudflare    # the same with the real address, then `wrangler pages deploy`. Needs `wrangler login` by the owner of the account
 ```
+
+Live at <https://flowpk.pages.dev> (Cloudflare Pages).
 
 ## Before the first deploy
 
 1. Put the production address into `release.json`. It is the only place: canonical, hreflang, Open Graph, sitemap and robots follow. `deploy:cloudflare` refuses the example address.
 2. `node_modules/.bin/wrangler login`, by the person who owns the account.
-3. The Worker is called `flowpk` in `wrangler.jsonc`. It has no code, no bindings and no secrets, only files.
+3. The Cloudflare Pages project is called `flowpk` in `wrangler.jsonc` and is updated by direct upload, not from GitHub. It has no code, no bindings and no secrets, only files.
 
 ## What the build does
 

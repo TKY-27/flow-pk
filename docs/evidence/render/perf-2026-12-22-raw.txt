@@ -8,8 +8,8 @@ node:internal/modules/run_main:111
 page.evaluate: Error: Only 0 GPU timings for 1 frames; the measurement would not be representative
     at Object.measure (http://127.0.0.1:55752/src/core/automation.ts:58:57)
     at async <anonymous>:388:23
-    at measure (/Users/anag2bgod/game/flow-pk/tools/perf.mjs:29:20)
-    at async file:///Users/anag2bgod/game/flow-pk/tools/perf.mjs:45:17 {
+    at measure (tools/perf.mjs:29:20)
+    at async tools/perf.mjs:45:17 {
   log: []
 }
 

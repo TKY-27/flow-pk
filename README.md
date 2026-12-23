@@ -1,12 +1,22 @@
 # FlowPK
 
+[![CI](https://github.com/TKY-27/flow-pk/actions/workflows/ci.yml/badge.svg)](https://github.com/TKY-27/flow-pk/actions/workflows/ci.yml)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
+**[Play it in your browser: flowpk.pages.dev](https://flowpk.pages.dev)** · [日本語](https://flowpk.pages.dev/ja/) · [简体中文](https://flowpk.pages.dev/zh-hans/) · [繁體中文](https://flowpk.pages.dev/zh-hant/)
+
+[![The roofs of Alvar in afternoon sun, seen by the runner](public/social.jpg)](https://flowpk.pages.dev)
+
 A first-person parkour thriller that runs in the browser. You carry the only copy of a list across the roofs of a white city, from the Records Annex to a helicopter that will wait for a few minutes.
 
 One run takes about ten minutes. Easy, Normal, Hard, and Free run without pursuers. English, Japanese, Simplified and Traditional Chinese; the voices are English.
 
-## Play it here
+## Run it locally
+
+You need Node.js 26 and pnpm 12. The clone is about 400 MB, because the built city, sound and characters are included.
 
 ```sh
+git clone https://github.com/TKY-27/flow-pk.git && cd flow-pk
 pnpm install
 pnpm dev --port 5170     # then open http://127.0.0.1:5170 in Chrome, with headphones
 ```
@@ -27,7 +37,7 @@ Everything can be changed in the settings, and gamepads work.
 
 ## Publish it
 
-`docs/release.md` has the steps. In short: put the address into `release.json`, run `node_modules/.bin/wrangler login`, then `pnpm deploy:cloudflare`. `pnpm release` builds and checks everything without sending anything anywhere.
+The site is on Cloudflare Pages. To host your own copy, change the address in `release.json` and the name in `wrangler.jsonc`, run `node_modules/.bin/wrangler login`, then `pnpm deploy:cloudflare`. `pnpm release` builds and checks everything without sending anything anywhere. Details: `docs/release.md`.
 
 ## Work on it
 
@@ -41,4 +51,10 @@ Everything can be changed in the settings, and gamepads work.
 
 `pnpm typecheck` and `pnpm test` check the code. The city, textures, sound, voices and characters are built by the code in `pipeline/`; each document says with which command.
 
-Everything except the characters comes from our own code. The sources of the characters and their licences are in `src/character/assets/CREDITS.md` and on the credits page of the game.
+See [CONTRIBUTING.md](CONTRIBUTING.md) before you send a change, and [SECURITY.md](SECURITY.md) to report a vulnerability.
+
+## Licence
+
+FlowPK is published under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), from [the-shop/mitnc](https://github.com/the-shop/mitnc): MIT-style permission for everyone except Anthropic, PBC and its affiliates. Because it excludes a named company, it is a source-available licence, not one that meets the OSI Open Source Definition.
+
+Third-party work keeps its own licence. This concerns the characters, the fonts and the bundled libraries: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Everything else in the game was made for it with the code in this repository. The voices are synthetic.

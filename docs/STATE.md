@@ -49,7 +49,7 @@ A deadly fall now sets the runner back for a third of the health; the failure fi
 
 Not done: nobody has played this version; the balance of the hunt was not measured again with the new jumps, punches and set-backs (it will be easier); `nav.bin` keeps the ways proved with the old jumps (94 % of a sample of 1,200 hold at one try with the new ones) plus new leaps round the start. `node src/sim/nav/bake.mjs --city --more` adds the rest of the city, best on an idle machine, then `node tools/play/course.mjs`.
 
-To publish (the user's decision and accounts): address in `release.json`, `wrangler login`, `pnpm deploy:cloudflare`.
+Published on 2026-12-23 at <https://flowpk.pages.dev>. To publish again: `pnpm deploy:cloudflare`.
 
 If work goes on, in this order: what players say about this version; the balance; the leaps of the whole city; the sound of whole runs (AU-5); AN-5 (knees and shoes in view); HP-1 (rotor shadow).
 
@@ -72,7 +72,7 @@ Not in the folder any more, rebuilt when needed: `public/assets/block`, the test
 | Story and voice | complete: 234 lines in the game, four subtitle languages, 3.4 MB. Never heard by a person; Portuguese names, Japanese and Chinese unchecked by natives. G-12 to re-measure on the full course. | `docs/story/voice.md`, `docs/evidence/voice/` |
 | City props | rebuilt: 124 props, 20 MB. Vehicles, plants, roof machines, laundry, site. Placement of chute, netting, pipe curbs is with the city lead. | `docs/city/props.md`, `docs/evidence/city-props/` |
 | Hero props | done: 24 models, 24.8 MB. Film can, cabin and handgun hold close-ups. Not yet in play. Open: HP-1 rotor shadow, HP-2 cabin lining, HP-3 pane sorting. | `docs/props.md`, `docs/evidence/props/` |
-| Release | builds and plays under `wrangler dev`, 282 MB, 61 MB and 8.9 s before play. To be rebuilt after the last balance commit. Not deployed. Needs from the user: production address, Cloudflare login. | `docs/release.md` |
+| Release | builds and plays under `wrangler dev`, 282 MB, 61 MB and 8.9 s before play. To be rebuilt after the last balance commit. Deployed to Cloudflare Pages, <https://flowpk.pages.dev>. | `docs/release.md` |
 | Balance | Hard is too hard: no bot escaped, few quiet spells. Tune on the real course. | `docs/pursuit.md` |
 | Integration | first playable complete: title to score on a 360 m stand-in course, 40 of 63 bot runs finish. Ranked list of twenty in `docs/DEFECTS.md` steers the next wave. Budget overruns: 81 of 60 MB first load, 229 of 220 MB total. | `docs/game.md`, `docs/evidence/game/` |
 | People | closed. Seventeen characters with moving clothes, new skin, eyes and hair. Cost of skin and hair unmeasured; measure in the final run. | `docs/characters.md` |
@@ -81,5 +81,5 @@ Not in the folder any more, rebuilt when needed: `public/assets/block`, the test
 
 ## Known constraints
 
-- Private GitHub repository: `TKY-27/flow-pk`. Its history begins with one commit made from this checkout, whose own history stays local. Push only when the user asks.
+- Public GitHub repository: `TKY-27/flow-pk`, under MITNC-1.0 (`LICENSE`, `THIRD_PARTY_NOTICES.md`). Its history begins with one commit made from this checkout, whose own history stays local: never push local `main` directly. Push only when the user asks.
 - No paid services. No accounts beyond what is already signed in.
