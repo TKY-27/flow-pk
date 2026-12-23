@@ -636,7 +636,9 @@ export class Director {
     const here = map.locate(p);
     const v = h.player.velocity;
     if (here < 0 || h.seconds < 20) return;
-    const near = h.units.filter((u) => u.able && distH(u.com, p) < 60 && Math.abs(u.com.y - p.y) < 5);
+    // Whoever has been left behind on the street no longer closes anything.
+    const left = (u: Unit): boolean => !behind && distH(u.com, p) > 20 && dot(sub(u.com, p), v) < 0;
+    const near = h.units.filter((u) => u.able && distH(u.com, p) < 60 && Math.abs(u.com.y - p.y) < 5 && !left(u));
     if (near.length >= (behind ? 2 : h.rules.street)) return;
     const runners = near.filter((u) => u.kind === 'interceptor').length;
     const kind = behind || near.length - runners > runners ? 'interceptor' : 'warden';

@@ -443,7 +443,8 @@ export class Hunt {
       if (u.inside && tick >= u.inside.until && !this.crowded(this.map.grid.at(u.inside.exit), 0.8)) u.emerge(tick);
       if ((tick + u.id * 7) % 18 === 0) {
         u.afoot = u.kind === 'warden' && this.low({ ...u.com, y: u.com.y - BODY.stand });
-        u.stride = this.ground === 'mole' ? 0.9 : u.afoot ? 1.25 : 1;
+        // On a long open street the fresh one gains on the tired one, slowly enough to be heard coming.
+        u.stride = this.ground === 'mole' ? 0.9 : u.afoot ? 1.25 : this.ground === 'street' && this.exposed > 15 ? 1.12 : 1;
         think(this, u);
       }
       u.step(tick, control(this, u), this.events);
