@@ -47,21 +47,24 @@ export const RUN = {
 
 export const JUMP = {
   /** Vertical take-off speed. 3.35 m/s raises the body 0.57 m; traceurs average 0.59 m with arms. */
-  standing: 3.35,
-  running: 3.2,
+  standing: 4.2,
+  running: 3.4,
   hop: 1.9,
+  /** Off a parapet over a wide gap, up and along. More than a body has: a roof next door that looks near has to be near. */
+  leap: 4.4,
+  surge: 7.6,
   /** Time from the decision to toe-off with both feet down. */
   gather: 0.22,
   /** Contact time of a running take-off. */
   plant: 0.14,
   /** Horizontal speed a standing broad jump can add. */
-  broad: 3.5,
+  broad: 6,
 } as const;
 
 /** Limits on contact acceleration, i.e. force per mass including the part that carries the body weight. */
 export const FORCE = {
-  leg: 62,
-  legs: 75,
+  leg: 90,
+  legs: 110,
   arms: 26,
   /** Hands on an edge while the legs brace against the wall below it. */
   brace: 60,

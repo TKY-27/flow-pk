@@ -44,7 +44,9 @@ The hunt owns `player.condition`. Nothing else may set it. `player.drain()` is c
 | Radio | `pursuit/net.ts` | Reports arrive late. The dispatcher forecasts where a runner can be by the map, and gives orders: press, flank, cut, cover, watch, hide, search (table below). |
 | Minds | `pursuit/mind.ts` | What one person does with what they know. |
 | Director | `pursuit/director.ts` | Pace, people, story. It sees everything and tells nobody. |
-| Contact | `combat/bodies.ts` | Slide, wall-kick, vault-kick, stomp, shoulder, shove, disarm, tackle, and the room between two bodies. |
+| Contact | `combat/bodies.ts` | Slide, wall-kick, vault-kick, stomp, shoulder, punch, tackle, and the room between two bodies. |
+| Hands | `Hunt.arms`, `combat/runner.ts` | One button, `ActionFrame.attack`: whoever is within 1.8 m in front gets a punch, the second one knocks out; with nobody there the gun fires, if there is one, and a round goes to whoever stands within 7 degrees of the barrel. Whoever goes down for good drops the gun, and running over it takes it. No aiming, reloading, disarming or throwing away; an empty gun is gone (decision 66). |
+| Falls | `Hunt.setBack` | A fall that would kill, or the sea, costs 0.34 of the health and puts the runner back where they last stood with room around them (event `setback`). Without that much health it ends the run. |
 | Hold | `combat/runner.ts` (`Hold`), `pursuit/grasp.ts` | How hands hold on, how they are torn loose, and how they pull the runner's view round. |
 
 ### Orders
@@ -193,7 +195,7 @@ and expert together, 12 runs per cell: a cell is good to about 25 points. Withou
 
 Pictures: `docs/evidence/pursuit/people/`. `city-easy.jpg`, `city-normal.jpg` and `city-hard.jpg` are whole runs through the runner's eyes,
 `avenue.jpg` and `deck.jpg` what happens to those who stay in the open, `hold-by-hand.jpg` a hold torn loose by hand,
-`handgun-by-hand.jpg` raise, miss, duck, hit, empty, throw away.
+`handgun-by-hand.jpg` raise, miss, duck, hit, empty (the last row, throwing it away, is gone).
 
 ## What a runner feels
 

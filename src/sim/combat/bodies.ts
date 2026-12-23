@@ -16,26 +16,31 @@ const ARM = 0.85;
 /** Distance at which running into somebody is a collision. */
 const TOUCH = 0.72;
 
-/** What happens when people touch. Strikes are not moves of their own: they are parkour that meets a person. */
-export function bodies(h: Hunt, strike: boolean): void {
+/** Metres from which a fist finds somebody: a step is part of the blow. */
+const REACH = 1.8;
+
+/** What happens when people touch. Kicks are not moves of their own: they are parkour that meets a person. Returns whether a blow asked for by `strike` has landed. */
+export function bodies(h: Hunt, strike: boolean): boolean {
+  let landed = false;
   for (const u of h.units) {
     if (!u.present) continue;
-    if (u.state === 'up' && !u.out) meet(h, u, strike);
+    if (u.state === 'up' && !u.out) landed = meet(h, u, strike && !landed) || landed;
     else if (u.state !== 'limp') {
       const to = v3(u.player.position.x - h.player.position.x, 0, u.player.position.z - h.player.position.z);
       part(h, u, norm(to, yawDir(h.player.yaw)), lenH(to), ROOM);
     } else if (distH(u.com, h.player.position) < 0.95 && Math.abs(u.com.y - h.player.position.y) < 1.6) u.pin();
   }
   if (h.tick % 2 === 0) jostle(h);
+  return landed;
 }
 
-function meet(h: Hunt, u: Unit, strike: boolean): void {
+function meet(h: Hunt, u: Unit, strike: boolean): boolean {
   const r = h.player;
   const p = r.position;
   const q = u.player.position;
   const away = v3(q.x - p.x, 0, q.z - p.z);
   const d = lenH(away);
-  if (d > 2.4 || Math.abs(q.y - p.y) > 2.6) return;
+  if (d > 2.4 || Math.abs(q.y - p.y) > 2.6) return false;
   const dir = norm(away, yawDir(r.yaw));
   const v = r.velocity;
   const rel = sub(v, u.player.velocity);
@@ -49,47 +54,48 @@ function meet(h: Hunt, u: Unit, strike: boolean): void {
 
   if (u.diving > 0) {
     if (d < 0.95 && level) tackled(h, u, dir);
-    return;
+    return false;
   }
   if (h.holderOf(u.id)) {
-    if (strike) disarmOrShove(h, u, dir, d);
+    const struck = strike && punch(h, u, dir, d);
     part(h, u, dir, d, ARM);
-    return;
+    return struck;
   }
   // The body that is lower has the legs of the other.
   if (r.mode === 'slide' && d < 1.05 && into > 2.2 && soles > q.y - BODY.stand - 0.9 && p.y < q.y + 0.2) {
     hit(h, u, 'slide', mad(mul(dir, 72 * into * 0.62), v3(0, 1, 0), 40), 'leftLeg', 2.6);
     r.push(mul(v, again ? -0.6 : -0.16));
     h.bumpedAt = h.tick;
-    return;
+    return false;
   }
   if (r.mode === 'air' && v.y < -2.2 && d < 0.55 && soles > q.y + 0.1 && soles < q.y + 0.95) {
     hit(h, u, 'stomp', mad(mul(norm(v3(v.x, 0, v.z), dir), 60 + lenH(v) * 22), v3(0, 1, 0), v.y * 50), 'chest', 3.4);
     // Somebody else's shoulders are softer than a roof.
     r.push(v3(-v.x * 0.15, -v.y * 0.55, -v.z * 0.15));
-    return;
+    return false;
   }
   if (level && into > 1.6 && d < (pressed ? 1.25 : 0.95) && (verb === 'wall-kick' || (r.mode === 'air' && h.tick - h.wallKickAt < 90))) {
     hit(h, u, 'wall-kick', mad(mul(dir, 95 + 72 * into * 0.55), v3(0, 1, 0), 35), 'chest', 3);
     r.push(mul(dir, -into * 0.45));
-    return;
+    return false;
   }
   if (into > 2 && d < (pressed ? 1.3 : 1) && VAULTS.has(verb) && q.y > p.y - 1.5) {
     hit(h, u, 'vault-kick', mad(mul(dir, (pressed ? 110 : 60) + 72 * into * 0.5), v3(0, 1, 0), 25), 'chest', 2.6);
     r.push(mul(dir, -into * 0.35));
-    return;
+    return false;
   }
-  if (strike && level && disarmOrShove(h, u, dir, d)) return;
+  if (strike && level && punch(h, u, dir, d)) return true;
   if (into < 3.2 || !level || h.tick - h.bumpedAt < 60) {
     part(h, u, dir, d, ROOM);
-    return;
+    return false;
   }
   // A fast body takes the other along.
-  if (d > TOUCH) return;
+  if (d > TOUCH) return false;
   h.bumpedAt = h.tick;
   const impulse = 72 * into * 0.42;
   hit(h, u, 'shoulder', mul(dir, impulse), 'chest', 1.8);
   r.push(mul(dir, -into * (again ? 0.85 : 0.42)));
+  return false;
 }
 
 /** Two bodies do not share one place, on stairs neither: nobody comes closer than `room`, whoever moves. */
@@ -107,36 +113,22 @@ function part(h: Hunt, u: Unit, dir: V3, d: number, room: number): void {
   u.player.push(mul(dir, dv * (1 - mine)));
 }
 
-/** Hands on somebody in front: take the gun that points at you, or push. */
-function disarmOrShove(h: Hunt, u: Unit, dir: V3, d: number): boolean {
-  const facing = dot(yawDir(h.view.yaw), dir);
-  if (d > 1.3 || facing < 0.55 || h.tick < h.handsReady) return false;
-  h.handsReady = h.tick + 54;
+/** A fist for somebody in front. The first one staggers, the second one ends it. */
+function punch(h: Hunt, u: Unit, dir: V3, d: number): boolean {
+  if (d > REACH || dot(yawDir(h.view.yaw), dir) < 0.4 || h.tick < h.handsReady) return false;
+  h.handsReady = h.tick + 40;
   const hold = h.holderOf(u.id);
-  const armed = u.weapon === 'handgun' && (u.gesture === 'aim' || u.gesture === 'fire' || u.gesture === 'reload' || h.landedAt > h.tick - 60);
   const impulse = mul(dir, 105 + 72 * Math.max(0, dot(h.player.velocity, dir)) * 0.4);
+  h.events.push({ type: 'strike', tick: h.tick, kind: 'punch', by: 'runner', on: u.id, at: { ...u.com, y: u.com.y + 0.42 }, impulse });
+  h.score.struck('punch');
   if (hold) {
     // Fingers that have closed do not open at one blow. It jars them, and the last one sends the holder reeling.
     hold.blow(0.24 * (0.5 + 0.5 * h.player.condition));
     u.impulse = mul(impulse, 1 / 100);
-    h.events.push({ type: 'strike', tick: h.tick, kind: 'shove', by: 'runner', on: u.id, at: { ...u.com }, impulse });
-    h.score.struck('shove');
     return true;
   }
-  if (armed) {
-    // The later, the better it looks. Nothing about it is easier.
-    const close = u.fireAt - h.tick;
-    if (u.gesture !== 'reload' && close > -20 && close < 50) h.moment('disarm');
-    u.weapon = 'none';
-    h.takeGun(Math.max(1, Math.min(u.rounds, h.rng.int(h.rules.found[0], h.rules.found[1]))));
-    h.score.struck('disarm');
-    h.events.push({ type: 'strike', tick: h.tick, kind: 'disarm', by: 'runner', on: u.id, at: { ...u.com }, impulse });
-    u.shake(mul(impulse, 1 / 78), 1.5, 'rightArm', h.tick, h.events);
-    return true;
-  }
-  h.events.push({ type: 'strike', tick: h.tick, kind: 'shove', by: 'runner', on: u.id, at: { ...u.com }, impulse });
-  u.shake(mul(impulse, 1 / 78), 0.95, 'chest', h.tick, h.events);
-  h.score.struck('shove');
+  if (++u.hits >= 2) h.fell(u, mad(mul(dir, 190), v3(0, 1, 0), 30), 'chest', 3, true);
+  else u.shake(mul(impulse, 1 / 78), 1.4, 'chest', h.tick, h.events);
   return true;
 }
 

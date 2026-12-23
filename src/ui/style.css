@@ -240,7 +240,8 @@ footer { margin-top: auto; padding-top: calc(24 * var(--u)); display: flex; flex
 @keyframes low { to { opacity: 0.45; } }
 .rounds { right: var(--edge); bottom: calc(56 * var(--u)); display: flex; gap: calc(7 * var(--u)); }
 .rounds i { width: calc(7 * var(--u)); height: calc(30 * var(--u)); background: #fff; box-shadow: 0 0 0 calc(1.5 * var(--u)) #0a0e12aa; }
-.rounds.empty { width: calc(44 * var(--u)); height: calc(4 * var(--u)); background: #fff; box-shadow: 0 0 0 calc(1.5 * var(--u)) #0a0e12aa; }
+.aim { left: 50%; top: 50%; width: calc(7 * var(--u)); height: calc(7 * var(--u)); margin: calc(-3.5 * var(--u)); border-radius: 50%; background: #fff; box-shadow: 0 0 0 calc(1.5 * var(--u)) #0a0e12aa; }
+.aim[hidden] { display: none; }
 .prompt { left: 0; right: 0; bottom: calc(236 * var(--u)); display: flex; justify-content: center; font-size: calc(22 * var(--u)); font-weight: 600; opacity: 0; transition: opacity 0.35s; text-shadow: var(--halo); }
 .prompt p, .hold p, .again { display: flex; align-items: center; gap: 0.5em; }
 .prompt :is(kbd, .glyph), .hold :is(kbd, .glyph), .again :is(kbd, .glyph) { filter: drop-shadow(0 0 calc(3 * var(--u)) #0a0e12aa); }

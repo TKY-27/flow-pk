@@ -4,8 +4,7 @@
  */
 export type Action =
   | 'forward' | 'back' | 'left' | 'right'
-  | 'jump' | 'crouch' | 'sprint' | 'walk'
-  | 'attack' | 'strike' | 'interact' | 'focus' | 'lookBack' | 'drop' | 'restart' | 'pause';
+  | 'jump' | 'crouch' | 'attack' | 'restart' | 'pause';
 
 export interface ControlFrame {
   moveX: number;
@@ -15,8 +14,6 @@ export interface ControlFrame {
   jump: boolean;
   crouch: boolean;
   sprint: boolean;
-  /** Look over the shoulder, radians to the left of `yaw`. */
-  glance: number;
 }
 
 /** Inputs are `KeyboardEvent.code`, `Mouse0`..`Mouse4`, or `Pad0`..`Pad16` in the standard gamepad layout. */
@@ -28,15 +25,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   jump: ['Space', 'Pad0'],
-  crouch: ['KeyC', 'ControlLeft', 'Pad1', 'Pad5'],
-  sprint: ['ShiftLeft', 'ShiftRight', 'Pad10', 'Pad7'],
-  walk: ['AltLeft'],
-  attack: ['Mouse0', 'Pad2'],
-  strike: ['KeyF'],
-  interact: ['KeyE', 'Pad3'],
-  focus: ['KeyQ', 'Mouse2', 'Pad4'],
-  lookBack: ['KeyV', 'Mouse1', 'Pad11'],
-  drop: ['KeyG', 'Pad13'],
+  crouch: ['ShiftLeft', 'Pad1'],
+  attack: ['Mouse0', 'Pad7'],
   restart: ['KeyR', 'Pad8'],
   pause: ['Escape', 'Pad9'],
 };
@@ -64,7 +54,6 @@ export interface InputSettings {
   move: StickCurve;
   look: StickCurve;
   toggleCrouch: boolean;
-  toggleSprint: boolean;
 }
 
 export const DEFAULT_SETTINGS: InputSettings = {
@@ -76,7 +65,6 @@ export const DEFAULT_SETTINGS: InputSettings = {
   move: { inner: 0.14, outer: 0.92, power: 1.15 },
   look: { inner: 0.1, outer: 0.95, power: 1.9 },
   toggleCrouch: false,
-  toggleSprint: false,
 };
 
 /**
@@ -93,22 +81,16 @@ export function shapeStick(x: number, y: number, curve: StickCurve): { x: number
 
 const MAX_PITCH = 1.53;
 
-/** How far round a look back goes before the mouse adjusts it. */
-const BACK = 2.45;
-
 /** Combines the state of all devices. Pure, so bindings and curves can be tested without a browser. */
 export class ControlState {
   bindings: Bindings = structuredClone(DEFAULT_BINDINGS);
   settings: InputSettings = structuredClone(DEFAULT_SETTINGS);
   yaw = 0;
-  /** The look back while it is held, and the shoulder it goes over: the side of the last turn. */
-  private glance = BACK;
-  private side: -1 | 1 = 1;
   pitch = 0;
   private readonly down = new Set<string>();
   /** Pressed since the last frame was taken, so a tap shorter than a tick still counts. */
   private readonly tapped = new Set<string>();
-  private readonly toggled = new Map<Action, boolean>();
+  private crouched = false;
   private padMove = { x: 0, y: 0 };
   private padLook = { x: 0, y: 0 };
   /** Which kind of device was used last, for button prompts. */
@@ -119,9 +101,7 @@ export class ControlState {
     this.down.add(code);
     this.tapped.add(code);
     this.device = code.startsWith('Pad') ? 'gamepad' : 'keyboard';
-    for (const action of ['crouch', 'sprint'] as const) {
-      if (this.bindings[action].includes(code)) this.toggled.set(action, !this.toggled.get(action));
-    }
+    if (this.bindings.crouch.includes(code)) this.crouched = !this.crouched;
   }
   release(code: string): void {
     this.down.delete(code);
@@ -130,18 +110,13 @@ export class ControlState {
   releaseAll(): void {
     this.down.clear();
     this.tapped.clear();
-    this.toggled.clear();
+    this.crouched = false;
     this.padMove = { x: 0, y: 0 };
     this.padLook = { x: 0, y: 0 };
   }
 
   turn(dx: number, dy: number): void {
-    if (this.held('lookBack')) this.glance = Math.max(-2.7, Math.min(2.7, this.glance - dx));
-    else {
-      this.yaw -= dx;
-      if (Math.abs(dx) > 0.002) this.side = dx > 0 ? -1 : 1;
-      this.glance = this.side * BACK;
-    }
+    this.yaw -= dx;
     this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch - dy));
   }
   mouse(dx: number, dy: number): void {
@@ -168,21 +143,19 @@ export class ControlState {
     let x = on('right') - on('left') + this.padMove.x;
     let y = on('forward') - on('back') + this.padMove.y;
     const length = Math.hypot(x, y);
-    const top = this.held('walk') ? 0.5 : 1;
-    if (length > top) {
-      x *= top / length;
-      y *= top / length;
+    if (length > 1) {
+      x /= length;
+      y /= length;
     }
-    const button = (action: 'crouch' | 'sprint', toggle: boolean): boolean => (toggle ? this.toggled.get(action) === true : this.held(action));
     const out = {
       moveX: x,
       moveY: y,
       yaw: this.yaw,
       pitch: this.pitch,
       jump: this.held('jump'),
-      crouch: button('crouch', settings.toggleCrouch),
-      sprint: button('sprint', settings.toggleSprint),
-      glance: this.held('lookBack') ? this.glance : 0,
+      crouch: settings.toggleCrouch ? this.crouched : this.held('crouch'),
+      // There is one pace on a keyboard, the fastest. A stick held short of its end still walks.
+      sprint: length > 0.95,
     };
     this.tapped.clear();
     return out;

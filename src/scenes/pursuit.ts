@@ -164,9 +164,8 @@ class PursuitScene implements AppScene {
     if (this.bot) ({ input, action } = this.bot.frame());
     else {
       const d = (this.devices as InputDevices).state;
+      action = { attack: d.held('attack') };
       input = d.frame(Loop.STEP);
-      const armed = this.hunt.gun.held && d.held('focus');
-      action = { ...NO_ACTION, fire: armed && d.held('attack'), aim: d.held('focus'), strike: !armed && d.held('attack'), use: d.held('interact'), reload: d.held('interact'), drop: d.held('drop') };
     }
     this.hunt.step(input, action);
     this.before = this.after;
@@ -391,7 +390,7 @@ class PursuitScene implements AppScene {
     const gun = h.runner.gun;
     const lines = [
       `${h.seconds.toFixed(0)} s  act ${h.act}  ${h.alarm}  ${this.hunt.director.phase} ${this.hunt.director.stress.toFixed(2)}  → ${h.goal.site} ${Math.hypot(h.goal.position.x - s.com.x, h.goal.position.z - s.com.z).toFixed(0)} m  heli ${h.helicopter.state} ${h.helicopter.remaining.toFixed(0)}`,
-      `health ${(h.runner.health * 100).toFixed(0)}  ${s.verb}  ${Math.hypot(s.velocity.x, s.velocity.z).toFixed(1)} m/s${gun ? `  gun ${gun.rounds}+${gun.spare}` : ''}${h.runner.holds.map((x) => `  ${x.kind} ${x.grip.toFixed(2)}/${x.secured.toFixed(2)}`).join('')}`,
+      `health ${(h.runner.health * 100).toFixed(0)}  ${s.verb}  ${Math.hypot(s.velocity.x, s.velocity.z).toFixed(1)} m/s${gun ? `  gun ${gun.rounds}` : ''}${h.runner.holds.map((x) => `  ${x.kind} ${x.grip.toFixed(2)}/${x.secured.toFixed(2)}`).join('')}`,
       `wardens ${count('warden')}  interceptors ${count('interceptor')}  marksmen ${count('marksman')}  drones ${h.kestrels.length}`,
       ...this.said.map((x) => `${x.t.toFixed(0).padStart(4)}  ${x.text}`),
     ];

@@ -36,7 +36,7 @@ export interface Link {
 const REACH = 14;
 /** Take-off speed along and up of a strong runner. */
 const ALONG = 7.2;
-const UP = 3.1;
+const UP = 3.9;
 
 /** Whether a strong runner could cross at all: a wide filter before the simulation decides. */
 export function plausible(gap: number, rise: number): boolean {

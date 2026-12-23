@@ -70,6 +70,7 @@ export const act = {
     for (const o of options) {
       if (!fresh && b.jumpPressed && (o.score < 0.6 || (o.hurts && o.score < 1.5))) break;
       if (auto && o.score < 2) break;
+      if (auto && o.leap) continue;
       // A held button only asks for a traversal; a plain hop needs a press.
       if (!b.jumpPressed && o.score < 1.5) break;
       if (!b.jumpPressed && o.hurts) continue;

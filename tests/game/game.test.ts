@@ -215,7 +215,7 @@ describe('tutorial', () => {
     const feet = player.position.y - 0.98;
     const ahead = { x: player.position.x + 1, z: player.position.z };
     /** The runner at a sprint, `height` before them, and ground `deep` below their feet behind it. */
-    const offered = (height: number, deep: number, t = new Tutorial(new Set(['move', 'look', 'sprint'] as const)), at = 30): string[] => {
+    const offered = (height: number, deep: number, t = new Tutorial(new Set(['move', 'look', 'follow'] as const)), at = 30): string[] => {
       const fake = {
         outcome: null, after: { ...run.after, player: { ...player, mode: 'ground', supportWidth: 1, velocity: { x: 6, y: 0, z: 0 }, offer: { verb: 'speed-vault', point: { ...ahead, y: feet + height } } } },
         hunt: { seconds: at, units: [], holds: [], gun: { held: false }, player: { position: player.position, velocity: { x: 6, y: 0, z: 0 } }, world: { clear: () => false, raycast: (o: { y: number }, _: unknown, far: number) => (o.y - far <= feet - deep ? { dist: 1 } : null) } },
@@ -226,7 +226,7 @@ describe('tutorial', () => {
     expect(offered(0.55, 0)).toEqual([]);
     expect(offered(1, 4)).toEqual([]);
     const seen = { vault: 3 };
-    const known = new Tutorial(new Set(['move', 'look', 'sprint'] as const), true, seen);
+    const known = new Tutorial(new Set(['move', 'look', 'follow'] as const), true, seen);
     offered(1, 0, known);
     for (let i = 0; i < 9 * 120; i++) offered(0.55, 0, known, 31 + i / 120);
     expect(known.known.has('vault')).toBe(true);
@@ -244,7 +244,7 @@ describe('tutorial', () => {
       g.block(-15, 15, -20, 0, 30, 0, MAT.concrete);
       g.block(-15, 15, 0, 0.8, 0.18, 0, MAT.concrete);
     });
-    const taught = (): Tutorial => new Tutorial(new Set(['move', 'look', 'sprint', 'vault', 'climb', 'jump'] as const));
+    const taught = (): Tutorial => new Tutorial(new Set(['move', 'look', 'follow', 'vault', 'climb', 'jump'] as const));
     /** Stands about, then over the guard, hangs for a while and swings in. */
     const visit = (world: CollisionWorld, t: Tutorial): string[] => {
       const player = new Player(world, { at: { x: 0, y: 0, z: 0.6 }, yaw: 0, seed: 1 });

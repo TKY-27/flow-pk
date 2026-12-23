@@ -33,6 +33,8 @@ export class Hud {
   private readonly ctx = this.canvas.getContext('2d') as CanvasRenderingContext2D;
   private readonly condition = h('i');
   private readonly rounds = h('div', { class: 'rounds' });
+  /** Where the gun points. Only there while there is a gun. */
+  private readonly aim = h('div', { class: 'aim', hidden: true });
   private readonly prompt = h('div', { class: 'prompt' });
   private readonly hurts = h('div', { class: 'hurts' });
   readonly subtitle = h('div', { class: 'subtitle', role: 'log', 'aria-live': 'off' });
@@ -54,7 +56,7 @@ export class Hud {
     this.el = h('div', { class: 'hud', 'aria-hidden': 'true' },
       this.marker, this.hurts,
       h('div', { class: 'plan' }, this.canvas, h('div', { class: 'condition' }, this.condition)),
-      this.rounds, this.prompt);
+      this.rounds, this.aim, this.prompt);
     this.restyle();
   }
 
@@ -111,7 +113,7 @@ export class Hud {
     if (rounds !== this.shown.rounds) {
       this.shown.rounds = rounds;
       this.rounds.replaceChildren(...Array.from({ length: Math.max(0, rounds) }, () => h('i')));
-      this.rounds.classList.toggle('empty', rounds === 0);
+      this.aim.hidden = rounds < 0;
     }
     if (this.line && (this.line.left -= f.dt) <= 0) this.stopSubtitle();
   }

@@ -4,7 +4,7 @@
  *   place=slice draws the city under its even stand-in light; world=/assets/world once that is baked
  *   place=block   the lit test block of the renderer, collision taken from its mesh
  *   who=noor     cam=fp|side|chase|front   dist=METRES   pitch=RADIANS (fixed gaze)   from=SECONDS (skips ahead)
- *   gun=carry|aim|fire|reload   grabbed=1   health=0..1   strike=shove|disarm|slide|wall-kick (every 1.5 s)
+ *   gun=carry|aim|fire   grabbed=1   health=0..1   strike=punch|slide|wall-kick (every 1.5 s)
  *   head=comfortable|authentic|motion_safe   fov=DEGREES (vertical; 64.4 is what the game's lens shows)   slow=0.25   nobody=1 (no character)   hud=1
  * The slice is drawn by the FlowPK renderer, the gym by plain three.js.
  */
@@ -247,12 +247,12 @@ class AnimScene implements AppScene {
     const ahead = (far: number, up: number, side = 0): V3 => ({
       x: s.eye.x - Math.sin(s.viewYaw) * far + Math.cos(s.viewYaw) * side, y: s.eye.y + up, z: s.eye.z - Math.cos(s.viewYaw) * far - Math.sin(s.viewYaw) * side,
     });
-    if (strike && Math.floor((this.clock + 1.3) / 1.5) !== Math.floor((this.clock + 1.3 - dt) / 1.5)) this.actor.strike(strike, strike === 'shove' || strike === 'disarm' ? ahead(0.62, -0.3) : ahead(0.85, -0.75, 0.1));
+    if (strike && Math.floor((this.clock + 1.3) / 1.5) !== Math.floor((this.clock + 1.3 - dt) / 1.5)) this.actor.strike(strike, strike === 'punch' ? ahead(0.7, -0.05) : ahead(0.85, -0.75, 0.1));
     if (gun === 'fire' && this.clock > 0.5 && this.clock % 0.6 < dt) this.actor.fire();
     if (!gun && health === 1 && !params.has('grabbed')) return;
     const runner: RunnerSnapshot = {
       health, regenDelay: 0, suppression: 0, aimOffset: { yaw: 0, pitch: 0 }, kick: { yaw: 0, pitch: 0 }, exposure: 0,
-      gun: gun ? { rounds: 5, capacity: 8, spare: 1, reload: gun === 'reload' ? (this.clock / 1.9) % 1 : 0, raised: gun === 'aim' || gun === 'fire' ? Math.min(1, this.clock * 4) : 0 } : null,
+      gun: gun ? { rounds: 5, raised: gun === 'aim' || gun === 'fire' ? Math.min(1, this.clock * 4) : 0 } : null,
       holds: params.has('grabbed') ? [{ by: 1, kind: 'grab', at: ahead(0.24, -0.42, 0.12), grip: 1, secured: (this.clock / 3) % 1 }] : [],
     };
     this.actor.runner(runner, dt);

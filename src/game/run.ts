@@ -88,6 +88,8 @@ export class Run {
     this.log.push(...events);
     this.before = this.after;
     this.after = this.bodies();
+    // Nobody flies back to the roof they fell from: there is nothing to show between the two.
+    if (events.some((e) => e.type === 'setback')) this.before = this.after;
   }
 
   /** Everything that happened since the last call, in order. */

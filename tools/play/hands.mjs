@@ -3,7 +3,7 @@
 //   node tools/play/hands.mjs --moves build/play/moves.json [--port 5187] [--seed 1] [--difficulty normal] [--frames 6] [--last 1] [--out build/play/hands.jpg]
 // moves.json: [{ "for": 0.5, "moveY": 1, "sprint": true, "turn": -20, "pitch": -5, "jump": true }, ...]
 //   for: seconds   turn: degrees added to the view over the burst, left positive   pitch: degrees, absolute   the rest as in
-//   InputFrame and ActionFrame (moveX, moveY, sprint, jump, crouch, glance, strike, fire, aim, use, reload, drop)
+//   InputFrame and ActionFrame (moveX, moveY, sprint, jump, crouch, glance, attack)
 //   to: [x, z] turn to a place in the world first   face: turn to the nearest pursuer in view first   gun: N puts a handgun with N rounds into the hand, to try it out
 // All bursts are simulated again from the start, which takes a second; the pictures show the last ones (--last N).
 import { spawnSync } from 'node:child_process';
@@ -27,7 +27,7 @@ try {
     const old = g.run;
     g.ui.start({ type: 'restart' });
     while (g.run === old || !g.run) await new Promise((r) => setTimeout(r, 5));
-    let yaw = g.course.yaw;
+    let yaw = g.last.yaw;
     /** One burst; `draw` renders this many frames of it. */
     window.__burst = async (m, draw) => {
       const { for: seconds = 0.5, turn = 0, pitch = -4, gun = 0, face = false, to = null, ...held } = m;

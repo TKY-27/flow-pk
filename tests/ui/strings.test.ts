@@ -86,7 +86,7 @@ describe('strings', () => {
   });
 
   it('leaves key caps for the caller', () => {
-    expect(text('ja', 'prompt.balance')).toContain('{@sprint}');
+    expect(text('ja', 'prompt.slide')).toContain('{@down}');
   });
 
   it('shows times that never run ahead of the run', () => {

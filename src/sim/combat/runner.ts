@@ -2,7 +2,7 @@ import * as M from '../../core/exact';
 import type { Rng } from '../../core/rng';
 import { DT } from '../contract';
 import type { Player } from '../player';
-import type { ActionFrame, GunSnapshot, HoldSnapshot, HuntEvent } from '../pursuit/contract';
+import type { GunSnapshot, HoldSnapshot } from '../pursuit/contract';
 import type { Rules } from '../pursuit/rules';
 import { clamp, clamp01, lenH, lerp, v3, type V3 } from '../vec';
 
@@ -41,9 +41,7 @@ export class Health {
   }
 }
 
-const CAPACITY = 8;
 const CYCLE = 0.17;
-const RELOAD = 1.9;
 
 export interface Shot {
   muzzle: V3;
@@ -51,15 +49,11 @@ export interface Shot {
   pitch: number;
 }
 
-/** The handgun in the runner's hand. Small, loud, soon empty. */
+/** The handgun in the runner's hand. Small, loud, and gone when it is empty. */
 export class RunnerGun {
   rounds = 0;
-  spare = 0;
-  held = false;
   raised = 0;
   private cooldown = 0;
-  private reloading = 0;
-  private trigger = false;
   /** Seconds for which a pulled trigger still waits for the gun to come up. */
   private pending = 0;
   /** Seconds for which the arms stay up after a shot. */
@@ -75,19 +69,11 @@ export class RunnerGun {
   }
 
   take(rounds: number): void {
-    if (!this.held) {
-      this.held = true;
-      this.rounds = Math.min(CAPACITY, rounds);
-      this.spare += Math.max(0, rounds - CAPACITY);
-    } else this.spare += rounds;
+    this.rounds += rounds;
   }
-
-  /** Lets go of it. Returns the rounds that go with it. */
-  release(): number {
-    const n = this.rounds + this.spare;
-    this.held = false;
-    this.rounds = this.spare = this.raised = this.reloading = this.pending = 0;
-    return n;
+  /** In the hand until the last shot has been seen to leave it. */
+  get held(): boolean {
+    return this.rounds > 0 || this.steady > 0;
   }
 
   get aimOffset(): { yaw: number; pitch: number } {
@@ -95,11 +81,11 @@ export class RunnerGun {
   }
 
   snapshot(): GunSnapshot | null {
-    return this.held ? { rounds: this.rounds, capacity: CAPACITY, spare: this.spare, reload: this.reloading > 0 ? 1 - this.reloading / RELOAD : 0, raised: this.raised } : null;
+    return this.held ? { rounds: this.rounds, raised: this.raised } : null;
   }
 
   /** Returns a shot when the trigger breaks. `busy` hands cannot aim: they are holding a wall, a bar or a person. */
-  step(player: Player, view: { yaw: number; pitch: number }, act: ActionFrame, suppression: number, busy: boolean, tick: number, events: HuntEvent[]): Shot | null {
+  step(player: Player, view: { yaw: number; pitch: number }, pulled: boolean, suppression: number, busy: boolean): Shot | null {
     this.t += DT;
     const { recoil, sway, kick } = this;
     // Recoil is a push on a spring that the arms pull back.
@@ -109,8 +95,12 @@ export class RunnerGun {
       recoil[pos] += recoil[vel] * DT;
       kick[pos] *= 1 - 7 * DT;
     }
-    if (!this.held) return null;
-    this.raised = clamp01(this.raised + ((act.aim || this.pending > 0 || this.steady > 0) && !busy && this.reloading <= 0 ? 4 : -6) * DT);
+    this.steady = Math.max(0, this.steady - DT);
+    if (!this.held) {
+      this.raised = this.pending = 0;
+      return null;
+    }
+    this.raised = clamp01(this.raised + ((this.pending > 0 || this.steady > 0) && !busy ? 8 : -6) * DT);
 
     // Breath moves the barrel slowly, a running body moves it fast, wounds and fear add tremor.
     const breath = 0.25 + 1.3 * player.exertion;
@@ -123,36 +113,12 @@ export class RunnerGun {
     sway.yaw = hold * (0.007 * breath * M.sin(this.t * rate * 0.53 + 1) + 0.022 * move * M.sin(this.t * 4.65 + 0.6) + 0.006 * tremor * M.sin(this.t * 27.1 + 2));
 
     this.cooldown = Math.max(0, this.cooldown - DT);
-    this.steady = Math.max(0, this.steady - DT);
-    if (this.reloading > 0) {
-      // Hands that are needed elsewhere keep the magazine where it was.
-      if (!busy) this.reloading -= DT * lerp(0.7, 1, player.condition);
-      if (this.reloading <= 0) {
-        const n = Math.min(CAPACITY - this.rounds, this.spare);
-        this.rounds += n;
-        this.spare -= n;
-        this.reloading = 0;
-        events.push({ type: 'reload', tick, by: 'runner', phase: 'end' });
-      }
-      this.trigger = act.fire;
-      return null;
-    }
-    if (act.reload && this.spare > 0 && this.rounds < CAPACITY) {
-      this.reloading = RELOAD;
-      events.push({ type: 'reload', tick, by: 'runner', phase: 'start' });
-      return null;
-    }
-    if (act.fire && !this.trigger) this.pending = 0.6;
-    this.trigger = act.fire;
+    if (pulled && this.rounds > 0) this.pending = 0.6;
     this.pending = busy ? 0 : Math.max(0, this.pending - DT);
     // It does not go off at the hip: it comes up, and then it is loud.
     if (this.pending <= 0 || this.raised < 0.55 || this.cooldown > 0) return null;
     this.pending = 0;
-    this.steady = 0.5;
-    if (this.rounds === 0) {
-      events.push({ type: 'dry-fire', tick, by: 'runner' });
-      return null;
-    }
+    this.steady = 0.9;
     this.rounds--;
     this.cooldown = CYCLE;
     const off = this.aimOffset;

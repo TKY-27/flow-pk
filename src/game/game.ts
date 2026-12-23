@@ -18,9 +18,10 @@ import { Player } from '../sim/player';
 import { type ActionFrame, NO_ACTION } from '../sim/pursuit/contract';
 import { grasped } from '../sim/pursuit/grasp';
 import { RULES } from '../sim/pursuit/rules';
-import { dist, distH, dot, lenH, norm, sub, v3, type V3 } from '../sim/vec';
+import { dist, distH, dot, lenH, norm, sub, v3, type V3, yawOf } from '../sim/vec';
 import { DIFFICULTIES, type Difficulty, type DifficultyFacts, type LoadStage, type Projected, type PursuerView, type RunnerInfo, type UiCommand, type UiFrame, type UiHost } from '../ui/contract';
 import { explain } from '../ui/boot';
+import { MARKER } from '../ui/hud';
 import { FlowUi } from '../ui/index';
 import { prefersReducedMotion, type Settings } from '../ui/settings';
 import { loadCollision } from '../world/collision';
@@ -28,6 +29,7 @@ import { districtOf, layoutOf, soundSources, streetLevel } from '../world/places
 import { inView, Streamer } from '../world/stream';
 import { Controls } from './controls';
 import type { Course } from './course';
+import { Guide } from './view/guide';
 import { bestTape, courseKey, keepTape, Recorder } from './ghost';
 import { Dialogue, type Memory, type Script, type Spoken } from './dialogue';
 import { audioOf, headOf, type Level, opticsOf, pickQuality, qualityOf, shakeOf, verticalFov } from './options';
@@ -108,6 +110,7 @@ export class Game implements UiHost {
   private readonly stage: Stage;
   private driven: (() => InputFrame) | null = null;
   private released = Infinity;
+  private lead: { yaw: number; time: number } | null = null;
   /** The last input a sequence gave, for the blend into the player's. */
   private handed: InputFrame = NO_INPUT;
   private last: InputFrame = { ...NO_INPUT };
@@ -117,6 +120,7 @@ export class Game implements UiHost {
   private readonly frameData: UiFrame = { dt: 0, runTime: null, player: { pos: v3(), yaw: 0, condition: 1 }, objective: null, pursuers: [], rounds: null };
   private recorder: Recorder | null = null;
   private ghost: Ghost | null = null;
+  private guide: Guide | null = null;
   private clock = 0;
   private wall = 0;
   private dt = 0;
@@ -329,7 +333,8 @@ export class Game implements UiHost {
     if (this.pose) this.unpose();
     if (this.audio) this.audio.runnerBody = RUNNERS.find((r) => r.id === runner)?.body ?? 'woman';
     if (runner !== this.people.me.character.id) await this.people.wear(runner);
-    const intro = !again && !this.options.automatic && difficulty !== 'free' ? this.stage.sequence('intro') : undefined;
+    // The film is for whoever has not seen it.
+    const intro = !again && !this.memory.intro && !this.options.automatic && difficulty !== 'free' ? this.stage.sequence('intro') : undefined;
     const { restart } = this.course;
     const course = intro || !restart ? this.course : { ...this.course, spawn: restart.at, yaw: restart.yaw };
     const seed = this.options.seed ?? Math.floor(Math.random() * 2 ** 31);
@@ -337,14 +342,20 @@ export class Game implements UiHost {
     this.run = new Run({
       world: this.world, map: this.map, course, seed, difficulty, runner, assistance: settings.assistance, head: headOf(settings), district: this.district, streetY: this.street, layout: layoutOf(this.index),
     });
+    this.guide = new Guide(this.world);
+    this.flow.dynamic.add(this.guide.mesh);
+    this.guide.update(this.run, 1, MARKER[settings.marker]);
+    // Whoever starts on the roof starts with the way in front of them.
+    const ahead = intro ? null : this.guide.heading;
+    const yaw = ahead ? yawOf(ahead) : course.yaw;
     this.recorder = this.options.automatic ? null : new Recorder();
     void this.haunt(this.run);
     // The story is about being hunted. Without the hunt the city is quiet.
     this.dialogue = difficulty === 'free' ? null : new Dialogue(this.script, { speak: (s) => this.speak(s), cue: (name) => this.cue(name) }, this.memory, seed);
     this.tutorial = new Tutorial(new Set(this.memory.learned as never[]), settings.prompts, this.memory.seen);
     this.pilot = this.options.pilot?.(this.run) ?? null;
-    this.controls.face(course.yaw);
-    this.last = { ...NO_INPUT, yaw: course.yaw };
+    this.controls.face(yaw);
+    this.last = { ...NO_INPUT, yaw };
     this.people.group.visible = this.props.group.visible = true;
     this.shake = { yaw: 0, pitch: 0, vy: 0, vp: 0 };
     this.flow.resetHistory();
@@ -359,6 +370,8 @@ export class Game implements UiHost {
       ui.event({ type: 'cinematic', playing: false });
       if (skipped) this.dialogue?.stop();
       this.memory.intro = true;
+      const way = this.guide?.heading;
+      if (way) this.lead = { yaw: yawOf(way), time: 1.2 };
     }
     if (this.run) ui.event({ type: 'run-started' });
   }
@@ -384,11 +397,14 @@ export class Game implements UiHost {
     this.stage.forget();
     this.ghost?.dispose();
     this.ghost = null;
+    this.guide?.dispose();
+    this.guide = null;
     this.recorder = null;
     this.run.dispose();
     this.run = null;
     this.pilot = null;
     this.driven = null;
+    this.lead = null;
     this.known.clear();
     this.people.reset();
     this.props.reset();
@@ -588,13 +604,12 @@ export class Game implements UiHost {
     const { run } = this;
     if (this.pilot && !this.driven) return this.pilot.frame();
     if (this.scripted) {
-      const { fire = false, aim = false, strike = false, use = false, reload = false, drop = false, ...input } = this.scripted;
+      const { attack = false, ...input } = this.scripted;
       const wish = { ...this.last, ...input };
       // Hands on the runner pull the view of a scripted player round as they do with anybody's.
-      return { input: { ...wish, ...(run && grasped(run.hunt, run.hunt.view)) }, action: { fire, aim, strike, use, reload, drop } };
+      return { input: { ...wish, ...(run && grasped(run.hunt, run.hunt.view)) }, action: { attack } };
     }
-    const gun = run!.hunt.gun;
-    const own = this.controls.frame(DT, gun.held, gun.rounds === 0);
+    const own = this.controls.frame(DT);
     if (this.driven) {
       const given = (this.handed = this.driven());
       // Whoever moves early has control at once.
@@ -608,6 +623,14 @@ export class Game implements UiHost {
     if (pulled) {
       this.controls.face(pulled.yaw, pulled.pitch);
       Object.assign(own.input, pulled);
+    }
+    // The film ends with a look over the city. The way may lead elsewhere, so the head turns to it once.
+    if (this.lead) {
+      const left = Math.atan2(Math.sin(this.lead.yaw - own.input.yaw), Math.cos(this.lead.yaw - own.input.yaw));
+      own.input.yaw += left * Math.min(1, DT * 5);
+      this.controls.face(own.input.yaw, own.input.pitch);
+      this.lead.time -= DT;
+      if (this.lead.time < 0 || Math.abs(left) < 0.05) this.lead = null;
     }
     if (this.released < HANDOVER) {
       this.released += DT;
@@ -638,6 +661,12 @@ export class Game implements UiHost {
       this.people.event(e);
       this.props.event(e, (id) => this.people.muzzle(id), this.people.me.group);
       dialogue?.event(e, run);
+      if (e.type === 'setback') {
+        this.last = { ...NO_INPUT, yaw: e.yaw };
+        this.controls.face(e.yaw);
+        this.flow.resetHistory();
+        this.ui.event({ type: 'setback' });
+      }
       if (e.type === 'hurt') this.ui.event({ type: 'hurt', from: e.cause === 'fall' ? null : e.from, amount: e.amount });
       if (e.type === 'hurt' || (e.type === 'landing' && e.impact > 5)) this.jolt(e.type === 'hurt' ? 0.4 + e.amount * 2 : e.impact / 14);
       if (e.type === 'story' && e.beat === 'turn' && dialogue) {
@@ -685,6 +714,10 @@ export class Game implements UiHost {
     if (!staged) this.eyes(run, real);
     if (this.state !== 'paused') this.caption(real);
     this.ghost?.update(run.seconds, camera.position, dt);
+    if (this.guide) {
+      this.guide.mesh.visible = !this.stage.active && this.state === 'run';
+      this.guide.update(run, dt, MARKER[this.ui.settings.marker]);
+    }
     this.props.radioInHand = this.stage.active;
     this.props.update(snapshot.hunt, staged === 'own' ? null : snapshot.helicopter, dt, camera, this.people.me);
     camera.updateMatrixWorld();
@@ -754,7 +787,7 @@ export class Game implements UiHost {
       f.objective = { id: hunt.goal.site as 'hospital', pos: hunt.goal.position };
       f.rounds = hunt.gun.held ? hunt.gun.rounds : null;
       f.pursuers = this.noticed(run);
-      if (hunt.gun.held && hunt.gun.raised > 0.5) this.controls.assist(this.nearTarget(run), this.ui.settings.aimAssist);
+      if (hunt.gun.held) this.controls.assist(this.nearTarget(run), this.ui.settings.aimAssist);
       else this.controls.assist(0, 'off');
     }
     this.ui.frame(f);

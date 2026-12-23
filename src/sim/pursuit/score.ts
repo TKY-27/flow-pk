@@ -66,7 +66,7 @@ export class ScoreKeeper {
   }
 
   struck(kind: StrikeKind): void {
-    this.style += kind === 'shove' || kind === 'shoulder' ? 1 : 4;
+    this.style += kind === 'punch' || kind === 'shoulder' ? 1 : 4;
   }
   seen(): void {
     this.stats.timesSeen++;

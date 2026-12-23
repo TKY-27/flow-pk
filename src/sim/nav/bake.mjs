@@ -4,6 +4,7 @@
 //   node src/sim/nav/bake.mjs --city --since COMMIT      (or the folder of a copy of that world)
 // The second form keeps every way that begins further than 12 m from anything that changed since the commit whose world the
 // present file was built from. That is only valid while the controller, the driver and the search are the same.
+//   node src/sim/nav/bake.mjs --city --more      after jumps have become stronger: keeps all ways and tries only the leaps that are missing
 // `--world FOLDER` works on an export that is not live yet. With --yard N it builds the test quarter N of src/sim/pursuit/yard.ts into build/yard-N.nav.bin instead.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
@@ -67,6 +68,20 @@ async function present(load, commit, bounds) {
     for (let k = Math.max(0, k0); k <= Math.min(nz - 1, k1); k++) touched.fill(1, k * nx + Math.max(0, i0), k * nx + Math.max(0, Math.min(nx - 1, i1) + 1));
   }
   return { map, touched, bounds: { min, max } };
+}
+
+/** The present file with all its ways, and the leaps between its cells that no runner makes in it. */
+async function stronger(load, world) {
+  const { loadNav } = await load('/src/sim/nav/file.ts');
+  const { candidates } = await load('/src/sim/nav/links.ts');
+  const b = await readFile(target);
+  const { map } = loadNav(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  const pair = (l) => map.of[l.from] * 1048576 + map.of[l.to];
+  const links = map.links.filter((l) => l.kind !== 'stair');
+  const made = new Set(links.filter((l) => l.time[0] < Infinity).map(pair));
+  const found = candidates(world, map.grid, map.of).filter((c) => c.kind === 'jump' && c.gap >= 1.2 && !made.has(pair(c)));
+  console.log(`${links.length} ways stand, ${found.length} leaps to try`);
+  return { grid: map.grid, links, found };
 }
 
 /** The same cell in another grid, or -1. */
@@ -141,10 +156,11 @@ if (isMainThread) {
     const build = await load('/src/sim/nav/build.ts');
     const { saveNav } = await load('/src/sim/nav/file.ts');
     const { world, bounds: fresh, cores: known } = await theWorld(load);
+    const more = process.argv.includes('--more') ? await stronger(load, world) : null;
     const old = since ? await present(load, since, fresh) : null;
-    const bounds = old ? old.bounds : fresh;
-    const { grid, found } = build.survey(world, bounds, old ? (g) => touchNew(old, g) : undefined);
-    const still = old ? kept(old, grid) : [];
+    const bounds = old ? old.bounds : more ? more.grid.bounds : fresh;
+    const { grid, found } = more ?? build.survey(world, bounds, old ? (g) => touchNew(old, g) : undefined);
+    const still = more ? more.links : old ? kept(old, grid) : [];
     if (old) console.log(`${still.length} of ${old.map.links.filter((l) => l.kind !== 'stair').length} ways stand, ${found.length} to try, ${((100 * old.touched.reduce((a, b) => a + b, 0)) / old.touched.length).toFixed(1)} % of the ground touched`);
     const stand = build.squares(grid, still);
     const parts = [...build.squares(grid, found)].map(([key, list]) => ({ list, known: stand.get(key) ?? [] }));

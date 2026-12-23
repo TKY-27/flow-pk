@@ -15,7 +15,7 @@ The handler is a retired building inspector. The interface speaks her drawing la
 - The wordmark is a jump: FLOW stands on one roof, PK has landed on a lower one.
 
 Sheets are enamel white (#e8eaec) with ink (#12181c). They are as bright as the city, so coming back to the run does not blind.
-**Red (#e4002b) means the place you are going to and nothing else**: marker, chosen line, progress. The route is drawn in ink.
+**Red (#e4002b) means the place you are going to and the way there, and nothing else**: marker, arrows on the roofs, chosen line, progress. The route is drawn in ink.
 Type is Archivo with Noto Sans JP, SC and TC, sentence case, two weights.
 
 ### Directions tried
@@ -30,7 +30,7 @@ Boards over a frame of our own renderer: `docs/evidence/interface/direction-{a,b
 
 Studied from images in `reference/media/ui/` (not committed): British Rail, Aicher's Munich signs, Lisbon street plates, Taipei metro
 signs, microfilm and census cards, the two title sequences above, and 131 store screenshots of 16 games. *Cairn*'s attempt lines on the wall
-are the precedent for the run drawing. *Mirror's Edge* was studied to stay away from: no blue-white gradient panels, no red route.
+are the precedent for the run drawing. *Mirror's Edge* was studied to stay away from: no blue-white gradient panels, no red route in the menus (in the world there is one now, decision 68).
 
 ## Contract
 
@@ -98,12 +98,12 @@ Vite 8.4 allows one dev server per dependency cache. If another agent has one, u
 - Colour never carries meaning alone: pursuers are ▲ above, ▼ below, ● level, solid while they see you.
 - Two short strokes before a name mean radio: the runner's two clicks.
 - The handler has no name in the subtitles (decision 9).
-- Slide is on C, not Ctrl: Ctrl+W closes the tab in every browser.
+- Nine actions, four of them directions: Space up, Shift down, left button hands, R and Escape. Before adding a tenth, read decision 66. Not on Ctrl: Ctrl+W closes the tab in every browser.
 
 ## Left out on purpose
 
 A momentum meter: speed is already in the picture, the breath and the wind, and a gauge would pull the eyes off the next edge.
-A crosshair: the combat lead should ask for one if the gun needs it. An option to hide the HUD: nobody asked for it.
+The crosshair is one dot, there only while there is a gun (`.aim`). An option to hide the HUD: nobody asked for it.
 
 ## Measured
 

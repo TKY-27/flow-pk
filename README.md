@@ -15,11 +15,13 @@ It needs WebGPU and a desktop graphics card. Whole runs were played in Chrome on
 
 | | Keyboard and mouse |
 |---|---|
-| Move, sprint | W A S D, Shift |
+| Run | W A S D |
 | Jump, vault, climb | Space |
-| Slide, roll, let go; over a railing and down a facade | C |
-| Look behind, strike or disarm, drop the gun | V, F, G |
+| Slide, roll, let go; over a railing and down a facade | Shift |
+| Punch whoever is near, or shoot if you picked up a gun | left mouse button |
 | Start again | hold R |
+
+Follow the red arrows: they are the way to the helicopter. A fall costs a third of your health and puts you back on the roof.
 
 Everything can be changed in the settings, and gamepads work.
 

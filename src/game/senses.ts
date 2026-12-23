@@ -90,7 +90,7 @@ export class Senses {
         if (e.phase === 'swell' || e.phase === 'crumble') flow.effects.spawn({ kind: 'foam', pos: t(e.at), normal: [0, 1, 0], strength: 2 });
         break;
       case 'strike':
-        city?.baton(e.at, true);
+        if (e.on !== null) city?.baton(e.at, true);
         break;
       case 'reaction':
         if (e.kind === 'fall' || e.kind === 'down') city?.bodyFall(e.at);

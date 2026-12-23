@@ -129,6 +129,16 @@ export class Player {
     return twin;
   }
 
+  /** Stands somewhere else, as if nothing had happened on the way. */
+  place(at: V3, yaw: number): void {
+    const { b } = this;
+    const fresh = new Player(b.world, { at, yaw, assist: b.assist, head: this.head.profile });
+    fresh.condition = b.condition;
+    fresh.b.tick = fresh.b.verbTick = b.tick;
+    fresh.b.why = b.why;
+    this.become(fresh);
+  }
+
   /** Goes on as another body in the same world: position, speed, stride, breath and gaze. For a scene that hands over to play. */
   become(other: Player): void {
     Object.assign(this, other.clone());

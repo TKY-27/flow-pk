@@ -120,19 +120,6 @@ describe('details a viewer would miss', () => {
     expect(Math.abs((snapshots.at(-1) as PlayerSnapshot).viewYaw)).toBeLessThan(0.05);
   });
 
-  it('the look back is a held button: the mouse then moves the glance, and letting go returns to the way', () => {
-    const c = new ControlState();
-    c.mouse(-50, 0);
-    const before = c.frame(1 / 120);
-    c.press('KeyV');
-    c.mouse(-40, 0);
-    const held = c.frame(1 / 120);
-    expect(held.yaw).toBe(before.yaw);
-    expect(Math.abs(held.glance)).toBeGreaterThan(2);
-    c.release('KeyV');
-    expect(c.frame(1 / 120)).toMatchObject({ yaw: before.yaw, glance: 0 });
-  });
-
   it('knocked over without way on, the runner sits down and gets up sideways; at a run they go down forwards', () => {
     const drop = (speed: number): string[] => {
       const w = env.worldOf((g) => {

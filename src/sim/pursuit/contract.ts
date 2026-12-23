@@ -10,18 +10,10 @@ import type { V3 } from '../vec';
 
 /** What the hands are asked to do during one tick. Movement stays in `InputFrame`. */
 export interface ActionFrame {
-  fire: boolean;
-  /** Bring the gun to the eye. Steadier, and slows a sprint. */
-  aim: boolean;
-  /** Hit, kick, shove, disarm, tear loose. What it becomes depends on what the body is doing. */
-  strike: boolean;
-  /** Take the item at your feet. Also happens by itself when a slide or a roll passes over a gun. */
-  use: boolean;
-  reload: boolean;
-  /** Get rid of the gun: at somebody in front, or just away. */
-  drop: boolean;
+  /** The one button for the hands: hits whoever is in reach, or else fires the gun if there is one. */
+  attack: boolean;
 }
-export const NO_ACTION: Readonly<ActionFrame> = Object.freeze({ fire: false, aim: false, strike: false, use: false, reload: false, drop: false });
+export const NO_ACTION: Readonly<ActionFrame> = Object.freeze({ attack: false });
 
 /** `free` is the city without a hunt. */
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'free';
@@ -198,10 +190,6 @@ export interface Helicopter {
 
 export interface GunSnapshot {
   rounds: number;
-  capacity: number;
-  spare: number;
-  /** 0 idle, otherwise progress of the reload. */
-  reload: number;
   raised: number;
 }
 
@@ -287,7 +275,7 @@ export type Pool =
   | 'first_sighting' | 'shot_at' | 'lost_them' | 'marksman' | 'drone' | 'foam' | 'weapon' | 'to_units' | 'regret_shots'
   | 'lost_sight' | 'standing_still' | 'marksman_near' | 'caught' | 'fell' | 'too_late';
 
-export type StrikeKind = 'slide' | 'wall-kick' | 'vault-kick' | 'stomp' | 'shoulder' | 'shove' | 'disarm' | 'baton' | 'tackle';
+export type StrikeKind = 'slide' | 'wall-kick' | 'vault-kick' | 'stomp' | 'shoulder' | 'punch' | 'baton' | 'tackle';
 
 export type HuntEvent =
   /**
@@ -306,7 +294,7 @@ export type HuntEvent =
   | { type: 'leave'; tick: number; unit: number; at: V3 }
   | { type: 'notice'; tick: number; unit: number; how: 'sight' | 'sound' | 'radio' | 'birds'; at: V3 }
   | { type: 'reaction'; tick: number; unit: number; kind: 'stagger' | 'fall' | 'edge' | 'down' | 'rise' | 'surrender' | 'collide' | 'refuse' | 'winded' | 'flinch'; at: V3; impulse: V3; part: BodyPart | null }
-  | { type: 'strike'; tick: number; kind: StrikeKind; by: number | 'runner'; on: number | 'runner'; at: V3; impulse: V3 }
+  | { type: 'strike'; tick: number; kind: StrikeKind; by: number | 'runner'; on: number | 'runner' | null; at: V3; impulse: V3 }
   | { type: 'hold'; tick: number; kind: HoldSnapshot['kind']; by: number; phase: 'start' | 'slip' | 'break' | 'secured'; at: V3 }
   /** `path` holds the muzzle, each ricochet or exit point, and the end. */
   | { type: 'shot'; tick: number; by: number | 'runner'; weapon: 'handgun' | 'rifle'; path: V3[] }
@@ -315,6 +303,8 @@ export type HuntEvent =
   /** A round passes the runner's head. */
   | { type: 'whiz'; tick: number; at: V3; distance: number }
   | { type: 'hurt'; tick: number; amount: number; cause: 'round' | 'baton' | 'shock' | 'fall' | 'tackle'; part: BodyPart | null; from: V3 }
+  /** A fall that costs health and not the run: the runner is back where they last stood safely, looking along `yaw`. */
+  | { type: 'setback'; tick: number; at: V3; yaw: number }
   | { type: 'wounded'; tick: number; unit: number; part: BodyPart; at: V3; impulse: V3 }
   | { type: 'item'; tick: number; item: number; phase: 'drop' | 'take' | 'empty'; at: V3 }
   | { type: 'reload'; tick: number; by: number | 'runner'; phase: 'start' | 'end' }
@@ -326,7 +316,7 @@ export type HuntEvent =
   | { type: 'kestrel'; tick: number; kestrel: number; what: 'launch' | 'gust' | 'glass' | 'bump' | 'tether' | 'snag' | 'down'; at: V3 }
   | { type: 'pickup'; tick: number; what: 'handgun' | 'rounds'; count: number }
   /** Rare, short, decided here. `scale` is already in the snapshot's `timeScale`. */
-  | { type: 'moment'; tick: number; kind: 'disarm' | 'catch' | 'final-jump'; scale: number; seconds: number }
+  | { type: 'moment'; tick: number; kind: 'catch' | 'final-jump'; scale: number; seconds: number }
   /** Story beats the hunt decides. The cinema and narrative owners play them. */
   | { type: 'story'; tick: number; beat: 'turn' | 'turn-done' | 'act' | 'mole' | 'helicopter-landing' | 'helicopter-gone' | 'boarding'; act: Act }
   | { type: 'outcome'; tick: number; outcome: Outcome };

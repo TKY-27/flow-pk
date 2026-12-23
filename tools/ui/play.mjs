@@ -70,14 +70,14 @@ const checks = {
   },
 
   async 'a key taken from another action is swapped, shown and remembered'() {
-    const page = await open('lang=en&screen=controls&focus=sprint');
+    const page = await open('lang=en&screen=controls&focus=down');
     await press(page, 'Enter', 'Space');
     await page.waitForFunction(() => document.querySelector('.bindings + .note')?.textContent.includes('changed places'));
     let { desk } = (await settings(page)).bindings;
-    assert.deepEqual([desk.sprint, desk.up], ['Space', 'ShiftLeft']);
+    assert.deepEqual([desk.down, desk.up], ['Space', 'ShiftLeft']);
     assert.equal(await screen(page), 'controls');
     await press(page, 'Enter', 'Escape');
-    assert.equal((await settings(page)).bindings.desk.sprint, 'Space');
+    assert.equal((await settings(page)).bindings.desk.down, 'Space');
     await page.visit('screen=controls');
     ({ desk } = (await settings(page)).bindings);
     assert.equal(desk.up, 'ShiftLeft');

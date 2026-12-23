@@ -93,15 +93,15 @@ Rule 1 of `docs/FUN.md`. The clean manoeuvres give up where a body could not do 
 
 ## Controls and assistance
 
-Keyboard: WASD, Space (up), C or Ctrl (down), Shift (sprint), Alt (walk). Gamepad: A up, B down, left stick click or right trigger sprint. All remappable in `ControlState.bindings`. Sticks use a radial dead zone (0.14 move, 0.10 look) and a power curve (1.15 and 1.9).
+Keyboard: WASD, Space (up), Shift (down), left mouse button (hands). There is no sprint key: a key or a stick at its end is a sprint, a stick held short of it walks (decision 66). Gamepad: A up, B down, right trigger hands. All remappable in `ControlState.bindings`. Sticks use a radial dead zone (0.14 move, 0.10 look) and a power curve (1.15 and 1.9).
 
-Up is one intent: vault, jump, climb, wall run, kick off, let go of a bar, whichever the geometry offers. Down is slide, crouch, roll before a landing, let go, and at an edge lowering into a hang. V, the middle mouse button or the right stick button looks over the shoulder without steering (`InputFrame.glance`).
+Up is one intent: vault, jump, climb, wall run, kick off, let go of a bar, whichever the geometry offers. Down is slide, crouch, roll before a landing, let go, and at an edge lowering into a hang. `InputFrame.glance` looks over the shoulder without steering; only films use it.
 
 | | buffer | coyote | turn at take-off | stretch or speed-up | air | other |
 |---|---|---|---|---|---|---|
 | off | 100 ms | 50 ms | 2 deg | 4 % | 0.3 m/s² | nothing else |
-| light (default) | 150 ms, or until the step it was promised to (at most 650 ms) | 100 ms | 8 deg | 10 % | 0.8 m/s² | holding jump keeps asking, pushing on climbs out of a hang, stops joggers at drops over 1.5 m, catches a ledge when the fall would hurt, a crouch pressed anywhere in the air is a roll |
-| full | 250 ms | 140 ms | 17 deg | 18 % | 1.6 m/s² | also vaults without a press while sprinting |
+| light | 150 ms, or until the step it was promised to (at most 650 ms) | 100 ms | 8 deg | 10 % | 0.8 m/s² | holding jump keeps asking, pushing on climbs out of a hang, stops joggers at drops over 1.5 m, catches a ledge when the fall would hurt, a crouch pressed anywhere in the air is a roll |
+| full (default) | 250 ms | 140 ms | 17 deg | 18 % | 1.6 m/s² | also vaults without a press while sprinting, and leaps from an open edge when another roof is in reach; over a parapet it waits for a press (`Option.leap`) |
 
 Skill shows in `technique`: distance of the take-off from the ideal costs up to 12 % speed in a vault, and distance in a jump. A press within 0.2 s of the take-off adds 4 %: timed vaults keep 101 to 102 % of the speed, a button held all the way 90 to 95 %. Rolls keep more speed when pressed just before the impact. A steep wall-run approach carries higher, a flat one further. Letting go of a bar at about 35 degrees carries furthest.
 
@@ -115,7 +115,7 @@ Skill shows in `technique`: distance of the take-off from the ideal costs up to 
 | Sprint: steps/s, contact, flight, bounce | 3.83, 133 ms, 122 ms, 4.8 cm | 3.9, 132, 127, 5.3 (interpolated) |
 | Jog 4.2 m/s: same | 2.66, 217 ms, 131 ms, 7.5 cm | 2.8, 220, 137, 8.6 (interpolated) |
 | Foot sweep, sprint | 0.99 m | 1.01 to 1.06 m |
-| Standing long jump | 3.09 m | 2.83 (2.6 to 3.1) |
+| Standing long jump | **5.3 m**, on purpose, see Leaps | 2.83 (2.6 to 3.1) |
 | Level gap, sprint | **6 m** | 4.5 (3.5 to 5.5) |
 | Level gap, jog | 3.5 m | none |
 | Wall run, first to last foot | 3.6 m in 0.52 s | 3.49 is the record |
@@ -130,6 +130,8 @@ Skill shows in `technique`: distance of the take-off from the ideal costs up to 
 | The same, tap 500 ms before it, two steps early (MV-4) | median 9 cm, worst 50 cm; was up to 3.48 m | none |
 | Palm on the wall, speed vault at 5 m/s | at least 1.05 m of travel | 1.2 m |
 | Palms after a 2.1 m drop (MV-5) | down 167 ms after the feet, for 165 to 200 ms; was 90 ms | 170 to 210 ms, for 130 to 200 ms |
+
+**Leaps (decision 67, 2026-12-23).** Whoever saw the roof next door pressed jump, and 40 to 100 % of these presses failed wherever a parapet stood at the edge, which is nearly everywhere: `spring` pushed off its top at 2.8 m/s whatever lay ahead. Now the push fits the gap, up to `JUMP.leap` 4.4 m/s and `JUMP.surge` 7.6 m/s along; short of the feet the hands take the far edge; from a stand beside a parapet one press gets on top (`mount`), and a standing leap from there reaches 5 m. `node tests/sim/gaps.mjs` presses 1 to 5 m before the edge: gaps up to 5 m behind parapets of 0.6 and 0.95 m now succeed 94 to 100 % (0 to 61 % before at 4 and 5 m on the level or upwards), 6 and 7 m 70 to 100 % on the level and down. This is more than a body can do, and meant to be.
 
 **Deliberate excess.** The level gap goes 0.5 m past the standard's upper end, because lanes in Alvar reach 6 m. It is ordinary ballistics from a full sprint with 3.2 m/s of rise; timing and gravity are untouched. The wall run sits at the human record. Rolls save up to 5.5 m, far more than the 2.5 m seen in footage. A slide skims for its first 0.45 s and only then feels its full friction, so that going under something does not cost the flow.
 

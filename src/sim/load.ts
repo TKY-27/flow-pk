@@ -106,7 +106,20 @@ export async function loadParts(read: (path: string) => Promise<ArrayBuffer>, re
     meshes.push(mesh);
     parts.push({ id: `props_${strip}`, chunk: buildChunk(mesh) });
   }
+  if (n === 0 && !region) {
+    const mesh = brim();
+    meshes.push(mesh);
+    parts.push({ id: 'brim', chunk: buildChunk(mesh) });
+  }
   return { parts, index, meshes };
+}
+
+/** Where the city ends in the north and the east, metres. The export closes these lines 5 m high, and a leap from a roof goes higher. */
+const NORTH = -703.6;
+const EAST = 1069.4;
+function brim(): TriMesh {
+  const wall = (ax: number, az: number, bx: number, bz: number): number[] => [ax, 15, az, bx, 15, bz, bx, 120, bz, ax, 120, az];
+  return { positions: new Float32Array([...wall(-60, NORTH, EAST, NORTH), ...wall(EAST, NORTH, EAST, 0)]), indices: new Uint32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]), surfaces: new Uint8Array(4) };
 }
 
 /** The whole collision world, on this thread. */

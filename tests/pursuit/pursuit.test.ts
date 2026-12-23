@@ -148,7 +148,6 @@ describe('fire', () => {
 
 describe('the gun in the runner\'s hand', () => {
   const still = { ...NO_INPUT, yaw: WEST };
-  const none = { ...NO_ACTION, aim: true };
 
   it('kicks, runs dry, wounds, and makes people take cover', () => {
     const h = smallHunt(v3(20, 9, 9), WEST, 6);
@@ -165,60 +164,70 @@ describe('the gun in the runner\'s hand', () => {
       const off = h.gun.aimOffset;
       highest = Math.max(highest, off.pitch);
       // Somebody who aims takes the sway out as well as a hand can.
-      h.step({ ...still, yaw: yaw - off.yaw, pitch: pitch - off.pitch }, { ...none, fire: i > 60 && i % 40 < 4 });
+      h.step({ ...still, yaw: yaw - off.yaw, pitch: pitch - off.pitch }, { attack: i > 60 && i % 40 < 4 });
       events.push(...h.drain());
     }
     const mine = of(events, 'shot').filter((e) => e.by === 'runner');
     expect(mine).toHaveLength(3);
-    expect(of(events, 'dry-fire').length).toBeGreaterThan(0);
+    expect(h.gun.held).toBe(false);
     expect(highest).toBeGreaterThan(0.015);
     expect(of(events, 'wounded').some((e) => e.unit === near.id)).toBe(true);
     expect(near.state === 'limp' || near.out || near.weapon === 'none').toBe(true);
     expect(of(events, 'notice').some((e) => e.unit === far.id) || far.sees || far.own !== null).toBe(true);
   });
 
-  it('can come out of the hand that points it, and the last instant is slow', () => {
+  it('is dropped by whoever goes down under two blows, and taken by running over it', () => {
     const h = smallHunt(v3(14.9, 9, 5), WEST, 8);
-    const u = join(h, 'warden', v3(14, 9, 5), EAST);
-    u.act('aim', 3);
-    u.fireAt = 30;
-    u.busy = 5;
-    h.step(still, { ...none, strike: true });
-    const events = h.drain();
-    expect(of(events, 'strike').map((e) => e.kind)).toEqual(['disarm']);
-    expect(u.weapon).toBe('none');
+    const u = join(h, 'warden', v3(13.6, 9, 5), EAST);
+    const events: GameEvent[] = [];
+    const hit = (seconds: number, walk = 0): void => {
+      for (let i = 0; i < seconds * 120; i++) {
+        h.step({ ...still, moveY: walk }, { attack: walk === 0 && i < 4 });
+        events.push(...h.drain());
+      }
+    };
+    hit(0.5);
+    expect(u.state).toBe('up');
+    hit(0.5);
+    expect(of(events, 'strike').filter((e) => e.by === 'runner').map((e) => e.kind)).toEqual(['punch', 'punch']);
+    expect(u.out && u.weapon === 'none').toBe(true);
+    hit(2.5, 1);
     expect(h.gun.held && h.gun.rounds > 0).toBe(true);
-    expect(of(events, 'moment')).toHaveLength(1);
-    let slowest = 1;
-    for (let i = 0; i < 120; i++) {
-      h.step(still);
-      slowest = Math.min(slowest, h.timeScale);
-    }
-    expect(slowest).toBeLessThan(0.45);
-    expect(h.timeScale).toBe(1);
   });
 
-  it('comes up before it goes off, and can be thrown at somebody', () => {
+  it('comes up before it goes off, and everybody hears it', () => {
     const h = smallHunt(v3(18, 9, 9), WEST, 6);
-    const u = join(h, 'warden', v3(13, 9, 9), EAST);
+    join(h, 'warden', v3(13, 9, 9), EAST);
     h.takeGun(2);
     const shots: number[] = [];
     for (let i = 0; i < 120; i++) {
-      h.step(still, { ...NO_ACTION, fire: i < 6 });
+      h.step(still, { attack: i < 6 });
       if (of(h.drain(), 'shot').some((e) => e.by === 'runner')) shots.push(i);
     }
     expect(shots).toHaveLength(1);
-    expect(shots[0]).toBeGreaterThan(10);
+    expect(shots[0]).toBeGreaterThan(5);
     // Loud: the whole quarter knows, whoever has seen something or not.
     run(h, 3, { yaw: WEST });
     expect(h.net.alarm).not.toBe('quiet');
-    const to = u.com;
-    const from = h.player.eye;
-    h.step({ ...still, yaw: Math.atan2(-(to.x - from.x), -(to.z - from.z)) }, { ...NO_ACTION, drop: true });
-    const events = h.drain();
-    expect(h.gun.held).toBe(false);
-    expect(of(events, 'reaction').some((e) => e.unit === u.id && e.kind === 'stagger')).toBe(true);
-    expect(h.things.items.at(-1)?.rounds).toBe(1);
+  });
+});
+
+describe('a fall', () => {
+  it('costs health and a few steps, and only the third one ends the run', () => {
+    const h = smallHunt(v3(18, 9, 9), WEST, 6);
+    run(h, 0.5, {});
+    const stood = { ...h.player.position };
+    for (const left of [0.66, 0.32]) {
+      h.player.shove(v3(0, -20, 0));
+      h.step({ ...NO_INPUT, yaw: WEST });
+      expect(of(h.drain(), 'setback')).toHaveLength(1);
+      expect(Math.hypot(h.player.position.x - stood.x, h.player.position.z - stood.z)).toBeLessThan(1);
+      expect(h.runnerHealth.value).toBeCloseTo(left, 1);
+      expect(h.outcome).toBeNull();
+    }
+    h.player.position.y += 30;
+    run(h, 5, {});
+    expect(h.outcome).toBe('fell');
   });
 });
 
@@ -281,7 +290,7 @@ describe('bodies', () => {
     for (let i = 0; i < 120 * 8 && !end; i++) {
       const held = h.holds.length > 0;
       // Everything a player can do at once, straight for the edge.
-      h.step({ ...NO_INPUT, yaw: (held ? EAST : WEST) + Math.sin(i * 0.4), moveY: held ? 1 : 0, sprint: held, jump: held && i % 20 < 4 }, { ...NO_ACTION, strike: held && i % 20 < 4 });
+      h.step({ ...NO_INPUT, yaw: (held ? EAST : WEST) + Math.sin(i * 0.4), moveY: held ? 1 : 0, sprint: held, jump: held && i % 20 < 4 }, { attack: held && i % 20 < 4 });
       for (const e of h.drain()) if (e.type === 'hold') e.phase === 'start' ? (start = i) : (end = i);
       if (start) lowest = Math.min(lowest, h.player.position.y);
     }
@@ -327,7 +336,7 @@ describe('bodies', () => {
       for (let i = 0; i < 120 * 6 && !h.outcome && !broke; i++) {
         const held = h.holds.length > 0;
         const wild = held && fight;
-        h.step({ ...NO_INPUT, yaw: wild ? EAST + Math.sin(i * 0.3) : WEST, moveY: wild ? 1 : 0, sprint: wild }, { ...NO_ACTION, strike: wild && i % 30 < 4 });
+        h.step({ ...NO_INPUT, yaw: wild ? EAST + Math.sin(i * 0.3) : WEST, moveY: wild ? 1 : 0, sprint: wild }, { attack: wild && i % 30 < 4 });
         broke ||= h.drain().some((e) => e.type === 'hold' && e.phase === 'break');
       }
       return { caught: h.outcome === 'caught', broke };

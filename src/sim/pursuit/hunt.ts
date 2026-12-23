@@ -9,7 +9,7 @@ import { DT, NO_INPUT, type InputFrame, type SimEvent } from '../contract';
 import type { NavMap } from '../nav/graph';
 import type { Player } from '../player';
 import { surfaceProps } from '../surfaces';
-import { BODY } from '../tuning';
+import { BODY, FALL } from '../tuning';
 import { clamp, clamp01, dist, distH, dot, len, lenH, mad, mul, norm, sub, v3, yawDir, yawOf, yawRight, type V3 } from '../vec';
 import type { Act, ActionFrame, BodyPart, Difficulty, GameEvent, Helicopter, HoldSnapshot, HumanKind, HuntEvent, HuntSnapshot, Outcome, UnitKind, Voice } from './contract';
 import { NO_ACTION } from './contract';
@@ -37,6 +37,8 @@ export interface HuntOptions {
   streetY?: (p: V3) => number;
 }
 
+/** Height of a body that has gone under. The lowest quay is at 2.6 m. */
+const SEA = 0.3;
 const secs = (s: number): number => Math.round(s * 120);
 /** `street` and `deck` are open: seen from far away. A lane, a yard and everything with a roof line of its own are not. */
 export type Ground = 'roof' | 'lane' | 'street' | 'deck' | 'mole';
@@ -110,7 +112,7 @@ export class Hunt {
   private stillFor = 0;
   private slow: { scale: number; from: number; seconds: number } | null = null;
   private slowT = 0;
-  private moments = { count: 0, last: -1e9, disarms: 0 };
+  private moments = { count: 0, last: -1e9 };
   private pull = 0;
   private jerk = 0;
   /** Decisions waiting for their turn: at most one way is planned per tick. */
@@ -158,9 +160,9 @@ export class Hunt {
     this.tick++;
     const { player } = this;
     const over = this.outcome !== null;
-    const strike = !over && action.strike && !this.struck;
-    this.struck = action.strike;
-    if (strike) this.strikeAt = this.tick;
+    const attack = !over && action.attack && !this.struck;
+    this.struck = action.attack;
+    if (attack) this.strikeAt = this.tick;
     this.view = { yaw: input.yaw, pitch: input.pitch };
 
     player.step(over ? { ...NO_INPUT, yaw: input.yaw, pitch: input.pitch } : this.held(input));
@@ -174,11 +176,12 @@ export class Hunt {
     this.net.step(this.tick, this.units);
     this.speech.step(this.tick);
     this.move();
-    bodies(this, strike);
+    const landed = bodies(this, attack);
     this.close();
     this.struggle(input);
     this.swing_();
-    this.arms(action, input);
+    this.arms(attack && !landed, input);
+    this.setBack();
     this.fly();
     this.things.step(this.movers(), this.tick, this.events, noises, signs);
     this.listen(noises, signs);
@@ -197,8 +200,6 @@ export class Hunt {
 
   /** Being held changes what legs can do. The hands of others are real: they are dragged along. */
   private held(input: InputFrame): InputFrame {
-    // Nobody sprints behind a raised gun.
-    if (this.gun.raised > 0.4 && input.sprint) input = { ...input, sprint: false };
     // A button hammered to get loose is not a wish to jump off the roof once loose.
     if (this.holds.length === 0) {
       this.heldJump &&= input.jump;
@@ -245,7 +246,7 @@ export class Hunt {
     } else if (e.type === 'landing') {
       this.landedAt = this.tick;
       if (e.result === 'hard') this.hurt(clamp((e.impact - 5.5) * 0.07, 0.05, 0.6), 'fall', null, e.point);
-      if (e.result === 'fatal') {
+      if (e.result === 'fatal' && !this.foothold) {
         this.hurt(1, 'fall', null, e.point);
         this.finish('fell');
       }
@@ -618,24 +619,30 @@ export class Hunt {
     if (fresh) this.speech.say(this.tick, 'weapon', 'handler', ['any'], () => true);
   }
 
-  private arms(action: ActionFrame, input: InputFrame): void {
+  /** `pulled` is a press of the attack button that found nobody within reach. */
+  private arms(pulled: boolean, input: InputFrame): void {
     const p = this.player;
     if (this.outcome) return;
-    const passing = p.mode === 'slide' || p.verb === 'roll';
-    if ((action.use || passing) && this.tick % 4 === 0) {
-      const item = this.things.itemNear(p.position, passing ? 0.8 : 1.3);
+    // Nobody stops for a gun, and nobody has to be told how to take one.
+    if (this.tick % 4 === 0) {
+      const item = this.things.itemNear(p.position, 1.4);
       if (item) {
         this.things.remove(item);
         this.events.push({ type: 'item', tick: this.tick, item: item.id, phase: 'take', at: { ...item.position } });
         this.takeGun(item.rounds);
       }
     }
-    if (action.drop && this.gun.held) this.toss(input);
     const busy = (p.mode !== 'ground' && p.mode !== 'air' && p.mode !== 'slide') || this.holds.some((h) => h.kind === 'grab' && h.grip > 0.6);
-    const shot = this.gun.step(p, { yaw: input.yaw, pitch: input.pitch }, action, this.suppression, busy, this.tick, this.events);
+    const shot = this.gun.step(p, { yaw: input.yaw, pitch: input.pitch }, pulled, this.suppression, busy);
+    if (pulled && !this.gun.held && !busy && this.tick >= this.handsReady) {
+      // A blow at the air is still an answer.
+      this.handsReady = this.tick + 40;
+      const reach = mad(p.eye, v3(-M.sin(input.yaw), -0.12, -M.cos(input.yaw)), 0.8);
+      this.events.push({ type: 'strike', tick: this.tick, kind: 'punch', by: 'runner', on: null, at: reach, impulse: v3() });
+    }
     if (!shot) return;
     this.score.stats.shotsFired++;
-    const dir = v3(-M.sin(shot.yaw) * M.cos(shot.pitch), M.sin(shot.pitch), -M.cos(shot.yaw) * M.cos(shot.pitch));
+    const dir = this.steer(shot.muzzle, v3(-M.sin(shot.yaw) * M.cos(shot.pitch), M.sin(shot.pitch), -M.cos(shot.yaw) * M.cos(shot.pitch)));
     const flight = shoot(this.world, this.targets(null), shot.muzzle, dir, this.rng);
     this.landed(flight, 'runner', 'handgun');
     this.director.add(0.12);
@@ -658,19 +665,48 @@ export class Hunt {
     }
   }
 
-  /** Throws the gun away, if possible at somebody. Eight hundred grams of steel make anybody look up. */
-  private toss(input: InputFrame): void {
-    const p = this.player;
-    const rounds = this.gun.release();
-    const dir = v3(-M.sin(input.yaw) * M.cos(input.pitch), M.sin(input.pitch), -M.cos(input.yaw) * M.cos(input.pitch));
-    const u = this.units.find((x) => x.able && dist(x.com, p.eye) < 7 && dot(norm(sub(x.com, p.eye)), dir) > 0.95 && this.world.clear(p.eye, x.com));
-    const wall = this.world.raycast(p.eye, dir, 3);
-    const at = u ? u.com : mad(p.position, yawDir(input.yaw), Math.min(2.6, Math.max(0, (wall?.dist ?? 9) - 0.4)));
-    this.things.drop(at, rounds, input.yaw, this.events, this.tick);
-    this.handsReady = this.tick + 40;
-    if (!u) return;
-    this.events.push({ type: 'strike', tick: this.tick, kind: 'shove', by: 'runner', on: u.id, at: { ...u.com }, impulse: mul(dir, 12) });
-    u.shake(mul(norm(v3(dir.x, 0, dir.z)), 1.1), 0.9, 'chest', this.tick, this.events);
+  /** A round meant for somebody goes to them: whoever is nearest to the line of the barrel, within a few degrees, takes it in the chest. */
+  private steer(from: V3, dir: V3): V3 {
+    let best = 0.992;
+    let out = dir;
+    for (const u of this.units) {
+      if (!u.able) continue;
+      const chest = { ...u.com, y: u.com.y + 0.25 };
+      const to = norm(sub(chest, from));
+      const near = dot(to, dir);
+      if (near > best && this.world.clear(from, chest)) [best, out] = [near, to];
+    }
+    return out;
+  }
+
+  /** The last place with room around it, for a fall that is not the end. */
+  private foothold: { at: V3; yaw: number } | null = null;
+  /** Health that a fall costs. */
+  private static readonly TOLL = 0.34;
+
+  /** Remembers where the runner stood safely, and brings them back there when they fall to what would be their death. */
+  private setBack(): void {
+    const { player: p } = this;
+    if (this.outcome) return;
+    if (p.mode === 'ground' && this.tick % 12 === 0 && this.holds.length === 0) {
+      const { grid } = this.map;
+      const c = grid.near({ ...p.position, y: p.position.y - BODY.stand }, 0.5, 0.5, 0.5);
+      if (c >= 0 && grid.room[c]! >= 2) this.foothold = { at: grid.at(c), yaw: this.view.yaw };
+    }
+    const { foothold } = this;
+    // The sea ends a fall as well as a street does, and there is nothing to see below it.
+    const lost = p.position.y < SEA;
+    if (!foothold || (!p.dead && !lost && p.velocity.y > -FALL.fatal - 0.5)) return;
+    const cost = this.rules.alone ? 0 : Hunt.TOLL;
+    if (this.runnerHealth.value <= cost) {
+      // This one is the end, and it ends on the ground.
+      if (p.dead || lost) this.hurt(1, 'fall', null, p.position);
+      return;
+    }
+    if (cost) this.hurt(cost, 'fall', null, p.position);
+    p.place(foothold.at, foothold.yaw);
+    this.holds.length = 0;
+    this.events.push({ type: 'setback', tick: this.tick, at: { ...foothold.at }, yaw: foothold.yaw });
   }
 
   private surrender(u: Unit): void {
@@ -1009,15 +1045,14 @@ export class Hunt {
   }
 
   /** Time slows for a breath, a few times in a whole run. */
-  moment(kind: 'disarm' | 'catch' | 'final-jump'): void {
+  moment(kind: 'catch' | 'final-jump'): void {
     const m = this.moments;
     if (this.outcome || this.slow) return;
     const last = kind === 'final-jump';
-    if (!last && (m.count >= 3 || this.tick - m.last < secs(80) || (kind === 'disarm' && m.disarms >= 2))) return;
+    if (!last && (m.count >= 3 || this.tick - m.last < secs(80))) return;
     m.count++;
     m.last = this.tick;
-    if (kind === 'disarm') m.disarms++;
-    const [scale, seconds] = kind === 'disarm' ? [0.35, 0.65] : kind === 'catch' ? [0.4, 0.6] : [0.3, 1.1];
+    const [scale, seconds] = kind === 'catch' ? [0.4, 0.6] : [0.3, 1.1];
     this.slow = { scale: scale!, from: this.tick, seconds: seconds! };
     this.slowT = 0;
     this.events.push({ type: 'moment', tick: this.tick, kind, scale: scale!, seconds: seconds! });

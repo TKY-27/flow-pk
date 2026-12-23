@@ -4,7 +4,7 @@ import type { Verb } from './contract';
 import { Follow } from './follow';
 import { aimAt, bestPushOff, harms, type Launch, type Option, plantContact, pushOff, scoreArc, type Toe } from './launch';
 import { ballistic, type PathContact, push, riseSpeed, type Segment, segEnd, type State, withinStrength } from './path';
-import { type Arc, fly, footAt, type Obstacle, topOf } from './perceive';
+import { type Arc, fly, footAt, ledgeInFront, type Obstacle, topOf } from './perceive';
 import { Stride } from './stride';
 import { BODY, G, JUMP } from './tuning';
 import { clamp, clamp01, distH, dot, lerp, mad, mul, sub, v3, yawOf, type V3 } from './vec';
@@ -38,14 +38,18 @@ export function mount(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nul
   // Right at it, standing or slipping along, the body goes up more than it goes forward.
   const close = from.standing || o.dist < 0.4;
   for (const pace of close ? [0.7, 1.1, 1.6] : [0.45, 0.6, 0.75, 0.9].map((keep) => clamp(b.speed * keep, 1.6, 6))) {
-    for (const rise of [1.6, 2.2, 2.8, JUMP.running]) {
+    for (const rise of [1.6, 2.2, 2.8, 3.4, JUMP.standing]) {
       const toe = bestPushOff(b, from, mul(inward, pace), rise * b.can.power);
       if (!toe) continue;
       const left = away - dot(sub(toe.state.p, b.p), inward);
       const speed = dot(toe.state.v, inward);
       // The front foot lands on top while the hips are still short of it, and the body stops over it.
       const brake = clamp(0.16 + speed * 0.14, 0.25, 1);
-      const time = (left - brake) / Math.max(0.5, speed);
+      // Right at it the way forward is nothing and the way up is all: the foot waits until the hips are high enough.
+      const need = l.point.y + BODY.fold + 0.05 - toe.state.p.y;
+      const up = toe.state.v.y;
+      if (close && up * up < 2 * G * need) continue;
+      const time = Math.max((left - brake) / Math.max(0.5, speed), close && need > 0 ? (up - Math.sqrt(up * up - 2 * G * need)) / G : -1);
       if ((time < 0 && !close) || time > 0.5) continue;
       const rising = ballistic(toe.state, Math.max(0.01, time));
       const on = segEnd(rising);
@@ -128,14 +132,20 @@ export function spring(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nu
   /** From the top onwards: the push and the flight it buys. */
   const leap = (on: State, v: number): { press: Segment; off: State; arc: Arc; score: number } | null => {
     let best: { press: Segment; off: State; arc: Arc; score: number } | null = null;
-    for (const vy of [2.8, 2.1, 1.4]) {
-      const off: State = { p: { ...mad(foot.point, dir, past), y: foot.point.y + 1.05 - 0.06 * deep }, v: { ...mul(dir, v * 0.97), y: vy * b.can.power } };
-      const time = dot(sub(off.p, on.p), dir) / (v * 0.985);
-      const press = push('leg', on, off, time);
-      if (!withinStrength(press, b.can.power)) continue;
-      const arc = fly(b.world, off.p, off.v, 2);
-      const score = scoreArc(b, arc, on.p, foot.point.y, 0.2);
-      if (arc.kind === 'land' && (!best || score > best.score) && passable(b, [press], 0.15)) best = { press, off, arc, score };
+    for (const vy of [2.8, 2.1, 1.4, 3.6, JUMP.leap]) {
+      // The wider the gap, the more goes into it: what the step up has cost comes back in the push.
+      for (const vh of vy > 3 ? [v * 0.97, Math.max(v * 0.97, JUMP.surge * b.can.speed)] : [v * 0.97]) {
+        const off: State = { p: { ...mad(foot.point, dir, past), y: foot.point.y + 1.05 - 0.06 * deep }, v: { ...mul(dir, vh), y: vy * b.can.power } };
+        const time = dot(sub(off.p, on.p), dir) / ((v + vh) / 2);
+        const press = push('leg', on, off, time);
+        if (!withinStrength(press, b.can.power)) continue;
+        const arc = fly(b.world, off.p, off.v, 2);
+        // Short of the far roof there is still its edge: hands take what the feet do not reach.
+        const caught = arc.kind === 'wall' && dot(arc.normal, dir) < -0.5 && (ledgeInFront(b.world, arc.com, dir, 1, arc.com.y + 0.1, arc.com.y + 1.1)?.headroom ?? 0) > 1.05;
+        // No more height and pace than the gap asks for.
+        const score = (caught ? 1.4 : scoreArc(b, arc, on.p, foot.point.y, 0.2)) - 0.45 * Math.max(0, vy - 2.8) - 0.12 * Math.max(0, vh - v);
+        if ((arc.kind === 'land' || caught) && (!best || score > best.score) && passable(b, [press], 0.15)) best = { press, off, arc, score };
+      }
     }
     return best;
   };
@@ -145,7 +155,7 @@ export function spring(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nu
     const v = b.speed * lerp(0.95, 0.8, deep);
     const on: State = { p: { ...mad(foot.point, dir, -behind), y: foot.point.y + lerp(0.72, 0.6, deep) }, v: { ...mul(dir, v), y: 0.3 } };
     const next = leap(on, v);
-    return next && next.score > 0.7 ? { name: 'spring', score: 2.95, hurts: harms(b, next.arc), wait: o.dist - ideal + 0.3, make: () => null } : null;
+    return next && next.score > 0.7 ? { name: 'spring', score: 2.95, leap: distH(next.arc.point, foot.point) > 1.8, hurts: next.arc.kind === 'land' && harms(b, next.arc), wait: o.dist - ideal + 0.3, make: () => null } : null;
   }
   for (const k of deep > 0.3 ? [0.9, 0.82, 0.74, 0.66] : [0.96, 0.86, 0.74]) {
     const v = b.speed * k;
@@ -177,7 +187,8 @@ export function spring(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nu
       return {
         name: 'spring',
         score: 2.95,
-        hurts: harms(b, next.arc),
+        leap: depth > 1.8,
+        hurts: next.arc.kind === 'land' && harms(b, next.arc),
         make: () => {
           b.takeJump();
           return new Follow(b, {
@@ -199,7 +210,7 @@ export function spring(b: Body, from: Launch, dir: V3, o: Obstacle): Option | nu
               body.liftAll();
               body.apex = body.p.y;
               body.act(verb);
-              return new Stride('flight', { aim: aimAt(body, next.off, next.arc, false), foot: from.foot === 0 ? 1 : 0, launched: true });
+              return new Stride('flight', { aim: next.arc.kind === 'land' ? aimAt(body, next.off, next.arc, false) : null, foot: from.foot === 0 ? 1 : 0, launched: true });
             },
           });
         },

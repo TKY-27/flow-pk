@@ -55,15 +55,16 @@ describe('controls', () => {
     expect(c.pitch).toBeLessThan(Math.PI / 2);
   });
 
-  it('can toggle sprint, and forgets everything when the window loses focus', () => {
+  it('can toggle crouch, runs flat out on keys, and forgets everything when the window loses focus', () => {
     const c = new ControlState();
-    c.settings.toggleSprint = true;
+    c.settings.toggleCrouch = true;
     c.press('ShiftLeft');
     c.release('ShiftLeft');
     c.frame(DT);
-    expect(c.frame(DT).sprint).toBe(true);
+    expect(c.frame(DT)).toMatchObject({ crouch: true, sprint: false });
     c.press('KeyW');
+    expect(c.frame(DT).sprint).toBe(true);
     c.releaseAll();
-    expect(c.frame(DT)).toMatchObject({ sprint: false, moveY: 0 });
+    expect(c.frame(DT)).toMatchObject({ crouch: false, sprint: false, moveY: 0 });
   });
 });

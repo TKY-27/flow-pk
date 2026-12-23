@@ -64,8 +64,8 @@ export const LOAD_STAGES: readonly LoadStage[] = ['city', 'light', 'people', 'so
 
 /** Every tutorial prompt. Text and keys come from the string tables, so the game names the situation and nothing else. */
 export type PromptId =
-  | 'move' | 'look' | 'sprint' | 'jump' | 'vault' | 'climb' | 'wallRun' | 'slide' | 'roll' | 'drop' | 'swing' | 'balance' | 'overRail' | 'swingIn'
-  | 'strike' | 'disarm' | 'fire' | 'lookBack' | 'lightBreak';
+  | 'move' | 'look' | 'jump' | 'vault' | 'climb' | 'wallRun' | 'slide' | 'roll' | 'drop' | 'swing' | 'overRail' | 'swingIn'
+  | 'strike' | 'fire' | 'follow' | 'lightBreak';
 
 export interface RouteSample {
   pos: V3;
@@ -122,6 +122,8 @@ export type UiEvent =
   /** The player did it, or the moment has passed. */
   | { type: 'prompt-done'; id: PromptId; success: boolean }
   /** The runner was hurt. `from` is the direction the harm came from, for the edge mark. */
+  /** Back on the last safe roof after a fall: the wall wipes across the cut. */
+  | { type: 'setback' }
   | { type: 'hurt'; from: V3 | null; amount: number }
   | { type: 'paused' };
 

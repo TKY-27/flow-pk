@@ -144,7 +144,7 @@ function settingsRows(s: Shell, page: Page): Row[] {
   const words = { on: s.t('common.on'), off: s.t('common.off') };
   const pick = <K extends 'quality' | 'headMotion' | 'reducedMotion' | 'assistance' | 'aimAssist' | 'marker' | 'curve' | 'subtitleSize' | 'subtitleBackground' | 'output'>(key: K): Row =>
     choice<string>(key, s.t(key), CHOICES[key].map((value) => ({ value, label: s.t(`${key}.${value}` as Key) })), () => s.settings[key], (value) => s.set({ [key]: value }));
-  const press = (key: 'sprint' | 'crouch' | 'aim'): Row =>
+  const press = (key: 'crouch'): Row =>
     choice(key, s.t(key), CHOICES.press.map((value) => ({ value, label: s.t(`press.${value}`) })), () => s.settings[key], (value) => s.set({ [key]: value }));
   const flag = (key: Texts & ('dynamicResolution' | 'prompts' | 'ghost' | 'invertMouse' | 'invertStick' | 'subtitles' | 'speakerNames')): Row => toggle(key, s.t(key), words, () => s.settings[key], (value) => s.set({ [key]: value }));
   const amount = (key: keyof typeof RANGES, format: (n: number) => string = (n) => number(s.lang, n)): Row => range(key, s.t(key), RANGES[key], () => s.settings[key], (value) => s.set({ [key]: value }), format);
@@ -154,7 +154,7 @@ function settingsRows(s: Shell, page: Page): Row[] {
     case 'picture': return [pick('quality'), flag('dynamicResolution'), amount('fov', (n) => s.t('common.degrees', { n })), amount('exposure', signed)];
     case 'motion': return [pick('headMotion'), amount('cameraShake'), amount('motionBlur'), pick('reducedMotion')];
     case 'help': return [pick('assistance'), pick('aimAssist'), flag('prompts'), pick('marker'), flag('ghost')];
-    case 'input': return [press('sprint'), press('crouch'), press('aim'), amount('mouseSensitivity', twice), flag('invertMouse'), amount('stickSensitivity', twice), pick('curve'), flag('invertStick')];
+    case 'input': return [press('crouch'), amount('mouseSensitivity', twice), flag('invertMouse'), amount('stickSensitivity', twice), pick('curve'), flag('invertStick')];
     case 'subtitles': return [flag('subtitles'), pick('subtitleSize'), pick('subtitleBackground'), flag('speakerNames')];
     case 'sound': return [amount('master'), amount('voice'), amount('effects'), amount('ambience'), amount('music'), amount('interface'), pick('output')];
     case 'language': return LANGS.map((l) => {

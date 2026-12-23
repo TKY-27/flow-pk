@@ -39,13 +39,13 @@ export class FlowUi implements Ui, Shell {
   /** Where `back` leads, innermost last. Each entry remembers its focused line. */
   private trail: { name: ScreenName; focus: string }[] = [];
   private phase: 'boot' | 'menu' | 'starting' | 'run' | 'cinematic' | 'ended' = 'boot';
-  private held = { time: 0, shown: 0, keys: new Set<string>(), spent: false };
+  private held = { time: 0, keys: new Set<string>(), spent: false };
   private capturing: ((input: string | number | null) => void) | null = null;
   private captureUntil = 0;
   private captureTick: ((left: number) => void) | null = null;
 
   constructor(readonly host: UiHost, root: HTMLElement) {
-    this.memory = { runner: host.runners[0]?.id ?? '', difficulty: 'normal', page: 'picture', result: null, runsOf: 'normal' };
+    this.memory = { runner: host.runners[0]?.id ?? '', difficulty: 'easy', page: 'picture', result: null, runsOf: 'easy' };
     this.hud = new Hud(host, () => ({ settings: this.settings, lang: this.settings.lang, device: this.nav?.device ?? 'desk', reduced: this.reduced }));
     this.nav = new Nav(() => this.modal && !this.capturing, (k) => this.step(k), () => this.deviceChanged());
     this.el = h('div', { class: 'ui' }, this.hud.el, this.hud.subtitle, this.hold, this.dead, this.sheet, this.wall);
@@ -298,6 +298,8 @@ export class FlowUi implements Ui, Shell {
         return this.hud.showPrompt(e.id);
       case 'prompt-done':
         return this.hud.endPrompt(e.id, e.success);
+      case 'setback':
+        return void this.wall.animate(this.reduced ? [{ transform: 'none', opacity: 1 }, { transform: 'none', opacity: 0 }] : [{ transform: 'none' }, { transform: 'none', offset: 0.3 }, { transform: 'translateY(-101%)' }], { duration: 420, easing: 'ease-in-out' });
       case 'hurt':
         return this.hud.hurt(e.from);
     }
@@ -337,7 +339,6 @@ export class FlowUi implements Ui, Shell {
     // A key the menu has used is spent: the Escape that resumes a run must not pause it again.
     if (e.repeat || e.defaultPrevented || this.modal || this.capturing) return;
     this.held.keys.add(e.code);
-    this.held.shown = performance.now() + 2500;
     const { desk } = this.settings.bindings;
     if (this.phase === 'ended') {
       if (e.code === desk.restart || e.code === desk.up || e.code === 'Enter') this.start({ type: 'restart' });
@@ -347,7 +348,6 @@ export class FlowUi implements Ui, Shell {
 
   private padKeys(fresh: readonly number[]): void {
     if (!fresh.length) return;
-    this.held.shown = performance.now() + 2500;
     const { pad } = this.settings.bindings;
     if (this.phase === 'ended') {
       if (fresh.includes(pad.restart ?? -1) || fresh.includes(pad.up ?? -1)) this.start({ type: 'restart' });
@@ -356,7 +356,7 @@ export class FlowUi implements Ui, Shell {
   }
 
   /** Hold to skip a cinematic, or to restart a run that has gone wrong. */
-  private holding(dt: number, now: number): void {
+  private holding(dt: number): void {
     const skipping = this.phase === 'cinematic';
     const name = skipping ? 'up' : 'restart';
     const { desk, pad } = this.settings.bindings;
@@ -365,7 +365,7 @@ export class FlowUi implements Ui, Shell {
     if (!pressed) this.held.spent = false;
     const down = pressed && !this.held.spent && (skipping || this.phase === 'run');
     this.held.time = down ? this.held.time + dt : 0;
-    const visible = down || (skipping && now < this.held.shown);
+    const visible = down || skipping;
     if (visible !== (this.hold.dataset.state === 'on') || (visible && this.hold.dataset.for !== `${name}${this.lang}${this.device}`)) {
       this.hold.dataset.state = visible ? 'on' : '';
       if (visible) {
@@ -396,7 +396,7 @@ export class FlowUi implements Ui, Shell {
     if (f.runTime !== null) this.runTime = f.runTime;
     const live = this.phase === 'run' || this.phase === 'cinematic';
     this.el.classList.toggle('live', this.phase === 'run');
-    this.holding(f.dt, now);
+    this.holding(f.dt);
     if (live) this.hud.frame(f);
   }
 

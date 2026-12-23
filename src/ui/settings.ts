@@ -52,9 +52,7 @@ export interface Settings {
   marker: Choice<'marker'>;
   /** The best run of this difficulty runs along. */
   ghost: boolean;
-  sprint: Choice<'press'>;
   crouch: Choice<'press'>;
-  aim: Choice<'press'>;
   mouseSensitivity: number;
   stickSensitivity: number;
   curve: Choice<'curve'>;
@@ -84,14 +82,12 @@ export const DEFAULTS: Readonly<Settings> = {
   cameraShake: 50,
   motionBlur: 50,
   reducedMotion: 'system',
-  assistance: 'light',
+  assistance: 'full',
   aimAssist: 'light',
   prompts: true,
   marker: 'red',
   ghost: false,
-  sprint: 'hold',
   crouch: 'hold',
-  aim: 'hold',
   mouseSensitivity: 1,
   stickSensitivity: 1,
   curve: 'smooth',
@@ -112,8 +108,8 @@ export const DEFAULTS: Readonly<Settings> = {
 };
 
 const KEY = 'flowpk.settings';
-/** Raise when a field changes meaning, and convert old values in `migrate`. New fields need no new version. */
-const VERSION = 1;
+/** Raise when a field changes meaning, and convert old values in `readSettings`. New fields need no new version. */
+const VERSION = 2;
 
 /** The browser's preferred language that we have. `maximize` knows the script each Chinese-speaking region writes. */
 export function browserLang(preferred: readonly string[] = navigator.languages): Lang {
@@ -132,11 +128,13 @@ export function readSettings(stored: unknown, lang: Lang): Settings {
   const out: Settings = { ...DEFAULTS, lang, bindings: structuredClone(DEFAULT_BINDINGS) };
   if (typeof stored !== 'object' || stored === null) return out;
   const { version, values } = stored as { version?: unknown; values?: unknown };
-  if (version !== VERSION || typeof values !== 'object' || values === null) return out;
-  const from = values as Record<string, unknown>;
+  if ((version !== VERSION && version !== 1) || typeof values !== 'object' || values === null) return out;
+  const from = { ...values } as Record<string, unknown>;
+  // Version 1 had fourteen keys and other jumps. Its keys and its assistance no longer fit the game.
+  if (version === 1) delete from['bindings'], delete from['assistance'];
   const write = out as unknown as Record<string, unknown>;
   const choice: Partial<Record<keyof Settings, readonly string[]>> = {
-    ...CHOICES, sprint: CHOICES.press, crouch: CHOICES.press, aim: CHOICES.press, lang: LANGS,
+    ...CHOICES, crouch: CHOICES.press, lang: LANGS,
   };
   for (const key of Object.keys(DEFAULTS) as (keyof Settings)[]) {
     const v = from[key];

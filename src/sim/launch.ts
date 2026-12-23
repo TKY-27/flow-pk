@@ -30,6 +30,8 @@ export interface Option {
   hurts?: boolean;
   /** Ends in a fall nobody survives, or in nothing at all. */
   deadly?: boolean;
+  /** Goes over open air to another roof. Never done unasked. */
+  leap?: boolean;
   /** Speed at which it has to be approached, while waiting for it. */
   pace?: number;
   /** Where the hands will go, so that they can set out during the last strides. */
@@ -73,7 +75,8 @@ export function pushOff(b: Body, from: Launch, vh: V3, vy: number): Toe | null {
   if (time < SHORTEST) return null;
   const change = lenH(sub(vh, v0));
   const grip = surfaceProps(foot.surface).sole;
-  if (change > 0.85 * grip * Math.max(0, vy - b.v.y + G * time)) return null;
+  // Both feet against an edge push harder along than friction alone would let them.
+  if (change > (from.standing ? 1.35 : 0.85) * grip * Math.max(0, vy - b.v.y + G * time)) return null;
   const p = mad(b.p, mean, time);
   p.y = toeHeight(b, foot.point.y, vy, time);
   const state = { p, v: v3(vh.x, vy, vh.z) };
@@ -94,7 +97,7 @@ export function bestPushOff(b: Body, from: Launch, vh: V3, vy: number): Toe | nu
 /** Horizontal speeds a take-off can leave with, most natural first. */
 export function speeds(b: Body, from: Launch): number[] {
   const v = b.speed;
-  if (from.standing || v < 2.2) return [2.6, 2, 3.1, 1.5, JUMP.broad].map((s) => Math.min(s, v + JUMP.broad) * b.can.power);
+  if (from.standing || v < 2.2) return [2.6, 2, 3.1, 1.5, 4, JUMP.broad].map((s) => Math.min(s, v + JUMP.broad) * b.can.power);
   const s = b.assist.stride;
   return [0.96, 0.96 + gain(b), 0.96 - s, 0.8, 0.65].map((k) => v * k);
 }
@@ -183,7 +186,7 @@ export function leaps(b: Body, from: Launch, dir: V3, edge: number | null): Leap
   const feetY = b.contacts[footLimb(from.foot)].point.y;
   const still = b.speed < 1.2 && b.wishSpeed === 0;
   // Up on the spot is what is left where every way ahead is blocked.
-  const pace = still ? [0] : from.standing ? [...speeds(b, from).slice(0, 5), 0] : speeds(b, from).slice(0, b.speed < 2.2 ? 5 : 3);
+  const pace = still ? [0] : from.standing ? [...speeds(b, from), 0] : speeds(b, from).slice(0, b.speed < 2.2 ? 6 : 3);
   // A tap that is already released asks for less than a held button.
   const strength = b.input.jump ? [1, 0.82, 0.62] : [0.78, 0.6];
   for (const s of pace) {

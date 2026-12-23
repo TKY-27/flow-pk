@@ -1,6 +1,6 @@
 /** What a player can put on a key. The order is the order of the controls screen. */
 export const ACTIONS = [
-  'forward', 'back', 'left', 'right', 'sprint', 'up', 'down', 'lookBack', 'strike', 'fire', 'aim', 'drop', 'restart', 'pause',
+  'forward', 'back', 'left', 'right', 'up', 'down', 'attack', 'restart', 'pause',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -18,12 +18,12 @@ export interface Bindings {
 
 export const DEFAULT_BINDINGS: Readonly<Bindings> = {
   desk: {
-    forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', up: 'Space', down: 'KeyC', lookBack: 'KeyV',
-    strike: 'KeyF', fire: 'Mouse0', aim: 'Mouse2', drop: 'KeyG', restart: 'KeyR', pause: 'Escape',
+    forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', up: 'Space', down: 'ShiftLeft',
+    attack: 'Mouse0', restart: 'KeyR', pause: 'Escape',
   },
   pad: {
-    forward: null, back: null, left: null, right: null, sprint: 5, up: 0, down: 1, lookBack: 3,
-    strike: 2, fire: 7, aim: 6, drop: 13, restart: 8, pause: 9,
+    forward: null, back: null, left: null, right: null, up: 0, down: 1,
+    attack: 7, restart: 8, pause: 9,
   },
 };
 

@@ -51,8 +51,9 @@ export class People {
   }
 
   event(e: GameEvent): void {
-    const of = (id: number | 'runner'): Actor | undefined => (id === 'runner' ? this.me : this.shown.get(id)?.actor);
-    if (e.type === 'shot' && e.by === 'runner') this.me.fire();
+    const of = (id: number | 'runner' | null): Actor | undefined => (id === 'runner' ? this.me : id === null ? undefined : this.shown.get(id)?.actor);
+    if (e.type === 'setback') this.me.shown = null;
+    else if (e.type === 'shot' && e.by === 'runner') this.me.fire();
     else if (e.type === 'strike') {
       of(e.by)?.strike(e.kind, e.at);
       of(e.on)?.hit(null, e.impulse);

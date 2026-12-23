@@ -67,9 +67,15 @@ describe('settings', () => {
 describe('bindings', () => {
   it('swap instead of leaving an action without a key', () => {
     const b = structuredClone(DEFAULT_BINDINGS);
-    expect(bind(b, 'desk', 'sprint', 'Space')).toBe('up');
-    expect([b.desk.sprint, b.desk.up]).toEqual(['Space', 'ShiftLeft']);
-    expect(bind(b, 'pad', 'fire', 16)).toBeNull();
+    expect(bind(b, 'desk', 'down', 'Space')).toBe('up');
+    expect([b.desk.down, b.desk.up]).toEqual(['Space', 'ShiftLeft']);
+    expect(bind(b, 'pad', 'attack', 16)).toBeNull();
+  });
+
+  it('start afresh when they come from the version with fourteen keys', () => {
+    const old = { version: 1, values: { fov: 90, assistance: 'light', bindings: { desk: { down: 'KeyC', up: 'KeyJ' } } } };
+    const s = readSettings(old, 'en');
+    expect([s.fov, s.assistance, s.bindings.desk.down, s.bindings.desk.up]).toEqual([90, 'full', 'ShiftLeft', 'Space']);
   });
 
   it('always leave a way to pause, whatever was stored', () => {

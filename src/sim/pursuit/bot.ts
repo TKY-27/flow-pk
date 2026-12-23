@@ -162,7 +162,7 @@ export class RunnerBot {
     if (holds.length > 0) {
       const awake = holds[0]!.kind !== 'grab' || holds[0]!.time > skill.react;
       const input = this.tear(holds[0]!.by);
-      return awake ? { input, action: { ...action, strike: this.tap < 4 } } : { input: { ...input, moveY: 0.3, jump: false }, action };
+      return awake ? { input, action: { ...action, attack: this.tap < 4 } } : { input: { ...input, moveY: 0.3, jump: false }, action };
     }
 
     const out = this.stranded();
@@ -198,7 +198,6 @@ export class RunnerBot {
       this.wait -= 1 / 120;
       return { input: d.rest(p, h.goal.position), action };
     }
-    if (h.things.itemNear(at, 1.2)) action.use = this.tap < 4;
     // Pace drops when hurt people nurse themselves out of sight.
     const pace = 7.9 * skill.pace;
     return { input: d.frame(p, pace), action };
@@ -290,7 +289,7 @@ export class RunnerBot {
         return { ...NO_INPUT, yaw: yawOf(dir), moveY: 1, sprint: true, crouch: true };
       }
       if (d < 1.35) {
-        action.strike = this.tap < 4;
+        action.attack = this.tap < 4;
         return { ...NO_INPUT, yaw: yawOf(dir), moveY: this.floor(yawOf(dir)) ? 1 : 0, sprint: true };
       }
     }
