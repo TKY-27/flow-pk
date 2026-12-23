@@ -244,7 +244,7 @@ describe('never stuck, never left lying', () => {
           let caught = false;
           for (let i = 0; i < 240; i++) {
             player.step({ ...NO_INPUT, ...env.GO });
-            caught ||= player.verb === 'catch';
+            caught ||= player.verb === 'catch' || player.verb === 'mantle';
           }
           expect(caught, `${speed} m/s, ${under} m under${sill ? ', sill' : ''}`).toBe(true);
         }
@@ -341,6 +341,33 @@ describe('never stuck, never left lying', () => {
         const player = new Player(w, { at: { x, y: 0, z: 5 } });
         for (let i = 0; i < 720; i++) player.step({ ...NO_INPUT, yaw: player.position.z < swerve && player.position.z > -0.1 ? -0.7 : 0, moveY: 1 });
         expect(player.position.z, `from x ${x}, swerve ${swerve} m before it`).toBeLessThan(-12);
+      }
+    }
+  });
+
+  it('takes the parapet it meets in the air and is not kicked off it, whenever jump is pressed', () => {
+    for (const [sprint, gaps] of [[false, [1.6, 2.4]], [true, [3.6, 4.8]]] as const) {
+      for (const gap of gaps) {
+        for (const drop of [0, 0.6, 1.2, 2]) {
+          for (const parapet of [0.3, 0.9]) {
+            const w = env.worldOf((g) => {
+              g.block(-6, 6, -20, 0, 12, 0, MAT.concrete);
+              g.block(-6, 6, -20, -drop - parapet, -gap, -gap - 9, MAT.concrete);
+              g.block(-6, 6, -drop - parapet, -drop, -gap, -gap - 0.2, MAT.concrete);
+              g.block(-30, 30, -21, -20, 30, -40, MAT.asphalt);
+            });
+            for (const press of [0.05, 0.35, 0.65]) {
+              const player = new Player(w, { at: { x: 0, y: 0, z: 6 } });
+              let left = 0;
+              for (let i = 0; i < 840 && player.position.z > -gap - 1.5; i++) {
+                if (player.position.z < 0) left += 1 / 120;
+                player.step({ ...NO_INPUT, moveY: 1, sprint, jump: left > press });
+              }
+              expect(player.position.z, `gap ${gap}, ${drop} m lower, parapet ${parapet}, press after ${press} s`).toBeLessThan(-gap);
+              expect(player.position.y, `gap ${gap}, ${drop} m lower, parapet ${parapet}, press after ${press} s`).toBeGreaterThan(-drop - parapet + 0.3);
+            }
+          }
+        }
       }
     }
   });

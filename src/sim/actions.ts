@@ -1,6 +1,6 @@
 import { footLimb, other, type Body, type ModeRun } from './body';
 import { underbar } from './bars';
-import { catchNow, catLeap, lower, mantle, wallClimb } from './climb';
+import { catchNow, catLeap, lower, mantle, overLedge, wallClimb } from './climb';
 import type { Rod } from './collision';
 import type { Verb } from './contract';
 import { Follow } from './follow';
@@ -91,7 +91,10 @@ export const act = {
     return null;
   },
 
-  /** Kicks away from a wall. The look decides where to, the leg decides how hard. `safe` asks for something to arrive at. */
+  /**
+   * Kicks away from a wall. The look decides where to, the leg decides how hard. `safe` asks for something to arrive at.
+   * Whoever looks and steers into the wall wants what is above it: they are only thrown back onto ground that is really there.
+   */
   kickOff(b: Body, out: V3, foot: 0 | 1, safe = false): ModeRun | null {
     const inward = mul(out, -1);
     const o = { ...b.p, y: b.p.y - 0.45 };
@@ -121,6 +124,11 @@ export const act = {
     }
     if (!best) return null;
     const { state, time, arc } = best;
+    const facing = dot(b.look, out) < -0.3 && (b.wishSpeed === 0 || dot(b.wish, out) < -0.3);
+    if (facing && (arc.kind !== 'land' || harms(b, arc))) {
+      b.why?.('wall kick: nothing to land on behind, and the runner faces the wall');
+      return null;
+    }
     if (safe && (arc.kind === 'none' || (arc.kind === 'land' && -dot(arc.velocity, arc.normal) > FALL.roll) || (arc.kind === 'wall' && arc.time > 1))) return null;
     b.takeJump();
     const limb = footLimb(foot);
@@ -511,7 +519,22 @@ function grabLedge(b: Body, asked: boolean): ModeRun | null {
     const run = catchNow(b, l);
     if (run) return run;
   }
-  return null;
+  return ontoTop(b);
+}
+
+/** The feet are about to strike below a top that is no higher than the chest, over a deep fall: hands on it, and over it in one. */
+function ontoTop(b: Body): ModeRun | null {
+  if (b.wishSpeed === 0) return null;
+  const l = ledgeInFront(b.world, b.p, b.wish, 0.6, b.p.y - BODY.stand + 0.1, b.p.y + 0.35);
+  if (!l || !doomed(b)) return null;
+  // What the feet still clear needs no hands.
+  const into = -dot(b.v, l.out);
+  const left = into > 0.5 ? Math.max(0, dot(sub(b.p, l.point), l.out) - BODY.radius) / into : 0;
+  if (b.p.y - BODY.stand + b.v.y * left - (G / 2) * left * left > l.point.y - 0.05) return null;
+  const over = overLedge(b, { p: b.p, v: b.v }, 0, l, v3(b.force.x, b.force.y - G, b.force.z));
+  if (!over) return null;
+  b.takeJump();
+  return new Follow(b, { verb: 'mantle', ...over, quality: 1, error: 0, yaw: yawOf(mul(l.out, -1)) });
 }
 
 /** A jump press in the air next to a wall: run along it or kick off it. */
