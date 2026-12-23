@@ -17,7 +17,7 @@ const ARM = 0.85;
 const TOUCH = 0.72;
 
 /** Metres from which a fist finds somebody: a step is part of the blow. */
-const REACH = 1.8;
+const REACH = 2.3;
 
 /** What happens when people touch. Kicks are not moves of their own: they are parkour that meets a person. Returns whether a blow asked for by `strike` has landed. */
 export function bodies(h: Hunt, strike: boolean): boolean {
@@ -117,6 +117,8 @@ function part(h: Hunt, u: Unit, dir: V3, d: number, room: number): void {
 function punch(h: Hunt, u: Unit, dir: V3, d: number): boolean {
   if (d > REACH || dot(yawDir(h.view.yaw), dir) < 0.4 || h.tick < h.handsReady) return false;
   h.handsReady = h.tick + 40;
+  // The step that belongs to it, unless it would lead over a rim.
+  if (d > 1.1 && h.player.mode === 'ground' && !h.rim(h.player.position, dir)) h.player.push(mul(dir, Math.min(3, (d - 1) * 3)));
   const hold = h.holderOf(u.id);
   const impulse = mul(dir, 105 + 72 * Math.max(0, dot(h.player.velocity, dir)) * 0.4);
   h.events.push({ type: 'strike', tick: h.tick, kind: 'punch', by: 'runner', on: u.id, at: { ...u.com, y: u.com.y + 0.42 }, impulse });
@@ -128,7 +130,7 @@ function punch(h: Hunt, u: Unit, dir: V3, d: number): boolean {
     return true;
   }
   if (++u.hits >= 2) h.fell(u, mad(mul(dir, 190), v3(0, 1, 0), 30), 'chest', 3, true);
-  else u.shake(mul(impulse, 1 / 78), 1.4, 'chest', h.tick, h.events);
+  else u.shake(mul(impulse, 1 / 150), 1.4, 'chest', h.tick, h.events);
   return true;
 }
 

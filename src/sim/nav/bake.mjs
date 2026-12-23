@@ -4,7 +4,8 @@
 //   node src/sim/nav/bake.mjs --city --since COMMIT      (or the folder of a copy of that world)
 // The second form keeps every way that begins further than 12 m from anything that changed since the commit whose world the
 // present file was built from. That is only valid while the controller, the driver and the search are the same.
-//   node src/sim/nav/bake.mjs --city --more      after jumps have become stronger: keeps all ways and tries only the leaps that are missing
+//   node src/sim/nav/bake.mjs --city --more      after jumps have become stronger: keeps all ways and tries only the leaps that are missing;
+//                                                    --area x0,x1,z0,z1 tries those of a part of the city
 // `--world FOLDER` works on an export that is not live yet. With --yard N it builds the test quarter N of src/sim/pursuit/yard.ts into build/yard-N.nav.bin instead.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
@@ -79,7 +80,12 @@ async function stronger(load, world) {
   const pair = (l) => map.of[l.from] * 1048576 + map.of[l.to];
   const links = map.links.filter((l) => l.kind !== 'stair');
   const made = new Set(links.filter((l) => l.time[0] < Infinity).map(pair));
-  const found = candidates(world, map.grid, map.of).filter((c) => c.kind === 'jump' && c.gap >= 1.2 && !made.has(pair(c)));
+  const [x0, x1, z0, z1] = flag('area', '-1e9,1e9,-1e9,1e9').split(',').map(Number);
+  const within = (c) => {
+    const p = map.grid.at(c);
+    return p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1;
+  };
+  const found = candidates(world, map.grid, map.of, within).filter((c) => c.kind === 'jump' && c.gap >= 1.2 && !made.has(pair(c)));
   console.log(`${links.length} ways stand, ${found.length} leaps to try`);
   return { grid: map.grid, links, found };
 }

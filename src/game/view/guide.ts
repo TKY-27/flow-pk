@@ -10,7 +10,7 @@ import type { Run } from '../run';
 const AHEAD = 70;
 const MORE = 45;
 /** Metres beside the line at which somebody has chosen another way, and gets a new line. */
-const ASTRAY = 4;
+const ASTRAY = 2.5;
 const STEP = 1.3;
 const MOST = 128;
 /** Seconds between two looks at the way. */

@@ -113,7 +113,7 @@ export type UiEvent =
   | { type: 'run-started' }
   | { type: 'run-ended'; result: RunResult }
   /** A cinematic began or ended. While one runs, holding the skip control sends `skip`. */
-  | { type: 'cinematic'; playing: boolean }
+  | { type: 'cinematic'; playing: boolean; /** The film of a failed run: one press starts the next. */ failed?: boolean }
   /** One subtitle. `seconds` is how long the voice needs; the interface may hold it longer to be read. */
   | { type: 'subtitle'; speaker: Speaker; channel: Channel; text: Record<Lang, string>; seconds: number }
   /** Cuts the subtitle of an interrupted line. */

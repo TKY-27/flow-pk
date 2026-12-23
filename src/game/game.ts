@@ -468,7 +468,7 @@ export class Game implements UiHost {
     const scene = name && !this.options.automatic && this.dialogue ? this.stage.sequence(name) : undefined;
     if (result.outcome !== 'extracted') this.failed = true;
     if (!scene) return show();
-    ui.event({ type: 'cinematic', playing: true });
+    ui.event({ type: 'cinematic', playing: true, failed: result.outcome !== 'extracted' });
     void this.stage.play(scene).then(() => {
       ui.event({ type: 'cinematic', playing: false });
       show();

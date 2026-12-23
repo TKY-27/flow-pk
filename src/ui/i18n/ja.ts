@@ -211,7 +211,7 @@ export const ja: Table = {
   'prompt.swingIn': '{@down} 反動で下の階に入る',
   'prompt.strike': '{@attack} 殴る',
   'prompt.fire': '{@attack} 撃つ',
-  'prompt.follow': '赤い線をたどって走れ',
+  'prompt.follow': '矢印をたどって走れ',
   'prompt.lightBreak': '狙撃手だ 物陰に入れ',
 
   'skip': '{@up} 長押しでスキップ',

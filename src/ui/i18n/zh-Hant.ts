@@ -211,7 +211,7 @@ export const zhHant: Table = {
   'prompt.swingIn': '{@down} 盪進下一層',
   'prompt.strike': '{@attack} 攻擊',
   'prompt.fire': '{@attack} 開槍',
-  'prompt.follow': '沿著紅線跑',
+  'prompt.follow': '沿著箭頭跑',
   'prompt.lightBreak': '有狙擊手，找東西擋住',
 
   'skip': '按住 {@up} 跳過',

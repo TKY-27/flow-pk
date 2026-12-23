@@ -39,6 +39,8 @@ export class FlowUi implements Ui, Shell {
   /** Where `back` leads, innermost last. Each entry remembers its focused line. */
   private trail: { name: ScreenName; focus: string }[] = [];
   private phase: 'boot' | 'menu' | 'starting' | 'run' | 'cinematic' | 'ended' = 'boot';
+  /** The film of a failed run is on. Nobody has to sit through it to try again. */
+  private failing = false;
   private held = { time: 0, keys: new Set<string>(), spent: false };
   private capturing: ((input: string | number | null) => void) | null = null;
   private captureUntil = 0;
@@ -135,6 +137,7 @@ export class FlowUi implements Ui, Shell {
   start(command: Parameters<Shell['start']>[0]): void {
     if (this.phase === 'starting') return;
     this.phase = 'starting';
+    this.failing = false;
     this.held.spent = true;
     this.send({ type: 'sound', cue: 'choose' });
     this.wall.dataset.state = 'in';
@@ -277,6 +280,7 @@ export class FlowUi implements Ui, Shell {
         return this.ended(e.result);
       case 'cinematic':
         this.held.time = 0;
+        this.failing = e.playing && e.failed === true;
         if (!e.playing) {
           if (this.phase === 'cinematic') this.phase = 'run';
           return;
@@ -340,7 +344,7 @@ export class FlowUi implements Ui, Shell {
     if (e.repeat || e.defaultPrevented || this.modal || this.capturing) return;
     this.held.keys.add(e.code);
     const { desk } = this.settings.bindings;
-    if (this.phase === 'ended') {
+    if (this.phase === 'ended' || (this.failing && e.code !== desk.pause)) {
       if (e.code === desk.restart || e.code === desk.up || e.code === 'Enter') this.start({ type: 'restart' });
       else if (e.code === desk.pause) this.send({ type: 'quit-to-title' }), this.open('title');
     } else if (e.code === desk.pause && (this.phase === 'run' || this.phase === 'cinematic')) this.send({ type: 'pause' });
@@ -349,7 +353,7 @@ export class FlowUi implements Ui, Shell {
   private padKeys(fresh: readonly number[]): void {
     if (!fresh.length) return;
     const { pad } = this.settings.bindings;
-    if (this.phase === 'ended') {
+    if (this.phase === 'ended' || (this.failing && !fresh.includes(pad.pause ?? -1))) {
       if (fresh.includes(pad.restart ?? -1) || fresh.includes(pad.up ?? -1)) this.start({ type: 'restart' });
       else if (fresh.includes(pad.pause ?? -1)) this.send({ type: 'quit-to-title' }), this.open('title');
     } else if (fresh.includes(pad.pause ?? -1)) this.send({ type: 'pause' });
@@ -366,11 +370,12 @@ export class FlowUi implements Ui, Shell {
     const down = pressed && !this.held.spent && (skipping || this.phase === 'run');
     this.held.time = down ? this.held.time + dt : 0;
     const visible = down || skipping;
-    if (visible !== (this.hold.dataset.state === 'on') || (visible && this.hold.dataset.for !== `${name}${this.lang}${this.device}`)) {
+    const shown = `${name}${this.lang}${this.device}${this.failing}`;
+    if (visible !== (this.hold.dataset.state === 'on') || (visible && this.hold.dataset.for !== shown)) {
       this.hold.dataset.state = visible ? 'on' : '';
       if (visible) {
-        this.hold.dataset.for = `${name}${this.lang}${this.device}`;
-        this.hold.replaceChildren(h('p', null, ...withGlyphs(skipping ? this.t('skip') : `{@restart} ${this.t('pause.restart')}`, this.settings.bindings, this.device, this.lang)), h('i'));
+        this.hold.dataset.for = shown;
+        this.hold.replaceChildren(h('p', null, ...(this.failing ? deadLine(this) : withGlyphs(skipping ? this.t('skip') : `{@restart} ${this.t('pause.restart')}`, this.settings.bindings, this.device, this.lang))), h('i'));
       }
     }
     this.hold.style.setProperty('--at', String(Math.min(1, this.held.time / HOLD)));

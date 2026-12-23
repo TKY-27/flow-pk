@@ -33,15 +33,25 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | narrative and voice | 5186 |
 | critics | 5180-5185 |
 
-## Now (2026-12-23, 16:40): finished, not published
+## Now (2026-12-23, evening): reworked after the first person played it
 
-The game is complete from title to score on the finished city. No severity 1 defect is open. 318 tests pass, `pnpm release` passes its 34 checks (282 MB, 61 MB and 8.9 s before play), and a bot played one whole run inside the release (`docs/evidence/game/release-run.jpg`).
+What that person said, and what was done (decisions 66 to 70, defects U-1 to U-6):
 
-What nobody has done yet: a person has not played it or heard it; Safari itself, Edge, a real gamepad and other graphics cards are untried; no native speaker has read the Japanese and Chinese or heard the Portuguese names.
+| Said | Done |
+|---|---|
+| Cannot jump to the house next door; no idea where to go | Leaps off parapets fit the gap (`tests/sim/gaps.mjs`); red arrows along the way (`src/game/view/guide.ts`); a run starts looking along them |
+| Too many controls; stealing guns is not wanted | Move, look, Space, Shift, left button. Disarming, aiming, reloading, dropping, sprint key and look behind are gone |
+| Blurred far away, z-fighting | At most 3 M output pixels, High instead of Medium on a laptop, finer levels twice as far; one fixed order for surfaces in one plane |
+| People wobble like liquid, move strangely | Calm cloth, joints held to a person's speed |
+| The sea shows through | The camera stays on the body's side of walls and floors, higher limits in the north and east, falls end at the water |
 
-To publish (the user's decision and accounts): address in `release.json`, `wrangler login`, `pnpm deploy:cloudflare`. The GitHub repository `flow-pk` is public and unrelated: never push there.
+A deadly fall now sets the runner back for a third of the health; the failure film can be left with one press of R; the intro plays once.
 
-If work goes on, in this order: what the first real players say; MV-8 and G-6 (parapets); the sound of whole runs (AU-5); AN-5 (knees and shoes in view); HP-1 (rotor shadow).
+Not done: nobody has played this version; the balance of the hunt was not measured again with the new jumps, punches and set-backs (it will be easier); `nav.bin` keeps the ways proved with the old jumps (94 % of a sample of 1,200 hold at one try with the new ones) plus new leaps round the start. `node src/sim/nav/bake.mjs --city --more` adds the rest of the city, best on an idle machine, then `node tools/play/course.mjs`.
+
+To publish (the user's decision and accounts): address in `release.json`, `wrangler login`, `pnpm deploy:cloudflare`.
+
+If work goes on, in this order: what players say about this version; the balance; the leaps of the whole city; the sound of whole runs (AU-5); AN-5 (knees and shoes in view); HP-1 (rotor shadow).
 
 Not in the folder any more, rebuilt when needed: `public/assets/block`, the test world of the scenes hero, ui and anim (`pipeline/bake/run.sh`). `build/` keeps only what makes rebuilding quick; it can be deleted.
 
@@ -71,5 +81,5 @@ Not in the folder any more, rebuilt when needed: `public/assets/block`, the test
 
 ## Known constraints
 
-- The GitHub repository `TKY-27/flow-pk` is public and unrelated to this checkout. Do not push there.
+- Private GitHub repository: `TKY-27/flow-pk`. Its history begins with one commit made from this checkout, whose own history stays local. Push only when the user asks.
 - No paid services. No accounts beyond what is already signed in.

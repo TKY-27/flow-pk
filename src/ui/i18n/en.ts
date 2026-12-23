@@ -213,7 +213,7 @@ export const en = {
   'prompt.swingIn': '{@down} Swing in below',
   'prompt.strike': '{@attack} Punch',
   'prompt.fire': '{@attack} Shoot',
-  'prompt.follow': 'Follow the red line',
+  'prompt.follow': 'Follow the arrows',
   'prompt.lightBreak': 'Marksman. Get something between you.',
 
   'skip': 'Hold {@up} to skip',
