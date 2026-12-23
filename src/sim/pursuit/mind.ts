@@ -263,7 +263,8 @@ function mayShoot(h: Hunt, u: Unit, t: Track, d: number): boolean {
   if (u.weapon !== 'handgun' || u.rounds === 0 || u.share < 0.4 || u.player.mode !== 'ground' || u.duck > 0) return false;
   if (d < 4.5 || d > 42 || !h.gunFree(u)) return false;
   const speed = len(t.velocity);
-  if (speed > h.rules.shootsRunner && d > 15) return false;
+  // Nobody takes aim at somebody quick and far away, unless they run as if on rails.
+  if (speed > h.rules.shootsRunner && d > 15 && (t.steady ?? 0) < 1.5) return false;
   // Decent people think twice, and later than others.
   if (u.voice === 'w1' && u.watch < 2.5) return false;
   if (h.colleagueInLine(u, t.at)) return false;

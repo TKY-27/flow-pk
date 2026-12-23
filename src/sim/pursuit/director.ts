@@ -83,7 +83,7 @@ export class Director {
     if (h.tick % 240 === 5) this.garrison();
     if (h.tick >= this.nextAt) this.call();
     if (h.tick >= this.closeAt && !h.outcome) {
-      this.closeAt = h.tick + secs(h.rules.director.cadence[0] * h.rng.range(0.5, 0.9));
+      this.closeAt = h.tick + secs(h.rules.director.cadence[0] * h.rng.range(0.3, 0.6));
       if (h.ground === 'mole' || (this.open && h.ground === 'street')) this.closeIn(h.ground === 'mole');
       else if (this.open && h.exposed > 6 && this.count('kestrel') === 0 && h.tick >= h.kestrelReady && h.rules.kestrels[2] > 0) this.order('kestrel', 0);
     }
@@ -127,7 +127,8 @@ export class Director {
     const tight = ahead.length > 3 && ahead.filter((x) => h.map.size[x.k]! < 45).length > ahead.length * 0.6;
     h.net.behind = h.ground === 'mole' || tight;
     h.net.pressers = h.net.behind ? (tight ? 1 : 2) : this.open && h.ground === 'street' ? h.rules.street : this.phase === 'peak' && h.rules.director.merciless ? 2 : 1;
-    h.net.flankers = this.phase === 'peak' ? 1 : h.rules.flankers;
+    // Running alongside is for roofs. In a street whoever comes, comes for the runner.
+    h.net.flankers = this.open && h.ground === 'street' ? 0 : this.phase === 'peak' ? 1 : h.rules.flankers;
   }
 
   /** Whether somebody may use this right now. */
@@ -638,7 +639,7 @@ export class Director {
     const near = h.units.filter((u) => u.able && distH(u.com, p) < 60 && Math.abs(u.com.y - p.y) < 5);
     if (near.length >= (behind ? 2 : h.rules.street)) return;
     const runners = near.filter((u) => u.kind === 'interceptor').length;
-    const kind = behind || near.length - runners > 2 * (runners + 1) ? 'interceptor' : 'warden';
+    const kind = behind || near.length - runners > runners ? 'interceptor' : 'warden';
     const heading = yawOf(Math.hypot(v.x, v.z) > 1 ? v : sub(h.goal.position, p));
     const side = (q: V3): number => Math.floor((wrapAngle(yawOf(sub(q, p)) - heading) + Math.PI * 1.25) / (Math.PI / 2)) % 4;
     const taken = new Set(near.map((u) => side(u.com)));
@@ -677,7 +678,7 @@ export class Director {
     if (!mid) return;
     const good: { k: number; v: number }[] = [];
     const sees = (from: V3): number => track.filter((q) => h.world.clear({ ...from, y: from.y + 1.1 }, q)).length / track.length;
-    if (h.units.filter((u) => u.kind === 'marksman' && u.able && distH(u.com, mid) < 150 && sees({ ...u.com, y: u.com.y - 0.98 }) > 0.3).length >= (h.exposed > 15 ? h.rules.deck : 1)) return;
+    if (h.units.filter((u) => u.kind === 'marksman' && u.able && distH(u.com, mid) < 150 && sees({ ...u.com, y: u.com.y - 0.98 }) > 0.3).length >= (h.exposed > 12 ? h.rules.deck : 1)) return;
     for (let k = 0; k < map.count; k++) {
       const c = map.centre[k]!;
       const d = distH(c, mid);

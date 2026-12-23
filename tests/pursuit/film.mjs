@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // A piece of a bot's run through the runner's eyes, as one sheet of frames with the time on each.
-//   node tests/pursuit/film.mjs --task normal,average,2 [--from 0] [--to 60] [--step 2] [--cols 5] [--width 384] [--port 5187]
+//   node tests/pursuit/film.mjs --task normal,average,2 [--from 0] [--to 60] [--step 2] [--fps 24] [--cols 5] [--width 384] [--port 5187]
 //                               [--back 40,42] [--size 1920x1080 --crop w:h:x:y] [--out build/hunt/film.jpg]
 // --back a,b looks over the shoulder between these seconds. Runs are the same as in Node, so `trace.mjs` tells what is in the picture.
 import { spawnSync } from 'node:child_process';
@@ -33,7 +33,7 @@ try {
   let last;
   for (let t = from; t <= to; t += step) {
     const behind = back !== null && t >= back[0] && t <= back[1];
-    const state = await page.evaluate(async ([seconds, look]) => {
+    const state = await page.evaluate(async ([seconds, look, fps]) => {
       const g = window.__game;
       if (look && !g.glancing) {
         g.glancing = g.pilot.frame;
@@ -46,11 +46,11 @@ try {
         g.pilot.frame = g.glancing;
         g.glancing = null;
       }
-      await window.__flow.advance(seconds, Math.max(6, Math.round(seconds * 24)));
+      await window.__flow.advance(seconds, Math.max(6, Math.round(seconds * fps)));
       const s = window.__flow.state();
       document.getElementById('film').textContent = `${s.seconds.toFixed(1)} ${s.alarm}`;
       return { seconds: s.seconds, outcome: s.outcome };
-    }, [t === from ? 0.1 : step, behind]);
+    }, [t === from ? 0.1 : step, behind, Number(args.fps ?? 24)]);
     last = state;
     await page.screenshot({ path: join(dir, `${String(n++).padStart(3, '0')}.jpg`), type: 'jpeg', quality: 88 });
     if (state.outcome) break;
