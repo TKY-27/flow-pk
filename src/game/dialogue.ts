@@ -242,8 +242,9 @@ export class Dialogue {
       case 'net_lag>40m': return hunt.net.track !== null && dist(hunt.net.track.at, p) > 40;
       case 'under_fire': return this.time - this.watch.shotAt < 6;
       case 'act>1': return hunt.act > 1;
-      case 'time<240': return hunt.act === 3 && t.remaining < 240;
-      case 'time<120': return hunt.act === 3 && t.remaining < 120;
+      // These lines name the time, so they are only said while it is true.
+      case 'time<240': return hunt.act === 3 && t.remaining < 240 && t.remaining > 200;
+      case 'time<120': return hunt.act === 3 && t.remaining < 120 && t.remaining > 90;
       case 'time_known': return hunt.act < 3;
       case 'visible': return hunt.world.clear(run.helicopter.position, p);
       case 'dist<6': return speaker !== undefined && dist(speaker.com, p) < 6;
@@ -397,7 +398,7 @@ export class Dialogue {
       this.play('silence');
       return;
     }
-    if (hunt.act === 3 && hunt.helicopter.remaining < 240 && toGoal > 150) this.ask(this.flags.has('handler_off') ? 'fuel' : 'time_low', run);
+    if ((this.holds('time<240', run, null) || this.holds('time<120', run, null)) && toGoal > 150) this.ask(this.flags.has('handler_off') ? 'fuel' : 'time_low', run);
     if (this.flags.has('handler_off') && toGoal < 260) this.ask('final_run', run);
     if (alarm === 'search' || alarm === 'widen') if (w.lost > 8) this.ask('pa_runner', run, { at: this.horn(at) });
     if (w.street > 4) this.ask('street', run);

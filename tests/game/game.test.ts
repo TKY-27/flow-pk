@@ -156,6 +156,21 @@ describe('dialogue', () => {
     const ids = said.map((s) => s.line.id).filter((id) => /^(turn|silence)/.test(id));
     expect(ids).toEqual([...Array.from({ length: 9 }, (_, i) => `turn.0${i + 1}`), 'silence.01', 'silence.02', 'silence.03']);
   });
+  it('names the time that is left only while it is true', () => {
+    for (const [left, lines] of [[235, ['time_low.a', 'time_low.b']], [150, []], [115, ['time_low.a', 'time_low.c']], [60, []]] as const) {
+      for (let seed = 1; seed <= 6; seed++) {
+        const run = newRun(freshWorld());
+        const { said, d } = listen(seed);
+        run.hunt.act = 3;
+        run.hunt.goal = { ...run.hunt.goal, position: v3(run.player.position.x + 400, 0, run.player.position.z) }; // too far for her last scene
+        run.hunt.helicopter = { ...run.hunt.helicopter, state: 'holding', remaining: left };
+        wait(d, run, 5);
+        const low = said.map((s) => s.line.id).filter((id) => id.startsWith('time_low'));
+        expect(low.length, `${left} s left`).toBe(lines.length ? 1 : 0);
+        expect(low.every((id) => (lines as readonly string[]).includes(id)), `${left} s left: ${low}`).toBe(true);
+      }
+    }
+  });
   it('plays a scene in order with its events', () => {
     const run = newRun(freshWorld());
     const { said, cues, d } = listen();
