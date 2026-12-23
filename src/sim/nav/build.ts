@@ -1,7 +1,7 @@
 import type { CollisionWorld } from '../collision';
 import { distH, type V3 } from '../vec';
 import { type Bounds, NavGrid } from './grid';
-import { type Candidate, candidates, clusters, type Link } from './links';
+import { type Candidate, candidates, clusters, type Link, RUNNER } from './links';
 import { verify } from './verify';
 
 /** A stair core inside a building: one point on the street side, one on the roof. Doors that people come out of. */
@@ -49,9 +49,10 @@ export function verifier(world: CollisionWorld, grid: NavGrid): (found: readonly
       if (!groups.has(key)) groups.set(key, []);
       return groups.get(key)!;
     };
-    // One way that works between two tiles is enough, whatever its kind.
+    // One way that works for the runner between two tiles is enough, whatever its kind.
     const pair = (x: Candidate | Link): number => tile[x.from]! * 1048576 + tile[x.to]!;
     const note = (l: Link): void => {
+      if (l.time[RUNNER] === Infinity) return;
       groupOf(l).push([grid.at(l.from), grid.at(l.to)]);
       joined.add(pair(l));
     };

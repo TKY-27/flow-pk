@@ -244,21 +244,36 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
   }
 }
 
-/** Up to eight ways between each pair of tiles, spread along the edge, easiest first. The trials stop at the first that works. */
+/**
+ * Up to eight ways between each pair of tiles, spread along the edge, easiest first. The trials stop at the first that works.
+ * Where there is room for only a few, like the landing of a stair, those in between follow at the end.
+ */
 function thin(g: NavGrid, of: Int32Array, found: Candidate[]): Candidate[] {
   // Along the middle of a narrow bridge, not along its side.
   const side = (c: number, d: number): number => (abreast(g, c, d) ? 0 : 0.8);
   const effort = (x: Candidate): number => x.gap + Math.abs(x.rise) * 0.4 + (x.dir & 1 ? 0.8 : 0) + Math.max(0, 5 - x.run) * 0.25 + side(x.from, x.dir) + side(x.to, x.dir);
   const sorted = found.map((x, i) => ({ x, i, e: effort(x) })).sort((p, q) => p.e - q.e || p.i - q.i);
+  const pair = (x: Candidate): number => of[x.from]! * 1048576 + of[x.to]!;
   const kept = new Map<number, V3[]>();
   const out: Candidate[] = [];
+  const between: Candidate[] = [];
   for (const { x } of sorted) {
-    const key = of[x.from]! * 1048576 + of[x.to]!;
-    const list = kept.get(key) ?? [];
+    const list = kept.get(pair(x)) ?? [];
     const p = g.at(x.from);
-    if (list.length >= 8 || list.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 1.4)) continue;
+    if (list.length >= 8) continue;
+    if (list.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 1.4)) {
+      between.push(x);
+      continue;
+    }
     list.push(p);
-    kept.set(key, list);
+    kept.set(pair(x), list);
+    out.push(x);
+  }
+  const more = new Map<number, number>();
+  for (const x of between) {
+    const n = more.get(pair(x)) ?? kept.get(pair(x))!.length;
+    if (kept.get(pair(x))!.length > 3 || n >= 8) continue;
+    more.set(pair(x), n + 1);
     out.push(x);
   }
   return out;
