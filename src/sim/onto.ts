@@ -4,11 +4,12 @@ import type { Verb } from './contract';
 import { Follow, type Plan } from './follow';
 import { Hang } from './hang';
 import { type Launch, plantContact } from './launch';
-import { ballistic, type PathContact, peakForce, push, type Segment, segEnd, type State } from './path';
+import { ballistic, type PathContact, peakForce, push, type Segment, segEnd, type State, withinStrength } from './path';
 import { type Ledge, ledges, topOf } from './perceive';
-import { BODY, G } from './tuning';
+import { Stride } from './stride';
+import { BODY, FALL, G } from './tuning';
 import { passable } from './vault';
-import { clamp, dist, dot, mad, mul, sub, v3, yawOf, type V3 } from './vec';
+import { clamp, dist, dot, lerp, mad, mul, sub, v3, yawOf, type V3 } from './vec';
 
 /**
  * Answers that always exist. The other climbs look for the clean way and give up where a body could not do it well; these
@@ -151,6 +152,52 @@ export function reachOn(b: Body, l: Ledge, tried: readonly V3[]): ModeRun | null
   for (const next of list) {
     const run = change(b, l, next, tried) ?? press(b, l, next);
     if (run) return run;
+  }
+  return null;
+}
+
+/** How far, how fast and how long the body slides down the wall, hands and feet braking, before it lets go to swing in. */
+const SLIDES = [[0.35, 1.6, 0.5], [0.65, 2, 0.62], [0.95, 2.3, 0.75]] as const;
+
+/** Out of a hang feet first through an opening under it and onto the floor inside, as from one balcony to the next below. */
+export function swingIn(b: Body, l: Ledge): ModeRun | null {
+  const inward = mul(l.out, -1);
+  const away = dot(sub(b.p, l.point), l.out);
+  for (const [drop, slide, time] of SLIDES) for (const inside of [0.65, 0.5, 0.9]) {
+    const start = b.p.y - drop;
+    // Seen from the opening, which begins somewhere below the hips.
+    const spot = mad(b.p, inward, away + inside);
+    const floor = [1, 1.4, 0.7].map((deep) => b.world.raycast({ ...spot, y: b.p.y - deep }, v3(0, -1, 0), 2.2)).find((hit) => hit && hit.face.y > 0.8);
+    if (!floor) continue;
+    const end = floor.point.y + BODY.stand * 0.78;
+    const impact = Math.sqrt(slide ** 2 + 2 * G * (start - end));
+    if (!(impact > slide) || impact > FALL.legs * lerp(0.8, 1, b.condition)) continue;
+    const fall = (impact - slide) / G;
+    const speed = (away + inside) / (fall + time * 0.25);
+    const go: State = { p: { ...mad(b.p, inward, speed * time * 0.25), y: start }, v: { ...mul(inward, speed), y: -slide } };
+    const segments = [push('brace', { p: b.p, v: b.v }, go, time, v3(b.force.x, b.force.y - G, b.force.z), v3()), ballistic(go, fall)];
+    // Laid back, the hips lead and the shoulders follow behind and above them.
+    const clear = passable(b, segments, 0.13, 0.025);
+    const room = b.fits({ ...spot, y: floor.point.y + BODY.stand }, true, 0.9);
+    const grip = hands(b, l, 0, time * 0.7);
+    if (!clear || !room || !grip || !withinStrength(segments[0]!, b.can.grip)) {
+      b.why?.(`swing in: ${!room ? 'no room inside' : !clear ? 'something in the way' : 'the arms do not hold that'}, ${inside} m behind the wall`);
+      continue;
+    }
+    return new Follow(b, {
+      verb: 'drop', segments, contacts: grip, exit: 'air', quality: 1, error: 0, yaw: yawOf(inward),
+      poses: [
+        { t: 0, pitch: 0.05, roll: 0, stature: 0.95 },
+        { t: time, pitch: -0.4, roll: 0, stature: 0.8 },
+        { t: time + fall * 0.5, pitch: -0.6, roll: 0, stature: 0.72 },
+        { t: time + fall, pitch: 0, roll: 0, stature: 0.8 },
+      ],
+      then: (body) => {
+        body.liftAll();
+        body.noGrab = 45;
+        return new Stride('flight', { launched: true });
+      },
+    });
   }
   return null;
 }

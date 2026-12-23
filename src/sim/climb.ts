@@ -4,7 +4,7 @@ import { Follow, type Plan } from './follow';
 import { Hang } from './hang';
 import { bestPushOff, harms, type Launch, type Option, plantContact, pushOffTo } from './launch';
 import { ballistic, type Path, pathAt, type PathContact, peakForce, push, type Segment, segEnd, segState, type State, withinStrength } from './path';
-import { edgeAhead, edgeAt, fly, footAt, type Foothold, type Ledge, type Obstacle, type Top, topOf } from './perceive';
+import { edgeAhead, edgeAt, fly, footAt, type Foothold, type Ledge, ledgeInFront, type Obstacle, type Top, topOf } from './perceive';
 import { Stride } from './stride';
 import { surfaceProps } from './surfaces';
 import { BODY, G, JUMP } from './tuning';
@@ -315,20 +315,34 @@ export function catchNow(b: Body, l: Ledge, verb: Verb = 'catch'): ModeRun | nul
   return new Follow(b, hangPath(b, [seg], [...grip, ...feetOnWall(b, l, seg.time * 0.5, seg.time + 1)], 0, seg.time, verb, l, 1, 0));
 }
 
+/** The far edge of a railing or a breast wall in front of the feet, up to waist height and thin enough to be climbed over in one. */
+function farSide(b: Body, floor: number, dir: V3): Ledge | null {
+  const near = ledgeInFront(b.world, b.p, dir, 0.85, floor + 0.4, floor + 1.35);
+  if (!near || dot(near.out, dir) > -0.7) return null;
+  const inward = mul(near.out, -1);
+  const top = topOf(b.world, near.point, inward);
+  return top.depth < 0.4 && top.fall > 2.1 ? { ...near, point: mad(near.point, inward, top.depth), out: inward } : null;
+}
+
+/** Up in front of the railing, then the hips over it. */
+function overRail(b: Body, l: Ledge, squat: State): Segment[] {
+  const back = Math.min(-0.3, dot(sub(b.p, l.point), l.out));
+  const up: State = { p: { ...mad(l.point, l.out, back), y: l.point.y + 0.42 }, v: { ...mul(l.out, 0.3), y: 0.5 } };
+  return [push('mixed', { p: b.p, v: b.v }, up, 0.6, v3(), v3()), push('mixed', up, squat, 0.4, v3(), v3())];
+}
+
 /** From standing at an edge down into a hang on it: squat, hands down, turn, and let the legs over. */
 export function lower(b: Body, from: Launch): ModeRun | null {
   const foot = b.contacts[footLimb(from.foot)];
   if (!foot.active) return null;
   const ways = b.wishSpeed > 0 ? [b.wish] : [b.look, mul(b.look, -1)];
-  for (const dir of ways) {
-    const far = edgeAhead(b.world, b.p, foot.point.y, dir, b.wishSpeed > 0 ? 0.8 : 0.6);
-    if (far === null) {
-      b.why?.('lower: no edge within reach');
-      continue;
-    }
-    const l = edgeAt(b.world, { ...mad(b.p, dir, far - 0.03), y: foot.point.y }, mul(dir, -1), foot.surface);
+  // The edge of the floor, or where a railing stands in front of that, the railing.
+  for (const [dir, guarded] of ways.flatMap((way): [V3, boolean][] => [[way, false], [way, true]])) {
+    const rail = guarded ? farSide(b, foot.point.y, dir) : null;
+    const far = guarded ? null : edgeAhead(b.world, b.p, foot.point.y, dir, b.wishSpeed > 0 ? 0.8 : 0.6);
+    const l = far === null ? rail : edgeAt(b.world, { ...mad(b.p, dir, far - 0.03), y: foot.point.y }, mul(dir, -1), foot.surface);
     if (!l || dot(l.out, dir) < 0.5) {
-      b.why?.('lower: the edge is no edge for hands');
+      b.why?.(`lower: ${guarded ? 'no railing' : far === null ? 'no edge' : 'no edge for hands'} within reach`);
       continue;
     }
     // Lower than a hanging body: with less than that below, one simply steps down.
@@ -337,10 +351,11 @@ export function lower(b: Body, from: Launch): ModeRun | null {
       b.why?.(`lower: ground ${(l.point.y - below.point.y).toFixed(1)} m below, one steps down`);
       continue;
     }
+    const late = rail ? 0.5 : 0;
     const grip = hands(b, l, 0.65, 9);
     // A real edge for both hands with a wall under it, not the tip of a corner.
     const face = b.world.raycast({ ...mad(l.point, l.out, 0.4), y: l.point.y - 0.12 }, mul(l.out, -1), 0.95);
-    if (!grip || !face || dot(face.face, l.out) < 0.9 || dist(grip[0]!.point, grip[1]!.point) < 0.15) {
+    if (!grip || (!rail && (!face || dot(face.face, l.out) < 0.9)) || dist(grip[0]!.point, grip[1]!.point) < 0.15) {
       b.why?.(`lower: ${!grip ? 'no hold' : !face ? 'no wall under it' : 'too narrow or slanting'}`);
       continue;
     }
@@ -349,12 +364,12 @@ export function lower(b: Body, from: Launch): ModeRun | null {
     const squat = at(-0.2, 0.52, 0.2, -0.25);
     const edge = at(0.14, 0.27, 0.35, -0.75);
     const segments = [
-      push('legs', { p: b.p, v: b.v }, squat, 0.5, now, v3()),
+      ...(rail ? overRail(b, l, squat) : [push('legs', { p: b.p, v: b.v }, squat, 0.5, now, v3())]),
       push('mixed', squat, edge, 0.42, v3(), v3(0, -1.5, 0)),
       push('arms', edge, { p: hangPoint(l), v: v3() }, 0.75, v3(0, -1.5, 0), v3()),
     ];
-    if (!segments.every((s) => withinStrength(s, b.can.power)) || !passable(b, segments.slice(1), 0.12)) {
-      b.why?.('lower: no room to turn at the edge');
+    if (!segments.every((s) => withinStrength(s, b.can.power)) || !passable(b, rail ? segments : segments.slice(1), 0.12)) {
+      b.why?.(`lower: ${segments.every((x) => withinStrength(x, b.can.power)) ? 'no room to turn at the edge' : `too much for the arms (${segments.map((x) => peakForce(x).toFixed(0)).join(', ')} m/s²)`}`);
       continue;
     }
     b.takeCrouch();
@@ -365,12 +380,12 @@ export function lower(b: Body, from: Launch): ModeRun | null {
     return new Follow(b, {
       verb: 'lower',
       segments,
-      contacts: [...standing, ...grip, ...feetOnWall(b, l, 1.1, 9)],
+      contacts: [...standing, ...grip, ...feetOnWall(b, l, 1.1 + late, 9)],
       poses: [
         { t: 0, pitch: b.pitch.value, roll: 0, stature: b.stature.value },
-        { t: 0.5, pitch: 0.75, roll: 0, stature: 0.55 },
-        { t: 0.95, pitch: 0.7, roll: 0.12, stature: 0.62 },
-        { t: 1.67, pitch: 0.05, roll: 0, stature: 0.95 },
+        { t: 0.5 + late, pitch: 0.75, roll: 0, stature: 0.55 },
+        { t: 0.95 + late, pitch: 0.7, roll: 0.12, stature: 0.62 },
+        { t: 1.67 + late, pitch: 0.05, roll: 0, stature: 0.95 },
       ],
       exit: 'hang',
       quality: 1,

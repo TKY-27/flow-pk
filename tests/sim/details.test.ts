@@ -3,10 +3,11 @@ import { ControlState } from '../../src/core/input';
 import { NO_INPUT, type PlayerSnapshot } from '../../src/sim/contract';
 import type { Body } from '../../src/sim/body';
 import { CollisionWorld } from '../../src/sim/collision';
-import { buildGym, MAT } from '../../src/sim/gym';
+import { buildGym, type GymBuilder, MAT } from '../../src/sim/gym';
 import { Player } from '../../src/sim/player';
 import { CuePlayer } from '../../src/sim/replay';
 import { WallRun } from '../../src/sim/wall';
+import { v3 } from '../../src/sim/vec';
 import * as env from './envelope';
 
 vi.setConfig({ testTimeout: 60000 });
@@ -368,6 +369,37 @@ describe('never stuck, never left lying', () => {
             }
           }
         }
+      }
+    }
+  });
+
+  it('gets from a balcony to the one below: crouch at the guard goes over it into a hang, crouch again swings in', () => {
+    const guards: [string, (g: GymBuilder, y: number) => void][] = [
+      ['breast wall', (g, y) => g.block(-3, 3, y, y + 0.8, 0.18, 0, MAT.concrete)],
+      ['railing', (g, y) => [0.52, 1.05].forEach((h) => g.pipe(v3(-3, y + h, 0.05), v3(3, y + h, 0.05), 0.02))],
+      ['glass', (g, y) => g.block(-3, 3, y, y + 1.1, 0.03, 0, MAT.glass)],
+    ];
+    for (const [name, guard] of guards) {
+      const w = env.worldOf((g) => {
+        for (let k = 0; k <= 5; k++) {
+          g.block(-3, 3, -3 * k - 0.25, -3 * k, 1.6, 0, MAT.concrete);
+          guard(g, -3 * k);
+        }
+        g.block(-9, 9, -20, 2.8, 9, 1.6, MAT.concrete);
+        g.block(-30, 30, -21, -20, 9, -30, MAT.asphalt);
+      });
+      for (const back of [0.35, 0.6, 0.9]) {
+        const player = new Player(w, { at: { x: 0, y: 0, z: back } });
+        const seen = new Set<string>();
+        for (let i = 0; i < 840; i++) {
+          const t = i / 120;
+          player.step({ ...NO_INPUT, moveY: t < 1 ? 0.5 : 0, crouch: (t > 0.4 && t < 1) || (t > 4 && t < 4.12) });
+          seen.add(player.mode);
+        }
+        expect(seen.has('hang'), `${name}, ${back} m back: hangs outside`).toBe(true);
+        expect(player.mode, `${name}, ${back} m back`).toBe('ground');
+        expect(player.position.y, `${name}, ${back} m back: on the next balcony`).toBeCloseTo(-3 + 0.98, 0);
+        expect(player.position.z, `${name}, ${back} m back: behind its guard`).toBeGreaterThan(0.3);
       }
     }
   });

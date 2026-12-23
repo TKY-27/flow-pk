@@ -40,9 +40,9 @@ function style(b: Body, o: Obstacle, square: number): Style {
 const TUCK = 0.2;
 
 /** Whether a tucked body passes along these segments without touching anything. */
-export function passable(b: Body, segments: Segment[], radius = 0.17): boolean {
+export function passable(b: Body, segments: Segment[], radius = 0.17, step = 0.05): boolean {
   for (const s of segments) {
-    const n = Math.max(2, Math.ceil(s.time / 0.05));
+    const n = Math.max(2, Math.ceil(s.time / step));
     for (let i = 1; i <= n; i++) {
       const { p } = segState(s, (s.time * i) / n);
       if (b.world.blocked(p, { ...p, y: p.y + 0.15 }, radius)) return false;
