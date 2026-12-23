@@ -246,7 +246,9 @@ function across(world: CollisionWorld, g: NavGrid, of: Int32Array, c: number, a:
 
 /** Up to eight ways between each pair of tiles, spread along the edge, easiest first. The trials stop at the first that works. */
 function thin(g: NavGrid, of: Int32Array, found: Candidate[]): Candidate[] {
-  const effort = (x: Candidate): number => x.gap + Math.abs(x.rise) * 0.4 + (x.dir & 1 ? 0.8 : 0) + Math.max(0, 5 - x.run) * 0.25;
+  // Along the middle of a narrow bridge, not along its side.
+  const side = (c: number, d: number): number => (abreast(g, c, d) ? 0 : 0.8);
+  const effort = (x: Candidate): number => x.gap + Math.abs(x.rise) * 0.4 + (x.dir & 1 ? 0.8 : 0) + Math.max(0, 5 - x.run) * 0.25 + side(x.from, x.dir) + side(x.to, x.dir);
   const sorted = found.map((x, i) => ({ x, i, e: effort(x) })).sort((p, q) => p.e - q.e || p.i - q.i);
   const kept = new Map<number, V3[]>();
   const out: Candidate[] = [];

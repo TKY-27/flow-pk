@@ -258,7 +258,7 @@ export class RunnerBot {
     const p = h.player;
     // Face to face with whoever has hold: step back and hit.
     const look = h.holderOf(by) ? grasped(h, h.view) : null;
-    if (look) return { ...NO_INPUT, ...look, moveY: -1, jump: this.skill.fury > 2.5 && this.tap < 3 };
+    if (look) return { ...NO_INPUT, ...look, moveY: this.floor(look.yaw + Math.PI) ? -1 : 0, jump: this.skill.fury > 2.5 && this.tap < 3 };
     const holder: V3 | undefined = h.units.find((u) => u.id === by)?.com ?? h.kestrels.find((k) => k.id === by)?.position;
     const away = holder ? norm(v3(p.position.x - holder.x, 0, p.position.z - holder.z), yawDir(p.yaw)) : yawDir(p.yaw);
     const swing = M.sin(h.tick * 0.05 * this.skill.fury * 0.5) * 0.8;

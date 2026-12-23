@@ -526,6 +526,11 @@ export class Driver {
     // Round the corner first: what lies below was only looked at along this line.
     const aside = Math.abs((p.x - link.off.x) * dir.z - (p.z - link.off.z) * dir.x);
     if (!hands && !high && !this.flown && aside > 0.6 && along < 0.1) return this.walk(player, { at: mad(link.off, dir, Math.min(along, -0.3)), cross: null, tight: true }, pace);
+    // Up on something beside the way, like the side wall of a bridge: a leap from there goes past it.
+    if (high && aside > 0.6) {
+      this.lose('beside the way');
+      return still;
+    }
     if (hands || high || (along > -1.3 && speed < 0.4)) this.eased += DT;
     else this.eased = 0;
     // The rim may lie a step beyond the last cell: creep on as long as that goes.
