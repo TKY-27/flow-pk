@@ -34,7 +34,7 @@ const right = new Vector3();
 const up = new Vector3();
 const q = new Quaternion();
 
-const STRIKE_TIME: Partial<Record<StrikeKind, number>> = { shove: 0.42, disarm: 0.7, shoulder: 0.45, baton: 0.5, tackle: 0.6 };
+const STRIKE_TIME: Partial<Record<StrikeKind, number>> = { punch: 0.44, shoulder: 0.45, baton: 0.5, tackle: 0.6 };
 
 export class Acting {
   /** The view of the player or the gaze of a unit. */
@@ -56,9 +56,9 @@ export class Acting {
   private strikeAt: V3 = { x: 0, y: 0, z: 0 };
   private strikeT = 1;
   private holds: readonly HoldSnapshot[] = [];
-  private reload = 0;
   private hurt = 0;
   private armed = false;
+  private fist: Side = 'left';
   private readonly offset = { yaw: 0, pitch: 0 };
   private mine = false;
   private rising = 0;
@@ -87,6 +87,8 @@ export class Acting {
       return;
     }
     this.strikeKind = kind;
+    // The hand with a gun in it stays out of a fist fight.
+    this.fist = this.armed || this.fist === 'right' ? 'left' : 'right';
     this.strikeAt = { ...at };
     this.strikeT = 0;
   }
@@ -96,8 +98,7 @@ export class Acting {
     this.mine = true;
     this.armed = s.gun !== null;
     this.weapon = s.gun ? 'handgun' : 'none';
-    this.gesture = s.gun && s.gun.reload > 0 ? 'reload' : s.gun && s.gun.raised > 0.02 ? 'aim' : 'none';
-    this.reload = s.gun?.reload ?? 0;
+    this.gesture = s.gun && s.gun.raised > 0.02 ? 'aim' : 'none';
     this.raise.to(s.gun?.raised ?? 0, 24, dt);
     this.offset.yaw = s.aimOffset.yaw;
     this.offset.pitch = s.aimOffset.pitch;
@@ -266,9 +267,9 @@ export class Acting {
     return clamp01(this.raise.x * 4);
   }
 
-  /** Magazine out, a new one from the belt, slide released. `reload` runs from 0 to 1. */
+  /** Magazine out, a new one from the belt, slide released. */
   private loading(side: Side, sign: -1 | 1, task: HandTask, eye: Vector3, neck: Vector3, thigh: Vector3): number {
-    const t = this.mine ? this.reload : this.progress;
+    const t = this.progress;
     forward.copy(this.aim).setY(this.aim.y * 0.4).normalize();
     right.crossVectors(forward, Y).normalize();
     up.crossVectors(right, forward);
@@ -360,20 +361,21 @@ export class Acting {
     return Math.min(smooth(t * 5 + 0.15), smooth((1.02 - t) * 7));
   }
 
-  /** Shove, grab for a weapon, drop a shoulder. */
+  /** A fist, a dropped shoulder. */
   private blow(side: Side, sign: -1 | 1, shoulder: Vector3, task: HandTask, neck: Vector3): number {
     const t = this.strikeT;
     a.set(this.strikeAt.x, this.strikeAt.y, this.strikeAt.z);
     forward.copy(a).sub(neck).setY(0).normalize();
     right.crossVectors(forward, Y);
-    if (this.strikeKind === 'disarm') {
-      // Both hands close on the weapon, turn it out of the grip and bring it in.
-      const pull = ease((t - 0.42) / 0.34);
-      b.copy(neck).addScaledVector(forward, 0.32).addScaledVector(Y, -0.26);
-      a.lerp(b, pull).addScaledVector(right, sign * mix(0.05, 0.03, pull)).addScaledVector(Y, side === 'right' ? 0.02 : -0.03);
+    if (this.strikeKind === 'punch') {
+      // One fist: back beside the ribs, straight out to the face, and home.
+      if (side !== this.fist) return 0;
+      const out = ease((t - 0.08) / 0.24) * (1 - ease((t - 0.56) / 0.42));
+      b.copy(shoulder).addScaledVector(forward, 0.16).addScaledVector(Y, -0.12);
+      c.copy(a).sub(shoulder).clampLength(0, 0.62).add(shoulder);
+      a.lerpVectors(b, c, out);
       this.towards(task, a, shoulder, sign, FIST);
-      task.q.premultiply(q.setFromAxisAngle(forward, -1.1 * Math.sin(Math.PI * clamp01((t - 0.36) / 0.34))));
-      return Math.min(smooth(t / 0.18), smooth((1 - t) / 0.2));
+      return Math.min(ease(t / 0.12), smooth((1 - t) / 0.3));
     }
     if (this.strikeKind === 'shoulder') {
       // The arm is pulled in tight on the side that goes in first.

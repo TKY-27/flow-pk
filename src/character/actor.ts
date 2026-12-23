@@ -40,7 +40,7 @@ const turned = new Quaternion();
 const tipped = new Quaternion();
 /** For the player's own head: nothing in the picture, while shadow passes bring their own material and still see it. */
 const UNSEEN = new THREE.MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false });
-/** Beyond these distances a person gets the next coarser mesh, and is posed every second or fourth frame. */
+/** Beyond these distances a person gets the next coarser mesh, and beyond the last one is posed every second frame. */
 const NEAR = [4.5, 20, 55] as const;
 
 export interface ActorOptions {
@@ -131,6 +131,11 @@ export class Actor {
     v2.copy(EYES).applyQuaternion(turned.setFromAxisAngle(Y, s.yaw));
     const over = Math.abs(s.torsoPitch) > 1.2 ? 0 : 1; // in a roll the whole body turns, not the neck
     camera.position.add(v1.sub(v2).multiplyScalar(0.8 * over));
+    // Houses are hollow, and from inside a wall or a floor the sea behind the whole town shows. The eyes never leave the side the body is on.
+    v2.copy(camera.position).sub(v1.set(s.com.x, s.com.y, s.com.z));
+    const far = v2.length();
+    const wall = far > 0.01 ? this.world.raycast(s.com, v2.divideScalar(far), far + 0.08) : null;
+    if (wall) camera.position.copy(v1).addScaledVector(v2, Math.max(0, wall.dist - 0.08));
     const near = this.world.closest(camera.position, 0.1);
     if (near) camera.position.addScaledVector(v1.set(near.normal.x, near.normal.y, near.normal.z), 0.1 - near.dist);
     camera.rotation.set(s.viewPitch + head.pitch, this.lookYaw + head.yaw, -head.roll, 'YXZ');
@@ -244,7 +249,7 @@ export class Actor {
     const level = far < NEAR[0] ? 0 : far < NEAR[1] ? 1 : far < NEAR[2] ? 2 : 3;
     this.character.setLod(level);
     this.motion.detail = level < 2 ? 1 : 0;
-    return level < 2 ? 1 : level === 2 ? 2 : 4;
+    return level < 3 ? 1 : 2;
   }
 
   private pose(s: PlayerSnapshot, dt: number): void {
@@ -273,7 +278,7 @@ export class Actor {
 
   private write(dt: number): void {
     const { motion, character, order } = this;
-    motion.localise();
+    motion.localise(dt);
     const { local, p } = motion.pose;
     this.group.position.copy(p[0]!);
     for (let j = 1; j < order.length; j++) if (j !== TRUNK.eyes[0] && j !== TRUNK.eyes[1]) order[j]!.quaternion.copy(local[j]!);

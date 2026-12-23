@@ -14,7 +14,7 @@ import { BODY, gait, RUN } from '../sim/tuning';
 import { aperture, applyShape, Grip, LOOSE, mixShape, newShape, OPEN, RUNNING, type Shape } from './hand';
 import { Carry, CarryTurn, clamp, clamp01, clampLength, DEG, drift, ease, Follow1, frame, mix, Quaternion, ramp, reject, smooth, softLimit, Sway, Vector3, wrap, X, Y, Z } from './math';
 import { type Air, airArm, airLeg, arm as armPose, type ArmPose, balanceArm, type Crossing, isVault, leg as legPose, type LegPose, newArm, newLeg, PLAIN, solePitch, standArm, type Style, swingArm, swingLeg, vaultArm, vaultLeg } from './poses';
-import { type ArmRig, jointIndex, type LegRig, PARENTS, Pose, type Rig, type Side, SIDES } from './rig';
+import { JOINTS, type ArmRig, jointIndex, type LegRig, PARENTS, Pose, type Rig, type Side, SIDES } from './rig';
 
 const J = {
   root: jointIndex('root'), hips: jointIndex('hips'), spine: ['spine1', 'spine2', 'spine3'].map(jointIndex) as [number, number, number],
@@ -242,6 +242,7 @@ export class Motion {
   }
 
   reset(): void {
+    this.shown = false;
     this.started = false;
     for (const l of [this.legs.left, this.legs.right, this.arms.left, this.arms.right]) {
       l.carry.clear();
@@ -1210,11 +1211,24 @@ export class Motion {
   }
 
   /** Local rotations of every joint that is not a finger. Roll joints are left to the character. */
-  localise(): void {
+  localise(dt = 0): void {
     const { q, local } = this.pose;
-    const set = (j: number): void => void local[j]!.copy(q[PARENTS[j]!]!).invert().multiply(q[j]!);
-    for (const j of BODY_JOINTS) set(j);
+    for (const j of BODY_JOINTS) {
+      const to = local[j]!.copy(q[PARENTS[j]!]!).invert().multiply(q[j]!);
+      const last = this.last[j]!;
+      const pace = PACE.get(j);
+      // Whatever a plan asks for from one frame to the next, a joint gets there no faster than a person's does.
+      if (pace !== undefined && this.shown && dt > 0) {
+        const angle = last.angleTo(to);
+        if (angle > pace * dt) to.copy(last.slerp(to, (pace * dt) / angle));
+      }
+      last.copy(to);
+    }
+    this.shown = true;
   }
+  /** Rotations as they were last shown. */
+  private readonly last = JOINTS.map(() => new Quaternion());
+  private shown = false;
 }
 
 /** To −0.5 .. 0.5. */
@@ -1227,4 +1241,9 @@ const costs = new Float64Array(9);
 const FOOT_REST = frame(new Quaternion(), Z, Y).invert();
 const BODY_JOINTS = ['hips', 'spine1', 'spine2', 'spine3', 'chest', 'neck', 'head',
   ...SIDES.flatMap((s) => ['Shoulder', 'UpperArm', 'Forearm', 'Hand', 'Thigh', 'Calf', 'Foot', 'Toes'].map((n) => s + n))].map(jointIndex);
+/** Radians a second. Sprinting reaches 14 in the hip, 21 in the knee, 19 in the ankle. */
+const PACE: ReadonlyMap<number, number> = new Map([
+  ...['spine1', 'spine2', 'spine3', 'chest', 'neck', 'head'].map((n) => [n, 9] as const),
+  ...SIDES.flatMap((s) => ([['Shoulder', 9], ['UpperArm', 20], ['Forearm', 26], ['Hand', 24], ['Thigh', 19], ['Calf', 27], ['Foot', 24], ['Toes', 24]] as const).map(([n, v]) => [s + n, v] as const)),
+].map(([n, v]) => [jointIndex(n), v]));
 export { J as TRUNK };

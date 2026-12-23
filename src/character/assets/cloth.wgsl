@@ -91,7 +91,7 @@ fn octOpen(f: f32) -> vec3f {
   n = vec3f(n.xy + select(vec2f(t), vec2f(-t), n.xy >= vec2f(0.)), n.z);
   return normalize(n);
 }
-fn leash(i: u32) -> f32 { return unpack4x8snorm(still[P.still + i].body).w * (.012 + 1.7 * still[P.still + i].gap); }
+fn leash(i: u32) -> f32 { return unpack4x8snorm(still[P.still + i].body).w * (.003 + .8 * still[P.still + i].gap); }
 fn now(i: u32) -> vec4f { return four(SKINNED + 2u * P.parity, i); }
 fn before(i: u32) -> vec4f { return four(SKINNED + 2u * (P.parity ^ 1u), i); }
 
@@ -147,12 +147,13 @@ fn skinMatrix(i: u32) -> mat4x4f {
   if (leash(i) <= 0.) { put(A, i, t1); return; }
   let carried = (t1 - t0) / P.h;
   // Air in the weave and rubbing on the skin calm the motion relative to the limb, not the motion of the limb.
-  let v = carried + (four(SPEED, i).xyz - carried) * exp(-9. * P.h);
+  let v = carried + (four(SPEED, i).xyz - carried) * exp(-26. * P.h);
   let n = octOpen(there.w);
   let time = persons[who].time;
-  let gust = .55 + .9 * noise3(vec3f(x.x * 9., x.y * 6. - time * 7., x.z * 9. + time * 3.));
+  // Gusts as broad as a back and slower than a stride. Finer or quicker ones make a shirt boil like water.
+  let gust = .7 + .6 * noise3(vec3f(x.x * 1.6, x.y * 1.2 - time * 1.1, x.z * 1.6 + time * .6));
   let push = dot(persons[who].wind * gust - v, n);
-  let a = persons[who].pull + n * clamp(persons[who].drag * push * abs(push), -55., 55.);
+  let a = persons[who].pull + n * clamp(persons[who].drag * push * abs(push), -9., 9.);
   // The leash starts from here, so a jump cut or a long frame can never tear anything loose.
   put(A, i, x + v * P.h + a * P.h * P.h);
 }
@@ -177,7 +178,7 @@ fn relax(i: u32, src: u32) -> vec3f {
     count += select(.6, 1., k < 8u);
   }
   p += push * (1.29 / max(count, 1.));
-  p = mix(p, t, .012);
+  p = mix(p, t, .06);
   // Leash, then the body underneath.
   var o = p - t;
   let far = length(o);

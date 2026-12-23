@@ -70,7 +70,7 @@ export class Probe {
     const { motion, rig, report } = this;
     const t0 = performance.now();
     motion.update(s, dt);
-    motion.localise();
+    motion.localise(dt);
     report.cpu.push(performance.now() - t0);
     report.frames++;
     if (s.contacts.leftFoot.active || s.contacts.rightFoot.active) report.stood = (report.stood ?? 0) + dt;
