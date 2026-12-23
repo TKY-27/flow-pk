@@ -11,7 +11,7 @@ pnpm install
 pnpm dev --port 5170     # then open http://127.0.0.1:5170 in Chrome, with headphones
 ```
 
-It needs WebGPU and a desktop graphics card: current Chrome or Edge, or Safari 26 and later. Other browsers get a page that says so.
+It needs WebGPU and a desktop graphics card. Whole runs were played in Chrome on an Apple M5. WebKit, the engine of Safari, starts and plays the first seconds in tests; Safari itself, Edge and other graphics cards have not been tried. A browser without WebGPU gets a page that says so.
 
 | | Keyboard and mouse |
 |---|---|
