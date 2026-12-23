@@ -52,23 +52,34 @@ async function present(load, commit, bounds) {
   const before = worldAt(commit);
   const { world } = await loadWorld(before);
   if (world.triangleCount !== triangles) throw new Error(`nav.bin was not built from ${commit}: ${triangles} triangles against ${world.triangleCount}`);
-  const old = map.grid.bounds;
-  for (const k of ['x', 'y', 'z']) if (bounds.min[k] < old.min[k] - 1e-3 || bounds.max[k] > old.max[k] + 1e-3) throw new Error('The city has grown beyond the present file; build it whole');
-  const { grid } = map;
-  const touched = new Uint8Array(grid.nx * grid.nz);
-  const cell = (v, lo) => Math.floor((v - lo) / grid.size);
+  const { bounds: old, size } = map.grid;
+  // Where the city has grown, whole tiles are added, so that all cells and tiles stay where they were.
+  const tile = 16 * size;
+  const lower = (k) => old.min[k] - Math.ceil(Math.max(0, old.min[k] - bounds.min[k] - 1e-3) / tile) * tile;
+  const min = { x: lower('x'), y: Math.min(old.min.y, bounds.min.y), z: lower('z') };
+  const max = { x: Math.max(old.max.x, bounds.max.x), y: Math.max(old.max.y, bounds.max.y), z: Math.max(old.max.z, bounds.max.z) };
+  const nx = Math.ceil((max.x - min.x) / size);
+  const nz = Math.ceil((max.z - min.z) / size);
+  const touched = new Uint8Array(nx * nz);
+  const cell = (v, lo) => Math.floor((v - lo) / size);
   for (const [x0, z0, x1, z1] of await changedBoxes(before, readWorld, parseCollision)) {
-    const [i0, i1, k0, k1] = [cell(x0 - MARGIN, old.min.x), cell(x1 + MARGIN, old.min.x), cell(z0 - MARGIN, old.min.z), cell(z1 + MARGIN, old.min.z)];
-    for (let k = Math.max(0, k0); k <= Math.min(grid.nz - 1, k1); k++) touched.fill(1, k * grid.nx + Math.max(0, i0), k * grid.nx + Math.max(0, Math.min(grid.nx - 1, i1) + 1));
+    const [i0, i1, k0, k1] = [cell(x0 - MARGIN, min.x), cell(x1 + MARGIN, min.x), cell(z0 - MARGIN, min.z), cell(z1 + MARGIN, min.z)];
+    for (let k = Math.max(0, k0); k <= Math.min(nz - 1, k1); k++) touched.fill(1, k * nx + Math.max(0, i0), k * nx + Math.max(0, Math.min(nx - 1, i1) + 1));
   }
-  return { map, touched };
+  return { map, touched, bounds: { min, max } };
 }
+
+/** The same cell in another grid, or -1. */
+const same = (from, c, to) => {
+  const p = from.at(c);
+  return to.inColumn(to.columnAt(p.x, p.z), p.y, 0.02);
+};
 
 /** Ground that the present file did not have counts as touched too, with what lies round it. Returns the test for a cell. */
 function touchNew({ map, touched }, grid) {
   const reach = Math.round(MARGIN / 2 / grid.size);
   for (let c = 0; c < grid.count; c++) {
-    if (map.grid.inColumn(grid.column[c], grid.y[c], 0.02) >= 0) continue;
+    if (same(grid, c, map.grid) >= 0) continue;
     const [i, k] = [grid.column[c] % grid.nx, Math.floor(grid.column[c] / grid.nx)];
     for (let z = Math.max(0, k - reach); z <= Math.min(grid.nz - 1, k + reach); z++) touched.fill(1, z * grid.nx + Math.max(0, i - reach), z * grid.nx + Math.min(grid.nx - 1, i + reach) + 1);
   }
@@ -77,8 +88,7 @@ function touchNew({ map, touched }, grid) {
 
 /** The ways of the present file that still stand, on the cells of the new grid. */
 function kept({ map, touched }, grid) {
-  const now = (c) => grid.inColumn(map.grid.column[c], map.grid.y[c], 0.02);
-  return map.links.filter((l) => l.kind !== 'stair' && !touched[map.grid.column[l.from]]).map((l) => ({ ...l, from: now(l.from), to: now(l.to) })).filter((l) => l.from >= 0 && l.to >= 0);
+  return map.links.filter((l) => l.kind !== 'stair').map((l) => ({ ...l, from: same(map.grid, l.from, grid), to: same(map.grid, l.to, grid) })).filter((l) => l.from >= 0 && l.to >= 0 && !touched[grid.column[l.from]]);
 }
 
 /** Stair cores of the plan. The street door is on the wall nearest to the core. */
@@ -132,7 +142,7 @@ if (isMainThread) {
     const { saveNav } = await load('/src/sim/nav/file.ts');
     const { world, bounds: fresh, cores: known } = await theWorld(load);
     const old = since ? await present(load, since, fresh) : null;
-    const bounds = old ? old.map.grid.bounds : fresh;
+    const bounds = old ? old.bounds : fresh;
     const { grid, found } = build.survey(world, bounds, old ? (g) => touchNew(old, g) : undefined);
     const still = old ? kept(old, grid) : [];
     if (old) console.log(`${still.length} of ${old.map.links.filter((l) => l.kind !== 'stair').length} ways stand, ${found.length} to try, ${((100 * old.touched.reduce((a, b) => a + b, 0)) / old.touched.length).toFixed(1)} % of the ground touched`);

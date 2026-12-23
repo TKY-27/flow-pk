@@ -407,11 +407,22 @@ export class CollisionWorld {
     return out;
   }
 
-  /** Nearest hit of a ray. `dir` must be unit length. */
+  /**
+   * Nearest hit of a ray. `dir` must be unit length. Nothing slips through an edge or a corner that triangles share: both sides
+   * work it out from the same two projected corners, with opposite signs (Woop, Benthin, Wald 2013).
+   */
   raycast(o: V3, dir: V3, max: number): Hit | null {
     const ox = o.x, oy = o.y, oz = o.z;
     const dx = dir.x, dy = dir.y, dz = dir.z;
-    const ix = 1 / dx, iy = 1 / dy, iz = 1 / dz;
+    // Along a side of a box 0 / 0 would be NaN, and that loses the box.
+    const ix = 1 / (dx || 1e-30), iy = 1 / (dy || 1e-30), iz = 1 / (dz || 1e-30);
+    // The ray looks along its longest axis `kz`; the corners are sheared so that it becomes a point.
+    const wide = Math.abs(dx), tall = Math.abs(dy), deep = Math.abs(dz);
+    const kz = wide >= tall && wide >= deep ? 0 : tall >= deep ? 1 : 2;
+    const kx = kz === 2 ? 0 : kz + 1, ky = kz === 0 ? 2 : kz - 1;
+    const okx = kx === 0 ? ox : kx === 1 ? oy : oz, oky = ky === 0 ? ox : ky === 1 ? oy : oz, okz = kz === 0 ? ox : kz === 1 ? oy : oz;
+    const shz = kz === 0 ? ix : kz === 1 ? iy : iz;
+    const shx = (kx === 0 ? dx : kx === 1 ? dy : dz) * shz, shy = (ky === 0 ? dx : ky === 1 ? dy : dz) * shz;
     let best = max;
     let hitChunk: Chunk | null = null;
     let hitTri = 0;
@@ -422,7 +433,6 @@ export class CollisionWorld {
       while (sp > 0) {
         const n = stack[--sp]!;
         const b = n * 6;
-        // NaN from 0 * Infinity fails neither comparison, which keeps the node: conservative.
         const x1 = (bounds[b]! - ox) * ix, x2 = (bounds[b + 3]! - ox) * ix;
         const y1 = (bounds[b + 1]! - oy) * iy, y2 = (bounds[b + 4]! - oy) * iy;
         const z1 = (bounds[b + 2]! - oz) * iz, z2 = (bounds[b + 5]! - oz) * iz;
@@ -442,21 +452,17 @@ export class CollisionWorld {
         }
         for (let i = link[n]!, e = i + c; i < e; i++) {
           const t = i * 9;
-          const ax = tri[t]!, ay = tri[t + 1]!, az = tri[t + 2]!;
-          const e1x = tri[t + 3]! - ax, e1y = tri[t + 4]! - ay, e1z = tri[t + 5]! - az;
-          const e2x = tri[t + 6]! - ax, e2y = tri[t + 7]! - ay, e2z = tri[t + 8]! - az;
-          const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x;
-          const det = e1x * hx + e1y * hy + e1z * hz;
+          const az = tri[t + kz]! - okz, bz = tri[t + 3 + kz]! - okz, cz = tri[t + 6 + kz]! - okz;
+          const ax = tri[t + kx]! - okx - shx * az, ay = tri[t + ky]! - oky - shy * az;
+          const bx = tri[t + 3 + kx]! - okx - shx * bz, by = tri[t + 3 + ky]! - oky - shy * bz;
+          const cx = tri[t + 6 + kx]! - okx - shx * cz, cy = tri[t + 6 + ky]! - oky - shy * cz;
+          const u = cx * by - cy * bx, v = ax * cy - ay * cx, w = bx * ay - by * ax;
+          const det = u + v + w;
           if (det < 1e-12 && det > -1e-12) continue;
+          // A hair of tolerance closes cracks where a corner lies on the edge of its neighbour.
           const f = 1 / det;
-          const sx = ox - ax, sy = oy - ay, sz = oz - az;
-          const u = f * (sx * hx + sy * hy + sz * hz);
-          // A hair of tolerance closes cracks between triangles that share an edge.
-          if (u < -1e-6 || u > 1.000001) continue;
-          const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
-          const v = f * (dx * qx + dy * qy + dz * qz);
-          if (v < -1e-6 || u + v > 1.000001) continue;
-          const s = f * (e2x * qx + e2y * qy + e2z * qz);
+          if (u * f < -1e-6 || v * f < -1e-6 || w * f < -1e-6) continue;
+          const s = (u * az + v * bz + w * cz) * f * shz;
           if (s >= 0 && s < best) {
             best = s;
             hitChunk = chunk;

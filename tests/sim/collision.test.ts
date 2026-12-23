@@ -33,6 +33,47 @@ function dirtyMesh(seed: number, boxes: number, side: number): TriMesh {
   return { positions, indices, surfaces };
 }
 
+/** A closed room far from the origin, its walls cut into cells of half a metre: on round numbers, or with every inner corner moved. */
+function room(rng: Rng, round: boolean): { meshes: TriMesh[]; corners: V3[]; edges: [V3, V3][]; at: V3; half: V3 } {
+  const at = v3(864, 9, -374);
+  const half = v3(3, 2, 2.5);
+  const known = new Map<string, number>();
+  const corners: V3[] = [];
+  const corner = (x: number, y: number, z: number): number => {
+    const key = `${x} ${y} ${z}`;
+    if (!known.has(key)) {
+      known.set(key, corners.length);
+      const move = (): number => (round ? 0 : rng.range(-0.15, 0.15));
+      corners.push(v3(Math.fround(at.x + x + move()), Math.fround(at.y + y + move()), Math.fround(at.z + z + move())));
+    }
+    return known.get(key)!;
+  };
+  const triangles: number[][] = [];
+  const h = [half.x, half.y, half.z];
+  for (let axis = 0; axis < 3; axis++) {
+    const [p, q] = [(axis + 1) % 3, (axis + 2) % 3];
+    for (const side of [-1, 1]) {
+      for (let i = -h[p]!; i < h[p]!; i += 0.5) {
+        for (let j = -h[q]!; j < h[q]!; j += 0.5) {
+          const [a, b, c, d] = [[i, j], [i + 0.5, j], [i + 0.5, j + 0.5], [i, j + 0.5]].map(([u, w]) => {
+            const x = [0, 0, 0];
+            [x[axis], x[p], x[q]] = [side * h[axis]!, u!, w!];
+            return corner(x[0]!, x[1]!, x[2]!);
+          });
+          triangles.push(...(rng.next() < 0.5 ? [[a!, b!, c!], [a!, c!, d!]] : [[d!, b!, a!], [b!, d!, c!]]));
+        }
+      }
+    }
+  }
+  // Two chunks that share edges, as streets and houses do.
+  const positions = corners.flatMap((c) => [c.x, c.y, c.z]);
+  const meshes = [0, 1].map((k) => {
+    const mine = triangles.filter((_, i) => (i >> 2) % 2 === k);
+    return { positions, indices: mine.flat(), surfaces: mine.map(() => 1) };
+  });
+  return { meshes, corners, edges: triangles.flatMap((t) => [0, 1, 2].map((k): [V3, V3] => [corners[t[k]!]!, corners[t[(k + 1) % 3]!]!])), at, half };
+}
+
 const unit = (rng: Rng): V3 => norm(v3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)), v3(0, 1, 0));
 
 describe('collision world', () => {
@@ -85,6 +126,30 @@ describe('collision world', () => {
       expect(world.closest(hit.point, 0.01)).not.toBeNull();
     }
     expect(hits).toBeGreaterThan(1000);
+  });
+
+  it.each([['round numbers', true], ['random numbers', false]])('lets nothing out of a closed room built on %s: neither through an edge nor a corner nor along a plane of its tree', (_, round) => {
+    const rng = new Rng(17);
+    const { meshes, corners, edges, at, half } = room(rng, round);
+    const w = new CollisionWorld();
+    meshes.forEach((m, i) => w.addChunk(`part ${i}`, m));
+    const pick = <T>(list: readonly T[]): T => list[Math.floor(rng.next() * list.length)] as T;
+    const spot = (reach: number): number => (round ? Math.round(rng.range(-reach, reach) * 4) / 4 : rng.range(-reach, reach));
+    const way = [v3(1, 0, 0), v3(-1, 0, 0), v3(0, 1, 0), v3(0, -1, 0), v3(0, 0, 1), v3(0, 0, -1), v3(-0, -1, -0)];
+    const lost: string[] = [];
+    for (let i = 0; i < 30000; i++) {
+      const o = v3(at.x + spot(half.x - 0.5), at.y + spot(half.y - 0.5), at.z + spot(half.z - 0.5));
+      const [a, b] = pick(edges);
+      const t = pick([0.5, 0.25, rng.next()]);
+      const aim = [() => pick(corners), () => add(a, mul(add(b, mul(a, -1)), t)), () => add(o, unit(rng)), () => add(o, pick(way))][i % 4]!();
+      const dir = i % 4 === 3 ? pick(way) : norm(add(aim, mul(o, -1)));
+      const hit = w.raycast(o, dir, 20);
+      const far = i % 4 < 2 ? len(add(aim, mul(o, -1))) : 8;
+      // Ball first: it can only stop earlier than the ray.
+      const ball = w.sweep(o, o, 0.035, mul(dir, 20));
+      if (!hit || hit.dist > far + 1e-3 || !ball || ball.dist > hit.dist + 1e-3) lost.push(`${JSON.stringify(o)} ${JSON.stringify(dir)} ray ${hit?.dist} of ${far}, ball ${ball?.dist}`);
+    }
+    expect(lost).toEqual([]);
   });
 
   it('lets a capsule that touches a wall leave it, and slide along it', () => {
