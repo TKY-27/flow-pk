@@ -46,6 +46,12 @@ export interface GpuTimer {
   settled(): Promise<void>;
 }
 
+/**
+ * Pixels of the picture at most. What every one of them costs at the end of a frame is taken from what is rendered before it: with all
+ * five million of a laptop screen the city was drawn at half their number across, and looked blurred. Text is not part of the picture.
+ */
+const MOST_PIXELS = 3e6;
+
 export class App {
   readonly renderer: THREE.WebGPURenderer;
   readonly scene = new THREE.Scene();
@@ -85,7 +91,7 @@ export class App {
   private resize(): void {
     this.width = innerWidth;
     this.height = innerHeight;
-    this.pixelRatio = Number(this.params.get('dpr')) || Math.min(devicePixelRatio, 2);
+    this.pixelRatio = Number(this.params.get('dpr')) || Math.max(1, Math.min(devicePixelRatio, 2, Math.sqrt(MOST_PIXELS / (this.width * this.height))));
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(this.width, this.height);
     this.camera.aspect = this.width / this.height;

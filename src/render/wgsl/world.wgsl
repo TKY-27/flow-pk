@@ -81,6 +81,9 @@ const SHEET_CLOTH = 44u;   // hangs on a line: red is how far it swings, 0 at th
     o.color.r = 0.;
   }
   o.clip = F.rasterProj * vec4f(o.pos, 1.);
+  // Houses that share a wall and windows painted on one lie in the same plane, sixty thousand square metres of them. By material, then by
+  // element, always the same one is a hair nearer, so the two do not take turns. At most 0.05 %, which `hidden` and the decals allow for.
+  o.clip.z *= 1. + (f32(cornerMaterial(c)) + cornerColor(c).z) * 1.2e-5;
   if ((gInstances[c.instance].flags & 1u) != 0u && o.ids.x != GLASS_FACADE) {
     let r = f32(gInstances[c.instance].look >> 24u) / 255.;
     o.color.b = r;
@@ -216,7 +219,16 @@ fn baked(p: vec3f, n: vec3f, uv1: vec2f, layer: u32, instance: u32) -> Baked {
   let q = clamp(uv1 * 128., vec2f(f32(t & 255u), f32((t >> 8u) & 255u)) + .5, vec2f(f32((t >> 16u) & 255u), f32(t >> 24u)) - .5) / 128.;
   // Lamps are on indoors at two in the afternoon. The bake knows only the sun and the sky; see LAMPS in light.ts.
   let lamps = vec3f(.0125, .0115, .0098) * max(indoors(p + n * .25), select(0., 1., (gInstances[instance].flags & 4u) != 0u));
-  return Baked(l * l * textureSampleLevel(lightPeak, smooth_, q, layer, 0.).x + lamps, (d.xy - .5) * 3., d.z);
+  var e = l * l * textureSampleLevel(lightPeak, smooth_, q, layer, 0.).x + lamps;
+  // Faces that touch their neighbour got no light in the bake, and the texels beside them a share of that. What the air in front of
+  // them holds is known from the probes: a wall is a third as bright at least.
+  let sky = lightScale[1].rgb * (.62 + .38 * n.y) + lightScale[2].rgb * (.5 - .5 * n.y);
+  if (luma(e) < .3 * luma(sky)) {
+    let q = p + n * .6;
+    let v = sampleProbes(&zones, zoneCells, probes, smooth_, q, n);
+    e = max(e, mix(sky * .1, v.light * .4, v.inside));
+  }
+  return Baked(e, (d.xy - .5) * 3., d.z);
 }
 
 @fragment fn fs(v: VOut) -> GBuffer { return surface(v); }
@@ -442,7 +454,7 @@ struct DecalOut { @builtin(position) clip: vec4f, @location(0) uv: vec2f, @locat
   let p = d.pos.xyz + d.right.xyz * c.x * d.pos.w + d.up.xyz * c.y * d.right.w + normal * .0025;
   var o: DecalOut;
   o.clip = F.rasterProj * vec4f(p, 1.);
-  o.clip.z *= 1.0004;  // towards the camera, in proportion to distance
+  o.clip.z *= 1.0008;  // towards the camera, in proportion to distance
   if (gone > 2.) { o.clip = vec4f(0., 0., -1., 1.); }
   o.uv = d.rect.xy + corner * d.rect.zw;
   let page = floor(d.up.w * .5);

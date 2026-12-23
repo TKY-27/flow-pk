@@ -109,7 +109,7 @@ fn hidden(s: vec4f) -> bool {
   let b = vec2i(min(hi * dims, dims - 1.));
   let far = min(min(textureLoad(pyramid, a, i32(mip)).r, textureLoad(pyramid, b, i32(mip)).r),
                 min(textureLoad(pyramid, vec2i(a.x, b.y), i32(mip)).r, textureLoad(pyramid, vec2i(b.x, a.y), i32(mip)).r));
-  return nearest.z / nearest.w < far;
+  return nearest.z / nearest.w * 1.0006 < far;  // depths are written up to 0.05 % nearer, see vs in world.wgsl
 }
 
 fn sphereOf(pair: vec2u) -> vec4f {

@@ -38,13 +38,15 @@ export interface Quality {
   screenReflections: boolean;
   motionBlur: boolean;
   occlusionCulling: boolean;
+  /** Factor on distances when a level of detail is chosen: at 0.5 the finer one lasts twice as far. */
+  detail: number;
 }
 
 export const QUALITY: Record<'low' | 'medium' | 'high' | 'ultra', Quality> = {
-  low: { scale: 0.58, minScale: 0.5, shadowSize: 1024, textureScale: 0.5, ambientOcclusion: false, screenReflections: false, motionBlur: false, occlusionCulling: true },
-  medium: { scale: 0.72, minScale: 0.55, shadowSize: 2048, textureScale: 0.5, ambientOcclusion: true, screenReflections: false, motionBlur: true, occlusionCulling: true },
-  high: { scale: 0.85, minScale: 0.62, shadowSize: 2048, textureScale: 1, ambientOcclusion: true, screenReflections: true, motionBlur: true, occlusionCulling: true },
-  ultra: { scale: 1, minScale: 1, shadowSize: 4096, textureScale: 1, ambientOcclusion: true, screenReflections: true, motionBlur: true, occlusionCulling: true },
+  low: { scale: 0.58, minScale: 0.5, shadowSize: 1024, textureScale: 0.5, ambientOcclusion: false, screenReflections: false, motionBlur: false, occlusionCulling: true, detail: 1 },
+  medium: { scale: 0.72, minScale: 0.55, shadowSize: 2048, textureScale: 0.5, ambientOcclusion: true, screenReflections: false, motionBlur: true, occlusionCulling: true, detail: 0.75 },
+  high: { scale: 0.85, minScale: 0.62, shadowSize: 2048, textureScale: 1, ambientOcclusion: true, screenReflections: true, motionBlur: true, occlusionCulling: true, detail: 0.55 },
+  ultra: { scale: 1, minScale: 1, shadowSize: 4096, textureScale: 1, ambientOcclusion: true, screenReflections: true, motionBlur: true, occlusionCulling: true, detail: 0.45 },
 };
 
 /** Everything that makes the image look filmed. Each part can be switched off on its own. */
@@ -548,7 +550,7 @@ export class FlowRenderer {
     const center = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * (1 - k);
     const corner = center / (1 - k * (aspect * aspect + 1));
     const lens = [k, center, aspect, corner];
-    const lodScale = this.lodScale = Math.min(1.15, center / Math.tan(THREE.MathUtils.degToRad(PLAY_FOV) / 2));
+    const lodScale = this.lodScale = Math.min(1.15, center / Math.tan(THREE.MathUtils.degToRad(PLAY_FOV) / 2)) * this.quality.detail;
     const phase = (this.index % 32) + 1;
     const halton = (i: number, b: number): number => { let f = 1, r = 0; for (let n = i; n > 0; n = Math.floor(n / b)) { f /= b; r += f * (n % b); } return r; };
     const jitter = [(halton(phase, 2) - 0.5) / width, (halton(phase, 3) - 0.5) / height] as const;
@@ -784,7 +786,7 @@ export class FlowRenderer {
     const ms = this.gpu.gpuFrameMs;
     // Leaky counters: one odd frame neither triggers a step nor cancels one.
     this.budget.over = Math.max(0, this.budget.over + (ms > 14.8 ? 1 : -1));
-    this.budget.under = Math.max(0, this.budget.under + (ms < 11.5 ? 1 : -6));
+    this.budget.under = Math.max(0, this.budget.under + (ms < 12.8 ? 1 : -6));
     if (this.budget.over > 20 && this.scale > q.minScale) {
       this.scale = Math.max(q.minScale, this.scale - 0.06);
       this.budget = { over: 0, under: 0 };

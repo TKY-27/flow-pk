@@ -24,7 +24,8 @@ flow.resetHistory();                                         // after a teleport
 - **Optics.** `flow.optics` holds distortion, shutter, glare, noise, sharpening, vignette, fringe, exposure bias and auto exposure. Each can be set to 0 alone. `ACTION_CAMERA` is the default and `PLAIN_CAMERA` switches everything off.
 - **Depth of field.** `optics.focus` in metres and `optics.aperture` as the f-number of a full-frame lens with the camera's field of view. Both must be set. Without them no pass runs and no memory is taken. A wide lens hardly blurs, as in reality: at 74 degrees even f/1.4 is sharp from 3 m on.
 - **Exposure.** The meter opens until a room a hundred times darker than the street is bright and lets the windows go; it takes about two seconds. White balance follows half of the way when a whole view is lit by blue light only.
-- **Quality.** `QUALITY.low | medium | high | ultra`. With `minScale < scale` the renderer lowers the internal resolution when GPU frames run over 14.8 ms and raises it again below 11.5 ms.
+- **Quality.** `QUALITY.low | medium | high | ultra`. With `minScale < scale` the renderer lowers the internal resolution when GPU frames run over 14.8 ms and raises it again below 12.8 ms. `detail` stretches the distances of the levels: at 0.55 (High) the finer one lasts almost twice as far, for no measurable time.
+- **Pixels.** The picture has at most 3 million (`MOST_PIXELS` in `src/core/app.ts`). On a laptop screen of 5.1 million the last passes alone took 5.5 ms and the internal scale stayed at its floor of 0.54; now it runs at 0.73 to 0.85, on High instead of Medium, in less time.
 - **Effects.** `dust`, `chips`, `sparks`, `foam`, `smoke`. `color` takes the linear colour of the material that was hit.
 - **Units of light.** A white Lambertian surface that faces the sun has radiance 1. Use this for emissive values.
 
@@ -64,6 +65,12 @@ G-buffer: albedo or F0 as a square root plus metalness; octahedral normal, rough
 **Drawing.** The visible index buffer does not hold vertex numbers. It holds (place in the list of visible clusters, corner of the cluster), so one draw covers all chunks and all copies, and equal corners still share a vertex shader run. Vertices are 24 bytes on a grid per level that keeps the exporter's coordinates exact, so neighbours meet without cracks.
 
 **Room per view:** 262,144 clusters and 5 M triangles. What does not fit is left out and the console says so.
+
+## Surfaces in one plane
+
+`node tools/coplanar.mjs` finds triangles that lie in one plane, face the same way and look different: more than 60,000 m², mostly party walls of neighbours and windows painted on far levels. They took turns in front (z-fighting). `vs` in `world.wgsl` therefore moves every vertex a hair towards the camera, by material and then by element, at most 0.05 % of its distance, so the same one always wins. `hidden` in `cull.wgsl` and the decals (0.08 %) allow for it; keep the three in step. `tools/flicker.mjs` with `flicker.py` measures what still changes under a camera that creeps.
+
+Faces that touch their neighbour got no light in the bake and were black, with a smear beside them. `baked` in `world.wgsl` holds everything to 40 % of what the nearest probes see.
 
 ## Bake
 
