@@ -107,6 +107,7 @@ node tools/play/hands.mjs --port 5188 --moves build/play/moves.json       # play
 node tools/play/same.mjs --port 5188             # Node against the browser
 GPU_PRIORITY=3 tools/gpu-lock.sh node tools/play/moments.mjs --port 5188  # frame times at chosen moments
 node tools/play/dist.mjs --build                 # production build; then --measure for a cold start on a slow line
+node tools/play/story.mjs --port 5188 --seed 2    # a whole run with its films, as pictures; sheet.py puts them on one page
 node tools/play/browsers.mjs --url URL           # WebKit, Firefox, Chrome, Edge against a served build
 node tools/play/arms.mjs --port 5188             # guns, drones, foam and radio in play, as pictures
 node tools/play/profile.mjs --port 5188          # what holds the main thread up at the start
@@ -119,28 +120,10 @@ Scene parameters are listed at the top of `src/scenes/game.ts`.
 
 ## Measured
 
-2026-12-22, M5, commit 36e3add unless noted. The course is a stand-in of 360 m (`course.json`, `planned: false`). Nothing here
-says anything about a run of 10 to 15 minutes.
-
-| What | Result | Command |
-|------|--------|---------|
-| Runs completed by bots | 40 of 63: Easy 71 %, Normal 67 %, Hard 52 % (7 seeds, three skills) | `headless.mjs`; every run: `docs/evidence/game/bots-2026-12-22.json` |
-| Length of a finished run | medians of 74 to 98 s | same |
-| Node and Chrome | identical in the four comparisons made, one after a restart | `same.mjs` |
-| GPU, 1080p High, six moments of runs | p95 7 to 11 ms in five, 16.7 in the sixth; worst 9 to 13, and 32 | `moments.mjs` under the lock, before the last render commits |
-| CPU, same moments, up to 4 people near | p95 2.7 to 8.3 ms, worst 13 | same |
-| Restart, from the command to the first tick | 136 to 162 ms, about 130 of them the wall closing | `full.mjs` |
-| Memory over 8 runs in one page | heap 37 to 40 MB, flattening; GPU pools about 670 MB | `full.mjs`, `moments.mjs` |
-| Cold start at 100 Mbit/s, 20 ms | title 12.8 s; in control 18.5 s, through the difficulty screen and with the intro skipped; 81 MB by then. One run, without the lock | `dist.mjs --measure` |
-| Whole build | 229 MB with both sound codecs; the budget is 220 | `dist.mjs --build` |
+Load, size, frame times and browsers: `docs/release.md`. Bots: `docs/pursuit.md`.
 
 ## Open
 
-- The planned course needs collision, the mole and a new `nav.bin`. After an export: nav bake, `course.mjs`, `headless.mjs`. The
-  city lead announces it.
-- `nav.bin` is not in git (20 MB): bake it on a fresh checkout, then `course.mjs`. Both belong to one export and one controller.
-- Voices: the game takes `src/game/story/lines.json` as soon as it exists; `lines-draft.json` stands in. Loudspeaker lines are
-  played with the plain `world` treatment; the slap-back of `treatments` in lines.json is not wired.
-- Interface sounds are a radio click. The city draws its own washing; `layoutOf` only tells the hunt where it hangs.
-- `turn` plays over live play without a camera.
-- Not tried: a real gamepad, a person, headphones, Safari, Edge, another machine, the looks of Low and Medium.
+- No person has played it: comfort, difficulty and sound are judged by bots, meters and pictures.
+- Not tried: a real gamepad, Safari itself, Edge, another graphics card, device loss in play, an hour of play in one page.
+- The release is 282 MB, 62 over its budget. More would have to come out of the houses.

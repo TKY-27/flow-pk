@@ -50,8 +50,9 @@ for (const name of (args.only ?? 'webkit,firefox,chrome,msedge').split(',')) {
       await until(() => window.__game.run?.hunt.tick > 0, 20000);
       await page.waitForTimeout(3000);
     }
+    const own = [...errors]; // WebKit reports the style sheet that a screenshot adds
     await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 80, caret: 'initial' });
-    console.log(`${name} ${browser.version()}: ${gpu}; ${end} after ${ms} ms; ${await page.evaluate(() => JSON.stringify({ ticks: window.__game?.run?.hunt.tick, timing: window.__game?.timing, words: document.querySelector('.boot-words h1')?.textContent, sound: window.__game?.audio?.context.state }))}; ${errors.length ? [...new Set(errors)].slice(0, 4).join(' | ') : 'no errors'}`);
+    console.log(`${name} ${browser.version()}: ${gpu}; ${end} after ${ms} ms; ${await page.evaluate(() => JSON.stringify({ ticks: window.__game?.run?.hunt.tick, timing: window.__game?.timing, words: document.querySelector('.boot-words h1')?.textContent, sound: window.__game?.audio?.context.state }))}; ${own.length ? [...new Set(own)].slice(0, 4).join(' | ') : 'no errors'}`);
   } finally {
     await browser.close();
   }
