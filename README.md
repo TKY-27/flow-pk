@@ -3,9 +3,9 @@
 [![CI](https://github.com/TKY-27/flow-pk/actions/workflows/ci.yml/badge.svg)](https://github.com/TKY-27/flow-pk/actions/workflows/ci.yml)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
-**[Play it in your browser: flowpk.pages.dev](https://flowpk.pages.dev)** · [日本語](https://flowpk.pages.dev/ja/) · [简体中文](https://flowpk.pages.dev/zh-hans/) · [繁體中文](https://flowpk.pages.dev/zh-hant/)
+**[Play it in your browser: flow-pk.pages.dev](https://flow-pk.pages.dev)** · [日本語](https://flow-pk.pages.dev/ja/) · [简体中文](https://flow-pk.pages.dev/zh-hans/) · [繁體中文](https://flow-pk.pages.dev/zh-hant/)
 
-[![The roofs of Alvar in afternoon sun, seen by the runner](public/social.jpg)](https://flowpk.pages.dev)
+[![The roofs of Alvar in afternoon sun, seen by the runner](public/social.jpg)](https://flow-pk.pages.dev)
 
 A first-person parkour thriller that runs in the browser. You carry the only copy of a list across the roofs of a white city, from the Records Annex to a helicopter that will wait for a few minutes.
 
@@ -37,7 +37,7 @@ Everything can be changed in the settings, and gamepads work.
 
 ## Publish it
 
-The site is on Cloudflare Pages. To host your own copy, change the address in `release.json` and the name in `wrangler.jsonc`, run `node_modules/.bin/wrangler login`, then `pnpm deploy:cloudflare`. `pnpm release` builds and checks everything without sending anything anywhere. Details: `docs/release.md`.
+Every push to `main` is built and published by Cloudflare Pages. To host your own copy, connect your fork to a Pages project with the build command `pnpm build` and the output folder `dist`, and change the address in `release.json` and the name in `wrangler.jsonc`. `pnpm release` builds and checks everything without sending anything anywhere. Details: `docs/release.md`.
 
 ## Work on it
 

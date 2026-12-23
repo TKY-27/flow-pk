@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Builds the release and looks at it as Cloudflare would serve it: `wrangler pages dev` on this machine, nothing is sent anywhere.
-//   node tools/release/check.mjs [--build] [--final] [--port 5189]
-// --final refuses the example address in release.json; `pnpm deploy:cloudflare` uses it.
+//   node tools/release/check.mjs [--build] [--port 5189]
 import { spawn, spawnSync } from 'node:child_process';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -43,8 +42,6 @@ check('no private paths, addresses or keys', leaks.length === 0, leaks.slice(0, 
 const hashed = files.map(name).filter((f) => f.startsWith('assets/') && !f.endsWith('.txt') && !/[.-][\w-]{8,10}\.\w+(\.gz)?$/.test(f));
 check('every asset has a hash in its name', hashed.length === 0, hashed.slice(0, 5).join(', '));
 for (const f of ['assets/ui/LICENSE-three.txt', 'assets/ui/LICENSE-MHR.txt', 'assets/fonts/OFL-Archivo.txt', 'assets/fonts/OFL-NotoSans.txt', 'social.jpg', 'favicon.ico', '404.html', '_headers']) check(`has ${f}`, files.some((x) => name(x) === f));
-if (args.final) check('release.json has the real address', !address.endsWith('.example'), address);
-else if (address.endsWith('.example')) console.log(`note ${address} is an example. Set "address" in release.json before the game is published`);
 
 // As it is served ------------------------------------------------------------------------------------------------------
 const port = Number(args.port ?? 5189);

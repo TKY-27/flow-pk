@@ -6,16 +6,17 @@ Owner: integration. Code: `tools/release/`, `release.json`, `wrangler.jsonc`, th
 pnpm release              # type check, build into dist/, and every check below on this machine. Nothing leaves it
 # With other people's unfinished work in the checkout, build from a commit:
 mkdir build/release && git archive HEAD -- . ':!docs' ':!pipeline' | tar -x -C build/release && ln -s ../../node_modules build/release/node_modules && cd build/release && pnpm release
-pnpm deploy:cloudflare    # the same with the real address, then `wrangler pages deploy`. Needs `wrangler login` by the owner of the account
 ```
 
-Live at <https://flowpk.pages.dev> (Cloudflare Pages).
+Live at <https://flow-pk.pages.dev> (Cloudflare Pages).
 
-## Before the first deploy
+## How it is published
 
-1. Put the production address into `release.json`. It is the only place: canonical, hreflang, Open Graph, sitemap and robots follow. `deploy:cloudflare` refuses the example address.
-2. `node_modules/.bin/wrangler login`, by the person who owns the account.
-3. The Cloudflare Pages project is called `flowpk` in `wrangler.jsonc` and is updated by direct upload, not from GitHub. It has no code, no bindings and no secrets, only files.
+The Cloudflare Pages project `flow-pk` is connected to this GitHub repository. A push to `main` runs `pnpm build` and publishes `dist/`; another branch gets a preview. Run `pnpm release` before you push: Cloudflare only builds, it does not run the checks.
+
+- `.node-version` and `packageManager` in `package.json` choose the versions of Node.js and pnpm there.
+- `address` in `release.json` is the only place for the address: canonical, hreflang, Open Graph, sitemap and robots follow.
+- `wrangler.jsonc` names the project and its output folder. There is no code, no binding and no secret, only files.
 
 ## What the build does
 

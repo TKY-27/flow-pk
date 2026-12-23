@@ -4,17 +4,17 @@
   "version": "0.1.0",
   "description": "First-person parkour thriller that runs in the browser with WebGPU",
   "license": "SEE LICENSE IN LICENSE",
-  "homepage": "https://flowpk.pages.dev",
+  "homepage": "https://flow-pk.pages.dev",
   "repository": { "type": "git", "url": "git+https://github.com/TKY-27/flow-pk.git" },
   "bugs": "https://github.com/TKY-27/flow-pk/issues",
   "type": "module",
+  "packageManager": "pnpm@12.28.0",
   "scripts": {
     "dev": "vite --strictPort",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "release": "node tools/release/check.mjs --build",
-    "deploy:cloudflare": "node tools/release/check.mjs --build --final && wrangler pages deploy --branch main"
+    "release": "node tools/release/check.mjs --build"
   },
   "dependencies": {
     "three": "0.188.0"
