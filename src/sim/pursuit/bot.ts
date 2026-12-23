@@ -66,6 +66,9 @@ export class RunnerBot {
     return this.h.units.filter((u) => u.present && !u.out && (dist(u.com, eye) < 14 || (dist(u.com, eye) < 70 && this.h.world.clear(eye, u.com))));
   }
 
+  /** Factor on the time through a place. The street belongs to people with vans. */
+  shun = (c: V3): number => (c.y < this.h.streetY(c) + 4 ? 3.5 : 1);
+
   private plan(): void {
     const { h } = this;
     this.planned = h.tick;
@@ -82,11 +85,7 @@ export class RunnerBot {
       }
       if (h.things.foamed(at) || h.things.foamed(grid.at(links[i]!.to))) cost += 30;
       return cost;
-    }, (tile) => {
-      // The street belongs to people with vans.
-      const c = h.map.centre[tile]!;
-      return c.y < h.streetY(c) + 4 ? 3.5 : 1;
-    });
+    }, (tile) => this.shun(h.map.centre[tile]!));
     this.judged = -1;
     if (!way || way.stages.length === 0) {
       this.fails++;

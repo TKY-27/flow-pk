@@ -100,6 +100,7 @@ relatives, because Node and Chrome round those differently. A test looks for the
 node src/sim/nav/bake.mjs --city --jobs 6        # after every change of movement, about 45 min; after an export alone add --since COMMIT, about 4 min
 node tools/play/course.mjs                       # after every nav bake: plans start and landing sites
 node tools/play/headless.mjs --seeds 6 --difficulty easy,normal,hard --skill novice,average,expert --jobs 3
+#   --roofs: bots that keep off the street and the railway deck wherever there is another way; --world FOLDER: an export that is not live yet
 node tools/play/full.mjs --port 5188 --runs 3 --shots build/play/full     # whole runs in Chrome, restarts, errors, memory
 node tools/play/person.mjs --port 5188           # title, intro, run, pause, focus loss, death, score with real keys
 node tools/play/hands.mjs --port 5188 --moves build/play/moves.json       # play by hand from pictures
