@@ -122,4 +122,4 @@ the southern flats. Pictures: `docs/evidence/game/`. "Bots" is `node tools/play/
 | CV-10 | city | e17ee17 | `city.flow`: longest stretch 28.5 m; four places of 26 to 28.5 m remain (Q21.2d, C3, G1, C2); new ferry deck |
 | G-21 | city | e17ee17 | guard of site timber on both sides of the stair; one open point of 189 is left, the entrance at ground level |
 | CV-12 | city | 3b9edc5 | the disc on the wheelhouse roof is the open lid of a round deck hatch with the same collision; the dish hangs on the mast |
-| ST-1 | story, voice | this commit | `turn.08` says "Eight hundred metres" in all languages. Every spoken distance and time was compared with the plan and the rules: `foam.a` now says half a minute (24 s in `things.ts`), and `inbound.c` no longer promises "six minutes", because the helicopter comes when the runner does |
+| ST-1 | story, voice | e759af2 | `turn.08` says "Eight hundred metres" in all languages. Every spoken distance and time was compared with the plan and the rules: `foam.a` now says half a minute (24 s in `things.ts`), and `inbound.c` no longer promises "six minutes", because the helicopter comes when the runner does |
