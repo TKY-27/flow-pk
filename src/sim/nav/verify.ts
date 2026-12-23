@@ -44,7 +44,9 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
   let back = c.from;
   for (let n = g.next(back, (c.dir + 4) & 7); n >= 0 && distH(g.at(n), off) < run + 0.1; n = g.next(n, (c.dir + 4) & 7)) back = n;
   start.y = g.y[back]!;
-  const under = g.near(start, 0.6);
+  let under = g.near(start, 0.6);
+  // Beside the line there may be a wall, and houses are hollow.
+  if (under < 0 || !world.clear({ ...off, y: off.y + 0.9 }, { ...start, y: start.y + 0.9 })) Object.assign(start, g.at((under = back)));
   if (under >= 0) Object.assign(start, g.room[under] === 0 ? g.at(under) : { y: g.y[under]! });
   const stages: Stage[] = [{ at, narrow: g.narrow(c.to), cross: { kind: c.kind, off, gap: c.gap, rise: c.rise, index: 0, out: runOut(g, c.to, c.dir) } }];
   // Nobody crosses in order to stand there. Go on to the side afterwards, where there is somewhere to go.
@@ -67,7 +69,7 @@ export function attempt(world: CollisionWorld, g: NavGrid, c: Candidate, m: Move
   driver.follow(stages, from);
   let t = 0;
   let hurt = false;
-  while (driver.state === 'going' && t < 14) {
+  while (driver.state === 'going' && t < 14 + Math.max(0, c.rise)) {
     player.step(driver.frame(player, FITNESS[m].pace * (skill?.pace ?? (PACES[seed % PACES.length] as number))));
     for (const e of player.drain()) if (e.type === 'landing' && (e.result === 'hard' || e.result === 'fatal')) hurt = true;
     t += DT;

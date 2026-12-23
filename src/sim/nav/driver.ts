@@ -438,7 +438,7 @@ export class Driver {
     }
     // The ground over there may slope.
     const below = this.flown && feet < Math.min(link.off.y, stage.at.y) - 0.9 - 0.25 * beyond;
-    if ((mode === 'ground' && below) || this.t > (link.kind === 'ladder' ? 14 : 7)) this.lose(below ? 'fell below' : 'took too long');
+    if ((mode === 'ground' && below) || this.t > (link.kind === 'ladder' ? 14 + Math.max(0, link.rise) : 7)) this.lose(below ? 'fell below' : 'took too long');
 
     // Hold the line of the run-up until the edge, then look at the landing.
     const lead = along < -0.5 ? mad(link.off, dir, Math.min(0, along + 2.5)) : stage.at;
@@ -451,7 +451,7 @@ export class Driver {
     const slow = neededSpeed(link.gap, link.rise);
     const deep = -link.rise + 0.5 > this.legs(player) ** 2 / (2 * G);
     // It has to begin behind the parapet over there, not on it.
-    const roomy = deep ? Math.max((span * 1.05) / airTime(link.rise) + 0.3, (span + room * 0.7) / (airTime(link.rise) + 1)) : Math.max(slow * 1.2 + 0.6, Math.sqrt(2 * 4 * room) + (room < 3 ? 0 : 1));
+    const roomy = deep ? Math.max((span * 1.05) / airTime(link.rise) + 0.3, (span + room * 0.7) / (airTime(link.rise) + 1)) : Math.max(slow * 1.2 + 0.6, Math.sqrt(2 * 4 * room) + (open && room < 3 ? 0 : 1));
     // Onto a wall top with a drop behind it nobody runs: walk up, then step up from close by.
     const perch = stage.narrow && span < 0.8 && link.rise > 0 && link.rise < 1.4;
     const input = this.go(Math.min(want, roomy, perch ? 2.0 : Infinity), player);
@@ -461,7 +461,8 @@ export class Driver {
     if (mode === 'ladder') return { ...input, moveY: link.kind === 'ladder' || stage.at.y > feet ? 1 : -1, pitch: link.kind === 'ladder' ? 0.7 : 0 };
     if (mode === 'swing' || mode === 'cable') return { ...input, jump: this.tap() };
     if (mode === 'air' && this.rolls(player, stage.at.y)) return { ...input, crouch: true };
-    if (link.kind === 'ladder') return input;
+    // Stopped at its foot beside the rungs: a press takes hold of them.
+    if (link.kind === 'ladder') return { ...input, jump: mode === 'ground' && !this.flown && along > -0.7 && speed < 0.5 && this.tap() };
     // Across. Whatever is still to be corrected is walked. A parapet in front of a ledge takes one press; the next would kick off it, back into the gap.
     if (mode === 'ground' && this.flown && span > 0.8 && along > span * 0.6) {
       this.halt = speed < 0.4 ? this.halt + DT : 0;

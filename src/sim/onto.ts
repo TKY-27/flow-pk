@@ -207,8 +207,12 @@ const GIVE = 0.75;
 /** Most the arms and legs take in that, m/s². It hurts nobody, but it is felt. */
 const JOLT = 75;
 
-/** Lets go and catches an edge further down on the same wall: hands on it at the height of the shoulders, feet against the wall. */
+/** Falls that a roll still saves, metres. */
+const TAKEN = FALL.roll ** 2 / (2 * G);
+
+/** Where the ground is too far to let go: down to an edge further down on the same wall, hands on it at the height of the shoulders, feet against the wall. */
 export function fallTo(b: Body, l: Ledge): ModeRun | null {
+  if (b.world.raycast(b.p, v3(0, -1, 0), BODY.stand + TAKEN)) return null;
   for (const next of others(b, l, -3.2, -1, [])) {
     const goal: State = { p: hangPoint(next), v: v3() };
     const drop = b.p.y - goal.p.y - GIVE;
