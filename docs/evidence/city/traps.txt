@@ -1,6 +1,6 @@
 Balconies and loggias that a person can fall onto and not leave: the front below is closed for more than 3.2 m, nothing leads up.
-x, height of the floor, z (runtime coordinates, first cell of the floor); size in cells of 0.5 m. City of c8a9b2f, body of 8a662bb.
-Tested by hand input from up to 24 places at the rim of each floor: over the guard and down, up, and off the edge.
+x, height of the floor, z (runtime coordinates, first cell of the floor); size in cells of 0.5 m. City of c8a9b2f, body of 4a97049.
+Tested by script with a player's buttons, from up to 24 places at the rim of each floor: over the guard and down, up, and off the edge.
 
 9 of the 932 floors the map knows:
 318.3, 18.0, -509.9  11
