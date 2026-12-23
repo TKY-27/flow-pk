@@ -286,7 +286,7 @@ def write_index(out: Path, chunks, regions, where, pages, props, results, facts,
         P = runtime(np.concatenate([p[1] for p in b.finest().parts]))
         e = dict(id=b.name, kind=b.kind, min=P.min(0).round(3).tolist(), max=P.max(0).round(3).tolist(), lods=levels(r), lightmap=f"lm{page}",
                  lightmapRect=[int(x), int(y), int(size[0]), int(size[1])])
-        if b.kind not in ("backdrop", "water"):
+        if b.kind != "water":
             for level in e["lods"][1:]:
                 level["distance"] = round(level["distance"] + reach(e["min"], e["max"]))
         if r["collision"]:

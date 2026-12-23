@@ -144,6 +144,11 @@ def things() -> tuple:
             c = y.representative_point()
             put(("tree_orange", "tree_olive", "tree_orange", "tree_cypress")[i // 3 % 4], c.x, c.y, i * 40, 1.8, 0.9)
             put("shrub", c.x + 2.4, c.y - 1.2, i * 70, 0.9)
+    rng = np.random.default_rng(1759)  # the quay between its sheds is where the lower town leaves its cars
+    for x0, x1 in ((14, 160), (238, 292), (764, 984)):
+        for x in np.arange(x0, x1, 2.8):
+            if rng.random() < 0.28:
+                put("car_van_b" if rng.random() < 0.2 else "car_small", x, 45.5 + rng.normal() * 0.15, 90 + rng.normal() * 1.5 + 180 * (rng.random() < 0.3), 2.8)
     return tuple(out)
 
 
@@ -169,7 +174,7 @@ def dress_tile(b: Builder, tile):
             cx, cy, up, seed = extra
             kit.washing(b, (x, y, z + up), (cx, cy, z + up + 0.1), 0.85, 0.06, seed=seed)
         else:
-            on_road = kind.startswith("car_")
+            on_road = kind.startswith("car_") and y > 50  # the quay has no kerb
             b.prop(kind, x, y, z if on_road else gz(x, y) - (0.02 if kind.startswith("tree") else 0.0), yaw=yaw, scale=extra or 1.0)
 
 

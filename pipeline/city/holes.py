@@ -1,4 +1,4 @@
-"""No eye inside the block may see below the street. From pipeline/: uv run python -m city.holes [x0,y0,x1,y1]
+"""No eye inside the district may see below the street. From pipeline/: uv run python -m city.holes [x0,y0,x1,y1]
 
 Rays start where a body can stand and look down in every direction. One that passes under the street inside the block and
 gets 4 m down without meeting the front of a surface has found a hole: the player would see the sea there. Cellars and
@@ -98,7 +98,7 @@ def find(chunks, lib, region, seed=1):
 
 
 def main() -> int:
-    region = tuple(map(float, sys.argv[1].split(","))) if len(sys.argv) > 1 else build.GROUND_SLICE
+    region = tuple(map(float, sys.argv[1].split(","))) if len(sys.argv) > 1 else (0.0, 0.0, *build.DISTRICT[2:])  # beyond the quay lies water
     x0, y0, x1, y1 = region
     town = plan.load()
     chunks, lib, *_ = build.assemble({n for n in build.around(region) if not n.startswith("bd_")})

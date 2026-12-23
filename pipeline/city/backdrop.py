@@ -18,7 +18,7 @@ from geo.mesh import MAT, PIPELINE, Builder, material
 
 from . import kit
 from .kit import CLAY, DARK, DECK, ENAMEL, GALV, GLASS, LEAF, PLASTIC, PRECAST, RAW, RENDER, STONE, WARM, WHITE
-from .plan import ground
+from .plan import LINHA, ground
 
 WATER = material("water", "glass_facade")
 ASPHALT, CALCADA, SOIL, ROCK = MAT["asphalt"], MAT["calcada"], MAT["soil"], MAT["concrete_raw"]
@@ -169,7 +169,6 @@ def terrain() -> Builder:
     Y = axis(-3000, 17000, -400, 1500, 34, 1.09, [0.0, 700.0, 704.0])
     XX, YY = np.meshgrid(X, Y)
     Z = height(XX, YY)
-    Z[(XX >= 1014) & (XX <= 1056) & (YY >= 0) & (YY <= 1400)] = -1.0 + 0.012 * YY[(XX >= 1014) & (XX <= 1056) & (YY >= 0) & (YY <= 1400)]  # motorway cutting
     P = np.stack([XX, YY, Z], -1)
     h = 12.0
     gx = (height(XX + h, YY) - height(XX - h, YY)) / (2 * h)
@@ -179,7 +178,7 @@ def terrain() -> Builder:
     i, j = np.meshgrid(np.arange(m - 1), np.arange(n - 1), indexing="ij")
     cx, cy = (X[j] + X[j + 1]) / 2, (Y[i] + Y[i + 1]) / 2
     zc = Z[i, j]
-    hole = ((cx > 0) & (cx < 1000) & (cy > 0) & (cy < 700)) | ((cx > -45) & (cx < 0) & (cy > 0) & (cy < 700)) | (np.max([Z[i, j], Z[i + 1, j], Z[i, j + 1], Z[i + 1, j + 1]], 0) < -0.5) & (cy < 0)
+    hole = ((cx > 0) & (cx < 1070) & (cy > 0) & (cy < 704)) | ((cx > -45) & (cx < 0) & (cy > 0) & (cy < 700)) | (np.max([Z[i, j], Z[i + 1, j], Z[i, j + 1], Z[i + 1, j + 1]], 0) < -0.5) & (cy < 0)
     slope = np.hypot(gx, gy)[i, j]
     mottle = fbm(Z.shape, 77, 5, base=14)[i, j]
     urban = (cy < 1500) & (cx > -1500) & (cx < 2300) & (zc < 95)
@@ -208,7 +207,7 @@ def sea() -> Builder:
     n = len(v)
     i, j = np.meshgrid(np.arange(len(w) - 1), np.arange(n - 1), indexing="ij")
     k = (i * n + j).ravel()
-    keep = ~((v[j].ravel() >= 0) & (v[j].ravel() < 1000) & (w[i].ravel() >= 0))
+    keep = ~((v[j].ravel() >= 0) & (v[j].ravel() < 1700) & (w[i].ravel() >= 0))  # the cutting lies below the sea
     k = k[keep]
     b.put(P, (0, 0, 1), P[:, :2], np.concatenate([np.stack([k, k + 1, k + n + 1], 1), np.stack([k, k + n + 1, k + n], 1)]), WATER, (0, 1, 2), el=0.0)
     return b
@@ -216,7 +215,8 @@ def sea() -> Builder:
 
 # --- the districts around ---------------------------------------------------------------------------------------------------------
 def houses(b: Builder, C, W, D, H, A, detail, rng, mat=None, pitched=None):
-    """Many houses at once: centres on the terrain, sizes, heights, headings. detail 2 has windows and parapets, 0 is a box."""
+    """Many houses at once: centres on the terrain, sizes, heights, headings. 2: parapets and every window that can be seen from
+    the district, 1: fewer windows, 0: a box."""
     n = len(C)
     if n == 0:
         return
@@ -256,17 +256,18 @@ def houses(b: Builder, C, W, D, H, A, detail, rng, mat=None, pitched=None):
             for s in (-1, 1):
                 T = np.array([(s * w, -s * d, 0), (s * w, s * d, 0), (s * (w - d * 0.6), 0, r)])
                 b.put(T, g.unit(np.cross(T[1] - T[0], T[2] - T[0])), T[:, 1:], [(0, 1, 2)], CLAY, (0, 1, 2), el=float(el[i]))
-    if detail > 1:
-        O, Wd, Hd, Dr, E = [], [], [], [], []
+    if detail:
+        O, Wd, Hd, Dr = [], [], [], []
         fl = np.maximum(1, (H / 3.05).astype(int))
         for i in range(n):
             for side, (ln, off) in enumerate(((W[i], D[i]), (D[i], W[i]), (W[i], D[i]), (D[i], W[i]))):
                 a = A[i] + side * np.pi / 2
-                if side == 2 and rng.random() < 0.5:
-                    continue
                 d = np.array([np.cos(a), np.sin(a), 0])
                 nn = np.array([d[1], -d[0], 0])
-                k = max(1, int((ln - 1.2) / (2.9 + el[i])))
+                town = np.array([(0, 0), (1070, 0), (0, 700), (1070, 700)]) - C[i]
+                if np.max(town @ nn[:2] / np.linalg.norm(town, axis=1)) < 0.15:
+                    continue  # not to be seen from anywhere in the district
+                k = max(1, int((ln - 1.2) / ((2.9 if detail > 1 else 4.2) + el[i])))
                 s = -ln / 2 + (np.arange(k) + 0.5) * ln / k
                 zz = z[i] + 0.9 + np.arange(fl[i]) * H[i] / (fl[i] + 0.15)
                 S, Zz = (q.ravel() for q in np.meshgrid(s, zz))
@@ -280,7 +281,7 @@ def houses(b: Builder, C, W, D, H, A, detail, rng, mat=None, pitched=None):
         nn = np.stack([Dr[:, 1], -Dr[:, 0], 0 * Dr[:, 0]], 1)
         F = (np.array([[0, 1, 2], [0, 2, 3]])[None] + 4 * np.arange(len(O))[:, None, None]).reshape(-1, 3)
         T = np.tile([(0, 0.9), (1, 0.9), (1, 2.2), (0, 2.2)], (len(O), 1))
-        b.put(P, np.repeat(nn, 4, 0), T, F, GLASS, (0, 1), cuv=np.full((4 * len(O), 2), 0.21), wear=0.39, el=np.repeat(rng.random(len(O)), 4))
+        b.put(P, np.repeat(nn, 4, 0), T, F, GLASS, (0, 1, 2), cuv=np.full((4 * len(O), 2), 0.21), wear=0.39, el=np.repeat(rng.random(len(O)), 4))
 
 
 def lay_out(x0, x1, y0, y1, pitch, heading, rng, keep, gap=0.12):
@@ -314,7 +315,7 @@ def contour_heading(x, y):
 
 
 def escarpment() -> Builder:
-    """Terraced white housing on the face north of the district, with retaining walls, stairs and the mast on the ridge."""
+    """Terraced white housing on the face north of the district, and the mast on the ridge. The wall at its foot is in `edge.py`."""
     b = Builder("bd_escarpment", kind="backdrop")
     rng = np.random.default_rng(700)
     p = lay_out(-420, 1500, 716, 1330, 13.0, contour_heading, rng, lambda x, y: height(x, y) > 19 and not (1005 < x < 1066) and rng.random() < 0.93)
@@ -323,15 +324,6 @@ def escarpment() -> Builder:
         q = p[sel]
         H = rng.choice([4.2, 6.6, 7.2, 9.6, 10.2, 12.8], len(q), p=[.14, .27, .24, .2, .1, .05]) + rng.normal(size=len(q)) * 0.25
         houses(b, q[:, :2], q[:, 2], q[:, 3], H, q[:, 4], det, rng, pitched=rng.random(len(q)) < 0.13)
-    # Retaining wall at the foot, with buttresses and weep pipes: the edge of the playable map.
-    x = np.linspace(-0.0, 1000.0, 41)
-    top = height(x, np.full(41, 709.0)) + 6.5
-    for a, c, za, zc in zip(x[:-1], x[1:], top[:-1], top[1:]):
-        P = [(a, 700.0, 17.4), (c, 700.0, 17.4), (c, 703.5, zc), (a, 703.5, za)]
-        g.quad(b, P, STONE if int(a / 125) % 3 else RAW, el=0.4)
-        g.box(b, a - 0.5, 698.9, 17.4, a + 0.5, 702.6, (za + 17.4) / 2, STONE, 0.02, "b")
-        g.box(b, a, 703.3, zc - 0.1, c, 703.9, max(za, zc) + 0.95, RENDER, 0.012, "b")
-        g.quad(b, [(a, 703.5, za), (c, 703.5, zc), (c, 712.0, zc), (a, 712.0, za)], CALCADA, chart=False)
     # Radio mast, 86 m, guyed, on the crest.
     mx, my = 640.0, 1236.0
     z = float(height(mx, my))
@@ -382,7 +374,7 @@ def harbour() -> Builder:
     b = Builder("bd_harbour", kind="backdrop")
     zq = 2.6
     rng = np.random.default_rng(9)
-    for s, xw in ((1, -45.0), (-1, 0.0)):  # canal embankments
+    for s, xw in ((1, -45.0),):  # the far embankment of the canal; ours is in edge.py
         for y in np.arange(0, 700, 25.0):
             t = float(ground(0, y))
             t2 = float(ground(0, y + 25))
@@ -728,20 +720,9 @@ def lifeboat(b, x, y, deck, side):
 
 
 def railway() -> Builder:
-    """Motorway in its cutting, rail yard and sheds: the eastern edge."""
+    """Rail yard and sheds behind the noise wall of `edge.py`."""
     b = Builder("bd_rail", kind="backdrop")
     rng = np.random.default_rng(31)
-    zc = lambda y: -1.0 + 0.012 * y
-    for x0, x1 in ((1018.0, 1034.0), (1037.0, 1053.0)):
-        for y in np.arange(0, 1200, 60.0):
-            g.quad(b, [(x0, y, zc(y) + 0.03), (x1, y, zc(y) + 0.03), (x1, y + 60, zc(y + 60) + 0.03), (x0, y + 60, zc(y + 60) + 0.03)], ASPHALT, chart=False, el=0.2)
-        for q in (x0 + 3.9, x0 + 7.7, x0 + 11.5):
-            for y in np.arange(0, 1200, 12.0):
-                g.quad(b, [(q, y, zc(y) + 0.05), (q + 0.15, y, zc(y) + 0.05), (q + 0.15, y + 4, zc(y + 4) + 0.05), (q, y + 4, zc(y + 4) + 0.05)], ENAMEL, (0, 1), chart=False, col=False)
-    for s, x in ((1, 1000.6), (-1, 1069.4)):
-        for y in np.arange(0, 700, 35.0):
-            t = float(ground(0, y))
-            g.railing(b, [(x, y, t), (x, y + 35, float(ground(0, y + 35)))], 1.4, "bars", GALV, plates=False, spacing=2.5)
     for i, x in enumerate(np.arange(1090.0, 1230.0, 9.4)):  # yard tracks and wagons
         z = float(height(1160, 300)) + 0.1
         for r in (-0.76, 0.76):
@@ -755,6 +736,8 @@ def railway() -> Builder:
                     for q in (2.2, 11.2):
                         g.box(b, x - 1.1, y + q - 1.2, z + 0.1, x + 1.1, y + q + 1.2, z + 1.0, DARK, 0.02, "tb", lods=(0, 1), chart=False)
             y += 14.6
+    y = LINHA["y"]  # the rest of the metro depot, whose front stands in `edge.py`
+    g.box(b, 1069.9, y - 13, 8.0, 1122.0, y + 13, LINHA["top"] + 8.2, ENAMEL, 0.05, "b", lods=(0, 1, 2))
     for i, (x, y, w, d, h) in enumerate(((1262, 90, 30, 110, 10), (1262, 230, 30, 90, 12), (1262, 350, 30, 130, 9), (1262, 520, 30, 90, 11), (1262, 640, 30, 120, 10))):
         z = float(height(x, y))
         with b.element():

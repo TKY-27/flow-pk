@@ -97,13 +97,24 @@ class Face:
     def close(self, base=None, arris=0.012):
         b = self.b
         with b.element(self.el):
-            g.wall(b, self.p, self.q, self.z0, self.z1, self.mat, self.holes, arris=0 if b.units else arris, pane=GLASS, streaks=not b.units, step=1e3 if b.units else 6.0, flush=self.top - RECESS if b.units else None, grip=self.top - 4.5 if b.units else None, skins=None if b.coarse_ships else [self.skin(q) for q in self.holes])
+            g.wall(b, self.p, self.q, self.z0, self.z1, self.mat, self.holes, arris=0 if b.units else arris, pane=GLASS, streaks=not b.units, step=1e3 if b.units else 6.0, flush=self.top - RECESS if b.units else None, grip=self.top - 4.5 if b.units else None, skins=[self.skin(q) if not b.coarse_ships or self.low(q[3]) else None for q in self.holes] if b.units or not b.coarse_ships else None)
         b.walls.append(self)
+        self.shut()
         if self.fill and b.units:
             self.units()
         elif self.fill:
             self.fittings(self.fill)
         return self
+
+    def low(self, z1):
+        """Windows of the lower storeys. Where a chunk has no finest level they are a picture on the wall."""
+        return z1 <= self.top - RECESS
+
+    def shut(self):
+        """Collision of every opening that is closed: one flat surface over all of it. Panes alone leave slits at the frames."""
+        for f in self.fill:
+            if f["kind"] != "void" and f["col"] != CLEAR and not (f["kind"] == "garage" and not self.b.units and (f["blind"] or 1.0) <= 0.98) and not (self.b.units and f["z1"] <= self.top - 4.5 and f["depth"] <= 0.5):  # there the wall runs flat, see `grip`
+                self.b.hit([self.pt(f["s0"], f["z0"], -f["depth"]), self.pt(f["s1"], f["z0"], -f["depth"]), self.pt(f["s1"], f["z1"], -f["depth"]), self.pt(f["s0"], f["z1"], -f["depth"])], [(0, 1, 2), (0, 2, 3)], f["frame"] if f["kind"] in ("door", "garage", "louvre") else GLASS)
 
     def skin(self, hole):
         """How an opening looks from 45 m on, see `geo.shapes.wall`. None: it stays a hole, as loggias, gaps and clear panes do."""
@@ -113,7 +124,7 @@ class Face:
         if f["kind"] in ("door", "louvre", "garage"):
             return (GALV if f["kind"] == "garage" else f["frame"], 0, 0.0, PLASTIC)
         w = f["s1"] - f["s0"]
-        if self.b.units and hole[3] < self.top - 2 * RECESS:  # low storeys of the town: a pane is enough
+        if self.b.units and not self.b.coarse_ships and hole[3] < self.top - 2 * RECESS:  # low storeys of the town: a pane is enough
             return GLASS, 0, f["blind"] or 0.0, PLASTIC
         return f["frame"], {"fix": 1, "shop": max(1, round(w / 1.5))}.get(f["kind"], 2 if w > 0.85 else 1), f["blind"] or 0.0, PLASTIC
 
@@ -125,16 +136,18 @@ class Face:
             s0, s1, z0, z1, dep = np.array([[f[k] for k in ("s0", "s1", "z0", "z1", "depth")] for f in glazed if f["col"] == gm], float).T
             high = z1 > self.top - RECESS  # lower ones are painted on the wall at the coarse level, see `wall`
             for some, lods in ((high, (0, 1) if b.coarse_ships else (0,)), (~high, (0,))):
-                g.panes(b, self.pt(s0 + 0.03, z0 + 0.03, 0.03 - dep)[some], self.d, (s1 - s0 - 0.06)[some], (z1 - z0 - 0.06)[some], gm, lods=lods, floor=self.room(z0)[0][some], storey=self.room(z0)[1][some])
+                g.panes(b, self.pt(s0 + 0.03, z0 + 0.03, 0.03 - dep)[some], self.d, (s1 - s0 - 0.06)[some], (z1 - z0 - 0.06)[some], gm, lods=lods, col=False, floor=self.room(z0)[0][some], storey=self.room(z0)[1][some])
         for f in self.fill:
             w, h = f["s1"] - f["s0"], f["z1"] - f["z0"]
             if f["kind"] == "void":
                 continue
             if f["kind"] == "door":
                 self.door(f["s0"], f["s1"], f["z0"], f["z1"])
-            if f["kind"] in ("door", "garage", "louvre"):
-                b.hit([self.pt(f["s0"], f["z0"], -f["depth"]), self.pt(f["s1"], f["z0"], -f["depth"]), self.pt(f["s1"], f["z1"], -f["depth"]), self.pt(f["s0"], f["z1"], -f["depth"])], [(0, 1, 2), (0, 2, 3)], f["frame"])
             sill = 0 if not f["sill"] else STONE if self.mat != RENDER else PRECAST
+            if b.coarse_ships and self.low(f["z1"]) and not f["surround"]:  # behind its own picture nobody sees the unit
+                if sill:
+                    self.block(f["s0"] - 0.04, f["s1"] + 0.04, f["z0"] - 0.045, f["z0"] + 0.012, 0, 0.05, sill, 0, "klr", lods=(1,), chart=False, col=False)
+                continue
             blind = "x" if f["blind"] is None else round(f["blind"] * 4)
             self.prop("-".join(map(str, ("unit", f["kind"], *(round(v * 100) for v in (w, h, f["depth"], f["surround"])), f["frame"], sill, blind))), f["s0"], f["z0"])
 
@@ -146,7 +159,7 @@ class Face:
             fs = [f for f in F if f["frame"] == frame and f["kind"] not in ("void", "door", "garage", "louvre")]
             if fs and b.far:  # from a distance a window is a recess, a pane and a sill
                 s0, s1, z0, z1, dep = (col(k, fs) for k in ("s0", "s1", "z0", "z1", "depth"))
-                g.panes(b, self.pt(s0, z0, 0.04 - dep), self.d, s1 - s0, z1 - z0, GLASS, lods=(1,), floor=self.room(z0)[0], storey=self.room(z0)[1])
+                g.panes(b, self.pt(s0, z0, 0.04 - dep), self.d, s1 - s0, z1 - z0, GLASS, lods=(1,), col=False, floor=self.room(z0)[0], storey=self.room(z0)[1])
                 continue
             if not fs:
                 continue
@@ -184,7 +197,7 @@ class Face:
             g.ring_frame(b, self.pt(L[:, 0], L[:, 1], L[:, 4]), self.d, L[:, 2], L[:, 3], [(0, 0), (rail, 0), (rail, -0.022)], frame, lods=(0,))
             for gm in sorted({l[5]["col"] for l in leaves}) if glass else ():
                 m = np.array([l[5]["col"] == gm for l in leaves])
-                g.panes(b, self.pt(L[m, 0] + 0.03, L[m, 1] + 0.03, L[m, 4] - 0.018), self.d, L[m, 2] - 0.06, L[m, 3] - 0.06, gm, lods=(0, 1) if b.coarse_ships or gm == CLEAR else (0,), back=gm == CLEAR, col=gm != CLEAR, floor=self.room(L[m, 1])[0], storey=self.room(L[m, 1])[1])
+                g.panes(b, self.pt(L[m, 0] + 0.03, L[m, 1] + 0.03, L[m, 4] - 0.018), self.d, L[m, 2] - 0.06, L[m, 3] - 0.06, gm, lods=(0, 1) if b.coarse_ships or gm == CLEAR else (0,), back=gm == CLEAR, col=False, floor=self.room(L[m, 1])[0], storey=self.room(L[m, 1])[1])
                 if gm == CLEAR:  # a body can go through these, so the game keeps them, not the static collision
                     for s, z, w, h, out in L[m]:
                         b.fact("panes", centre=tuple(self.pt(s + w / 2, z + h / 2, out - 0.018)), toward=self.n, half=[round(w / 2 - 0.03, 3), round(h / 2 - 0.03, 3)])

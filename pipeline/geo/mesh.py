@@ -200,10 +200,12 @@ class Builder:
             self.lods[k].add(F, W.astype(np.float32), NW.astype(np.float32), T.astype(np.float32),
                              L.astype(np.float32), C, col, M)
 
-    def hit(self, P, F, mat, infill=False):
-        """Append collision triangles. The material id is the surface id. `infill` marks a plane that stands for bars or mesh."""
+    def hit(self, P, F, mat, infill=False, wall=False):
+        """Append collision triangles. The material id is the surface id. `infill` marks a plane that stands for bars or mesh.
+        A `wall` counts however narrow it is."""
         P = np.asarray(P, float).reshape(-1, 3) @ self.R.T + self.t
-        if self.far and np.sort(np.ptp(P, axis=0))[1] < 0.4:
+        # Pipes and glazing bars go. A parapet cap is 0.3 m wide and a window reveal 0.12 m: without them a wall is open.
+        if self.far and not wall and np.sort(np.ptp(P, axis=0))[1] < 0.1:
             return
         F = np.asarray(F, np.int64).reshape(-1, 3)
         S = np.full(len(F), int(mat), np.uint8)

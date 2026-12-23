@@ -23,7 +23,7 @@ from geo import export as ex
 from geo.mesh import NO_CHART, Builder
 from geo.weather import Rays, triangles
 
-from . import backdrop, fittings, flow, infra, marks, objects, plan, props, q01, q14, q15, q16, roof_life, ship, span, street_life, views
+from . import backdrop, edge, fittings, flow, infra, marks, objects, plan, props, q01, q14, q15, q16, roof_life, ship, span, street_life, views
 from .mass import fine_houses, massing
 from .streets import build_ground, build_town_ground, ground_tiles
 from .viaduct import build_viaduct
@@ -123,6 +123,7 @@ def recipes(everyone):
 
     out["mole_harbour"] = (backdrop, harbour)
     out["mole_ferry"] = (ship, ship.mole_ferry)
+    out |= {n: (edge, f) for n, f in edge.CHUNKS.items()}
     out |= {n: (backdrop, lambda n=n: quarters()[n]) for n in backdrop.QUARTERS}
     return out
 
@@ -147,7 +148,7 @@ def _base() -> str:
 def source_key(name: str, owner) -> str:
     f = HERE / f"{owner}.py" if isinstance(owner, str) else Path(owner.__file__)
     extra = [HERE / "q14.py", HERE / "infra.py", HERE / "streets.py"] if f.name in ("q16.py", "infra.py", "backdrop.py", "span.py", "street_life.py") else [HERE / "q14.py", HERE / "q15.py", HERE / "scenes.py"] if f.name in ("mass.py", "q01.py") else []
-    if f.name == "ship.py":
+    if f.name in ("ship.py", "edge.py"):
         extra += [HERE / "backdrop.py", HERE / "props.py"]
     return _digest(name, _base(), f, *extra)
 
@@ -286,8 +287,9 @@ def trim(b: Builder) -> Builder:
         b.__dict__.setdefault(k, v)
     if b.kind in ("backdrop", "water"):
         b.grid = 64.0
-        if b.lods[1].parts:  # nobody gets close enough for the finest level
-            b.lods[0].parts, b.lods[0].count = [], 0
+        if b.lods[1].parts:  # nobody gets close enough for the finest level, and the coarsest saves next to nothing
+            for k in (0, 2):
+                b.lods[k].parts, b.lods[k].count = [], 0
     elif b.far:
         b.grid = 256.0
         if b.kind == "building" and not b.beside:  # off the three lines: whole to walk on, without the small things
@@ -301,6 +303,10 @@ def trim(b: Builder) -> Builder:
 TALL = {"yagi", "tank_round", "tank_steel", "solar_heater", "chiller", "ahu", "streetlamp"}
 
 
+#: All that can be played: from the canal to the noise wall behind the motorway, from the pilot station to the escarpment.
+DISTRICT = (0.0, -240.0, 1069.0, 700.0)
+
+
 def world_facts(chunks):
     """Spawn, landing sites, probe volumes and review positions in runtime space."""
     p = lambda x, y, z: ex.runtime(np.array([x, y, z], float)).round(3).tolist()
@@ -311,9 +317,10 @@ def world_facts(chunks):
 
     x0, y0, x1, y1 = plan.SLICE
     # Boxes of 0.4 m around places where a body can stand with a view, drawn by the seeded generator.
-    near = [b for b in chunks if not b.far and b.kind not in ("backdrop", "water")]
+    solid = [b for b in chunks if b.kind not in ("backdrop", "water")]
+    ways = shapely.union_all([shapely.LineString(p).buffer(12) for _, w in flow.walks() for _, p, *_ in w if len(p) > 1])
     review = []
-    for v in views.random_views(near, 160, 1755, plan.SLICE):
+    for v in views.random_views(solid, 480, 1755, DISTRICT, favour=ways):
         x, y, z = v["eye"]
         review.append(span(x - 0.2, y - 0.2, z - views.EYE, x + 0.2, y + 0.2, z + 0.3))
     return dict(

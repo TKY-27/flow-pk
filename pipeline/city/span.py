@@ -222,7 +222,9 @@ def car_park(b: Builder, r: Building):
     rx, rw = (x0 + x1) / 2 - 3.2, 6.4
     ya, yb = y0 + 14.0, y1 - 14.0
     rng = np.random.default_rng(51)
-    inside = r.poly.buffer(-0.35, join_style="mitre")
+    inside = r.poly.buffer(-0.02, join_style="mitre")  # up to the breast walls: whoever climbs in stands on the deck
+    with b.element():
+        g.slab(b, inside, r.level(0) - 0.2, r.level(0), SCREED, side=RAW, under=RAW, cell=4.0)
     for k in range(1, r.floors):
         z, up = r.level(k), r.level(k + 1) if k + 1 <= r.floors else r.top
         with b.element():
@@ -268,7 +270,7 @@ def helipad(b: Builder, n: Node, roof):
                 p, q, u, v = a + (c - a) * s, a + (c - a) * t, e + (d - e) * t, e + (d - e) * s
                 g.quad(b, [(*p, z - 0.1), (*q, z - 0.1), (*u, z + 0.12), (*v, z + 0.12)], GALV, (0, 1), two_sided=True, chart=False)
         # Circle and H in worn white.
-        t = np.radians(np.arange(0, 360, 7.5))
+        t = np.radians(np.arange(0, 360, 2.5))
         r0, r1 = 9.0, 9.5
         for a, c in zip(t, np.roll(t, -1)):
             g.quad(b, [(cx + r1 * np.cos(a), cy + r1 * np.sin(a), z + 0.004), (cx + r1 * np.cos(c), cy + r1 * np.sin(c), z + 0.004), (cx + r0 * np.cos(c), cy + r0 * np.sin(c), z + 0.004), (cx + r0 * np.cos(a), cy + r0 * np.sin(a), z + 0.004)], WHITE, (0, 1, 2), col=False, chart=False)

@@ -59,7 +59,7 @@ def fine_houses() -> frozenset[str]:
 
 
 def fold_units(b: Builder):
-    """Melt the joinery units of a far zone into its mesh, frames and shut blinds only. Near zones keep them as instances:
+    """Melt the joinery units of a far zone into its mesh, at their middle level: flat frame, sill, blind. Near zones keep them as instances:
     the renderer is tested to 60,000 copies, and all windows of the town would be twice that."""
     units = collections.defaultdict(list)
     for i in b.instances:
@@ -69,7 +69,7 @@ def fold_units(b: Builder):
     for name, copies in units.items():
         lib = Builder(name, kind="prop")
         kit.unit(lib, name)
-        a = lib.lods[2].arrays()
+        a = lib.lods[1].arrays()
         if not a:
             continue
         M = [instance_matrix(i) for i in copies]
@@ -133,7 +133,7 @@ def sweeps_ladders(h: House, everyone):
 
 def front(h: House, f, rng):
     r, use = h.r, h.r.use.lower()
-    hall = r.roof in ("sawtooth", "vaults") and r.floors <= 3
+    hall = r.roof in ("sawtooth", "vaults") and r.floors <= 3 or r.floors == 1 and r.level(1) - r.level(0) > 6.5
     if r.id == "Q23.1" or "glass" in r.note.lower() and r.year > 2000:
         curtain(h, f)
     elif "car park" in use:
@@ -334,7 +334,8 @@ def dress_roof(h: House, roof, i, kind, rng):
             g.duct(b, [(x0 + 3, y, z + 0.8), (x1 - 3, y, z + 0.8)], 0.8, 0.6, foot=z)
     elif r.roof == "deck":
         put("pv_panel", int(a * 3), 1.0)
-        put("shrub", int(a * 2), 0.6)
+        put("pot_agave", int(a * 1.4), 0.6)
+        put("pot_lemon", int(a * 0.6), 0.8)
         put("bench", 3, 1.0)
     else:
         for k in range(int(3 + (x1 - x0) // 9)):  # flues at the party walls

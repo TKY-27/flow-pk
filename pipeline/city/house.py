@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon
-from shapely.ops import unary_union
+from shapely.ops import substring, unary_union
 
 from geo.mesh import MAT, Builder
 
@@ -48,8 +48,8 @@ class House:
                 d = (q - p) / line.length
                 out = np.array([d[1], -d[0]])
                 cuts = {0.0, line.length}
-                # Outside the slice a neighbour counts roof by roof. The slice keeps the cuts its light was baked with.
-                around = [(g, z) for o in others for g, z, _ in o.regions()] if self.b.far else [(o.poly, o.top) for o in others]
+                # A neighbour counts roof by roof: beside its terrace this wall goes on down to the terrace.
+                around = [(g, z) for o in others for g, z, _ in o.regions()]
                 for shape in [g for g, *_ in regions if g is not poly] + [g for g, _ in around]:
                     for c in np.asarray(shape.exterior.coords):
                         s = float(np.dot(c - p, d))
@@ -138,7 +138,7 @@ class House:
                 edge = poly.exterior.intersection(g.buffer(0.09))
                 line = max((k for k in shapely.get_parts(shapely.line_merge(edge) if edge.geom_type == "MultiLineString" else edge) if k.geom_type == "LineString"), key=lambda k: k.length, default=None)
                 if line is not None and line.length > 1.8:
-                    gaps.append(line.interpolate(0.5, normalized=True).buffer(0.7))
+                    gaps.append(substring(line, line.length / 2 - 0.7, line.length / 2 + 0.7).buffer(0.4, cap_style="flat"))  # sawn straight through
         return gaps
 
     def landings(self, poly, top):

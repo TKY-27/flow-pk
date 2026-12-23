@@ -2,16 +2,20 @@
 from __future__ import annotations
 
 import numpy as np
+import shapely
 
 from geo.check import collision_arrays, sample
 from geo.mesh import GLASS, MAT, Builder
 from geo.weather import Rays
 
+from .plan import ground
+
 EYE = 1.62
 
 
-def random_views(chunks: list[Builder], count: int, seed: int, region, roof_share=0.65) -> list[dict]:
-    """Eye positions on walkable surfaces with head room and at least 2.5 m of view. Pipeline axes, degrees, yaw 0 = east."""
+def random_views(chunks: list[Builder], count: int, seed: int, region, roof_share=0.65, favour=None) -> list[dict]:
+    """Eye positions on walkable surfaces with head room and at least 2.5 m of view. Pipeline axes, degrees, yaw 0 = east.
+    Places outside `favour` are taken half as often."""
     rng = np.random.default_rng(seed)
     tri, up, owner = [], [], []
     for k, b in enumerate(chunks):
@@ -36,8 +40,10 @@ def random_views(chunks: list[Builder], count: int, seed: int, region, roof_shar
         V = by[rng.choice(list(by))]
         X, _ = sample(V, np.arange(len(V)).reshape(-1, 3), 1, rng)
         p = X[0]
-        street = p[2] < 10.5
+        street = p[2] < ground(p[0], p[1]) + 2.5
         if street == (rng.random() < roof_share) or not (x0 < p[0] < x1 and y0 < p[1] < y1):
+            continue
+        if favour is not None and rng.random() < 0.5 and not favour.contains(shapely.Point(p[:2])):
             continue
         # Stand on it: open sky or 2 m of head room, and level ground within a foot's length.
         if rays.distance((p + (0, 0, 0.05))[None], np.array([[0, 0, 1.0]]), 2.0)[0] < 1.95:

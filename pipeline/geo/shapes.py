@@ -552,6 +552,8 @@ def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, 
             uv = np.array([(a, 0.9), (c, 0.9), (c, 0.9 + hi - lo), (a, 0.9 + hi - lo)])
             b.put(q, n, uv, [(0, 1, 2), (0, 2, 3)], m, (1,), el=shade, **kw)
 
+        if shut > 0.95:  # the frame behind it would only show as a black line: its corners lie in the shutter's shade
+            return layer(s0, h0, s1, h1, 0.03, shutter)
         layer(s0, h0, s1, h1, 0.02, frame, **(dict(cuv=np.full((4, 2), 3.4 / 16), wear=3.1 / 8) if frame == pane else {}))
         top = h1 - shut * (h1 - h0)
         for i in range(sashes):
@@ -633,7 +635,7 @@ def wall(b: Builder, p, q, z0, z1, mat, holes=(), arris=0.012, reveal_mat=None, 
                 base += len(ring)
         P, N, L, F = np.concatenate(Ps), np.concatenate(Ns), np.concatenate(Ls), np.concatenate(Fs)
         if lod == "col":
-            b.hit(P, F, mat)
+            b.hit(P, F, mat, wall=True)
         else:
             b.put(P, N, _reveal_uv(P, N, o, d, n) + off, F, mat, (lod,), c, L, np.concatenate(Ws), el)
 
