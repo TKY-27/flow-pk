@@ -52,6 +52,10 @@ export const en = {
   'page.sound': 'Sound',
   'page.language': 'Language',
 
+  'view': 'View',
+  'view.first': 'First person',
+  'view.third': 'Third person',
+  'view.note': 'First person looks through the runner’s eyes. Third person follows behind the shoulder, and shows where the feet land.',
   'quality': 'Quality',
   'quality.auto': 'Automatic',
   'quality.low': 'Low',
@@ -154,6 +158,7 @@ export const en = {
   'action.up': 'Jump, vault, climb',
   'action.down': 'Slide, roll, let go',
   'action.attack': 'Punch, shoot',
+  'action.view': 'Switch the view',
   'action.restart': 'Restart, held',
   'action.pause': 'Pause',
 
@@ -214,6 +219,7 @@ export const en = {
   'prompt.strike': '{@attack} Punch',
   'prompt.fire': '{@attack} Shoot',
   'prompt.follow': 'Follow the arrows',
+  'prompt.view': '{@view} See yourself run',
   'prompt.lightBreak': 'Marksman. Get something between you.',
 
   'skip': 'Hold {@up} to skip',

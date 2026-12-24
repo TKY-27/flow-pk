@@ -1,6 +1,6 @@
 /** What a player can put on a key. The order is the order of the controls screen. */
 export const ACTIONS = [
-  'forward', 'back', 'left', 'right', 'up', 'down', 'attack', 'restart', 'pause',
+  'forward', 'back', 'left', 'right', 'up', 'down', 'attack', 'view', 'restart', 'pause',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -19,11 +19,11 @@ export interface Bindings {
 export const DEFAULT_BINDINGS: Readonly<Bindings> = {
   desk: {
     forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', up: 'Space', down: 'ShiftLeft',
-    attack: 'Mouse0', restart: 'KeyR', pause: 'Escape',
+    attack: 'Mouse0', view: 'KeyV', restart: 'KeyR', pause: 'Escape',
   },
   pad: {
     forward: null, back: null, left: null, right: null, up: 0, down: 1,
-    attack: 7, restart: 8, pause: 9,
+    attack: 7, view: 3, restart: 8, pause: 9,
   },
 };
 
@@ -38,6 +38,9 @@ export function readBindings(stored: unknown): Bindings {
     if (isDesk(d)) out.desk[a] = d;
     if (isPad(p) && PAD_ACTIONS.includes(a)) out.pad[a] = p;
   }
+  // Kept from before there were two views: a key the player has given to something else stays with it.
+  if (from.desk?.view === undefined && ACTIONS.some((a) => a !== 'view' && out.desk[a] === out.desk.view)) out.desk.view = null;
+  if (from.pad?.view === undefined && ACTIONS.some((a) => a !== 'view' && out.pad[a] === out.pad.view)) out.pad.view = null;
   // Without a way to pause there is no way back to this screen.
   out.desk.pause ??= DEFAULT_BINDINGS.desk.pause;
   out.pad.pause ??= DEFAULT_BINDINGS.pad.pause;

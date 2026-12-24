@@ -21,6 +21,7 @@ pnpm dev --port 5188      then open http://127.0.0.1:5188/
 | `controls.ts`, `options.ts` | Devices and settings turned into what the systems take | no |
 | `view/people.ts`, `view/props.ts` | Bodies and things of the run in the renderer | no |
 | `view/guide.ts` | The arrows to the helicopter: the way of the navigation map from here, 70 m ahead, streets avoided, worked out anew when somebody is 2.5 m beside it. A bar marks a take-off. A run without the film starts looking along it | no |
+| `view/chase.ts` | The camera behind the shoulder. It starts from the runner's eyes every frame and is swept outwards from the body, so it cannot end up in a wall. With something in the way it rises, goes to the other shoulder, or comes back into the eyes. Reads the snapshot only | yes |
 | `src/world/places.ts` | Names of places, street level, sound sources, all from the exported city | yes |
 
 Order inside one tick: input, `Run.step`, events to sound, bodies, props, dialogue and interface, tutorial. Inside one frame:

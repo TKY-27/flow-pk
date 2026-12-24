@@ -21,7 +21,7 @@ const DONE: Partial<Record<PromptId, readonly Verb[]>> = {
 };
 /** How often a prompt is shown at most, over all runs, and the seconds before the same words may come again. After that the player has read it. */
 const TIMES = 3;
-const ONCE: ReadonlySet<PromptId> = new Set(['overRail', 'swingIn']);
+const ONCE: ReadonlySet<PromptId> = new Set(['view', 'overRail', 'swingIn']);
 const AGAIN = 45;
 /** Seconds of peace after a prompt that was not followed. */
 const PEACE = 6;
@@ -133,6 +133,8 @@ export class Tutorial {
       if (fresh('look') && !fresh('move') && seconds > 3) return 'look';
       if (fresh('follow') && !fresh('move') && !fresh('look')) return 'follow';
     }
+    // Said once, in a quiet moment, when running is no longer new.
+    if (seconds > 30 && s.mode === 'ground' && speed > 3 && !hunt.units.some((u) => u.sees) && !s.offer && fresh('view')) return 'view';
     if (hunt.units.some((u) => u.laser && u.laser.lock > 0.05 && dist(u.laser.to, p) < 4) && fresh('lightBreak')) return 'lightBreak';
     if (hunt.holds.some((x) => x.kind === 'grab') && fresh('strike')) return 'strike';
     const near = hunt.units.find((u) => u.able && dist(u.com, p) < 2.6);

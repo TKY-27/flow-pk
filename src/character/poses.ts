@@ -107,6 +107,28 @@ export function swingArm(out: ArmPose, phase: number, speed: number, style: Styl
   return arm(out, lift, mix(7, mix(13, 10, fast), run) + style.armOut - 4 * run * s, mix(8, 20 + 13 * s, run), elbow, mix(24, 12, run), mix(6, 2, run) - 5 * c * run, 0);
 }
 
+/**
+ * Through the eyes, arms that swing as low as they really do are out of the picture three quarters of the time. This carries them
+ * higher and further forward, as games do, each hand on its own side: it sinks to the lower edge behind and comes up again with every stride.
+ * `much` 0..1; `run` 0 standing, 1 running.
+ */
+export function carryArm(out: ArmPose, much: number, run: number): ArmPose {
+  const { lift, elbow, turn } = out;
+  out.lift = mix(lift, mix(42 + 0.35 * lift, 40 + 0.24 * lift, run), much);
+  out.elbow = mix(elbow, mix(76 + 0.2 * elbow, 52 + 0.34 * elbow, run), much);
+  out.turn = mix(turn, mix(8, 6 + 0.25 * turn, run), much);
+  out.palm = mix(out.palm, mix(58, 46, run), much);
+  return out;
+}
+
+/** The same in the air: arms that balance wide are beside the picture, so they come in and up. */
+export function carryAirArm(out: ArmPose, much: number): ArmPose {
+  out.lift = mix(out.lift, 31 + 0.5 * out.lift, much);
+  out.out = mix(out.out, 6 + 0.45 * out.out, much);
+  out.elbow = mix(out.elbow, 34 + 0.45 * out.elbow, much);
+  return out;
+}
+
 export function standArm(out: ArmPose, time: number, style: Style, side: -1 | 1): ArmPose {
   const slow = drift(time * 0.09, style.seed + side);
   return arm(out, 1 + slow * 1.2, 7 + style.armOut * 0.6 + slow, 10, 15 + style.elbow * 0.4 + 2 * slow, 28, 8, -4);

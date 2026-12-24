@@ -67,6 +67,7 @@ export class Actor {
   private holding = 0;
   private frames: number;
   private readonly pain = { value: 0 };
+  private readonly ownHead: THREE.Mesh[] = [];
 
   static async create(cast: CastLoader, id: string, world: CollisionWorld, options: ActorOptions = {}): Promise<Actor> {
     return new Actor(await cast.load(id), world, options);
@@ -89,9 +90,16 @@ export class Actor {
     this.group.scale.setScalar(scale);
     if (options.firstPerson) {
       this.group.traverse((o) => {
-        if (/^(head|hair)/.test(o.name) && 'isMesh' in o) (o as THREE.Mesh).material = UNSEEN;
+        if (/^(head|hair)/.test(o.name) && 'isMesh' in o) this.ownHead.push(o as THREE.Mesh);
       });
+      for (const m of this.ownHead) if (m.material !== UNSEEN) m.userData.skin = m.material;
+      this.headless = true;
     }
+  }
+
+  /** Leaves the player's own head out of the picture. Films may put another `Actor` on the same body, so nothing is remembered here. */
+  set headless(on: boolean) {
+    for (const m of this.ownHead) m.material = on ? UNSEEN : (m.userData.skin as THREE.Material);
   }
 
   // The player ---------------------------------------------------------------------------------------------------

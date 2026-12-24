@@ -9,7 +9,7 @@ import { Nav, type NavKey } from './nav';
 import { ROWS } from './rows';
 import { addRun, loadRuns, saveRuns } from './runs';
 import { deadLine, SCREENS, type Screen, type ScreenName, type Shell } from './screens';
-import { loadSettings, prefersReducedMotion, saveSettings, type Settings } from './settings';
+import { loadSettings, other, prefersReducedMotion, saveSettings, type Settings } from './settings';
 
 export type { Ui, UiCommand, UiEvent, UiFrame, UiHost } from './contract';
 
@@ -348,6 +348,7 @@ export class FlowUi implements Ui, Shell {
       if (e.code === desk.restart || e.code === desk.up || e.code === 'Enter') this.start({ type: 'restart' });
       else if (e.code === desk.pause) this.send({ type: 'quit-to-title' }), this.open('title');
     } else if (e.code === desk.pause && (this.phase === 'run' || this.phase === 'cinematic')) this.send({ type: 'pause' });
+    else if (e.code === desk.view && this.phase === 'run') this.set({ view: other(this.settings.view) });
   }
 
   private padKeys(fresh: readonly number[]): void {
@@ -357,6 +358,7 @@ export class FlowUi implements Ui, Shell {
       if (fresh.includes(pad.restart ?? -1) || fresh.includes(pad.up ?? -1)) this.start({ type: 'restart' });
       else if (fresh.includes(pad.pause ?? -1)) this.send({ type: 'quit-to-title' }), this.open('title');
     } else if (fresh.includes(pad.pause ?? -1)) this.send({ type: 'pause' });
+    else if (fresh.includes(pad.view ?? -1) && this.phase === 'run') this.set({ view: other(this.settings.view) });
   }
 
   /** Hold to skip a cinematic, or to restart a run that has gone wrong. */

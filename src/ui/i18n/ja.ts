@@ -50,6 +50,10 @@ export const ja: Table = {
   'page.sound': 'サウンド',
   'page.language': '言語',
 
+  'view': '視点',
+  'view.first': '一人称',
+  'view.third': '三人称',
+  'view.note': '「一人称」はランナーの目で見ます。「三人称」は肩の後ろから追い、足の着く場所が見えます。',
   'quality': '画質',
   'quality.auto': '自動',
   'quality.low': '低',
@@ -152,6 +156,7 @@ export const ja: Table = {
   'action.up': 'ジャンプ・乗り越える・登る',
   'action.down': 'スライディング・前転・手を離す',
   'action.attack': '殴る・撃つ',
+  'action.view': '視点の切り替え',
   'action.restart': 'やり直す（長押し）',
   'action.pause': 'ポーズ',
 
@@ -212,6 +217,7 @@ export const ja: Table = {
   'prompt.strike': '{@attack} 殴る',
   'prompt.fire': '{@attack} 撃つ',
   'prompt.follow': '矢印をたどって走れ',
+  'prompt.view': '{@view} 視点を切り替える',
   'prompt.lightBreak': '狙撃手だ 物陰に入れ',
 
   'skip': '{@up} 長押しでスキップ',

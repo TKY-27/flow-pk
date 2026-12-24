@@ -65,7 +65,7 @@ export const LOAD_STAGES: readonly LoadStage[] = ['city', 'light', 'people', 'so
 /** Every tutorial prompt. Text and keys come from the string tables, so the game names the situation and nothing else. */
 export type PromptId =
   | 'move' | 'look' | 'jump' | 'vault' | 'climb' | 'wallRun' | 'slide' | 'roll' | 'drop' | 'swing' | 'overRail' | 'swingIn'
-  | 'strike' | 'fire' | 'follow' | 'lightBreak';
+  | 'strike' | 'fire' | 'follow' | 'view' | 'lightBreak';
 
 export interface RouteSample {
   pos: V3;

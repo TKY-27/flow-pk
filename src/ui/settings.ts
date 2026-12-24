@@ -3,6 +3,7 @@ import { DEFAULT_BINDINGS, readBindings, type Bindings } from './bindings';
 
 /** Allowed values of every choice, in the order the settings screen shows them. */
 export const CHOICES = {
+  view: ['first', 'third'],
   quality: ['auto', 'low', 'medium', 'high', 'ultra'],
   headMotion: ['comfortable', 'authentic', 'safe'],
   reducedMotion: ['system', 'off', 'on'],
@@ -36,6 +37,8 @@ export const RANGES = {
 
 export interface Settings {
   lang: Lang;
+  /** Through the runner's eyes, or from behind the shoulder. */
+  view: Choice<'view'>;
   quality: Choice<'quality'>;
   dynamicResolution: boolean;
   /** Horizontal field of view at 16:9, degrees. */
@@ -74,6 +77,7 @@ export interface Settings {
 
 export const DEFAULTS: Readonly<Settings> = {
   lang: 'en',
+  view: 'first',
   quality: 'auto',
   dynamicResolution: true,
   fov: 104,
@@ -106,6 +110,8 @@ export const DEFAULTS: Readonly<Settings> = {
   output: 'headphones',
   bindings: DEFAULT_BINDINGS,
 };
+
+export const other = (view: Settings['view']): Settings['view'] => (view === 'first' ? 'third' : 'first');
 
 const KEY = 'flowpk.settings';
 /** Raise when a field changes meaning, and convert old values in `readSettings`. New fields need no new version. */

@@ -13,7 +13,7 @@ import type { V3 } from '../sim/vec';
 import { BODY, gait, RUN } from '../sim/tuning';
 import { aperture, applyShape, Grip, LOOSE, mixShape, newShape, OPEN, RUNNING, type Shape } from './hand';
 import { Carry, CarryTurn, clamp, clamp01, clampLength, DEG, drift, ease, Follow1, frame, mix, Quaternion, ramp, reject, smooth, softLimit, Sway, Vector3, wrap, X, Y, Z } from './math';
-import { type Air, airArm, airLeg, arm as armPose, type ArmPose, balanceArm, type Crossing, isVault, leg as legPose, type LegPose, newArm, newLeg, PLAIN, solePitch, standArm, type Style, swingArm, swingLeg, vaultArm, vaultLeg } from './poses';
+import { type Air, airArm, airLeg, arm as armPose, type ArmPose, balanceArm, carryAirArm, carryArm, type Crossing, isVault, leg as legPose, type LegPose, newArm, newLeg, PLAIN, solePitch, standArm, type Style, swingArm, swingLeg, vaultArm, vaultLeg } from './poses';
 import { JOINTS, type ArmRig, jointIndex, type LegRig, PARENTS, Pose, type Rig, type Side, SIDES } from './rig';
 
 const J = {
@@ -168,6 +168,9 @@ export class Motion {
   private readonly right = new Vector3();
   private readonly trunk = new Quaternion();
   private readonly travel = new Vector3();
+  /** 0..1: how far the arms are carried up into the picture of whoever looks through these eyes. 0 for a body seen from outside. */
+  carried = 0;
+  private readonly carry = new Follow1();
   /** Lets gestures.ts and the like move a hand after the movement has had its say. */
   work: ((side: Side, shoulder: Vector3, task: HandTask) => void) | null = null;
   /** Posture on top of the simulation's: degrees of lean forward, to the right and of twist; metres lower; 0..1 on one knee. */
@@ -237,6 +240,7 @@ export class Motion {
     this.floor = under ? under.point.y : -Infinity;
     for (const side of SIDES) this.solveLeg(side, s, dt);
     this.wanted.set(0, 0, 0);
+    this.carry.to(this.carried, 6, dt);
     for (const side of SIDES) this.solveArm(side, s, dt);
     this.started = true;
   }
@@ -857,9 +861,10 @@ export class Motion {
         out.palm = mix(out.palm, 82, k);
         mixShape(shape, shape, OPEN, 0.7 * k);
       }
+      carryArm(out, this.carry.x, ramp(this.speed, 1.2, 3.5));
       return s.verb === 'land' || s.verb === 'stumble' || s.verb === 'crouch' ? s.verb : 'stride';
     }
-    airArm(out, s.verb, this.air(s, side));
+    carryAirArm(airArm(out, s.verb, this.air(s, side)), this.carry.x);
     mixShape(shape, LOOSE, OPEN, 0.15 + 0.2 * clamp01(this.airTime * 2));
     return `air${s.verb}`;
   }

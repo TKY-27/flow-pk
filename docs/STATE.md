@@ -33,6 +33,10 @@ Region x 380-540, y 180-340 in pipeline space: residential superblock roofs and 
 | narrative and voice | 5186 |
 | critics | 5180-5185 |
 
+## Latest (2026-12-24): hands, a second view, words that can be read
+
+Decisions 71 to 73. Hands come into the picture at a run; V changes to a camera behind the shoulder (`src/game/view/chase.ts`); prompts and distances stand on plates. High at 1080p over 8 s of a bot's run, one measurement each: GPU p95 12.8 ms in first person, 15.1 ms from behind. Pictures: `docs/evidence/game/views.jpg`. Not done: nobody has played it, a real gamepad was not tried, VW-1. Not published.
+
 ## Now (2026-12-23, evening): reworked after the first person played it
 
 What that person said, and what was done (decisions 66 to 70, defects U-1 to U-6):

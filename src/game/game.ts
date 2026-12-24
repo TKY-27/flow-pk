@@ -23,12 +23,13 @@ import { DIFFICULTIES, type Difficulty, type DifficultyFacts, type LoadStage, ty
 import { explain } from '../ui/boot';
 import { MARKER } from '../ui/hud';
 import { FlowUi } from '../ui/index';
-import { prefersReducedMotion, type Settings } from '../ui/settings';
+import { prefersReducedMotion, RANGES, type Settings } from '../ui/settings';
 import { loadCollision } from '../world/collision';
 import { districtOf, layoutOf, soundSources, streetLevel } from '../world/places';
 import { inView, Streamer } from '../world/stream';
 import { Controls } from './controls';
 import type { Course } from './course';
+import { Chase } from './view/chase';
 import { Guide } from './view/guide';
 import { bestTape, courseKey, keepTape, Recorder } from './ghost';
 import { Dialogue, type Memory, type Script, type Spoken } from './dialogue';
@@ -57,6 +58,8 @@ const facts = (d: Difficulty): DifficultyFacts => {
 };
 /** Seconds for which a pursuer stays on the map after the runner last saw or heard them. */
 const REMEMBERED = 4;
+/** Degrees by which the picture from behind is narrower: the camera already stands further back. */
+const NARROWER = 16;
 const MEMORY = 'flowpk.memory';
 const DATA = '/assets/world';
 /** Notices of the Directorate that open with its two tones. */
@@ -121,6 +124,7 @@ export class Game implements UiHost {
   private recorder: Recorder | null = null;
   private ghost: Ghost | null = null;
   private guide: Guide | null = null;
+  private readonly chase = new Chase();
   private clock = 0;
   private wall = 0;
   private dt = 0;
@@ -290,7 +294,15 @@ export class Game implements UiHost {
     audio?.configure(audioOf(s));
     if (this.run) this.run.player.headProfile = headOf(s);
     if (this.tutorial) this.tutorial.enabled = s.prompts;
+    if (s.view !== this.view && this.run) {
+      // Whoever finds the key needs no word about it.
+      this.tutorial.known.add('view');
+      this.ui.event({ type: 'prompt-done', id: 'view', success: true });
+    }
+    this.view = s.view;
   }
+
+  private view: Settings['view'] = 'first';
 
   project(p: V3, out: Projected): void {
     const { camera, width, height } = this.app;
@@ -727,10 +739,18 @@ export class Game implements UiHost {
     this.finish(real, run);
   }
 
-  /** The runner's eyes, with the shocks of the body on top. */
+  /** The runner's eyes, or the camera behind them, with the shocks of the body on top. */
   private eyes(run: Run, dt: number): void {
     const { camera } = this.app;
-    this.people.me.camera(camera);
+    const { people: { me }, ui: { settings }, chase, stage } = this;
+    me.camera(camera);
+    const behind = settings.view === 'third' && !stage.active;
+    const cut = stage.active || prefersReducedMotion(settings);
+    if (cut && chase.out !== +behind) this.flow.resetHistory();
+    if (me.shown) me.headless = !chase.update(camera, me.shown, this.world, dt, behind, cut);
+    me.motion.carried = behind || stage.active ? 0 : 1;
+    const { distortion } = this.flow.optics;
+    camera.fov = verticalFov(settings.fov + (Math.max(RANGES.fov.min, settings.fov - NARROWER) - settings.fov) * chase.out, distortion);
     const s = this.shake;
     for (const [pos, vel] of [['yaw', 'vy'], ['pitch', 'vp']] as const) {
       s[vel] += (-s[pos] * 260 - s[vel] * 22) * Math.min(dt, 0.033);
@@ -741,7 +761,7 @@ export class Game implements UiHost {
     camera.rotation.y += s.yaw + kick.yaw * much;
     camera.rotation.x += s.pitch + kick.pitch * much;
     // The neck has an end. The mouse does not run ahead of it.
-    if (!this.options.automatic && !this.stage.active) {
+    if (!this.options.automatic && !this.stage.active && !behind) {
       const ahead = this.controls.devices.state.yaw - (this.people.me.lookYaw || 0);
       const back = ahead - 2 * Math.PI * Math.round(ahead / (2 * Math.PI));
       if (Math.abs(back) > 0.05 && run.after.player.mode !== 'ground' && run.after.player.mode !== 'air' && !this.last.glance) this.controls.devices.state.yaw -= back * 0.2;

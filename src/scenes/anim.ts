@@ -147,6 +147,7 @@ class AnimScene implements AppScene {
 
     const cast = new CastLoader(app.renderer);
     this.actor = await Actor.create(cast, params.get('who') ?? 'noor', this.world, { firstPerson: this.cam === 'fp', seed: params.has('gait') ? Number(params.get('gait')) : undefined });
+    this.actor.motion.carried = this.cam === 'fp' ? 1 : 0;
     if (!params.has('nobody')) (this.flow?.dynamic ?? app.scene).add(this.actor.group);
     app.camera.fov = Number(params.get('fov') ?? (this.cam === 'fp' ? 64.4 : 32));
     app.camera.near = 0.04;

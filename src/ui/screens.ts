@@ -12,7 +12,7 @@ import { section, type RoofMap } from './map';
 import type { NavKey } from './nav';
 import { action, choice, range, toggle, type Row } from './rows';
 import type { Runs, StoredRun } from './runs';
-import { CHOICES, DEFAULTS, RANGES, type Settings } from './settings';
+import { CHOICES, DEFAULTS, other, RANGES, type Settings } from './settings';
 
 export type ScreenName = 'title' | 'difficulty' | 'runner' | 'settings' | 'controls' | 'runs' | 'credits' | 'pause' | 'score' | 'memory';
 const PAGES = ['picture', 'motion', 'help', 'input', 'subtitles', 'sound', 'language'] as const;
@@ -142,7 +142,7 @@ type Texts = Exclude<keyof Settings, 'lang' | 'bindings'>;
 function settingsRows(s: Shell, page: Page): Row[] {
   const v = s.settings;
   const words = { on: s.t('common.on'), off: s.t('common.off') };
-  const pick = <K extends 'quality' | 'headMotion' | 'reducedMotion' | 'assistance' | 'aimAssist' | 'marker' | 'curve' | 'subtitleSize' | 'subtitleBackground' | 'output'>(key: K): Row =>
+  const pick = <K extends 'view' | 'quality' | 'headMotion' | 'reducedMotion' | 'assistance' | 'aimAssist' | 'marker' | 'curve' | 'subtitleSize' | 'subtitleBackground' | 'output'>(key: K): Row =>
     choice<string>(key, s.t(key), CHOICES[key].map((value) => ({ value, label: s.t(`${key}.${value}` as Key) })), () => s.settings[key], (value) => s.set({ [key]: value }));
   const press = (key: 'crouch'): Row =>
     choice(key, s.t(key), CHOICES.press.map((value) => ({ value, label: s.t(`press.${value}`) })), () => s.settings[key], (value) => s.set({ [key]: value }));
@@ -151,7 +151,7 @@ function settingsRows(s: Shell, page: Page): Row[] {
   const signed = (n: number): string => `${n > 0.01 ? '+' : n < -0.01 ? '−' : '±'}${number(s.lang, Math.abs(n), 1)}`;
   const twice = (n: number): string => number(s.lang, n, 2);
   switch (page) {
-    case 'picture': return [pick('quality'), flag('dynamicResolution'), amount('fov', (n) => s.t('common.degrees', { n })), amount('exposure', signed)];
+    case 'picture': return [pick('view'), pick('quality'), flag('dynamicResolution'), amount('fov', (n) => s.t('common.degrees', { n })), amount('exposure', signed)];
     case 'motion': return [pick('headMotion'), amount('cameraShake'), amount('motionBlur'), pick('reducedMotion')];
     case 'help': return [pick('assistance'), pick('aimAssist'), flag('prompts'), pick('marker'), flag('ghost')];
     case 'input': return [press('crouch'), amount('mouseSensitivity', twice), flag('invertMouse'), amount('stickSensitivity', twice), pick('curve'), flag('invertStick')];
@@ -220,7 +220,7 @@ function settings(s: Shell): Screen {
   };
 }
 
-const NOTES: ReadonlySet<string> = new Set<Key>(['quality.note', 'dynamicResolution.note', 'fov.note', 'exposure.note', 'headMotion.note', 'cameraShake.note', 'motionBlur.note', 'reducedMotion.note',
+const NOTES: ReadonlySet<string> = new Set<Key>(['view.note', 'quality.note', 'dynamicResolution.note', 'fov.note', 'exposure.note', 'headMotion.note', 'cameraShake.note', 'motionBlur.note', 'reducedMotion.note',
   'assistance.note', 'aimAssist.note', 'prompts.note', 'marker.note', 'ghost.note', 'curve.note', 'output.note']);
 
 /** `first_sighting.a` from docs/story/lines/01-handler.txt: the subtitle a player reads under the most pressure. */
@@ -283,6 +283,7 @@ function pause(s: Shell): Screen {
       h('p', { class: 'clock' }, clock(s.runTime)),
       column('menu', [
         action('resume', s.t('pause.resume'), () => s.back()),
+        action('view', s.t('view'), () => { s.set({ view: other(s.settings.view) }); s.redraw(); }, s.t(`view.${s.settings.view}`)),
         action('restart', s.t('pause.restart'), () => s.start({ type: 'restart' })),
         action('settings', s.t('menu.settings'), () => s.open('settings')),
         action('controls', s.t('menu.controls'), () => s.open('controls')),

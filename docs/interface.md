@@ -94,11 +94,11 @@ Vite 8.4 allows one dev server per dependency cache. If another agent has one, u
 - `--u` is one pixel at 1920x1080. Everything is sized in it. It never falls below 0.8, so 1280x720 is laid out as 1600x900.
 - Only `transform`, `opacity` and `clip-path` move. In within 0.15 s, settled within 0.6 s. Reduced motion turns all of it off.
 - HUD items stay inside a 2:1 frame on wide screens, near where the eyes are.
-- White text in the world has a tight dark edge, not a wide blur. The city is white.
+- White text in the world has a tight dark edge, not a wide blur. The city is white. Prompts and the distance stand on a plate (`--plate`), because an edge alone is lost on a sunlit roof.
 - Colour never carries meaning alone: pursuers are ▲ above, ▼ below, ● level, solid while they see you.
 - Two short strokes before a name mean radio: the runner's two clicks.
 - The handler has no name in the subtitles (decision 9).
-- Nine actions, four of them directions: Space up, Shift down, left button hands, R and Escape. Before adding a tenth, read decision 66. Not on Ctrl: Ctrl+W closes the tab in every browser.
+- Ten actions, four of them directions: Space up, Shift down, left button hands, V for the other view, R and Escape. Before adding another, read decision 66. Not on Ctrl: Ctrl+W closes the tab in every browser.
 
 ## Left out on purpose
 

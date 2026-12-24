@@ -49,11 +49,18 @@ test('knees and elbows never flip over from one frame to the next', () => {
   }
 });
 
-test('at a sprint a hand shows now and then, and never both', () => {
-  // The gaze of the scripted run is level; footage shows a hand in about one frame of five while looking down.
-  const { seen } = reports.sprint!;
-  expect(seen.both).toBe(0);
-  expect(seen.one / seen.frames).toBeLessThan(0.35);
+test('at a run the hands come into the picture in turn', () => {
+  // Decision 71: more often than in footage, where it is one frame of five. The gaze of the scripted run is level.
+  for (const name of ['sprint', 'steady-run']) {
+    const frames = reports[name]!.sights.filter((s) => s.verb === 'sprint' || s.verb === 'run');
+    const share = (test: (inside: boolean[]) => boolean): number => frames.filter((s) => test(s.hands.map((h) => h.inside))).length / frames.length;
+    expect(share(([l, r]) => l! || r!), name).toBeGreaterThan(0.5);
+    expect(share(([l]) => l!), `${name}, left`).toBeGreaterThan(0.2);
+    expect(share(([, r]) => r!), `${name}, right`).toBeGreaterThan(0.2);
+    expect(share(([l, r]) => l! && r!), `${name}, both`).toBeLessThan(0.15);
+    // Never over what the player has to see.
+    for (const s of frames) for (const h of s.hands) if (h.inside) expect(h.y, `${name} at ${s.at.toFixed(2)} s`).toBeLessThan(-0.15);
+  }
 });
 
 test('out of a roll the arms come down once and do not start over', () => {

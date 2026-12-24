@@ -65,6 +65,12 @@ describe('settings', () => {
 });
 
 describe('bindings', () => {
+  it('do not take a key for the view that the player had given to something else', () => {
+    const { view: _, ...desk } = { ...DEFAULT_BINDINGS.desk, up: 'KeyV' };
+    expect(readBindings({ desk }).desk).toMatchObject({ up: 'KeyV', view: null });
+    expect(readBindings({ desk: { up: 'Space' } }).desk.view).toBe('KeyV');
+  });
+
   it('swap instead of leaving an action without a key', () => {
     const b = structuredClone(DEFAULT_BINDINGS);
     expect(bind(b, 'desk', 'down', 'Space')).toBe('up');

@@ -7,7 +7,7 @@
 
 [![The roofs of Alvar in afternoon sun, seen by the runner](public/social.jpg)](https://flow-pk.pages.dev)
 
-A first-person parkour thriller that runs in the browser. You carry the only copy of a list across the roofs of a white city, from the Records Annex to a helicopter that will wait for a few minutes.
+A parkour thriller that runs in the browser, seen through the runner's eyes or from behind the shoulder. You carry the only copy of a list across the roofs of a white city, from the Records Annex to a helicopter that will wait for a few minutes.
 
 One run takes about ten minutes. Easy, Normal, Hard, and Free run without pursuers. English, Japanese, Simplified and Traditional Chinese; the voices are English.
 
@@ -29,6 +29,7 @@ It needs WebGPU and a desktop graphics card. Whole runs were played in Chrome on
 | Jump, vault, climb | Space |
 | Slide, roll, let go; over a railing and down a facade | Shift |
 | Punch whoever is near, or shoot if you picked up a gun | left mouse button |
+| See yourself from behind, and back | V |
 | Start again | hold R |
 
 Follow the red arrows: they are the way to the helicopter. A fall costs a third of your health and puts you back on the roof.

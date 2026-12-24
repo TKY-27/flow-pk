@@ -218,11 +218,13 @@ footer { margin-top: auto; padding-top: calc(24 * var(--u)); display: flex; flex
 .hud { opacity: 0; transition: opacity 0.12s; color: #fff; --cap: #fff; --cap-text: var(--ink); --edge: max(56 * var(--u), (100vw - 200vh) / 2); }
 .live .hud { opacity: 1; }
 .hud > *, .subtitle, .hold, .dead { position: absolute; }
+/* White words on a white roof need ground of their own. */
+.hud { --plate: rgb(12 16 20 / 0.68); }
 .hud, .hold, .dead, .place { /* The city is white. An edge of shade close to the letter reads better there than a wide blur, and shows less elsewhere. */
   --halo: 0 0 calc(1.5 * var(--u)) #0a0e12, 0 0 calc(3 * var(--u)) #0a0e12, 0 0 calc(5 * var(--u)) #0a0e12b3, 0 0 calc(18 * var(--u)) #0a0e1280; }
-.marker { left: 0; top: 0; will-change: transform; font-size: calc(24 * var(--u)); font-weight: 700; line-height: 1; }
+.marker { left: 0; top: 0; will-change: transform; font-size: max(15px, calc(26 * var(--u))); font-weight: 700; line-height: 1; }
 .marker > * { position: absolute; }
-.marker .distance { bottom: calc(42 * var(--u)); transform: translateX(-50%); white-space: nowrap; text-shadow: var(--halo); }
+.marker .distance { bottom: calc(42 * var(--u)); transform: translateX(-50%); white-space: nowrap; padding: 0.16em 0.4em; background: var(--plate); }
 .marker svg { left: calc(-60 * var(--u)); top: calc(-34 * var(--u)); width: calc(120 * var(--u)); height: calc(44 * var(--u)); overflow: visible; transform-origin: 50% 77%; transition: rotate 0.35s var(--settle); }
 .marker .line { fill: none; stroke: #fff; stroke-width: 3.5; filter: drop-shadow(0 0 1.5px #0a0e12); }
 .marker .tri { fill: var(--marker, var(--red)); stroke: #fff; stroke-width: 2.4; paint-order: stroke; filter: drop-shadow(0 0 1.5px #0a0e12); }
@@ -242,7 +244,8 @@ footer { margin-top: auto; padding-top: calc(24 * var(--u)); display: flex; flex
 .rounds i { width: calc(7 * var(--u)); height: calc(30 * var(--u)); background: #fff; box-shadow: 0 0 0 calc(1.5 * var(--u)) #0a0e12aa; }
 .aim { left: 50%; top: 50%; width: calc(7 * var(--u)); height: calc(7 * var(--u)); margin: calc(-3.5 * var(--u)); border-radius: 50%; background: #fff; box-shadow: 0 0 0 calc(1.5 * var(--u)) #0a0e12aa; }
 .aim[hidden] { display: none; }
-.prompt { left: 0; right: 0; bottom: calc(236 * var(--u)); display: flex; justify-content: center; font-size: calc(22 * var(--u)); font-weight: 600; opacity: 0; transition: opacity 0.35s; text-shadow: var(--halo); }
+.prompt { left: 0; right: 0; bottom: calc(236 * var(--u)); display: flex; justify-content: center; font-size: max(17px, calc(30 * var(--u))); font-weight: 600; opacity: 0; transition: opacity 0.35s; }
+.prompt p { padding: 0.35em 0.8em; background: var(--plate); }
 .prompt p, .hold p, .again { display: flex; align-items: center; gap: 0.5em; }
 .prompt :is(kbd, .glyph), .hold :is(kbd, .glyph), .again :is(kbd, .glyph) { filter: drop-shadow(0 0 calc(3 * var(--u)) #0a0e12aa); }
 .prompt[data-state='on'] { opacity: 1; transition: opacity 0.1s; }

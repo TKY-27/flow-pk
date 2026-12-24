@@ -67,6 +67,10 @@ warden.unit(unitBefore, unitAfter, alpha, dt, app.camera.position);
 
 A long-running dev server needs `FLOW_HARNESS_CACHE` set, or edits by other agents reload the page during a capture. Then restart it after your own edits.
 
+## Hands for the player's eyes
+
+`motion.carried` 0..1 lifts free arms into the picture (`carryArm`, `carryAirArm` in `poses.ts`). The game sets it to 1 in first person and 0 from behind and in films. Holds ignore it. Share of frames with a hand in the picture at a level gaze, `node tests/anim/view.mjs all --gaze 0`, 2026-12-24: run 68 %, sprint 65 %, jump 53 %, drop 52 %, fall 23 %. In a hang, a swing and on a zipline the hands are still above the picture (AN-7).
+
 ## Measured, 2026-12-22, night
 
 60 frames a second, `noor`. "Yards" are eight random gyms of 30 s driven by the bot, seeds 300 to 303 and 400 to 403. "Before" is commit ae92164 put through the same instruments.

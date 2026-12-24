@@ -64,6 +64,7 @@ export class Probe {
   /** `gaze`: pitch added to that of the input, radians. */
   constructor(readonly rig: Rig, world: CollisionWorld, private readonly gaze = 0) {
     this.motion = new Motion(rig, world, PLAIN, true);
+    this.motion.carried = 1;
   }
 
   frame(s: PlayerSnapshot, dt: number): void {

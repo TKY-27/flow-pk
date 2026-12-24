@@ -50,6 +50,10 @@ export const zhHans: Table = {
   'page.sound': '声音',
   'page.language': '语言',
 
+  'view': '视角',
+  'view.first': '第一人称',
+  'view.third': '第三人称',
+  'view.note': '第一人称是跑者看到的画面。第三人称从背后跟随，能看到落脚的地方。',
   'quality': '画质',
   'quality.auto': '自动',
   'quality.low': '低',
@@ -152,6 +156,7 @@ export const zhHans: Table = {
   'action.up': '跳跃、翻越、攀爬',
   'action.down': '滑铲、翻滚、松手',
   'action.attack': '击打、开枪',
+  'action.view': '切换视角',
   'action.restart': '从头再跑（按住）',
   'action.pause': '暂停',
 
@@ -212,6 +217,7 @@ export const zhHans: Table = {
   'prompt.strike': '{@attack} 击打',
   'prompt.fire': '{@attack} 开枪',
   'prompt.follow': '沿着箭头跑',
+  'prompt.view': '{@view} 切换视角',
   'prompt.lightBreak': '有狙击手，找东西挡住',
 
   'skip': '按住 {@up} 跳过',

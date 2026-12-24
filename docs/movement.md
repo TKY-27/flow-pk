@@ -93,7 +93,7 @@ Rule 1 of `docs/FUN.md`. The clean manoeuvres give up where a body could not do 
 
 ## Controls and assistance
 
-Keyboard: WASD, Space (up), Shift (down), left mouse button (hands). There is no sprint key: a key or a stick at its end is a sprint, a stick held short of it walks (decision 66). Gamepad: A up, B down, right trigger hands. All remappable in `ControlState.bindings`. Sticks use a radial dead zone (0.14 move, 0.10 look) and a power curve (1.15 and 1.9).
+Keyboard: WASD, Space (up), Shift (down), left mouse button (hands). There is no sprint key: a key or a stick at its end is a sprint, a stick held short of it walks (decision 66). Gamepad: A up, B down, right trigger hands, Y the other view. All remappable in `ControlState.bindings`. Sticks use a radial dead zone (0.14 move, 0.10 look) and a power curve (1.15 and 1.9).
 
 Up is one intent: vault, jump, climb, wall run, kick off, let go of a bar, whichever the geometry offers. Down is slide, crouch, roll before a landing, let go, and at an edge lowering into a hang. `InputFrame.glance` looks over the shoulder without steering; only films use it.
 
